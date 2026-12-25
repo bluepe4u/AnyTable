@@ -29,16 +29,16 @@ Not for: what you're about to do anyway, what you finished, guesses, or one-line
 2. **GitHub issues** — anywhere else (another machine, a cloud session, CI), when the TaskHub
    tools aren't there. Use `gh api` with the paths below: cloud sessions block GitHub's
    GraphQL API, so `gh issue` and `gh pr` fail there with a 403.
-   - Look first: `gh api 'repos/bluepe4u/MafiaGame/issues?state=open&per_page=100' --jq
+   - Look first: `gh api 'repos/bluepe4u/AnyTable/issues?state=open&per_page=100' --jq
      '.[] | select(.pull_request | not) | "#\(.number) \(.title)"'`; comment on an existing issue
-     (`gh api repos/bluepe4u/MafiaGame/issues/<n>/comments -f body="<text>"`) rather than opening
+     (`gh api repos/bluepe4u/AnyTable/issues/<n>/comments -f body="<text>"`) rather than opening
      a second one.
-   - Open one: `gh api repos/bluepe4u/MafiaGame/issues -f title="<imperative>" -f body="<text>"
+   - Open one: `gh api repos/bluepe4u/AnyTable/issues -f title="<imperative>" -f body="<text>"
      -f 'labels[]=<owner|project>' [-f 'labels[]=<bug|enhancement|security>']`, body in the same
      shape as the TaskHub notes, ending with
      `Found by an agent on <machine/session>, <YYYY-MM-DD>.`
    - When your change fixes the issue, comment what fixed it and close it
-     (`gh api -X PATCH repos/bluepe4u/MafiaGame/issues/<n> -f state=closed`), or put `Fixes #<n>`
+     (`gh api -X PATCH repos/bluepe4u/AnyTable/issues/<n> -f state=closed`), or put `Fixes #<n>`
      in the PR.
    - On the owner's Mac, open GitHub issues for open project tasks too only if asked; TaskHub is
      the list there.
