@@ -374,7 +374,7 @@ document.body.insertAdjacentHTML('beforeend', `<div id="rules" class="overlay hi
   <div id="rulesBody" class="rules-body"></div></div></div></div>`);
 let rulesTab = null;
 function openRules(game) {
-  rulesTab = game || rulesTab || Site.game;
+  rulesTab = game || rulesTab || (GAME_INFO[Site.game] ? Site.game : 'mafia'); // the home page has no game of its own
   for (const b of $$('[data-rules]')) b.classList.toggle('active', b.dataset.rules === rulesTab);
   // line by line: "## " is a heading, "- " lines make a list, anything else is a paragraph
   let html = '';
@@ -569,7 +569,7 @@ function renderAccount() {
   $('#playCard').classList.toggle('hidden', !account || !Site.ready || authMode === 'reset');
   $('#bootLoader').classList.toggle('hidden', Site.ready);
   $('#profileBtn').classList.toggle('hidden', !account);
-  $('#boardBtn').classList.toggle('hidden', !account);
+  $('#boardBtn').classList.toggle('hidden', !account || !GAME_INFO[Site.game]); // each game has its own leaderboard, the home page has none
   document.body.dataset.theme = (account && account.theme) || '';
   document.body.classList.toggle('signed-in', !!account);
   if (account) document.getElementById('inviteBanner')?.remove();
@@ -699,7 +699,8 @@ function renderProfile() {
   badgeRow.innerHTML = badges;
   badgeRow.classList.toggle('hidden', !badges);
   const tabs = ['mafia', 'mono', 'spy', 'cit', 'poker', ...(self ? ['wardrobe', 'account'] : [])];
-  if (!tabs.includes(profileTab)) profileTab = Site.game;
+  // the home page has no game of its own: your own window opens on the account there
+  if (!tabs.includes(profileTab)) profileTab = GAME_INFO[Site.game] ? Site.game : self ? 'account' : 'mafia';
   $('#profileTabs').innerHTML = tabs.map(k => `<button class="${k === profileTab ? 'active' : ''}" data-ptab="${k}">${esc(t('profile.tab.' + k))}</button>`).join('');
   for (const b of $$('#profileTabs [data-ptab]')) b.onclick = () => { profileTab = b.dataset.ptab; renderProfile(); };
   $('#profileBody').innerHTML = { mafia: mafiaStatsHtml, mono: monoStatsHtml, spy: spyStatsHtml, cit: citStatsHtml, poker: pokerStatsHtml, wardrobe: wardrobeHtml, account: accountHtml }[profileTab](u);
@@ -746,6 +747,11 @@ function bindProfileControls() {
       $('#oldPass').value = $('#newPass').value = '';
       toast(t('toast.passwordChanged'), 'info');
     });
+    if ($('#oldPassForgot')) $('#oldPassForgot').onclick = async () => {
+      if (!(await askConfirm({ title: t('auth.forgot'), text: account.email, ok: t('auth.sendLink') }))) return;
+      const r = await api('forgot', { email: account.email, lang });
+      if (r.ok) askConfirm({ title: t('auth.linkSentTitle'), text: t('auth.linkSent'), alert: true });
+    };
     $('#logoutBtn').onclick = async () => {
       await api('logout', {});
       closeOverlay('profile');
@@ -1088,6 +1094,7 @@ function accountHtml() {
         <input id="newPass" type="password" autocomplete="new-password" placeholder="${esc(t('profile.newPassword'))}">
         <button type="submit">${esc(t('profile.save'))}</button>
       </div>
+      ${account.email ? `<button type="button" id="oldPassForgot" class="link-btn">${esc(t('auth.forgot'))}</button>` : ''}
     </form>
     <section class="player-section">
       <h3>${esc(t('recovery.title'))}</h3>
