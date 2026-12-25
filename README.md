@@ -151,7 +151,9 @@ accounts, photos and decency status with Mafia, and keeps its own stats and lead
   auctioning, colour sets with double rent, even building with the bank's 32 houses and 12 hotels,
   mortgages (+10% to lift), trades (10% interest on mortgaged property), debts and bankruptcy.
 - Lobby settings: starting cash, turn timer (idle turns play themselves), double salary on GO,
-  auctions, Free Parking jackpot, no rent in jail.
+  auctions, Free Parking jackpot, no rent in jail, turbo, a quick game of 20 rounds (or any other
+  length), and two limits that are off by default: one building per colour set per turn, and mortgaged
+  property going back to the bank after a number of its owner's turns.
 - `src/monopoly/` holds the board, the rules engine (no I/O, tested in `test/monopoly.test.js`,
   including a random-play test) and its Socket.IO namespace; rooms are saved in the database.
 

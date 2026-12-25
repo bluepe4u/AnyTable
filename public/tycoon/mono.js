@@ -208,11 +208,12 @@ function render() {
 }
 
 // ---------- lobby ----------
+const QUICK_ROUNDS = 20; // the "quick game" button in site/pages/tycoon.astro
 for (const input of $$('[data-rule]')) {
   input.addEventListener('change', () => send('settings', {
     [input.dataset.rule]: input.checked,
     // family mode comes with a shorter game unless the host already chose a length
-    ...(input.dataset.rule === 'family' && input.checked && !state.settings.roundLimit ? { roundLimit: 20 } : {}),
+    ...(input.dataset.rule === 'family' && input.checked && !state.settings.roundLimit ? { roundLimit: QUICK_ROUNDS } : {}),
   }));
 }
 for (const key of ['startingCash', 'turnSeconds', 'mortgageTurns', 'roundLimit']) {
@@ -221,6 +222,7 @@ for (const key of ['startingCash', 'turnSeconds', 'mortgageTurns', 'roundLimit']
     if (res && !res.ok && state) e.target.value = state.settings[key]; // refused: show what's really set
   });
 }
+for (const b of $$('#gameLength [data-rounds]')) b.onclick = () => send('settings', { roundLimit: Number(b.dataset.rounds) });
 $('#startBtn').onclick = () => send('start');
 $('#readyBtn').onclick = () => {
   const mine = state.players.find(p => p.id === state.me.id);
@@ -263,8 +265,8 @@ function renderLobby() {
     `${t('mono.startingCash')}: ${money(s.startingCash)}`,
     s.turnSeconds ? `${t('mono.turnTime').split('(')[0].trim()}: ${s.turnSeconds} s` : t('mono.turnTime').split('(')[0].trim() + ': ∞',
     s.mortgageTurns ? `${t('mono.mortgageTurns').split('(')[0].trim()}: ${s.mortgageTurns}` : '',
-    s.roundLimit ? t('mono.sumRounds', { n: s.roundLimit }) : '',
-    ...['turbo', 'doubleGo', 'auctions', 'freeParking', 'noRentInJail'].filter(k => s[k]).map(k => t('mono.rule.' + k)),
+    s.roundLimit === QUICK_ROUNDS ? t('mono.length.quick') : s.roundLimit ? t('mono.sumRounds', { n: s.roundLimit }) : '',
+    ...['turbo', 'buildLimit', 'doubleGo', 'auctions', 'freeParking', 'noRentInJail'].filter(k => s[k]).map(k => t('mono.rule.' + k)),
     s.family ? t('ui.family') : '',
     state.features && state.features.voice ? t(s.voice !== false ? 'sum.voiceOn' : 'sum.voiceOff') : '',
   ].filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('');
@@ -278,6 +280,11 @@ function renderLobby() {
     setIfNotFocused($('#turnSeconds'), s.turnSeconds);
     setIfNotFocused($('#mortgageTurns'), s.mortgageTurns);
     setIfNotFocused($('#roundLimit'), s.roundLimit || 0);
+    for (const b of $$('#gameLength [data-rounds]')) {
+      const on = Number(b.dataset.rounds) === (s.roundLimit || 0); // any other length: neither
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    }
     for (const input of $$('[data-rule]')) input.checked = input.dataset.rule === 'voice' ? s.voice !== false : !!s[input.dataset.rule];
     // switches the admin turned off for the whole site aren't offered at all
     const f = state.features || {};
@@ -1100,7 +1107,7 @@ function openSquare(i, refresh = false) {
     <button id="sqClose" class="ghost small">${esc(t('ui.close'))}</button>`);
   if (!refresh) $('#sqInfo').classList.remove('hidden');
   $('#sqClose').onclick = () => { $('#sqInfo').classList.add('hidden'); openSq = null; };
-  for (const b of $$('#sqCard [data-act]')) b.onclick = () => send(b.dataset.act, { square: i });
+  for (const b of $$('#sqCard [data-act]')) b.onclick = () => sendOnce(b, b.dataset.act, { square: i });
 }
 
 // Build / sell / mortgage live on the property's own card — the one place to manage it.
@@ -1118,7 +1125,7 @@ function manageHtml(i) {
   const myTurn = g.turn && g.turn.pid === me && !g.debts.length && !g.auction;
   // during an auction or someone else's debt the bank is closed to everyone but the debtor
   const locked = g.auction || (g.debts.length && g.debts[0].pid !== me);
-  const builtHere = myTurn && ((g.turn.built || {})[s.group] || 0) >= 1;
+  const builtHere = state.settings.buildLimit && myTurn && ((g.turn.built || {})[s.group] || 0) >= 1;
   const btns = [];
   let note = '';
   if (s.type === 'street' && ownsSet && !pr.mortgaged && pr.houses < 5) {
@@ -1152,7 +1159,7 @@ function renderBuild() {
   const cash = gp(me).cash;
   const row = grp => {
     const set = BOARD.groups[grp];
-    const done = ((g.turn && g.turn.pid === me && g.turn.built) || {})[grp] >= 1;
+    const done = state.settings.buildLimit && ((g.turn && g.turn.pid === me && g.turn.built) || {})[grp] >= 1;
     const mortgaged = set.some(sq => g.props[sq].mortgaged);
     const min = Math.min(...set.map(sq => g.props[sq].houses));
     const cells = set.map(sq => {
@@ -1167,7 +1174,7 @@ function renderBuild() {
     const note = mortgaged ? t('err.mono.groupMortgaged') : done ? t('mono.build.done') : '';
     return `<div class="bl-set g-${grp} ${done ? 'done' : ''}"><span class="bl-strip"></span><div class="bl-streets">${cells}</div>${note ? `<span class="bl-note">${esc(note)}</span>` : ''}</div>`;
   };
-  setHtml(box, `<div class="bl-head"><h3>${esc(t('mono.build.title'))}</h3><span class="muted small-text">${esc(myTurn ? t('mono.build.hint') : t('err.mono.buildOnYourTurn'))}</span></div>${sets.map(row).join('')}`);
+  setHtml(box, `<div class="bl-head"><h3>${esc(t('mono.build.title'))}</h3><span class="muted small-text">${esc(myTurn ? (state.settings.buildLimit ? t('mono.build.hint') : '') : t('err.mono.buildOnYourTurn'))}</span></div>${sets.map(row).join('')}`);
   for (const b of box.querySelectorAll('[data-build]')) b.onclick = () => sendOnce(b, 'build', { square: Number(b.dataset.build) });
 }
 

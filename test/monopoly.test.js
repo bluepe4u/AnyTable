@@ -179,7 +179,7 @@ test('no auctions house rule: declining leaves the property unowned', () => {
 });
 
 test('building: needs the set, builds evenly, bank supply, hotels, selling back', () => {
-  const { room, by } = setup();
+  const { room, by } = setup(3, { buildLimit: true });
   own(room, 1, by.Ann);
   assert.throws(() => room.buildHouse(by.Ann, 1), /err\.mono\.needSet/);
   own(room, 3, by.Ann);
@@ -606,8 +606,42 @@ test('trades: only on your own turn before rolling, three offers per opponent pe
   room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [6] }, take: { props: [8] } });
 });
 
-test('building: one building per colour set per turn; turbo lets one street go up first', () => {
+test('building: as much as you can pay for by default, still evenly', () => {
   const { room, by } = setup(2);
+  own(room, 1, by.Ann); own(room, 3, by.Ann);
+  room.buildHouse(by.Ann, 1);
+  assert.throws(() => room.buildHouse(by.Ann, 1), /err\.mono\.buildEvenly/);
+  for (let i = 0; i < 4; i++) { room.buildHouse(by.Ann, 3); room.buildHouse(by.Ann, 1); }
+  room.buildHouse(by.Ann, 3);
+  assert.deepStrictEqual([1, 3].map(sq => room.g.props[sq].houses), [5, 5], 'two hotels in one turn');
+  assert.strictEqual(gp(room, by.Ann).cash, 1000);
+});
+
+test('mortgages last for good by default', () => {
+  const { room, by } = setup(2);
+  own(room, 39, by.Ann);
+  room.mortgage(by.Ann, 39);
+  for (let i = 0; i < 40; i++) room.beginTurn(by.Ann);
+  assert.strictEqual(room.g.props[39].owner, by.Ann);
+});
+
+test('settings saved before these rules changed: a running game keeps its rules, a lobby and a table get the new defaults', () => {
+  const { room, by } = setup(2);
+  const old = JSON.parse(JSON.stringify(room.toJSON()));
+  delete old.settings.buildLimit;
+  old.settings.mortgageTurns = 15;
+  const opts = { setTimer: () => 1, clearTimer: () => {} };
+  const running = MonoRoom.restore(old, opts);
+  assert.deepStrictEqual([running.settings.buildLimit, running.settings.mortgageTurns], [true, 15]);
+  const lobby = MonoRoom.restore({ ...old, phase: 'lobby', g: null }, opts);
+  assert.deepStrictEqual([lobby.settings.buildLimit, lobby.settings.mortgageTurns], [false, 0]);
+  // a limit the host chose stays: another number then, or 15 now
+  assert.strictEqual(MonoRoom.upgradeSettings({ mortgageTurns: 10 }).mortgageTurns, 10);
+  assert.strictEqual(MonoRoom.upgradeSettings({ mortgageTurns: 15, buildLimit: false }).mortgageTurns, 15);
+});
+
+test('building: with the limit on, one building per colour set per turn; turbo lets one street go up first', () => {
+  const { room, by } = setup(2, { buildLimit: true });
   own(room, 1, by.Ann); own(room, 3, by.Ann);
   own(room, 6, by.Ann); own(room, 8, by.Ann); own(room, 9, by.Ann);
   room.buildHouse(by.Ann, 1);
@@ -616,7 +650,7 @@ test('building: one building per colour set per turn; turbo lets one street go u
   room.beginTurn(by.Ann);
   room.buildHouse(by.Ann, 3);
 
-  const t = setup(2, { turbo: true });
+  const t = setup(2, { turbo: true, buildLimit: true });
   own(t.room, 37, t.by.Ann); own(t.room, 39, t.by.Ann);
   for (let i = 0; i < 5; i++) { t.room.beginTurn(t.by.Ann); t.room.buildHouse(t.by.Ann, 39); }
   assert.strictEqual(t.room.g.props[39].houses, 5, 'a hotel on Arbat while Malaya Bronnaya is empty');
@@ -718,10 +752,10 @@ test('restore: a game saved by the previous version (no offer clocks, no per-tur
   own(room, 6, by.Ann); own(room, 8, by.Bob);
   room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [6] }, take: { props: [8] } });
   const data = JSON.parse(JSON.stringify(room.toJSON()));
-  // what the old version saved: no clocks on offers, no new turn fields, no move path, no turbo setting
+  // what the old version saved: no clocks on offers, no new turn fields, no move path, no turbo or build limit setting
   for (const tr of data.g.trades) delete tr.endsAt;
   for (const k of ['built', 'offered', 'rolled', 'speed', 'pausedLeft']) delete data.g.turn[k];
-  delete data.g.moveSeq; delete data.g.lastMove; delete data.settings.turbo;
+  delete data.g.moveSeq; delete data.g.lastMove; delete data.settings.turbo; delete data.settings.buildLimit;
   const timers = [];
   const back = MonoRoom.restore(data, { setTimer: (fn, ms) => { timers.push({ fn, ms }); return 1; }, clearTimer: () => {} });
   assert.strictEqual(back.settings.turbo, false);

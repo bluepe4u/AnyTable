@@ -26,7 +26,8 @@ const AUCTION_MS = 10000; // the auction ends this long after the last bid
 const TRADE_TTL_MS = 2 * 60 * 1000;
 const OFFERS_PER_TARGET = 3; // offers a player may send to each opponent per turn
 const OFFER_MS = 30 * 1000; // how long the other side has to answer; the turn clock waits meanwhile
-const BUILDS_PER_GROUP = 1; // buildings a player may add to each colour set per turn
+const BUILDS_PER_GROUP = 1; // with the build limit on: buildings a player may add to each colour set per turn
+const OLD_MORTGAGE_TURNS = 15; // the mortgage limit every room had by default before it became opt-in
 // the turbo game's third die: 1–3 extra steps, Mr. Monopoly (twice) or the bus
 const SPEED_FACES = [1, 2, 3, 'mr', 'mr', 'bus'];
 const LOG_KEEP = 300;
@@ -69,9 +70,10 @@ class MonoRoom {
     this.hostId = null;
     // mortgageTurns: a mortgaged property goes back to the bank after this many of its owner's turns (0 = never)
     this.settings = {
-      startingCash: 1500 * SCALE, doubleGo: true, freeParking: false, auctions: true, noRentInJail: false, turnSeconds: 90, mortgageTurns: 15,
+      startingCash: 1500 * SCALE, doubleGo: true, freeParking: false, auctions: true, noRentInJail: false, turnSeconds: 90, mortgageTurns: 0,
+      buildLimit: false, // at most one building per colour set per turn
       roundLimit: 0, // a shorter game: after this many rounds the richest player wins (0 = play to the end)
-      turbo: false, // the speed die, and no even-building rule (still one building per set per turn)
+      turbo: false, // the speed die, and no even-building rule
       family: false,
       voice: true, // voice chat in this room (when the admin has it on for the site)
     };
@@ -87,11 +89,21 @@ class MonoRoom {
     return Object.fromEntries(SAVED_FIELDS.map(k => [k, this[k]]));
   }
 
+  // Settings saved before the build limit was a choice: the mortgage limit in them was the default
+  // of the time, not something the host picked, so it gives way to today's default.
+  static upgradeSettings(saved) {
+    if ('buildLimit' in saved || saved.mortgageTurns !== OLD_MORTGAGE_TURNS) return saved;
+    const { mortgageTurns, ...rest } = saved;
+    return rest;
+  }
+
   static restore(data, opts = {}) {
     const room = new MonoRoom({ ...opts, code: data.code });
     const defaults = room.settings;
     for (const k of SAVED_FIELDS) if (data[k] !== undefined) room[k] = data[k];
-    room.settings = { ...defaults, ...room.settings };
+    // a game already under way keeps the rules it started with
+    const saved = room.phase === 'playing' ? { buildLimit: true, ...room.settings } : MonoRoom.upgradeSettings(room.settings);
+    room.settings = { ...defaults, ...saved };
     if (room.g) { room.g.worth ||= []; room.g.highlights ||= { rent: null, deal: null }; room.g.moveSeq ||= 0; }
     for (const p of [...room.players, ...room.spectators]) { p.connected = false; p.awaySince = Date.now(); }
     // give whoever was acting a fresh turn clock after the downtime
@@ -282,7 +294,7 @@ class MonoRoom {
     const f = this.features();
     this.assert(!s.family || f.family, 'err.featureOff');
     this.assert(!s.voice || f.voice, 'err.featureOff');
-    for (const k of ['doubleGo', 'freeParking', 'auctions', 'noRentInJail', 'family', 'voice', 'turbo']) if (s[k] !== undefined) this.settings[k] = !!s[k];
+    for (const k of ['doubleGo', 'freeParking', 'auctions', 'noRentInJail', 'family', 'voice', 'turbo', 'buildLimit']) if (s[k] !== undefined) this.settings[k] = !!s[k];
     this.touch();
   }
 
@@ -1029,7 +1041,7 @@ class MonoRoom {
     this.assert(!GROUPS[sqr.group].some(s => this.prop(s).mortgaged), 'err.mono.groupMortgaged');
     this.assert(pr.houses < 5, 'err.mono.maxBuilt');
     const built = this.g.turn.built ||= {};
-    this.assert((built[sqr.group] || 0) < BUILDS_PER_GROUP, 'err.mono.buildLimit', { n: BUILDS_PER_GROUP });
+    this.assert(!this.settings.buildLimit || (built[sqr.group] || 0) < BUILDS_PER_GROUP, 'err.mono.buildLimit', { n: BUILDS_PER_GROUP });
     // the turbo game lets you build one street up before the others
     if (!this.settings.turbo) {
       const min = Math.min(...GROUPS[sqr.group].map(s => this.prop(s).houses));
