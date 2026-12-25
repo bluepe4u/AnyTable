@@ -4,9 +4,14 @@
   "description": "Web app for playing Mafia (Werewolf) with up to 12 players",
   "main": "server.js",
   "scripts": {
+    "build": "astro build",
+    "build:watch": "node --watch-path=./site node_modules/astro/bin/astro.mjs build",
+    "prestart": "npm run build",
     "start": "node server.js",
+    "predev": "npm run build",
     "dev": "node --watch server.js",
     "test": "node --test \"test/**/*.test.js\"",
+    "pretest:browser": "npm run build",
     "test:browser": "node --test \"e2e/*.test.js\""
   },
   "repository": {
@@ -29,9 +34,10 @@
   },
   "private": true,
   "engines": {
-    "node": ">=22.5"
+    "node": ">=22.23.4"
   },
   "devDependencies": {
+    "astro": "^7.5.3",
     "playwright": "^1.63.0"
   }
 }

@@ -1,3 +1,11 @@
+# the pages: built with the dev packages, which stay out of the final image
+FROM node:22-alpine AS pages
+WORKDIR /app
+COPY package.json package-lock.json astro.config.mjs ./
+RUN npm ci --no-audit --no-fund
+COPY site ./site
+RUN npm run build
+
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 DATA_DIR=/data
@@ -6,6 +14,7 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY server.js ./
 COPY src ./src
 COPY public ./public
+COPY --from=pages /app/dist ./dist
 COPY content ./content
 RUN mkdir /data && chown node:node /data
 VOLUME /data

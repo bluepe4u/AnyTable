@@ -32,6 +32,12 @@ const HOST = process.env.HOST || '0.0.0.0';
 const ROOM_IDLE_MS = 60 * 60 * 1000;
 // rooms are saved here so a restart or update doesn't end games in progress
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+// the home page and the games' pages, built by Astro from site/
+const PAGES_DIR = path.join(__dirname, 'dist');
+if (!fs.existsSync(path.join(PAGES_DIR, 'index.html'))) {
+  console.error('The pages are not built yet: run "npm run build" first.');
+  process.exit(1);
+}
 
 const users = new UserStore(DATA_DIR);
 const tables = new TableStore(DATA_DIR);
@@ -104,7 +110,9 @@ app.get(/^\/(monopoly|citadels|spyfall)(\/.*)?$/, (req, res) => {
 // nobody keeps running an old version after an update
 // fonts never change under the same name: cached for a month
 app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '30d' }));
-app.use(express.static(path.join(__dirname, 'public'), { setHeaders: res => res.setHeader('Cache-Control', 'no-cache') }));
+for (const dir of [PAGES_DIR, path.join(__dirname, 'public')]) {
+  app.use(express.static(dir, { setHeaders: res => res.setHeader('Cache-Control', 'no-cache') }));
+}
 app.use('/avatars', express.static(users.avatarDir, { maxAge: '30d', immutable: true, index: false }));
 app.get('/health', (_req, res) => res.send('ok'));
 

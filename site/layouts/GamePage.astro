@@ -1,0 +1,31 @@
+---
+// A game's page: the welcome screen every game shares, then the game's own lobby and table.
+// `t` is the prefix of the game's translations (mono.eyebrow, mono.heroA...).
+// Slots: art, play-top and play (extra buttons on the play card), the default one (lobby and
+// table), backdrop, dialogs.
+import Page from './Page.astro';
+import AuthCard from '../components/AuthCard.astro';
+import PlayCard from '../components/PlayCard.astro';
+import GameAbout from '../components/GameAbout.astro';
+const { id, t, ico, facts, about, ...page } = Astro.props;
+---
+<Page path={`/${id}/`} image={id} current={id} {...page}>
+  <slot name="backdrop" slot="backdrop" />
+    <section id="home" class="screen hidden">
+      <div class={`gp-hero g-${id}`}>
+        <div class="gp-copy">
+          <p class="gp-tag"><span class="gp-tag-ico" data-ico={ico}></span><span data-i18n={`${t}.eyebrow`}></span></p>
+          <h1><span data-i18n={`${t}.heroA`}></span> <em data-i18n={`${t}.heroB`}></em></h1>
+          <p class="gp-sub" data-i18n={`${t}.tagline`}></p>
+          <dl class="gp-facts">{facts.map(([key, label, value]) => <div class="gp-fact"><dt data-i18n={`gp.fact.${key}`}>{label}</dt><dd data-i18n={`gp.${id}.fact.${key}`}>{value}</dd></div>)}</dl>
+          <AuthCard />
+      <PlayCard create={`${t}.createRoom`}><slot name="play-top" slot="top" /><slot name="play" /></PlayCard>
+        </div>
+        <slot name="art"><div class={`gp-art gp-art-img gp-art-${id}`} aria-hidden="true"><img src={`/art/${id}.svg`} alt="" width="640" height="520"></div></slot>
+      </div>
+      <GameAbout id={id} about={about} />
+    </section>
+
+    <slot />
+  <slot name="dialogs" slot="dialogs" />
+</Page>

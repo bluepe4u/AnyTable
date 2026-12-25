@@ -30,9 +30,9 @@ SITE_ADDRESSES="$(IFS=,; echo "${DOMAINS[*]}" | sed 's/,/, /g')"
 export DEBIAN_FRONTEND=noninteractive
 
 # --- Node.js -----------------------------------------------------------------
-# the app's database is node:sqlite, which needs Node 22.5 or newer
-node_version() { command -v node >/dev/null && node -p 'const [a, b] = process.versions.node.split(".").map(Number); a * 100 + b' || echo 0; }
-if (( $(node_version) < 2205 )); then
+# building the pages (Astro) needs Node 22.23.4 or newer
+node_ok() { command -v node >/dev/null && node -e 'const [a, b, c] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && (b > 23 || (b === 23 && c >= 4))) ? 0 : 1)'; }
+if ! node_ok; then
   log "Installing Node.js ${NODE_MAJOR}.x (NodeSource)"
   apt-get update -qq
   apt-get install -y -qq ca-certificates curl gnupg
@@ -43,15 +43,30 @@ if (( $(node_version) < 2205 )); then
     > /etc/apt/sources.list.d/nodesource.list
   apt-get update -qq
   apt-get install -y -qq nodejs
+  hash -r
+  node_ok || die "Node.js 22.23.4 or newer is needed, but $(command -v node) is $(node -v)"
 else
   log "Node.js $(node -v) already installed"
 fi
 NODE_BIN="$(command -v node)"
 NPM_BIN="$(command -v npm)"
 
+# --- Pages -------------------------------------------------------------------
+# Built in a temporary folder before the installed app is touched: if this fails, the running
+# version stays as it is.
+log "Building the pages"
+id -u "$APP_USER" >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER"
+BUILD_DIR="$(mktemp -d)"
+trap 'rm -rf "$BUILD_DIR"' EXIT
+cp -r "$SRC_DIR/site" "$SRC_DIR/astro.config.mjs" "$SRC_DIR/package.json" "$SRC_DIR/package-lock.json" "$BUILD_DIR/"
+chown -R "$APP_USER:$APP_USER" "$BUILD_DIR"
+builder() { ( cd "$BUILD_DIR" && runuser -u "$APP_USER" -- env HOME="$BUILD_DIR" ASTRO_TELEMETRY_DISABLED=1 "$@" ); }
+builder "$NPM_BIN" ci --no-audit --no-fund --no-update-notifier --loglevel=error
+builder "$NPM_BIN" run build --silent
+[[ -f "$BUILD_DIR/dist/index.html" ]] || die "the pages were not built"
+
 # --- App files ---------------------------------------------------------------
 log "Installing app to $APP_DIR"
-id -u "$APP_USER" >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER"
 install -d -o "$APP_USER" -g "$APP_USER" "$APP_DIR"
 if [[ "$SRC_DIR" != "$APP_DIR" ]]; then
   # copy only what the app needs at runtime
@@ -59,6 +74,8 @@ if [[ "$SRC_DIR" != "$APP_DIR" ]]; then
   cp -r "$SRC_DIR/public" "$SRC_DIR/src" "$SRC_DIR/deploy" "$SRC_DIR/content" "$APP_DIR/"
   cp "$SRC_DIR/server.js" "$SRC_DIR/package.json" "$SRC_DIR/package-lock.json" "$APP_DIR/"
 fi
+rm -rf "$APP_DIR/dist"
+cp -r "$BUILD_DIR/dist" "$APP_DIR/dist"
 chown -R "$APP_USER:$APP_USER" "$APP_DIR"
 ( cd "$APP_DIR" && runuser -u "$APP_USER" -- env HOME="$APP_DIR" "$NPM_BIN" ci --omit=dev --no-audit --no-fund --no-update-notifier --loglevel=error )
 
