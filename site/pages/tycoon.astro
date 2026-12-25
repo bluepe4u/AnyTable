@@ -79,6 +79,10 @@ const game = {
         <div class="card">
           <div class="card-head"><h2 data-i18n="mono.setup"></h2></div>
           <div id="hostSettings" class="hidden">
+            <div id="gameLength" class="length-pick">
+              <button type="button" data-rounds="0" data-i18n="mono.length.full"></button>
+              <button type="button" data-rounds="20" data-i18n="mono.length.quick"></button>
+            </div>
             <div class="grid2">
               <label class="field"><span data-i18n="mono.startingCash"></span> <input type="number" min="500" max="5000" step="100" id="startingCash"></label>
               <label class="field"><span data-i18n="mono.turnTime"></span> <input type="number" min="0" max="600" step="10" id="turnSeconds"></label>
@@ -87,6 +91,7 @@ const game = {
             </div>
             <div class="checks settings-rest">
               <label class="check"><input type="checkbox" class="switch" data-rule="turbo"> <span data-i18n="mono.rule.turbo"></span></label>
+              <label class="check"><input type="checkbox" class="switch" data-rule="buildLimit"> <span data-i18n="mono.rule.buildLimit"></span></label>
               <label class="check"><input type="checkbox" class="switch" data-rule="doubleGo"> <span data-i18n="mono.rule.doubleGo"></span></label>
               <label class="check"><input type="checkbox" class="switch" data-rule="auctions"> <span data-i18n="mono.rule.auctions"></span></label>
               <label class="check"><input type="checkbox" class="switch" data-rule="freeParking"> <span data-i18n="mono.rule.freeParking"></span></label>

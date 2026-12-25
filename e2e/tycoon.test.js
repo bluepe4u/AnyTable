@@ -204,8 +204,57 @@ test('building: one press in the list puts up a house for everyone to see', asyn
   });
   await page.click('#buildBox [data-build="1"]');
   await visible(other, '#squares [data-sq="1"] .house');
-  await visible(page, '#buildBox [data-build="3"]:disabled'); // one per set per turn (each page gets the news in its own time)
+  // the next one goes on the other street, in the same turn (each page gets the news in its own time)
+  await visible(page, '#buildBox [data-build="1"]:disabled');
+  await page.click('#buildBox [data-build="3"]');
+  await visible(other, '#squares [data-sq="3"] .house');
   await g.close();
+});
+
+test('building with the one-per-turn limit on: the rest of the set waits for the next turn', async () => {
+  const g = await play({ settings: { buildLimit: true } });
+  const page = await g.turn();
+  await server.room(g.code, room => {
+    for (const sq of [1, 3]) room.g.props[sq] = { owner: room.g.turn.pid, houses: 0, mortgaged: false };
+    room.touch();
+  });
+  await page.click('#buildBox [data-build="1"]');
+  await visible(page, '#buildBox .bl-set.done');
+  await visible(page, '#buildBox [data-build="3"]:disabled');
+  await g.close();
+});
+
+test('lobby: the host picks a quick game and the build limit, and the others see it', async () => {
+  const contexts = [];
+  const open = async name => {
+    const context = await browser.newContext({ locale: 'en-US', viewport: SIZES.phone, extraHTTPHeaders: visitor() });
+    contexts.push(context);
+    const page = await context.newPage();
+    await page.goto(server.url + '/tycoon/');
+    await page.fill('#authUser', name);
+    await page.click('#authSubmit');
+    await visible(page, '#createBtn');
+    await clearDialogs(page);
+    return page;
+  };
+  const host = await open('LobbyHost');
+  await host.click('#createBtn');
+  await visible(host, '#gameLength [data-rounds="0"].on');
+  assert.equal(await host.inputValue('#mortgageTurns'), '0');
+  assert.equal(await host.isChecked('[data-rule="buildLimit"]'), false);
+  const code = (await host.textContent('#topCode')).trim();
+  const friend = await open('LobbyFriend');
+  await friend.goto(`${server.url}/tycoon/?room=${code}&join=1`);
+  await visible(friend, '#lobby');
+  await host.click('#gameLength [data-rounds="20"]');
+  await visible(host, '#gameLength [data-rounds="20"].on');
+  assert.equal(await host.inputValue('#roundLimit'), '20');
+  await host.locator('[data-rule="buildLimit"]').click();
+  await visible(friend, '#setupSummary li:has-text("Quick game, 20 rounds")');
+  await visible(friend, '#setupSummary li:has-text("One building per colour set per turn")');
+  await host.click('#gameLength [data-rounds="0"]');
+  await gone(friend, '#setupSummary li:has-text("Quick game")');
+  await Promise.all(contexts.map(c => c.close()));
 });
 
 test('someone leaving doesn\'t take away the roll of whoever is to move', async () => {

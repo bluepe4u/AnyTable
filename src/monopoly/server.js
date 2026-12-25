@@ -225,7 +225,8 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
     create: (tableId = null, settings = null) => {
       const room = new MonoRoom({ code: newCode(), tableId, ...roomOptions() });
       // the table's house rules from last time (only settings this version knows)
-      if (settings) for (const k of Object.keys(room.settings)) if (k in settings) room.settings[k] = settings[k];
+      const saved = settings && MonoRoom.upgradeSettings(settings);
+      if (saved) for (const k of Object.keys(room.settings)) if (k in saved) room.settings[k] = saved[k];
       rooms.set(room.code, room);
       scheduleSave();
       return room.code;

@@ -285,6 +285,8 @@ const DICT = {
     'mono.log.triples': '{name} rolled triples and may move to any square.',
     'mono.log.mrMonopoly': '{name} follows Mr. Monopoly to {square}.',
     'mono.log.tradesExpired': 'Unanswered offers were withdrawn at the end of the turn.',
+    'mono.rule.buildLimit': 'One building per colour set per turn',
+    'mono.rule.buildLimit.hint': 'Slows building down. Off: build as much as you can pay for on your turn.',
     'mono.rule.turbo': 'Turbo: speed die, streets built up one at a time',
     'mono.rule.turbo.hint': 'A third die: +1–3 steps, Mr. Monopoly (on to the next free property) or the bus (move by one die). Triples: go anywhere. Build a street up before the rest of its set.',
     'mono.speed.mr': 'Mr. Monopoly',
@@ -766,6 +768,8 @@ Spy: 2 if the clock runs out, 4 for naming the location or getting an innocent p
     'ui.family': 'Family mode',
     'ui.family.hint': 'Gentle words (nobody is "killed"), no likes/dislikes or decency statuses. In Tycoon it also suggests a shorter game.',
     'sum.family': 'Family mode: gentle words, no ratings',
+    'mono.length.full': 'Full game',
+    'mono.length.quick': 'Quick game, 20 rounds',
     'mono.roundLimit': 'Game length, rounds',
     'mono.roundLimit.hint': 'After this many rounds the richest player wins. 0 = play until one player is left.',
     'mono.sumRounds': p => `Short game: ${p.n} rounds`,
@@ -902,7 +906,7 @@ Roll two dice and move. Doubles roll again; three doubles in a row send you to j
 - Chance / Community Chest: take a card. Taxes: pay the bank. Go to Jail: straight to jail.
 
 ## Building
-With a full colour set you can build houses (evenly across the set), then a hotel: one building per colour set per turn. Manage everything from a property's card: tap the square.
+With a full colour set you can build houses (evenly across the set), then a hotel, as many on your turn as you can pay for. A lobby setting can limit this to one building per colour set per turn. Manage everything from a property's card: tap the square.
 
 ## Money trouble
 Mortgage a property for half its price (buying back costs +10%; with a mortgage time limit set, an unredeemed property returns to the bank). Sell houses back for half. If you still can't pay, you are bankrupt.
@@ -914,7 +918,7 @@ Pay 50 ₽, use a "Get out of jail" card, or try for doubles; after three tries 
 On your turn, before you roll, offer a deal to another player: properties, cash and jail cards (up to three offers to each player per turn). They have 30 seconds to answer, and your turn clock waits meanwhile; an offer left unanswered is declined. Everyone at the table sees it. Clearly lopsided deals (giving away a colour set cheaply, more than twice the value for nothing) are refused.
 
 ## Turbo
-With the turbo setting a third, speed die is rolled too: 1–3 adds steps; Mr. Monopoly takes you on to the next property nobody owns (or, when all are owned, the next one where you pay rent) after your square is dealt with; the bus lets you move by one die or both. Triples let you go to any square. In turbo you may build up one street of a set before the others (still one building per set per turn).
+With the turbo setting a third, speed die is rolled too: 1–3 adds steps; Mr. Monopoly takes you on to the next property nobody owns (or, when all are owned, the next one where you pay rent) after your square is dealt with; the bus lets you move by one die or both. Triples let you go to any square. In turbo you may build up one street of a set before the others.
 
 ## Keyboard
 Space — roll / end turn / pay / skip the animation. B — buy. A — auction. P — pay bail. 1–3 — quick bids or the bus.`,
@@ -1672,6 +1676,8 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'mono.log.triples': '{name} выбрасывает тройку и может пойти на любое поле.',
     'mono.log.mrMonopoly': '{name} идёт за Мистером Монополией: {square}.',
     'mono.log.tradesExpired': 'Неотвеченные предложения сняты в конце хода.',
+    'mono.rule.buildLimit': 'За ход — одна постройка в каждой группе',
+    'mono.rule.buildLimit.hint': 'Застройка идёт медленнее. Выключено — стройте за ход столько, на сколько хватит денег.',
     'mono.rule.turbo': 'Турбо: скоростной кубик, застройка по одной улице',
     'mono.rule.turbo.hint': 'Третий кубик: +1–3 шага, Мистер Монополия (дальше к свободному участку) или автобус (идти на значение одного кубика). Тройка — на любое поле. Улицу можно застроить раньше остальных в группе.',
     'mono.speed.mr': 'Мистер Монополия',
@@ -2153,6 +2159,8 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'ui.family': 'Семейный режим',
     'ui.family.hint': 'Мягкие слова (никого не «убивают»), без лайков, дизлайков и статусов порядочности. В «Магнате» ещё предлагает короткую партию.',
     'sum.family': 'Семейный режим: мягкие слова, без оценок',
+    'mono.length.full': 'Полная партия',
+    'mono.length.quick': 'Быстрая партия, 20 кругов',
     'mono.roundLimit': 'Длина партии, кругов',
     'mono.roundLimit.hint': 'После стольких кругов побеждает самый богатый. 0 — играть, пока не останется один.',
     'mono.sumRounds': p => `Короткая партия: ${p.n} ${ruPlural(p.n, 'круг', 'круга', 'кругов')}`,
@@ -2289,7 +2297,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
 - «Шанс» / «Общественная казна»: возьмите карточку. Налог: платите банку. «Отправляйтесь в тюрьму»: сразу в тюрьму.
 
 ## Строительство
-С полной группой можно строить дома (равномерно по группе), потом отель: за ход — одна постройка в каждой группе. Всё управление — в карточке участка: нажмите на клетку.
+С полной группой можно строить дома (равномерно по группе), потом отель — за свой ход столько, на сколько хватит денег. В настройках можно включить ограничение: одна постройка в каждой группе за ход. Всё управление — в карточке участка: нажмите на клетку.
 
 ## Если не хватает денег
 Заложите участок за половину цены (выкуп +10%; если включён срок залога, невыкупленный участок вернётся банку). Продайте дома за полцены. Если всё равно не хватает — банкротство.
@@ -2301,7 +2309,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
 В свой ход, до броска кубиков, предложите сделку другому игроку: участки, деньги, карточки тюрьмы (до трёх предложений каждому игроку за ход). На ответ — 30 секунд, и время вашего хода пока стоит; без ответа предложение отклоняется. Сделку видит весь стол. Явно нечестные сделки (отдать группу за бесценок, больше чем вдвое дороже без выгоды) не пройдут.
 
 ## Турбо
-В режиме «Турбо» бросается ещё скоростной кубик: 1–3 добавляют шаги; Мистер Монополия после вашего поля ведёт к следующему свободному участку (а если свободных нет — к следующему, где платить ренту); автобус позволяет идти на значение одного кубика или обоих. Тройка — можно пойти на любое поле. В «Турбо» одну улицу группы можно застроить раньше остальных (но всё так же одна постройка в группе за ход).
+В режиме «Турбо» бросается ещё скоростной кубик: 1–3 добавляют шаги; Мистер Монополия после вашего поля ведёт к следующему свободному участку (а если свободных нет — к следующему, где платить ренту); автобус позволяет идти на значение одного кубика или обоих. Тройка — можно пойти на любое поле. В «Турбо» одну улицу группы можно застроить раньше остальных.
 
 ## Клавиатура
 Пробел — бросок / конец хода / оплата / пропустить анимацию. B — купить. A — аукцион. P — залог за выход из тюрьмы. 1–3 — быстрые ставки или автобус.`,
