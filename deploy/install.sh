@@ -7,6 +7,7 @@
 #
 # Run it from a checkout of the repo. Re-running after `git pull` updates the app in place.
 # Env overrides: PORT (default 3000), APP_DIR (default /opt/mafia), NODE_MAJOR (default 22).
+# AUTO_UPDATE=1 also turns on automatic updates from main (deploy/auto-update.sh); later runs keep them.
 set -euo pipefail
 
 DOMAINS=("$@")
@@ -198,6 +199,44 @@ EOF
 systemctl daemon-reload
 systemctl enable --now "${SERVICE}-watchdog.timer" >/dev/null
 
+# --- Automatic updates (opt-in) -------------------------------------------------
+# Every five minutes: if main has a new commit, test it and install it. The scripts run as root, so
+# they live outside $APP_DIR, which belongs to the app user.
+if [[ "${AUTO_UPDATE:-}" == 1 || -f "/etc/systemd/system/${SERVICE}-update.timer" ]]; then
+  log "Scheduling automatic updates from main"
+  UPDATE_DIR="/usr/local/lib/${SERVICE}-update"
+  install -d -m 0755 "$UPDATE_DIR"
+  install -m 0755 "$SRC_DIR/deploy/auto-update.sh" "$SRC_DIR/deploy/update-tools.js" "$UPDATE_DIR/"
+  cat > "/etc/systemd/system/${SERVICE}-update.service" <<EOF
+[Unit]
+Description=Update $SERVICE to the newest main
+After=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=30min
+Environment=HOME=/root
+Environment=PORT=$PORT
+Environment=SERVICE=$SERVICE
+Environment=APP_DIR=$APP_DIR
+Environment=SRC_DIR=$SRC_DIR
+ExecStart=$UPDATE_DIR/auto-update.sh ${DOMAINS[*]}
+EOF
+  cat > "/etc/systemd/system/${SERVICE}-update.timer" <<EOF
+[Unit]
+Description=Check for a new version of $SERVICE every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now "${SERVICE}-update.timer" >/dev/null
+fi
+
 # --- Caddy (HTTPS) -----------------------------------------------------------
 if [[ -n "$DOMAIN" ]]; then
   if ! command -v caddy >/dev/null; then
@@ -290,6 +329,11 @@ for _ in $(seq 1 20); do
       echo "Make sure the DNS A records for $SITE_ADDRESSES point to this server; Caddy fetches certificates on first request."
     else
       URL="http://$(hostname -I | awk '{print $1}'):$PORT"
+    fi
+    # tell the updater which version is installed
+    if [[ -f "/etc/systemd/system/${SERVICE}-update.timer" ]] && sha="$(git -C "$SRC_DIR" rev-parse HEAD 2>/dev/null)"; then
+      install -d -m 0700 "/var/lib/${SERVICE}-update"
+      echo "$sha" > "/var/lib/${SERVICE}-update/deployed"
     fi
     log "Done. Mafia is running at $URL"
     echo "Logs:    journalctl -u $SERVICE -f"
