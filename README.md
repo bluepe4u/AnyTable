@@ -41,6 +41,15 @@ For the domain option, first point the domain's DNS A record at the server and m
 The script installs Node.js 22 (if older than 22.23.4), builds the pages, copies the app to `/opt/mafia`, runs it as an unprivileged `mafia` user under systemd (auto-start on boot, restart on crash), and with a domain sets up Caddy as an HTTPS reverse proxy (WebSockets included) while the app itself only listens on localhost. It opens the ports in `ufw` if the firewall is active.
 
 **Update:** `git pull && sudo ./deploy/install.sh <same args>`.
+
+**Automatic updates:** run the installer once with `sudo AUTO_UPDATE=1 ./deploy/install.sh <same args>`.
+Every five minutes the server then looks for a new commit on `main`, tests and builds it, waits for
+games in progress (three hours at most), makes a backup and installs it. If a commit fails twice, the
+site stays on its version and the admins with a confirmed email get a message. The server needs to be
+able to read the repository: for a private one, add a read-only deploy key on GitHub.
+Check now: `sudo systemctl start mafia-update` · log: `journalctl -u mafia-update` · pause:
+`sudo systemctl disable --now mafia-update.timer` (`enable --now` to resume).
+
 **Logs:** `journalctl -u mafia -f` · **Restart:** `sudo systemctl restart mafia`
 
 Rooms are saved in the database (`/var/lib/mafia`, or `DATA_DIR`) about once a second and on shutdown, so a restart or update doesn't end games in progress: players' pages reconnect on their own and the game picks up where it was. Run a single instance — the app can't be load-balanced across processes.
