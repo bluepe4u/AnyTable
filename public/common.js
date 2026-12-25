@@ -1806,6 +1806,7 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
   renderAuthMode();
   renderAlertsBtn();
   (async () => {
+    await null; // the page's own script finishes first: the hooks below use all of it
     if (store.get(AUTH_KEY)) {
       const res = await fetch('/api/me', { headers: { Authorization: `Bearer ${store.get(AUTH_KEY)}` } }).then(r => r.json()).catch(() => null);
       if (res && res.ok) {

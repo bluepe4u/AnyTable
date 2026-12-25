@@ -160,8 +160,10 @@ class MonoRoom {
         if (this.phase === 'playing' && !this.g.players[pid].bankrupt) this.resign(pid);
       }
     }
-    if (this.hostId === pid && (!this.member(pid) || this.phase === 'lobby')) {
-      this.hostId = (this.players.find(p => p.id !== pid) || this.spectators.find(p => p.id !== pid))?.id || null;
+    // someone still here has to be able to take the room back to the lobby after the game
+    if (this.hostId === pid) {
+      const others = [...this.players, ...this.spectators].filter(p => p.id !== pid);
+      this.hostId = (others.find(p => p.connected) || others[0])?.id || null;
     }
     this.touch();
   }
@@ -170,18 +172,23 @@ class MonoRoom {
     const p = this.member(pid);
     if (!p) return;
     p.connected = connected;
-    // a host who drops out of the lobby keeps the role for a while (a refresh, a flaky phone)
     if (this.hostTimer && this.hostTimer.pid === pid) { this.clearTimer(this.hostTimer.handle); this.hostTimer = null; }
-    if (!connected && this.phase === 'lobby' && this.hostId === pid) {
-      this.hostTimer = { pid, handle: this.setTimer(() => {
-        this.hostTimer = null;
-        const host = this.member(pid);
-        if (this.hostId !== pid || (host && host.connected) || this.phase !== 'lobby') return;
-        const next = [...this.players, ...this.spectators].find(x => x.connected);
-        if (next) { this.hostId = next.id; this.touch(); }
-      }, HOST_GRACE_MS) };
-    }
+    this.watchHost();
     this.touch();
+  }
+
+  // A host who drops out of the lobby or the results keeps the role for a while (a refresh, a
+  // flaky phone), then it goes to someone who is here. During a game the host has nothing to do.
+  watchHost() {
+    const pid = this.hostId;
+    if (this.phase === 'playing' || this.hostTimer || !this.member(pid) || this.member(pid).connected) return;
+    this.hostTimer = { pid, handle: this.setTimer(() => {
+      this.hostTimer = null;
+      const host = this.member(pid);
+      if (this.hostId !== pid || (host && host.connected) || this.phase === 'playing') return;
+      const next = [...this.players, ...this.spectators].find(x => x.connected);
+      if (next) { this.hostId = next.id; this.touch(); }
+    }, HOST_GRACE_MS) };
   }
 
   kick(pid, targetId) {
@@ -526,6 +533,7 @@ class MonoRoom {
     t.speed = speed;
     t.rolled = true;
     t.mrPending = false;
+    t.stage = 'resolved'; // until it's known what the roll led to
     g.lastDice = { dice, speed, pid, at: Date.now() };
     this.beginMoves(pid);
     if (doubles) gp.stats.doubles += 1;
@@ -1092,10 +1100,11 @@ class MonoRoom {
   // Leave a running game: everything goes back to the bank.
   resign(pid) {
     this.assert(this.phase === 'playing' && this.player(pid) && !this.gp(pid).bankrupt, 'err.notInRoom');
+    const owed = this.g.debts.some(x => x.pid === pid);
     this.g.debts = this.g.debts.filter(x => x.pid !== pid);
     this.goBankrupt(pid, null);
     this.addLog('mono.log.resigned', { name: this.nameOf(pid) });
-    this.afterBankruptcy(pid);
+    this.afterBankruptcy(pid, owed);
   }
 
   bankrupt(pid) {
@@ -1134,12 +1143,16 @@ class MonoRoom {
     this.resumeTurnClock();
   }
 
-  afterBankruptcy(pid) {
+  // `owed`: the game was waiting for this player's debt, so the turn can go on now
+  afterBankruptcy(pid, owed = true) {
     if (this.checkWin()) return;
     if (this.g.auction && this.g.auction.bidder === pid) { this.g.auction.bidder = null; this.g.auction.bid = 0; }
     if (this.current() === pid) {
       this.g.turn.extraRoll = false;
       if (!this.g.debts.length && !this.g.auction) return this.nextTurn();
+    } else if (!owed && this.g.turn.stage !== 'resolved') {
+      // someone else left while the current player was still to roll or choose: that turn stands
+      return this.touch();
     }
     this.afterAction();
   }
@@ -1169,6 +1182,7 @@ class MonoRoom {
     this.snapshotWorth();
     this.phase = 'ended';
     this.dispose();
+    this.watchHost();
     if (g.winner) this.addLog('mono.log.winner', { name: this.nameOf(g.winner) });
     this.onGameEnd(this.gameResults());
     this.onArchive(this.archiveRecord());
