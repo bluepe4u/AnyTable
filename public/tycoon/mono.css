@@ -150,6 +150,7 @@ body.mono[data-phase="playing"] main, body.mono[data-phase="ended"] main { max-w
 }
 .center-top { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .center-brand {
+  text-transform: uppercase;
   font-family: var(--font); font-weight: 900; font-size: clamp(1.1rem, 4cqmin, 2.6rem); letter-spacing: .06em; line-height: 1;
   color: #fff; background: #d0021b; padding: .25em .7em; border-radius: 6px; transform: rotate(-12deg);
   box-shadow: 0 0 0 3px #fff, 0 0 0 5px #d0021b, 0 10px 24px rgba(0, 0, 0, .25);
@@ -178,6 +179,9 @@ body.mono[data-phase="playing"] main, body.mono[data-phase="ended"] main { max-w
 .debt .muted { color: #4b5563; }
 .board-center .muted { color: #4b5563; }
 /* the last few events */
+.board-center > * { flex: none; }
+.board-center > .feed { flex: 0 1 auto; min-height: 0; overflow: hidden; justify-content: flex-end; } /* gives way when the buttons need the room */
+.feed li { flex: none; }
 .feed { list-style: none; margin: 0; padding: 0; width: min(100%, 460px); display: flex; flex-direction: column; gap: 3px; font-size: .86rem; text-align: left; }
 .feed li { padding: 5px 10px; border-radius: 8px; background: rgba(23, 33, 27, .06); color: #2d3b33; opacity: calc(1 - var(--age) * .16); }
 .feed li:last-child { background: #fff; color: #17211b; font-weight: 550; box-shadow: 0 2px 8px rgba(0, 0, 0, .08); animation: msg-pop .35s ease; }
@@ -396,6 +400,11 @@ body.picking .squares { box-shadow: 0 0 0 4px #f59e0b, 0 40px 100px -30px rgba(0
   .sq.left .sq-body, .sq.right .sq-body { padding-bottom: 30%; }
   .board-center { gap: 8px; padding: 6px; }
   .center-brand, .feed { display: none; }
+  /* the buttons, under the board (see placeActions in mono.js) */
+  .board-area { flex-direction: column; }
+  .board-area > .actions { position: relative; z-index: 1; box-sizing: border-box; width: 100%; margin-top: 8px; padding: 10px; border-radius: 14px; background: #cfe6d3; color: #17211b; }
+  .board-area > .actions:empty { display: none; }
+  .board-area > .actions .muted { color: #4b5563; }
   .pcard { padding: 9px 10px; gap: 10px; }
   .pcard .avatar { width: 34px; height: 34px; }
   .pc-cash { font-size: 1rem; }

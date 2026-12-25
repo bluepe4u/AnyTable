@@ -17,6 +17,7 @@ to save an account, which keeps everything. Unsaved guests quiet for a month are
 npm install
 npm start        # http://localhost:3000  (PORT / HOST env vars to change)
 npm test
+npm run test:browser   # Tycoon played in a real browser (first: npx playwright install chromium)
 ```
 
 One player creates a room and shares the 4-letter code; others join with it. The creator is the host.
