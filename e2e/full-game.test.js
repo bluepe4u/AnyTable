@@ -27,11 +27,15 @@ const nextMove = () => {
 };
 
 test('whole games', { concurrency: 2 }, async t => {
-  await Promise.all([['desktop', { startingCash: 500 }], ['phone', { startingCash: 500, turbo: true, freeParking: true }]].map(([size, settings]) => t.test(`${size}: played through the page, a game reaches the results`, { timeout: 100000 }, async () => {
-    const g = await playIn(browser, server, { size, settings: { ...settings, roundLimit: 12 }, options: { reducedMotion: 'reduce' } });
-    const end = Date.now() + 90000;
+  await Promise.all([['desktop', { startingCash: 500 }], ['phone', { startingCash: 500, turbo: true, freeParking: true }]].map(([size, settings]) => t.test(`${size}: played through the page, a game reaches the results`, { timeout: 900000 }, async () => {
+    const g = await playIn(browser, server, { size, settings: { ...settings, roundLimit: 12, turnSeconds: 0 }, options: { reducedMotion: 'reduce' } });
+    // Slow is fine, stuck is not: it fails when nothing at all has happened for a minute. There is
+    // no turn clock, which would play on for a player who can't.
+    let seen = '', since = Date.now();
     for (let over = false; !over;) {
-      assert.ok(Date.now() < end, `the game got stuck: ${JSON.stringify(await server.room(g.code, room => ({ turn: room.g.turn, debts: room.g.debts, auction: room.g.auction })))}`);
+      const now = await server.room(g.code, room => JSON.stringify([room.g.log.at(-1), room.g.turn, room.g.debts, room.g.auction, Object.values(room.g.players).map(p => p.cash)]));
+      if (now !== seen) { seen = now; since = Date.now(); }
+      assert.ok(Date.now() - since < 60000, `the game got stuck: ${now}`);
       for (const page of g.pages) {
         const move = await page.evaluate(nextMove);
         if (move.over) { over = true; break; }

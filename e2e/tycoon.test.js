@@ -12,9 +12,10 @@ const play = options => playIn(browser, server, options);
 test.before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
 test.after(async () => { await browser?.close(); await server?.stop(); });
 
-const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visible', timeout: 8000 });
-const gone = (page, sel) => page.locator(sel).first().waitFor({ state: 'hidden', timeout: 8000 });
-const waitFor = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 8000 });
+const PATIENCE = 20000; // only a failing test waits this long, so slow machines get the time they need
+const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visible', timeout: PATIENCE });
+const gone = (page, sel) => page.locator(sel).first().waitFor({ state: 'hidden', timeout: PATIENCE });
+const waitFor = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: PATIENCE });
 
 for (const path of ['/tycoon/', '/mafia/']) {
   test(`${path}: a signed-out visitor gets no script errors and can start with just a name`, async () => {
@@ -88,7 +89,7 @@ for (const size of Object.keys(SIZES)) {
     await server.dice([1, 2, 'bus']);
     await page.click('#rollBtn');
     await visible(page, '[data-bus="2"]');
-    await page.waitForTimeout(1200); // the dice come to rest
+    await waitFor(page, () => document.querySelector('#dice').getAnimations({ subtree: true }).every(a => a.playState !== 'running')); // the dice come to rest
     await check('the bus');
     await page.click('[data-bus="2"]');
     await visible(page, '#declineBtn');
@@ -203,7 +204,7 @@ test('building: one press in the list puts up a house for everyone to see', asyn
   });
   await page.click('#buildBox [data-build="1"]');
   await visible(other, '#squares [data-sq="1"] .house');
-  assert.equal(await page.locator('#buildBox [data-build="3"]').isDisabled(), true); // one per set per turn
+  await visible(page, '#buildBox [data-build="3"]:disabled'); // one per set per turn (each page gets the news in its own time)
   await g.close();
 });
 
