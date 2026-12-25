@@ -230,7 +230,8 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
       scheduleSave();
       return room.code;
     },
-    userRooms: userId => [...rooms.values()].filter(r => r.byUser(userId)).map(summary),
+    // not the games they left for good
+    userRooms: userId => [...rooms.values()].filter(r => { const m = r.byUser(userId); return m && !m.left; }).map(summary),
     sockets: () => [...nsp.sockets.values()],
     // the admin closes a stuck room: everyone in it is sent back to the home screen
     end: code => {
