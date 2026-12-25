@@ -6,7 +6,10 @@
 const SESSION_KEY = 'mono.session';
 const AUTO_END_KEY = 'mono.autoEnd';
 // compact amounts for the price tags on the board: 600, 1.4к, 20к
-const tagMoney = n => (typeof n !== 'number' ? n : n < 1000 ? String(n) : `${+(n / 1000).toFixed(n % 1000 ? 1 : 0)}к`);
+const tagMoney = n => (typeof n !== 'number' ? n : n < 1000 ? String(n) : `${+(n / 1000).toFixed(n % 1000 ? 1 : 0)}${lang === 'ru' ? 'к' : 'k'}`);
+// A state arrives for every move of every player. Markup that didn't change stays in place, so a
+// button isn't swapped out from under a finger and animations don't start over.
+const setHtml = (el, html) => { if (el.shownHtml !== html) { el.shownHtml = html; el.innerHTML = html; } };
 
 const socket = io('/monopoly', { auth: cb => cb({ token: store.get(AUTH_KEY) }) });
 
@@ -149,10 +152,31 @@ const pieceOf = id => {
 const dot = id => `<span class="pdot" style="--pc:${colorOf(id)}"></span>`;
 const owned = pid => Object.entries(state.game.props).filter(([, p]) => p.owner === pid).map(([sq]) => Number(sq));
 
+// one press, one message; a refused one can be tried again
+async function sendOnce(button, event, payload) {
+  button.disabled = true;
+  const res = await send(event, payload);
+  if (!res || !res.ok) button.disabled = false;
+}
+
+// On a phone the middle of the board is too small for the buttons: they sit right under it.
+const phoneView = window.matchMedia('(max-width: 560px)');
+const placeActions = () => (phoneView.matches ? $('#board').after($('#actions')) : $('#turnInfo').after($('#actions')));
+phoneView.addEventListener('change', placeActions);
+placeActions();
+
 // ---------- render ----------
 function show(screen) {
   for (const id of ['home', 'lobby', 'game']) $('#' + id).classList.toggle('hidden', id !== screen);
   Site.setHome(screen === 'home');
+}
+
+// what belongs to a running game goes away with it (left the room, back to the lobby)
+function closeGameWindows() {
+  for (const id of ['sqInfo', 'tradeModal', 'results', 'logSheet', 'playerMenu', 'dealSheet', 'cardShow']) $('#' + id).classList.add('hidden');
+  openSq = null;
+  deal = null;
+  document.body.classList.remove('picking');
 }
 
 function render() {
@@ -167,6 +191,7 @@ function render() {
   renderReactBar();
   updateTurnAlert(monoNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
+  if (!inRoom || state.phase === 'lobby') closeGameWindows();
   if (!inRoom) return show('home');
   if (state.phase === 'lobby') { show('lobby'); return renderLobby(); }
   show('game');
@@ -181,10 +206,12 @@ for (const input of $$('[data-rule]')) {
     ...(input.dataset.rule === 'family' && input.checked && !state.settings.roundLimit ? { roundLimit: 20 } : {}),
   }));
 }
-$('#startingCash').addEventListener('change', e => send('settings', { startingCash: parseInt(e.target.value, 10) }));
-$('#turnSeconds').addEventListener('change', e => send('settings', { turnSeconds: parseInt(e.target.value, 10) || 0 }));
-$('#mortgageTurns').addEventListener('change', e => send('settings', { mortgageTurns: parseInt(e.target.value, 10) || 0 }));
-$('#roundLimit').addEventListener('change', e => send('settings', { roundLimit: parseInt(e.target.value, 10) || 0 }));
+for (const key of ['startingCash', 'turnSeconds', 'mortgageTurns', 'roundLimit']) {
+  $('#' + key).addEventListener('change', async e => {
+    const res = await send('settings', { [key]: parseInt(e.target.value, 10) || 0 });
+    if (res && !res.ok && state) e.target.value = state.settings[key]; // refused: show what's really set
+  });
+}
 $('#startBtn').onclick = () => send('start');
 $('#readyBtn').onclick = () => {
   const mine = state.players.find(p => p.id === state.me.id);
@@ -196,13 +223,13 @@ const setIfNotFocused = (el, v) => { if (document.activeElement !== el) el.value
 function renderLobby() {
   const s = state.settings;
   $('#lobbyCount').textContent = `${state.players.length}/${state.maxPlayers}`;
-  $('#lobbyPlayers').innerHTML = state.players.map(p => `
+  setHtml($('#lobbyPlayers'), state.players.map(p => `
     <li class="${p.connected ? '' : 'offline'} ${p.ready ? 'is-ready' : ''}" data-pid="${p.id}">
       <span class="avatar-wrap clickable pc-wrap" style="--pc:${colorOf(p.id)}" data-open-player="${p.userId || ''}">${avatar(p.name, p.avatar, p.cos)}${p.ready ? '<span class="voted ready-mark">✓</span>' : ''}</span>
       <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${statusPill(p.score)}${p.id === state.hostId ? `<span class="tag host">${esc(t('tag.host'))}</span>` : ''}</span>
       ${isHost() ? `<button class="ghost small icon-only" data-rename="${p.id}" title="${esc(t('rename.btn'))}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}
       ${isHost() && p.id !== state.me.id ? `<button class="ghost small" data-kick="${p.id}">${esc(t('ui.remove'))}</button>` : ''}
-    </li>`).join('');
+    </li>`).join(''));
   for (const b of $$('#lobby [data-kick]')) b.onclick = () => send('kick', { playerId: b.dataset.kick });
   for (const b of $$('#lobby [data-rename]')) b.onclick = e => { e.stopPropagation(); openRename(b.dataset.rename, b, nameOf(b.dataset.rename)); };
   for (const el of $$('#lobby [data-open-player]')) if (el.dataset.openPlayer) el.onclick = () => openPlayer(el.dataset.openPlayer);
@@ -215,7 +242,7 @@ function renderLobby() {
   $('#watchToggle').textContent = t(state.me.spectator ? 'ui.playInstead' : 'ui.watchInstead');
   $('#pieceBox').classList.toggle('hidden', !mine);
   const taken = new Set(state.players.filter(p => p.id !== state.me.id).map(p => p.piece));
-  $('#pieces').innerHTML = state.tokens.map(tk => `<button class="swatch ${mine && mine.piece === tk ? 'on' : ''}" style="--pc:${tk}" data-piece="${tk}" ${taken.has(tk) ? 'disabled' : ''} aria-label="${tk}"></button>`).join('');
+  setHtml($('#pieces'), state.tokens.map(tk => `<button class="swatch ${mine && mine.piece === tk ? 'on' : ''}" style="--pc:${tk}" data-piece="${tk}" ${taken.has(tk) ? 'disabled' : ''} aria-label="${tk}"></button>`).join(''));
   for (const b of $$('[data-piece]')) b.onclick = () => send('piece', { piece: b.dataset.piece });
   $('#spectatorBox').classList.toggle('hidden', !state.spectators.length);
   $('#spectatorList').innerHTML = state.spectators.map(w => `<span class="spectator">${avatar(w.name, w.avatar, w.cos)}<b>${esc(w.name)}</b>${isHost() ? `<button class="ghost small icon-only" data-rename="${w.id}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}</span>`).join('');
@@ -446,6 +473,7 @@ const tf = ([x, y], lift = 0, scale = 1) => `translate(${x}px, ${y - lift}px) tr
 function renderTokens() {
   const g = state.game;
   const layer = $('#tokens');
+  for (const el of $$('#tokens .token')) if (!g.order.includes(el.dataset.token)) el.remove(); // from the game before
   for (const pid of g.order) {
     let el = tokenEl(pid);
     if (gp(pid).bankrupt) { if (el) el.remove(); continue; }
@@ -571,7 +599,9 @@ function skipAnimation() {
 
 // the card just drawn: shown on the board for a few seconds, never in the way of the buttons
 let cardTimer = null;
+let cardOutTimer = null;
 function showCard(c) {
+  clearTimeout(cardOutTimer); // the previous card may still be on its way out
   const cs = $('#cardShow');
   cs.className = `card-show deck-${c.deck}`;
   cs.innerHTML = `<div class="card-deck">${c.deck === 'chance' ? ART.chance : ART.chest}<span>${esc(t('mono.deck.' + c.deck))}</span></div>
@@ -589,7 +619,8 @@ function hideCard() {
   const cs = $('#cardShow');
   if (cs.classList.contains('hidden')) return;
   cs.classList.add('out');
-  setTimeout(() => cs.classList.add('hidden'), 250);
+  clearTimeout(cardOutTimer);
+  cardOutTimer = setTimeout(() => cs.classList.add('hidden'), 250);
 }
 
 // where a token lands lights up in the player's colour
@@ -604,19 +635,19 @@ function flashSquare(sq, pid) {
 }
 
 // ---------- dice, cards and sounds on changes ----------
-let lastDiceAt = null;
+let lastDiceAt; // undefined until the game has been seen once, null before its first roll
 let fxGameId = null;
 function fxOnState(prev, s) {
   const g = s.game;
   if (!g) return;
-  if (s.gameId !== fxGameId) { fxGameId = s.gameId; seenMoveSeq = undefined; lastDiceAt = null; }
+  if (s.gameId !== fxGameId) { fxGameId = s.gameId; seenMoveSeq = undefined; lastDiceAt = undefined; }
   let freshDice = false;
   if (g.lastDice && g.lastDice.at !== lastDiceAt) {
-    freshDice = lastDiceAt !== null;
+    freshDice = lastDiceAt !== undefined;
     lastDiceAt = g.lastDice.at;
     if (freshDice) { animateDice(g.lastDice); SFX.dice(); }
     else drawDice(g.lastDice);
-  }
+  } else if (!g.lastDice) lastDiceAt = null;
   // the first state after loading the page (or a new game) is drawn as it is; later moves play back
   const lm = g.lastMove;
   if (seenMoveSeq === undefined) seenMoveSeq = lm ? lm.seq : 0;
@@ -633,7 +664,7 @@ function fxOnState(prev, s) {
     if (g.players[me].cash > pg.cash) SFX.coin();
     else if (g.players[me].cash < pg.cash) SFX.pay();
   }
-  if (s.phase === 'ended' && prev.phase !== 'ended') { SFX.win(); setTimeout(openResults, 900); }
+  if (s.phase === 'ended' && prev.phase !== 'ended') { SFX.win(); setTimeout(() => { if (state && state.phase === 'ended' && state.gameId === s.gameId) openResults(); }, 900); }
   const houses = gg => Object.values(gg.props).reduce((n, p) => n + (p.houses || 0), 0);
   if (houses(g) > houses(prev.game)) SFX.build();
 }
@@ -673,9 +704,9 @@ function moneyFx(prevG, g) {
     const pop = document.createElement('span');
     pop.className = `cash-pop ${d > 0 ? 'up' : 'down'}`;
     pop.textContent = `${d > 0 ? '+' : '−'}${money(Math.abs(d))}`;
-    pop.style.left = `${r.right + 6}px`;
     pop.style.top = `${r.top + r.height / 2}px`;
     fxLayer.append(pop);
+    pop.style.left = `${Math.min(r.right + 6, window.innerWidth - pop.offsetWidth - 8)}px`; // on a phone the cards reach the edge
     pop.addEventListener('animationend', () => pop.remove());
     setTimeout(() => pop.remove(), 2500);
     el.classList.remove('cash-up', 'cash-down');
@@ -770,10 +801,10 @@ function renderGame() {
   renderDeal();
   if (deal && !$('#tradeModal').classList.contains('hidden')) renderTrade();
   if (!$('#sqInfo').classList.contains('hidden') && openSq !== null) openSquare(openSq, true);
-  $('#bankInfo').innerHTML = `<span class="bank-label">${esc(t('mono.bank.title'))}</span>
+  setHtml($('#bankInfo'), `<span class="bank-label">${esc(t('mono.bank.title'))}</span>
     <span class="bank-item" title="${esc(t('mono.bankSupply', { h: g.housesLeft, t: g.hotelsLeft }))}"><i class="house"></i><span>${esc(t('mono.bank.houses', { n: g.housesLeft }))}</span></span>
     <span class="bank-item" title="${esc(t('mono.bankSupply', { h: g.housesLeft, t: g.hotelsLeft }))}"><i class="hotel"></i><span>${esc(t('mono.bank.hotels', { n: g.hotelsLeft }))}</span></span>
-    ${state.settings.freeParking ? `<span class="bank-item" title="${esc(t('mono.pot', { n: g.pot }))}">${ART.car}<span>${esc(t('mono.bank.pot', { n: money(g.pot) }))}</span></span>` : ''}`;
+    ${state.settings.freeParking ? `<span class="bank-item" title="${esc(t('mono.pot', { n: g.pot }))}">${ART.car}<span>${esc(t('mono.bank.pot', { n: money(g.pot) }))}</span></span>` : ''}`);
   const playing = state.phase === 'playing' && !state.me.spectator && gp(state.me.id) && !gp(state.me.id).bankrupt;
   $('#resignBtn').classList.toggle('hidden', !playing);
   $('#autoEndBtn').classList.toggle('hidden', !playing);
@@ -824,6 +855,7 @@ function scheduleAutoEnd() {
     if (still && ($$('.overlay:not(.hidden)').length || moveBacklog > 0)) { autoEndTimer = setTimeout(fire, 1000); return; }
     autoEndTimer = null;
     if (still) send('endTurn');
+    else if (state && state.game) renderCenter(); // a later turn may be waiting for its own countdown
   }, 2000);
 }
 function renderAutoEnd() {
@@ -852,27 +884,28 @@ function renderCenter() {
   const info = $('#turnInfo');
   let html = '';
   if (state.phase === 'ended') {
-    info.innerHTML = `<div class="winner-line">${esc(t('mono.winner', { name: nameOf(g.winner) }))}</div>`;
-    $('#feed').innerHTML = '';
-    actions.innerHTML = `<button id="openResults" class="primary">${esc(t('mono.results'))}</button>`;
+    setHtml(info, `<div class="winner-line">${esc(t('mono.winner', { name: nameOf(g.winner) }))}</div>`);
+    setHtml($('#feed'), '');
+    setHtml(actions, `<button id="openResults" class="primary">${esc(t('mono.results'))}</button>`);
     $('#openResults').onclick = openResults;
     hideCard();
     document.body.classList.remove('picking');
     return;
   }
   const turnPid = g.turn.pid;
-  info.innerHTML = `${pieceOf(turnPid)}
-    <b>${esc(turnPid === me ? t('mono.yourTurn') : t('mono.turnOf', { name: nameOf(turnPid) }))}</b> ${timerHtml(g.auction ? g.auction.endsAt : g.debts.length ? g.debts[0].endsAt : g.turn.endsAt || g.turn.pausedLeft !== undefined)}`;
+  setHtml(info, `${pieceOf(turnPid)}
+    <b>${esc(turnPid === me ? t('mono.yourTurn') : t('mono.turnOf', { name: nameOf(turnPid) }))}</b> ${timerHtml(g.auction ? g.auction.endsAt : g.debts.length ? g.debts[0].endsAt : g.turn.endsAt || g.turn.pausedLeft !== undefined)}`);
   if (g.auction) {
     const a = g.auction;
     const canBid = myGp && !myGp.bankrupt;
+    const minBid = a.bidder ? a.bid + 1 : a.min;
     html = `<div class="auction">
       <div class="auction-title">${esc(t('mono.auctionTitle', { square: sqName(a.square) }))}</div>
       <div class="auction-bid">${a.bidder ? esc(t('mono.auctionBid', { amount: a.bid, name: nameOf(a.bidder) })) : esc(t('mono.auctionNoBid'))}</div>
       ${canBid ? `<div class="row center bid-row">
-        ${a.bidder ? [10, 50, 100].map((x, k) => `<button class="small" data-bid="${a.bid + x}" data-key="${k + 1}">+${x}${kbd(k + 1)}</button>`).join('') : `<button class="small" data-bid="${a.min}" data-key="1">${money(a.min)}${kbd(1)}</button>`}
-        <input id="bidInput" type="number" step="10" min="${a.bidder ? a.bid + 1 : a.min}" value="${a.bidder ? a.bid + 10 : a.min}">
-        <button id="bidBtn" class="primary small">${esc(t('mono.bid'))}</button>
+        ${a.bidder ? [10, 50, 100].map((x, k) => `<button class="small" data-bid="${a.bid + x}" data-key="${k + 1}" ${a.bid + x > myGp.cash ? 'disabled' : ''}>+${x}${kbd(k + 1)}</button>`).join('') : `<button class="small" data-bid="${a.min}" data-key="1" ${a.min > myGp.cash ? 'disabled' : ''}>${money(a.min)}${kbd(1)}</button>`}
+        <input id="bidInput" type="number" step="1" min="${minBid}" max="${myGp.cash}" value="${Math.max(minBid, Math.min(myGp.cash, a.bidder ? a.bid + 10 : a.min))}" ${minBid > myGp.cash ? 'disabled' : ''}>
+        <button id="bidBtn" class="primary small" ${minBid > myGp.cash ? 'disabled' : ''}>${esc(t('mono.bid'))}</button>
       </div>` : ''}
     </div>`;
   } else if (g.debts.length) {
@@ -921,7 +954,10 @@ function renderCenter() {
   }
   if (g.turn.mrPending && !g.auction) html += `<div class="mr-hint">${SPEED_FACE.mr}<span>${esc(t('mono.speed.mrHint'))}</span></div>`;
   document.body.classList.toggle('picking', picking());
-  actions.innerHTML = html;
+  // a rival's bid must not wipe out the amount being typed (or close a phone's keyboard)
+  if (g.auction && $('#bidInput') && document.activeElement === $('#bidInput') && actions.dataset.auction === String(g.auction.square)) updateAuction(actions, html);
+  else setHtml(actions, html);
+  if (g.auction) actions.dataset.auction = g.auction.square; else delete actions.dataset.auction;
   const bind = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };
   bind('#rollBtn', () => send('roll'));
   for (const b of $$('#actions [data-info]')) b.onclick = () => openSquare(Number(b.dataset.info));
@@ -930,25 +966,42 @@ function renderCenter() {
   bind('#buyBtn', () => send('buy'));
   bind('#declineBtn', () => send('decline'));
   bind('#endBtn', () => send('endTurn'));
-  bind('#stayBtn', () => send('pick', { square: myGp.pos }));
+  bind('#stayBtn', () => send('pick', { square: gp(state.me.id).pos }));
   bind('#skipBtn', skipAnimation);
   for (const b of $$('#actions [data-deal-with]')) b.onclick = () => openTrade(b.dataset.dealWith);
   for (const b of $$('#actions [data-bus]')) b.onclick = () => send('bus', { choice: Number(b.dataset.bus) });
   bind('#payDebtBtn', () => send('payDebt'));
   bind('#bankruptBtn', async () => (await askConfirm({ title: t('mono.goBankrupt'), text: t('mono.confirmBankrupt'), danger: true })) && send('bankrupt'));
-  bind('#bidBtn', () => send('bid', { amount: parseInt($('#bidInput').value, 10) }));
+  const bidTyped = () => send('bid', { amount: parseInt($('#bidInput').value, 10) });
+  bind('#bidBtn', bidTyped);
+  if ($('#bidInput')) $('#bidInput').onkeydown = e => { if (e.key === 'Enter') bidTyped(); };
   for (const b of $$('[data-bid]')) b.onclick = () => send('bid', { amount: Number(b.dataset.bid) });
 
   // the last few events, newest at the bottom
   const byName = name => [...state.players, ...state.spectators].find(p => p.name === name);
-  $('#feed').innerHTML = g.log.slice(-5).map((e, i, arr) => {
+  setHtml($('#feed'), g.log.slice(-5).map((e, i, arr) => {
     const who = e.params && byName(e.params.name);
     return `<li style="--age:${arr.length - 1 - i}">${who ? `<span class="pdot" style="--pc:${colorOf(who.id)}"></span>` : ''}${esc(fmtLog(e))}</li>`;
-  }).join('');
+  }).join(''));
 
-  $('#logBtn').innerHTML = `${COMMON_ICONS.list}<span>${esc(t('mono.log.all', { n: g.log.length }))}</span>`;
+  setHtml($('#logBtn'), `${COMMON_ICONS.list}<span>${esc(t('mono.log.all', { n: g.log.length }))}</span>`);
   if (!$('#logSheet').classList.contains('hidden')) renderLog();
   tickTimer();
+}
+
+// everything in the auction box but the field being typed in
+function updateAuction(box, html) {
+  const next = document.createElement('div');
+  next.innerHTML = html;
+  const field = $('#bidInput'), fresh = next.querySelector('#bidInput');
+  if (!fresh || fresh.disabled) return setHtml(box, html);
+  field.min = fresh.min;
+  field.max = fresh.max;
+  $('#actions .auction-bid').replaceWith(next.querySelector('.auction-bid'));
+  $('#bidBtn').replaceWith(next.querySelector('#bidBtn'));
+  for (const b of $$('#actions [data-bid]')) b.remove();
+  for (const b of next.querySelectorAll('[data-bid]')) field.before(b);
+  box.shownHtml = null; // what's on screen is a mix now: draw it afresh next time
 }
 
 function tickTimer() {
@@ -989,7 +1042,7 @@ function renderPlayers() {
   const g = state.game;
   const turnPid = g.turn && state.phase === 'playing' ? g.turn.pid : null;
   const deadline = turnPid ? (g.auction ? g.auction.endsAt : g.debts.length ? g.debts[0].endsAt : g.turn.endsAt) : null;
-  $('#playerList').innerHTML = g.order.map(pid => {
+  setHtml($('#playerList'), g.order.map(pid => {
     const p = member(pid) || { name: '?' };
     const s = gp(pid);
     const tags = [s.inJail ? `<span class="tag">${esc(t('mono.jail'))}</span>` : '', s.bankrupt ? `<span class="tag mafia">${esc(t('mono.bankrupt'))}</span>` : '',
@@ -1002,7 +1055,7 @@ function renderPlayers() {
       </div>
       ${pid === turnPid && deadline ? '<span class="pc-timer"><span id="pcTimerFill"></span></span>' : ''}
     </div>`;
-  }).join('');
+  }).join(''));
   for (const el of $$('#playerList .pcard')) el.onclick = e => { e.stopPropagation(); openPlayerMenu(el.dataset.pid, el); };
 }
 
@@ -1028,13 +1081,13 @@ function openSquare(i, refresh = false) {
   } else if (s.type === 'utility') {
     body = `<p>${esc(t('mono.utilRent'))}</p><table class="rent-table"><tr><td>${esc(t('mono.mortgageValue'))}</td><td>${money(s.price / 2)}</td></tr></table>`;
   } else if (s.type === 'tax') body = `<p class="big-amount">${money(s.amount)}</p>`;
-  $('#sqCard').innerHTML = `
+  setHtml($('#sqCard'), `
     <div class="sq-head g-${s.group || s.type}"><span>${esc(sqName(i))}</span></div>
     ${s.price ? `<div class="sq-meta"><span>${esc(t('mono.price'))}: <b>${money(s.price)}</b></span><span>${pr ? `${esc(t('mono.owner'))}: <b style="color:${colorOf(pr.owner)}">${esc(nameOf(pr.owner))}</b>${pr.mortgaged ? ` · ${esc(t('mono.mortgaged'))}` : ''}` : esc(t('mono.unowned'))}</span></div>` : ''}
     ${pr && pr.mortgaged && pr.mortgageLeft ? `<p class="sq-warn">${esc(t('mono.mortgageLeft', { n: pr.mortgageLeft }))}</p>` : ''}
     ${body}
     ${manageHtml(i)}
-    <button id="sqClose" class="ghost small">${esc(t('ui.close'))}</button>`;
+    <button id="sqClose" class="ghost small">${esc(t('ui.close'))}</button>`);
   if (!refresh) $('#sqInfo').classList.remove('hidden');
   $('#sqClose').onclick = () => { $('#sqInfo').classList.add('hidden'); openSq = null; };
   for (const b of $$('#sqCard [data-act]')) b.onclick = () => send(b.dataset.act, { square: i });
@@ -1052,21 +1105,26 @@ function manageHtml(i) {
   const set = s.group ? BOARD.groups[s.group] : [];
   const ownsSet = s.group && set.every(x => g.props[x] && g.props[x].owner === me);
   const groupBuilt = set.some(x => g.props[x] && g.props[x].houses);
-  const myTurn = g.turn && g.turn.pid === me && !g.debts.length;
+  const myTurn = g.turn && g.turn.pid === me && !g.debts.length && !g.auction;
+  // during an auction or someone else's debt the bank is closed to everyone but the debtor
+  const locked = g.auction || (g.debts.length && g.debts[0].pid !== me);
   const builtHere = myTurn && ((g.turn.built || {})[s.group] || 0) >= 1;
   const btns = [];
   let note = '';
   if (s.type === 'street' && ownsSet && !pr.mortgaged && pr.houses < 5) {
     const min = Math.min(...set.map(x => g.props[x].houses));
     const uneven = !state.settings.turbo && pr.houses !== min;
-    btns.push(`<button class="primary small" data-act="build" ${!myTurn || builtHere || uneven || cash < s.house || set.some(x => g.props[x].mortgaged) ? 'disabled' : ''}>${esc(t('mono.build'))} · ${money(s.house)}</button>`);
+    btns.push(`<button class="primary small" data-act="build" ${!myTurn || builtHere || uneven || cash < s.house || set.some(x => g.props[x].mortgaged) || (pr.houses === 4 ? !g.hotelsLeft : !g.housesLeft) ? 'disabled' : ''}>${esc(t('mono.build'))} · ${money(s.house)}</button>`);
     if (builtHere) note = t('mono.builtThisTurn');
     else if (!myTurn) note = t('err.mono.buildOnYourTurn');
     else if (uneven) note = t('err.mono.buildEvenly');
+    else if (pr.houses === 4 ? !g.hotelsLeft : !g.housesLeft) note = t(pr.houses === 4 ? 'err.mono.noHotels' : 'err.mono.noHouses');
   }
-  if (pr.houses) btns.push(`<button class="small" data-act="sell">${esc(t('mono.sell'))} · +${money(s.house / 2)}</button>`);
-  if (!pr.mortgaged && !groupBuilt) btns.push(`<button class="small" data-act="mortgage">${esc(t('mono.mortgage', { n: money(s.price / 2) }))}</button>`);
-  if (pr.mortgaged) btns.push(`<button class="small" data-act="unmortgage" ${cash < g.unmortgageCosts[i] ? 'disabled' : ''}>${esc(t('mono.unmortgage', { n: money(g.unmortgageCosts[i]) }))}</button>`);
+  const sellFirst = !state.settings.turbo && pr.houses && pr.houses !== Math.max(...set.map(x => g.props[x].houses));
+  if (locked) note = t('err.mono.waitForOthers');
+  if (pr.houses) btns.push(`<button class="small" data-act="sell" ${locked || sellFirst ? 'disabled' : ''}>${esc(t('mono.sell'))} · +${money(s.house / 2)}</button>`);
+  if (!pr.mortgaged && !groupBuilt) btns.push(`<button class="small" data-act="mortgage" ${locked ? 'disabled' : ''}>${esc(t('mono.mortgage', { n: money(s.price / 2) }))}</button>`);
+  if (pr.mortgaged) btns.push(`<button class="small" data-act="unmortgage" ${locked || cash < g.unmortgageCosts[i] ? 'disabled' : ''}>${esc(t('mono.unmortgage', { n: money(g.unmortgageCosts[i]) }))}</button>`);
   return btns.length ? `<div class="sq-manage"><span class="muted small-text">${esc(t('mono.yourProperty'))}</span><div class="row">${btns.join('')}</div>${note ? `<p class="manage-note">${esc(note)}</p>` : ''}</div>` : '';
 }
 
@@ -1079,7 +1137,7 @@ function renderBuild() {
   const mine = state.phase === 'playing' && gp(me) && !gp(me).bankrupt;
   const sets = mine ? GROUP_ORDER.filter(grp => BOARD.groups[grp].every(sq => g.props[sq] && g.props[sq].owner === me)) : [];
   box.classList.toggle('hidden', !sets.length);
-  if (!sets.length) { box.innerHTML = ''; return; }
+  if (!sets.length) { setHtml(box, ''); return; }
   const myTurn = g.turn && g.turn.pid === me && !g.debts.length && !g.auction;
   const cash = gp(me).cash;
   const row = grp => {
@@ -1099,8 +1157,8 @@ function renderBuild() {
     const note = mortgaged ? t('err.mono.groupMortgaged') : done ? t('mono.build.done') : '';
     return `<div class="bl-set g-${grp} ${done ? 'done' : ''}"><span class="bl-strip"></span><div class="bl-streets">${cells}</div>${note ? `<span class="bl-note">${esc(note)}</span>` : ''}</div>`;
   };
-  box.innerHTML = `<div class="bl-head"><h3>${esc(t('mono.build.title'))}</h3><span class="muted small-text">${esc(myTurn ? t('mono.build.hint') : t('err.mono.buildOnYourTurn'))}</span></div>${sets.map(row).join('')}`;
-  for (const b of box.querySelectorAll('[data-build]')) b.onclick = () => { b.disabled = true; send('build', { square: Number(b.dataset.build) }); };
+  setHtml(box, `<div class="bl-head"><h3>${esc(t('mono.build.title'))}</h3><span class="muted small-text">${esc(myTurn ? t('mono.build.hint') : t('err.mono.buildOnYourTurn'))}</span></div>${sets.map(row).join('')}`);
+  for (const b of box.querySelectorAll('[data-build]')) b.onclick = () => sendOnce(b, 'build', { square: Number(b.dataset.build) });
 }
 
 // ---------- player menu: deal or profile ----------
@@ -1266,7 +1324,7 @@ function renderDeal() {
   sheet.classList.toggle('hidden', !forMe.length);
   box.classList.toggle('hidden', !list.length);
   box.classList.toggle('has-mine', !!forMe.length);
-  if (!list.length) { box.innerHTML = ''; sheet.innerHTML = ''; return; }
+  if (!list.length) { setHtml(box, ''); setHtml(sheet, ''); return; }
   const sideHtml = (pid, x) => `<div class="deal-side"><div class="deal-who">${pieceOf(pid)}<b>${esc(t('mono.deal.gives', { name: nameOf(pid) }))}</b><span class="side-value">${money(sideValue(x))}</span></div>
     <div class="deal-items">${x.props.map(sq => `<span class="deal-prop g-${BOARD.squares[sq].group || BOARD.squares[sq].type}"><i></i>${esc(sqShort(sq))}</span>`).join('')}
     ${x.cash ? `<span class="deal-cash">${money(x.cash)}</span>` : ''}${x.cards ? `<span class="deal-cash">${esc(t('mono.trade.cards'))} ×${x.cards}</span>` : ''}
@@ -1278,16 +1336,16 @@ function renderDeal() {
       <div class="row deal-btns">${tr.to === me ? `<button class="primary small" data-deal="accept">${esc(t('mono.trade.accept'))}</button><button class="small" data-deal="decline">${esc(t('mono.trade.decline'))}</button>`
         : tr.from === me ? `<button class="small" data-deal="cancel">${esc(t('mono.trade.cancel'))}</button>` : `<span class="muted small-text">${esc(t('mono.deal.waiting', { name: nameOf(tr.to) }))}</span>`}</div>
     </div>`;
-  box.innerHTML = `<div class="deals-head"><h3>${esc(t('mono.deals.title'))}</h3><span class="muted small-text">${esc(t('mono.deals.until', { name: nameOf(g.turn.pid) }))}</span></div>`
-    + list.map(card).join('');
-  sheet.innerHTML = forMe.map(card).join('');
+  setHtml(box, `<div class="deals-head"><h3>${esc(t('mono.deals.title'))}</h3><span class="muted small-text">${esc(t('mono.deals.until', { name: nameOf(g.turn.pid) }))}</span></div>`
+    + list.map(card).join(''));
+  setHtml(sheet, forMe.map(card).join(''));
   for (const tr of list) {
     if (seenDeals.has(tr.id)) continue;
     seenDeals.add(tr.id);
     if (tr.to === me) { SFX.turn(); toast(t('mono.alert.deal', { name: nameOf(tr.from) }), 'info'); }
   }
   for (const el of [...box.querySelectorAll('[data-deal-id]'), ...sheet.querySelectorAll('[data-deal-id]')]) {
-    for (const b of el.querySelectorAll('[data-deal]')) b.onclick = () => { b.disabled = true; send('tradeRespond', { id: el.dataset.dealId, accept: b.dataset.deal === 'accept' }); };
+    for (const b of el.querySelectorAll('[data-deal]')) b.onclick = () => sendOnce(b, 'tradeRespond', { id: el.dataset.dealId, accept: b.dataset.deal === 'accept' });
   }
   tickTimer();
 }

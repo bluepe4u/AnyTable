@@ -388,6 +388,37 @@ test('resigning hands everything back to the bank; last player standing wins', (
   assert.deepStrictEqual(results.map(r => [r.userId, r.place]).sort(), [['uAnn', 1], ['uBob', 2], ['uCid', 3]]);
 });
 
+test('someone else resigning leaves the current turn where it was: still to roll, or free to go on after their debt', () => {
+  const { room, by, dice } = setup(4);
+  room.resign(by.Dan);
+  assert.strictEqual(room.g.turn.stage, 'roll');
+  dice.push([4, 6]);
+  room.roll(by.Ann);
+  // Bob owes money because of Ann's move: the game waits for him, and goes on when he leaves
+  gp(room, by.Bob).cash = 0;
+  room.charge(by.Bob, 10, by.Ann, 'card');
+  room.g.turn.stage = 'resolved';
+  room.resign(by.Bob);
+  assert.strictEqual(room.g.debts.length, 0);
+  assert.strictEqual(room.g.turn.stage, 'end');
+  room.endTurn(by.Ann);
+  assert.strictEqual(room.g.turn.pid, by.Cid);
+});
+
+test('the host role goes to someone present: at once when the host leaves, after a while when they drop out', () => {
+  const { room, by, timers } = setup(3);
+  room.leave(by.Ann);
+  assert.strictEqual(room.hostId, by.Bob);
+  room.setConnected(by.Bob, false);
+  assert.strictEqual(room.hostId, by.Bob); // nothing to do for a host during the game
+  room.resign(by.Bob);
+  assert.strictEqual(room.phase, 'ended');
+  timers.at(-1).fn();
+  assert.strictEqual(room.hostId, by.Cid);
+  room.restart(by.Cid);
+  assert.strictEqual(room.phase, 'lobby');
+});
+
 test('save and restore mid-game', () => {
   const { room, by, dice } = setup();
   dice.push([1, 2]);

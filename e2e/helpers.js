@@ -1,0 +1,134 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { fork } = require('node:child_process');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+const SIZES = { desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
+
+const freePort = () => new Promise((resolve, reject) => {
+  const s = net.createServer().once('error', reject).listen(0, '127.0.0.1', () => {
+    const { port } = s.address();
+    s.close(() => resolve(port));
+  });
+});
+
+// The real server on a free port with an empty data folder.
+async function startServer() {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'anytable-e2e-'));
+  const port = await freePort();
+  const child = fork(path.join(ROOT, 'server.js'), [], {
+    cwd: ROOT,
+    execArgv: ['--require', path.join(__dirname, 'preload.js')],
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, REDIS_URL: '', SMTP_URL: '' },
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+  });
+  let output = '';
+  child.stdout.on('data', d => { output += d; });
+  child.stderr.on('data', d => { output += d; });
+  const url = `http://127.0.0.1:${port}`;
+  for (let i = 0; ; i++) {
+    if (child.exitCode !== null || i > 100) throw new Error(`The server didn't start:\n${output}`);
+    if (await fetch(`${url}/health`).then(r => r.ok, () => false)) break;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  let seq = 0;
+  const ask = msg => new Promise((resolve, reject) => {
+    const id = ++seq;
+    const on = m => {
+      if (m.id !== id) return;
+      child.off('message', on);
+      if (m.error) reject(new Error(m.error)); else resolve(m.result);
+    };
+    child.on('message', on);
+    child.send({ id, ...msg });
+  });
+  return {
+    url,
+    // the next rolls, in order
+    dice: (...rolls) => ask({ op: 'dice', body: rolls }),
+    // run fn(room, args) on the live room in the server
+    room: (code, fn, args) => ask({ op: 'room', code, body: { fn: fn.toString(), args } }),
+    async stop() {
+      const gone = new Promise(r => child.once('exit', r));
+      child.kill();
+      await gone;
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    },
+  };
+}
+
+let visitors = 0;
+// every browser comes from its own address, as the server limits sign-ups per address
+const visitor = () => ({ 'X-Forwarded-For': `10.0.0.${++visitors}` });
+
+// A signed-in guest with their own browser session. Script errors are collected in `errors`.
+async function guest(browser, server, name, size = 'desktop', options = {}) {
+  const context = await browser.newContext({ viewport: SIZES[size], hasTouch: size === 'phone', isMobile: size === 'phone', locale: 'en-US', extraHTTPHeaders: visitor(), ...options });
+  const res = await (await context.request.post(`${server.url}/api/guest`, { data: { name } })).json();
+  if (!res.ok) throw new Error(`Guest sign-in failed: ${JSON.stringify(res)}`);
+  await context.addInitScript(token => { if (!localStorage.getItem('mafia.auth')) localStorage.setItem('mafia.auth', token); }, res.token);
+  const page = await context.newPage();
+  page.errors = [];
+  page.on('pageerror', e => page.errors.push(e.message));
+  return page;
+}
+
+// Presses that dismiss the welcome gift and similar windows of the site, not of the game.
+async function clearDialogs(page) {
+  for (let i = 0; i < 4; i++) {
+    const b = page.locator('#giftBox:not(.hidden) button, #askBox:not(.hidden) button.primary').first();
+    if (!(await b.isVisible().catch(() => false))) return;
+    await b.click();
+    await page.waitForTimeout(150);
+  }
+}
+
+// The first page opens a room, the others join it, and the host starts the game.
+async function startGame(server, pages, settings = {}) {
+  const [host, ...others] = pages;
+  await host.goto(`${server.url}/tycoon/`);
+  await host.locator('#createBtn').waitFor();
+  await clearDialogs(host);
+  await host.click('#createBtn');
+  await host.locator('#lobby').waitFor();
+  const code = (await host.textContent('#topCode')).trim();
+  for (const p of others) {
+    await p.goto(`${server.url}/tycoon/?room=${code}&join=1`);
+    await p.locator('#lobby').waitFor();
+    await clearDialogs(p);
+  }
+  await server.room(code, (room, s) => { Object.assign(room.settings, s); }, settings);
+  await clearDialogs(host);
+  await host.click('#startBtn');
+  for (const p of pages) await p.locator('#game').waitFor();
+  return code;
+}
+
+let games = 0;
+// `count` guests in a running game: pages[0] is the host, turn() is whoever is to move
+async function playIn(browser, server, { count = 2, size = 'desktop', settings = {}, options } = {}) {
+  games += 1;
+  const names = Array.from({ length: count }, (_, i) => `P${games}${'abcdefgh'[i]}`);
+  const pages = await Promise.all(names.map(name => guest(browser, server, name, size, options)));
+  const code = await startGame(server, pages, settings);
+  const ids = await Promise.all(pages.map(p => p.evaluate(() => state.me.id)));
+  const turnId = () => server.room(code, room => room.g.turn.pid);
+  return {
+    pages, code,
+    at: pid => pages[ids.indexOf(pid)],
+    turn: async () => pages[ids.indexOf(await turnId())],
+    other: async () => { const pid = await turnId(); return pages[ids.findIndex(x => x !== pid)]; },
+    async close() {
+      const errors = pages.flatMap(p => p.errors);
+      await Promise.all(pages.map(p => p.context().close()));
+      assert.deepEqual(errors, [], 'script errors on the page');
+    },
+  };
+}
+
+module.exports = { SIZES, visitor, startServer, playIn, clearDialogs };
