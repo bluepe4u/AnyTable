@@ -26,6 +26,9 @@ async function joinByCode() {
 $('#joinBtn').onclick = joinByCode;
 $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinByCode(); });
 
+$('#profileBtn').onclick = () => openProfile();
+$('#homeProfile').onclick = () => openProfile();
+
 Site.setHome(true);
 Site.init({
   game: 'hub',

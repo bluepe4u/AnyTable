@@ -49,6 +49,8 @@ async function startServer() {
   });
   return {
     url,
+    // everything the server printed; with no SMTP_URL that includes the emails
+    output: () => output,
     // the next rolls, in order
     dice: (...rolls) => ask({ op: 'dice', body: rolls }),
     // run fn(room, args) on the live room in the server
@@ -131,4 +133,4 @@ async function playIn(browser, server, { count = 2, size = 'desktop', settings =
   };
 }
 
-module.exports = { SIZES, visitor, startServer, playIn, clearDialogs };
+module.exports = { SIZES, visitor, startServer, guest, playIn, clearDialogs };
