@@ -10,6 +10,9 @@ const { SCALE, SQUARES, JAIL, GO_TO_JAIL, RAILWAY_RENT, GROUPS, CHANCE, CHEST, i
 const { GameError } = require('../game');
 
 const HOST_GRACE_MS = 30 * 1000; // how long a disconnected host keeps the lobby
+// a player who dropped out gets a while to come back, then their steps play themselves quickly
+const AWAY_GRACE_MS = 30 * 1000;
+const AWAY_STEP_MS = 5000;
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 8;
 const MAX_SPECTATORS = 20;
@@ -90,13 +93,15 @@ class MonoRoom {
     for (const k of SAVED_FIELDS) if (data[k] !== undefined) room[k] = data[k];
     room.settings = { ...defaults, ...room.settings };
     if (room.g) { room.g.worth ||= []; room.g.highlights ||= { rent: null, deal: null }; room.g.moveSeq ||= 0; }
-    for (const p of [...room.players, ...room.spectators]) p.connected = false;
+    for (const p of [...room.players, ...room.spectators]) { p.connected = false; p.awaySince = Date.now(); }
     // give whoever was acting a fresh turn clock after the downtime
     if (room.g && room.phase === 'playing') {
       if (room.g.turn) room.g.turn.endsAt = room.turnDeadline();
       if (room.g.auction) room.g.auction.endsAt = Date.now() + AUCTION_MS;
       // offers saved before they had their own clock get one, and the turn clock waits for them
       for (const tr of room.g.trades || []) tr.endsAt = Date.now() + OFFER_MS;
+      delete room.g.turn?.heldEndsAt;
+      for (const d of room.g.debts || []) delete d.heldEndsAt;
       if (room.g.turn && room.g.trades?.length) { room.g.turn.endsAt = null; room.pauseTurnClock(); }
       room.armTimer();
     }
@@ -114,6 +119,7 @@ class MonoRoom {
     this.lastActivity = Date.now();
     // the client has this path now; anything that moves later starts a new one
     if (this.g && this.g.lastMove) this.g.lastMove.sent = true;
+    this.hurryAway();
     this.armTimer();
     this.onChange(this);
   }
@@ -157,6 +163,7 @@ class MonoRoom {
       if (this.phase === 'lobby') this.players = this.players.filter(x => x.id !== pid);
       else {
         this.player(pid).connected = false;
+        this.player(pid).left = true; // for good, unlike a dropped connection
         if (this.phase === 'playing' && !this.g.players[pid].bankrupt) this.resign(pid);
       }
     }
@@ -171,21 +178,23 @@ class MonoRoom {
   setConnected(pid, connected) {
     const p = this.member(pid);
     if (!p) return;
+    if (!connected && p.connected) p.awaySince = Date.now();
+    if (connected) delete p.left;
     p.connected = connected;
     if (this.hostTimer && this.hostTimer.pid === pid) { this.clearTimer(this.hostTimer.handle); this.hostTimer = null; }
     this.watchHost();
     this.touch();
   }
 
-  // A host who drops out of the lobby or the results keeps the role for a while (a refresh, a
-  // flaky phone), then it goes to someone who is here. During a game the host has nothing to do.
+  // A host who drops out keeps the role for a while (a refresh, a flaky phone), then it goes to
+  // someone who is here: during a game the host can remove players who are gone.
   watchHost() {
     const pid = this.hostId;
-    if (this.phase === 'playing' || this.hostTimer || !this.member(pid) || this.member(pid).connected) return;
+    if (this.hostTimer || !this.member(pid) || this.member(pid).connected) return;
     this.hostTimer = { pid, handle: this.setTimer(() => {
       this.hostTimer = null;
       const host = this.member(pid);
-      if (this.hostId !== pid || (host && host.connected) || this.phase === 'playing') return;
+      if (this.hostId !== pid || (host && host.connected)) return;
       const next = [...this.players, ...this.spectators].find(x => x.connected);
       if (next) { this.hostId = next.id; this.touch(); }
     }, HOST_GRACE_MS) };
@@ -193,8 +202,16 @@ class MonoRoom {
 
   kick(pid, targetId) {
     this.requireHost(pid);
-    this.assert(this.phase === 'lobby', 'err.kickLobbyOnly');
     this.assert(targetId !== pid && this.member(targetId), 'err.invalidTarget');
+    if (this.phase === 'playing' && this.player(targetId)) {
+      // in a running game only someone who has been gone for a while can be removed
+      const target = this.player(targetId);
+      this.assert(!this.gp(targetId).bankrupt, 'err.invalidTarget');
+      this.assert(!target.connected && Date.now() - (target.awaySince || 0) >= AWAY_GRACE_MS, 'err.mono.notAway', { n: AWAY_GRACE_MS / 1000 });
+      this.resign(targetId, 'mono.log.removed');
+      return;
+    }
+    this.assert(this.phase === 'lobby', 'err.kickLobbyOnly');
     this.leave(targetId);
   }
 
@@ -372,6 +389,7 @@ class MonoRoom {
   setStage(stage) {
     const t = this.g.turn;
     t.stage = stage;
+    delete t.heldEndsAt;
     if (t.pausedLeft !== undefined) t.pausedLeft = this.settings.turnSeconds * 1000; // a new stage, a full clock once the offers are answered
     else t.endsAt = this.turnDeadline();
   }
@@ -389,6 +407,28 @@ class MonoRoom {
     if (!t || t.pausedLeft === undefined || this.g.trades.length) return;
     t.endsAt = Date.now() + t.pausedLeft;
     delete t.pausedLeft;
+  }
+
+  // Nobody waits a full clock for someone who dropped out: after a grace period each of their steps
+  // plays itself quickly, even with the turn clock off. Coming back restores the clock they had.
+  hurryAway() {
+    const g = this.g;
+    if (this.phase !== 'playing' || !g || !g.turn || g.auction) return;
+    const step = g.debts[0] || g.turn;
+    const p = this.player(step.pid);
+    const away = p && !p.connected && this.active().some(pid => this.player(pid)?.connected);
+    if (away) {
+      if (step.heldEndsAt !== undefined || step.pausedLeft !== undefined) return;
+      const now = Date.now();
+      p.awaySince ||= now;
+      // a debt may cost them their houses, so it always gets the whole grace period
+      const soon = Math.max(p.awaySince + AWAY_GRACE_MS, now + (g.debts.length ? AWAY_GRACE_MS : AWAY_STEP_MS));
+      step.heldEndsAt = step.endsAt || null;
+      step.endsAt = Math.min(step.endsAt || Infinity, soon);
+    } else if (step.heldEndsAt !== undefined) {
+      step.endsAt = step.heldEndsAt && Math.max(step.heldEndsAt, Date.now() + 15000);
+      delete step.heldEndsAt;
+    }
   }
 
   removeTrade(tr) {
@@ -882,6 +922,7 @@ class MonoRoom {
     this.assert(this.phase === 'playing' && a, 'err.mono.noAuction');
     this.assert(this.player(pid) && !this.gp(pid).bankrupt, 'err.notInRoom');
     this.assert(!this.g.debts.length, 'err.mono.waitForOthers');
+    this.assert(a.bidder !== pid, 'err.mono.leadingBid');
     amount = Math.floor(Number(amount));
     const min = a.bidder ? a.bid + 1 : a.min || 1;
     this.assert(Number.isInteger(amount) && amount >= min, 'err.mono.bidTooLow', { min });
@@ -1097,19 +1138,25 @@ class MonoRoom {
     this.bankrupt(pid);
   }
 
-  // Leave a running game: everything goes back to the bank.
-  resign(pid) {
+  // Leave a running game: everything goes to the player you owe, or else back to the bank.
+  resign(pid, logKey = 'mono.log.resigned') {
     this.assert(this.phase === 'playing' && this.player(pid) && !this.gp(pid).bankrupt, 'err.notInRoom');
     const owed = this.g.debts.some(x => x.pid === pid);
+    const creditor = this.creditorOf(pid);
     this.g.debts = this.g.debts.filter(x => x.pid !== pid);
-    this.goBankrupt(pid, null);
-    this.addLog('mono.log.resigned', { name: this.nameOf(pid) });
+    this.goBankrupt(pid, creditor);
+    this.addLog(logKey, { name: this.nameOf(pid), to: creditor ? this.nameOf(creditor) : null });
     this.afterBankruptcy(pid, owed);
   }
 
-  bankrupt(pid) {
+  // the player who is owed the debt being settled (null: the bank)
+  creditorOf(pid) {
     const d = this.g.debts.find(x => x.pid === pid);
-    const creditor = d && d.to && !this.gp(d.to).bankrupt ? d.to : null;
+    return d && d.to && !this.gp(d.to).bankrupt ? d.to : null;
+  }
+
+  bankrupt(pid) {
+    const creditor = this.creditorOf(pid);
     this.g.debts = this.g.debts.filter(x => x.pid !== pid);
     this.goBankrupt(pid, creditor);
     this.addLog('mono.log.bankrupt', { name: this.nameOf(pid), to: creditor ? this.nameOf(creditor) : null });
@@ -1406,4 +1453,4 @@ class MonoRoom {
   }
 }
 
-module.exports = { MonoRoom, TOKENS, MIN_PLAYERS, MAX_PLAYERS, AUCTION_MS, BAIL, SALARY, SCALE, SPEED_FACES, OFFER_MS, OFFERS_PER_TARGET };
+module.exports = { MonoRoom, TOKENS, MIN_PLAYERS, MAX_PLAYERS, AUCTION_MS, BAIL, SALARY, SCALE, SPEED_FACES, OFFER_MS, OFFERS_PER_TARGET, AWAY_GRACE_MS, AWAY_STEP_MS };

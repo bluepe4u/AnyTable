@@ -736,3 +736,101 @@ test('restore: a game saved by the previous version (no offer clocks, no per-tur
   back.buildHouse(by.Ann, 1);
   assert.throws(() => back.buildHouse(by.Ann, 3), /err\.mono\.buildLimit/);
 });
+
+test('a player who dropped out: a grace period, then quick steps; coming back restores their clock', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  for (const turnSeconds of [90, 0]) {
+    const { room, by } = setup(3, { turnSeconds });
+    const full = room.g.turn.endsAt;
+    const left = () => room.g.turn.endsAt - Date.now();
+    room.setConnected(by.Ann, false);
+    assert.strictEqual(left(), 30000);
+    t.mock.timers.setTime(Date.now() + 10000);
+    room.touch(); // someone else's update doesn't start the wait over
+    assert.strictEqual(left(), 20000);
+    room.setConnected(by.Ann, true);
+    assert.strictEqual(room.g.turn.endsAt, full);
+    room.setConnected(by.Ann, false);
+    t.mock.timers.setTime(Date.now() + 30000);
+    room.onDeadline(); // rolls 1 + 2: a free street
+    assert.strictEqual(room.g.turn.stage, 'buy');
+    assert.strictEqual(left(), 5000);
+    room.onDeadline();
+    room.closeAuction();
+    assert.strictEqual(room.g.turn.stage, 'end');
+    assert.strictEqual(left(), 5000);
+    room.onDeadline();
+    assert.strictEqual(room.current(), by.Bob);
+    assert.strictEqual(room.g.turn.endsAt, turnSeconds ? Date.now() + 90000 : null);
+  }
+});
+
+test('a dropped player\'s debt gets the whole grace period; with nobody here nothing is hurried', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  const { room, by } = setup(3);
+  room.setConnected(by.Bob, false);
+  t.mock.timers.setTime(Date.now() + 60000);
+  gp(room, by.Bob).cash = 0;
+  room.charge(by.Bob, 10, by.Ann, 'card');
+  room.touch();
+  assert.strictEqual(room.g.debts[0].endsAt, Date.now() + 30000);
+  room.setConnected(by.Ann, false);
+  room.setConnected(by.Cid, false);
+  assert.strictEqual(room.g.debts[0].endsAt, null);
+});
+
+test('the host can remove a player who has been gone for a while, and only them', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  const { room, by } = setup(3);
+  assert.throws(() => room.kick(by.Ann, by.Bob), /err\.mono\.notAway/);
+  room.setConnected(by.Bob, false);
+  assert.throws(() => room.kick(by.Ann, by.Bob), /err\.mono\.notAway/);
+  t.mock.timers.setTime(Date.now() + 30000);
+  assert.throws(() => room.kick(by.Cid, by.Bob), /err\.hostOnly/);
+  room.kick(by.Ann, by.Bob);
+  assert.strictEqual(gp(room, by.Bob).bankrupt, true);
+  assert.strictEqual(room.g.turn.stage, 'roll'); // Ann's turn stands
+  assert.strictEqual(room.g.log.at(-1).key, 'mono.log.removed');
+});
+
+test('the host role moves on during a game too, once the host has been gone for a while', () => {
+  const { room, by, timers } = setup(3);
+  room.setConnected(by.Ann, false);
+  assert.strictEqual(room.hostId, by.Ann);
+  timers.filter(x => x.ms === 30000)[0].fn();
+  assert.strictEqual(room.hostId, by.Bob);
+});
+
+test('leaving while in debt to a player pays them like bankruptcy does; a debt to the bank doesn\'t', () => {
+  for (const to of ['Bob', null]) {
+    const { room, by } = setup(3);
+    own(room, 39, by.Ann);
+    gp(room, by.Ann).cash = 100;
+    room.charge(by.Ann, 2000, to && by[to], 'rent');
+    room.resign(by.Ann);
+    assert.strictEqual(room.g.props[39]?.owner, to ? by.Bob : undefined);
+    assert.strictEqual(gp(room, by.Bob).cash, to ? 1600 : 1500);
+    assert.strictEqual(room.current(), by.Bob);
+  }
+});
+
+test('auction: whoever leads can\'t raise their own bid', () => {
+  const { room, by } = setup();
+  room.roll(by.Ann);
+  room.decline(by.Ann);
+  room.bid(by.Bob, 30);
+  assert.throws(() => room.bid(by.Bob, 40), /err\.mono\.leadingBid/);
+  room.bid(by.Cid, 40);
+  room.bid(by.Bob, 50);
+  assert.strictEqual(room.g.auction.bid, 50);
+});
+
+test('leaving for good is remembered, a dropped connection isn\'t; coming back clears it', () => {
+  const { room, by } = setup(3);
+  room.setConnected(by.Bob, false);
+  assert.ok(!room.player(by.Bob).left);
+  room.leave(by.Cid);
+  assert.strictEqual(room.player(by.Cid).left, true);
+  room.setConnected(by.Cid, true);
+  assert.ok(!room.player(by.Cid).left);
+});

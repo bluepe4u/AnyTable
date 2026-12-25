@@ -122,7 +122,7 @@ $('#joinBtn').onclick = () => send('join', { code: $('#joinCode').value });
 $('#watchBtn').onclick = () => send('join', { code: $('#joinCode').value, spectate: true });
 $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#joinBtn').click(); });
 $('#leaveBtn').onclick = async () => {
-  if (state && state.phase === 'playing' && !state.me.spectator && !(await askConfirm({ title: t('ui.leaveRoom'), text: t('mono.confirmResign'), danger: true }))) return;
+  if (state && state.phase === 'playing' && !state.me.spectator && !(await askConfirm({ title: t('ui.leaveRoom'), text: resignText(), danger: true }))) return;
   await send('leave');
   leftRoom();
 };
@@ -132,6 +132,11 @@ $('#topRoom').onclick = async () => {
 $('#copyLink').onclick = () => $('#topRoom').click();
 
 // ---------- helpers on the game state ----------
+// leaving hands everything to the player you owe, or else to the bank
+const resignText = () => {
+  const d = state.game && state.game.debts.find(x => x.pid === state.me.id);
+  return d && d.to && !gp(d.to).bankrupt ? t('mono.confirmResignDebt', { name: nameOf(d.to) }) : t('mono.confirmResign');
+};
 const isHost = () => !!(state && state.me && state.hostId === state.me.id);
 const member = id => state && [...state.players, ...state.spectators].find(p => p.id === id);
 const nameOf = id => (member(id) || {}).name || '?';
@@ -160,8 +165,12 @@ async function sendOnce(button, event, payload) {
 }
 
 // On a phone the middle of the board is too small for the buttons: they sit right under it.
-const phoneView = window.matchMedia('(max-width: 560px)');
-const placeActions = () => (phoneView.matches ? $('#board').after($('#actions')) : $('#turnInfo').after($('#actions')));
+// The same on a phone held sideways, where they sit beside it. (The same query is in mono.css.)
+const phoneView = window.matchMedia('(max-width: 560px), (max-width: 1100px) and (max-height: 500px)');
+const placeActions = () => {
+  if (phoneView.matches) { $('#board').after($('#actions')); $('#game').append($('#cardShow')); } // the card: fixed under the top bar
+  else { $('#turnInfo').after($('#actions')); $('.board-center').append($('#cardShow')); }
+};
 phoneView.addEventListener('change', placeActions);
 placeActions();
 
@@ -898,14 +907,15 @@ function renderCenter() {
   if (g.auction) {
     const a = g.auction;
     const canBid = myGp && !myGp.bankrupt;
+    const leading = a.bidder === me; // no raising your own bid
     const minBid = a.bidder ? a.bid + 1 : a.min;
     html = `<div class="auction">
       <div class="auction-title">${esc(t('mono.auctionTitle', { square: sqName(a.square) }))}</div>
       <div class="auction-bid">${a.bidder ? esc(t('mono.auctionBid', { amount: a.bid, name: nameOf(a.bidder) })) : esc(t('mono.auctionNoBid'))}</div>
       ${canBid ? `<div class="row center bid-row">
-        ${a.bidder ? [10, 50, 100].map((x, k) => `<button class="small" data-bid="${a.bid + x}" data-key="${k + 1}" ${a.bid + x > myGp.cash ? 'disabled' : ''}>+${x}${kbd(k + 1)}</button>`).join('') : `<button class="small" data-bid="${a.min}" data-key="1" ${a.min > myGp.cash ? 'disabled' : ''}>${money(a.min)}${kbd(1)}</button>`}
+        ${a.bidder ? [10, 50, 100].map((x, k) => `<button class="small" data-bid="${a.bid + x}" data-key="${k + 1}" ${leading || a.bid + x > myGp.cash ? 'disabled' : ''}>+${x}${kbd(k + 1)}</button>`).join('') : `<button class="small" data-bid="${a.min}" data-key="1" ${a.min > myGp.cash ? 'disabled' : ''}>${money(a.min)}${kbd(1)}</button>`}
         <input id="bidInput" type="number" step="1" min="${minBid}" max="${myGp.cash}" value="${Math.max(minBid, Math.min(myGp.cash, a.bidder ? a.bid + 10 : a.min))}" ${minBid > myGp.cash ? 'disabled' : ''}>
-        <button id="bidBtn" class="primary small" ${minBid > myGp.cash ? 'disabled' : ''}>${esc(t('mono.bid'))}</button>
+        <button id="bidBtn" class="primary small" ${leading || minBid > myGp.cash ? 'disabled' : ''}>${esc(t('mono.bid'))}</button>
       </div>` : ''}
     </div>`;
   } else if (g.debts.length) {
@@ -972,7 +982,7 @@ function renderCenter() {
   for (const b of $$('#actions [data-bus]')) b.onclick = () => send('bus', { choice: Number(b.dataset.bus) });
   bind('#payDebtBtn', () => send('payDebt'));
   bind('#bankruptBtn', async () => (await askConfirm({ title: t('mono.goBankrupt'), text: t('mono.confirmBankrupt'), danger: true })) && send('bankrupt'));
-  const bidTyped = () => send('bid', { amount: parseInt($('#bidInput').value, 10) });
+  const bidTyped = () => !$('#bidBtn').disabled && send('bid', { amount: parseInt($('#bidInput').value, 10) });
   bind('#bidBtn', bidTyped);
   if ($('#bidInput')) $('#bidInput').onkeydown = e => { if (e.key === 'Enter') bidTyped(); };
   for (const b of $$('[data-bid]')) b.onclick = () => send('bid', { amount: Number(b.dataset.bid) });
@@ -1165,12 +1175,15 @@ function renderBuild() {
 function openPlayerMenu(pid, anchor) {
   const menu = $('#playerMenu');
   const p = member(pid) || {};
-  const g = state.game;
   const me = state.me.id;
   const canTrade = state.phase === 'playing' && pid !== me && gp(me) && !gp(me).bankrupt && gp(pid) && !gp(pid).bankrupt;
   menu.innerHTML = `<div class="mark-title">${esc(p.name || '')}</div>
     ${canTrade ? `<button class="mk" data-menu="trade">${esc(t('mono.menu.trade'))}</button>` : ''}
     ${p.userId ? `<button class="mk" data-menu="profile">${esc(t('mono.menu.profile'))}</button>` : ''}`;
+  // the host can take out a player whose connection is gone
+  if (isHost() && state.phase === 'playing' && pid !== me && p.connected === false && gp(pid) && !gp(pid).bankrupt) {
+    menu.insertAdjacentHTML('beforeend', `<button class="mk" data-menu="remove">${esc(t('mono.menu.remove'))}</button>`);
+  }
   if (!menu.querySelector('button')) return;
   menu.classList.remove('hidden');
   const r = anchor.getBoundingClientRect();
@@ -1178,7 +1191,10 @@ function openPlayerMenu(pid, anchor) {
   menu.style.top = `${window.scrollY + r.top}px`;
   menu.querySelector('[data-menu="trade"]')?.addEventListener('click', () => { menu.classList.add('hidden'); openTrade(pid); });
   menu.querySelector('[data-menu="profile"]')?.addEventListener('click', () => { menu.classList.add('hidden'); openPlayer(p.userId); });
-  void g;
+  menu.querySelector('[data-menu="remove"]')?.addEventListener('click', async () => {
+    menu.classList.add('hidden');
+    if (await askConfirm({ title: t('host.kick.title', { name: p.name }), text: t('mono.confirmRemove'), danger: true })) send('kick', { playerId: pid });
+  });
 }
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#playerMenu') && !e.target.closest('.pcard')) $('#playerMenu').classList.add('hidden'); });
 
@@ -1429,7 +1445,7 @@ function highlightsHtml(g, rows) {
 }
 $('#resultsClose').onclick = () => $('#results').classList.add('hidden');
 $('#restartBtn').onclick = () => send('restart');
-$('#resignBtn').onclick = async () => (await askConfirm({ title: t('mono.resign'), text: t('mono.confirmResign'), danger: true })) && send('resign');
+$('#resignBtn').onclick = async () => (await askConfirm({ title: t('mono.resign'), text: resignText(), danger: true })) && send('resign');
 
 // ---------- reactions ----------
 const REACTIONS = ['👍', '👎', '😂', '🤔', '😱', '🤥', '🔥', '💀', '💸', '🏠', '🎲'];

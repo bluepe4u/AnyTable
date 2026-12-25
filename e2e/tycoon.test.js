@@ -255,3 +255,119 @@ test('a reload in the middle of a turn comes back to the same decision', async (
   await visible(page, '#endBtn');
   await g.close();
 });
+
+// what's left of a phone's screen with the browser's own bars showing, a small phone, and sideways
+for (const [width, height] of [[390, 664], [360, 640], [844, 390]]) {
+  test(`${width}×${height}: every button of the turn and of a street's window can be pressed without hunting`, async () => {
+    const g = await play({ count: 4, options: { viewport: { width, height }, hasTouch: true, isMobile: true, locale: 'ru-RU' } });
+    const page = await g.turn();
+    // nothing cut off by the screen and nothing else on top of it, with the page at the top
+    const reachable = async (what, ...sels) => reachableOn(page, what, ...sels);
+    const reachableOn = async (p, what, ...sels) => {
+      const bad = await p.evaluate(list => {
+        window.scrollTo(0, 0);
+        return list.filter(sel => {
+          const el = document.querySelector(sel), r = el.getBoundingClientRect();
+          return [[0.1, 0.5], [0.5, 0.15], [0.5, 0.5], [0.5, 0.85], [0.9, 0.5]].some(([x, y]) => {
+            const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+            return !hit || !el.contains(hit);
+          });
+        });
+      }, sels);
+      assert.deepEqual(bad, [], what);
+    };
+    await visible(page, '#rollBtn');
+    await reachable('the roll', '#rollBtn', '#leaveBtn');
+    // an offer that came in
+    await server.room(g.code, room => {
+      const [a, b] = room.g.order;
+      room.g.props[5] = { owner: a, houses: 0, mortgaged: false };
+      room.g.props[12] = { owner: b, houses: 0, mortgaged: false };
+      room.proposeTrade(a, { to: b, give: { props: [5] }, take: { props: [12], cash: 50 } });
+    });
+    const asked = g.at(await server.room(g.code, room => room.g.order[1]));
+    await visible(asked, '#dealSheet [data-deal="accept"]');
+    await waitFor(asked, () => document.querySelector('#dealSheet').getAnimations({ subtree: true }).every(x => x.playState !== 'running'));
+    await reachableOn(asked, 'an offer', '#dealSheet [data-deal="accept"]', '#dealSheet [data-deal="decline"]');
+    await asked.click('#dealSheet [data-deal="decline"]');
+    await gone(asked, '#dealSheet');
+    await server.room(g.code, room => { room.g.players[room.g.turn.pid].pos = 26; });
+    await server.dice([1, 2]);
+    await page.click('#rollBtn');
+    await visible(page, '#declineBtn');
+    await reachable('buying', '#buyBtn', '#declineBtn', '.mini-deed');
+    await page.click('#declineBtn');
+    await visible(page, '#bidBtn');
+    await reachable('an auction', '#bidBtn', '#bidInput', '#actions [data-bid]');
+    await server.room(g.code, room => {
+      const pid = room.g.turn.pid;
+      room.g.auction = null;
+      for (const sq of [21, 23, 24]) room.g.props[sq] = { owner: pid, houses: 0, mortgaged: false };
+      room.g.players[pid].cash = 10;
+      room.charge(pid, 1000, null, 'tax');
+      room.afterAction();
+    });
+    await visible(page, '#payDebtBtn');
+    await reachable('a debt', '#payDebtBtn', '#bankruptBtn');
+    // a street's window: all of it on the screen, or it scrolls
+    await page.click('#squares [data-sq="21"]');
+    await visible(page, '#sqClose');
+    await waitFor(page, () => document.querySelector('#sqCard').getAnimations().every(a => a.playState !== 'running'));
+    const card = await page.evaluate(() => { const r = document.querySelector('#sqCard').getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; });
+    assert.equal(card, true, 'the street window fits the screen');
+    await page.click('#sqCard [data-act="mortgage"]');
+    await page.click('#sqClose');
+    await gone(page, '#sqInfo');
+    // the card just drawn isn't under the top bar
+    await server.room(g.code, room => {
+      const pid = room.g.turn.pid;
+      room.g.debts = [];
+      room.g.players[pid].cash = 500;
+      room.g.players[pid].pos = 4;
+      room.g.decks.chance.unshift('c.chairman');
+      room.setStage('roll');
+      room.touch();
+    });
+    await server.dice([1, 2]);
+    await page.click('#rollBtn');
+    await visible(page, '#cardShow.in');
+    assert.equal(await page.evaluate(() => document.querySelector('#cardShow').getBoundingClientRect().top >= document.querySelector('.topbar').getBoundingClientRect().bottom - 30), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scroll');
+    await g.close();
+  });
+}
+
+test('an auction: the leader\'s bid buttons are off until someone else bids', async () => {
+  const g = await play();
+  const page = await g.turn(), rival = await g.other();
+  await server.dice([1, 2]);
+  await page.click('#rollBtn');
+  await page.click('#declineBtn');
+  await page.click('#actions [data-bid]');
+  await waitFor(page, () => state.game.auction.bidder === state.me.id);
+  assert.equal(await page.locator('#bidBtn').isDisabled(), true);
+  assert.equal(await page.locator('#actions [data-bid]:not(:disabled)').count(), 0);
+  await rival.click('#actions [data-bid]');
+  await visible(page, '#bidBtn:not(:disabled)');
+  await g.close();
+});
+
+test('the host removes a player who is gone; a game left for good is no longer offered', async () => {
+  const g = await play({ count: 4 });
+  const [host, gonePage, leaver] = g.pages;
+  await gonePage.goto(`${server.url}/health`);
+  await waitFor(host, () => state.players[1].connected === false);
+  await server.room(g.code, room => { room.players[1].awaySince -= 60000; });
+  await host.click(`#playerList [data-pid="${await host.evaluate(() => state.players[1].id)}"]`);
+  await host.click('#playerMenu [data-menu="remove"]');
+  await host.click('#askBox button.danger');
+  await waitFor(host, () => state.game.players[state.players[1].id].bankrupt);
+  await leaver.click('#leaveBtn');
+  await leaver.click('#askBox button.danger');
+  await visible(leaver, '#home');
+  await leaver.reload();
+  await visible(leaver, '#createBtn');
+  await leaver.waitForTimeout(500);
+  assert.equal((await leaver.textContent('body')).includes(`Room ${g.code}`), false);
+  await g.close();
+});
