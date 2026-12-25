@@ -1,7 +1,9 @@
 # Anytable — notes for agents
 
 The README describes the app (games, deploy, storage, structure). Run `npm test` (Node's built-in
-runner, no build step) before you commit. The code needs Node 22.5+ (`node:sqlite`).
+runner, no build step) before you commit. The home page and the games' pages are Astro templates in
+`site/`, built into `dist/` (not in git) by `npm run build`; the server won't start without them.
+Building needs Node 22.23.4+.
 
 ## Tasks for the owner and the project
 

@@ -1,0 +1,193 @@
+---
+import GamePage from '../layouts/GamePage.astro';
+
+const game = {
+  id: 'tycoon',
+  t: 'mono',
+  ico: 'dice',
+  color: '#06120c',
+  title: 'Tycoon — property trading game with friends · Anytable',
+  description: 'Roll, buy streets, build and trade with friends in the browser, 2–8 players. Магнат — экономическая настольная игра онлайн с друзьями.',
+  icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23fbbf24'/%3E%3Crect x='7' y='7' width='18' height='18' rx='4' fill='%23fff'/%3E%3Ccircle cx='12' cy='12' r='2' fill='%23fbbf24'/%3E%3Ccircle cx='20' cy='20' r='2' fill='%23fbbf24'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23fbbf24'/%3E%3C/svg%3E",
+  bodyClass: 'mono',
+  css: ['/tycoon/mono.css'],
+  scripts: ['/common.js', '/voice.js', '/tycoon/mono.js'],
+  facts: [
+    ['players', 'Players', '2–8'],
+    ['voice', 'Voice chat', 'Built in'],
+    ['join', 'To join', 'Just a name'],
+  ],
+  about: {
+    title: 'Tycoon: a property trading game online',
+    intro: 'Roll the dice, buy streets, build houses and hotels, and make deals with your friends until one tycoon owns the town. A classic board-game evening without the box: everything happens in the browser.',
+    steps: [
+      'Start a room and invite 2–8 players with a link.',
+      'Take turns: buy, bid at auctions, build, and trade anything with anyone.',
+      'The last player still afloat wins, or the richest when time runs out.',
+    ],
+    made: 'Made for long evenings',
+    features: [
+      ['Trade anything', 'Streets, cash, anything, with anyone at the table.'],
+      ['Auctions', 'A street nobody buys goes under the hammer.'],
+      ['House rules', 'Starting cash, double salary, a jackpot on the free square: set them in the lobby.'],
+      ['A shorter game', "Short on time? There's a quicker setup, and a turn clock keeps things moving."],
+    ],
+    faq: [
+      ['Is it free?', 'Yes, free and without ads.'],
+      ['Can we play a shorter game?', 'Yes. The lobby has settings for a quick game.'],
+      ['Do I need an account?', 'No, a name is enough to play. An account keeps your stats between games.'],
+    ],
+  },
+};
+---
+<GamePage {...game}>
+  <Fragment slot="play">
+        <button id="homeBoard" class="ghost home-board"><span class="trophy">🏆</span> <span data-i18n="mono.board.title"></span></button>
+  </Fragment>
+
+    <!-- lobby -->
+    <section id="lobby" class="screen hidden">
+      <button id="homeBtn" class="ghost small back-home" type="button" data-i18n="ui.toHome"></button>
+      <div class="lobby-grid">
+        <div class="lobby-col">
+          <div class="card">
+            <div class="card-head"><h2 data-i18n="mono.players"></h2><span id="lobbyCount" class="count-pill"></span></div>
+            <ul id="lobbyPlayers" class="list mono-list"></ul>
+            <div class="row lobby-me">
+              <button id="readyBtn" class="ready-btn"></button>
+              <button id="watchToggle" class="ghost small"></button>
+              <span id="readyCount" class="count-pill"></span>
+            </div>
+            <div id="pieceBox" class="piece-box">
+              <h3 data-i18n="mono.pickPiece"></h3>
+              <div id="pieces" class="pieces"></div>
+            </div>
+            <div id="spectatorBox" class="spectator-box hidden">
+              <h3 data-i18n="ui.spectators"></h3>
+              <div id="spectatorList" class="spectator-list"></div>
+            </div>
+            <div class="invite">
+              <img id="inviteQr" class="qr" alt="" width="104" height="104">
+              <div class="invite-body">
+                <p id="shareCode" class="share muted"></p>
+                <p class="muted small-text" data-i18n="ui.scanToJoin"></p>
+                <div class="row"><button id="copyLink" class="small" data-i18n="ui.copyLink"></button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2 data-i18n="mono.setup"></h2></div>
+          <div id="hostSettings" class="hidden">
+            <div class="grid2">
+              <label class="field"><span data-i18n="mono.startingCash"></span> <input type="number" min="500" max="5000" step="100" id="startingCash"></label>
+              <label class="field"><span data-i18n="mono.turnTime"></span> <input type="number" min="0" max="600" step="10" id="turnSeconds"></label>
+              <label class="field"><span data-i18n="mono.mortgageTurns"></span> <input type="number" min="0" max="50" id="mortgageTurns"></label>
+              <label class="field"><span data-i18n="mono.roundLimit"></span> <input type="number" min="0" max="200" step="5" id="roundLimit"></label>
+            </div>
+            <div class="checks settings-rest">
+              <label class="check"><input type="checkbox" class="switch" data-rule="turbo"> <span data-i18n="mono.rule.turbo"></span></label>
+              <label class="check"><input type="checkbox" class="switch" data-rule="doubleGo"> <span data-i18n="mono.rule.doubleGo"></span></label>
+              <label class="check"><input type="checkbox" class="switch" data-rule="auctions"> <span data-i18n="mono.rule.auctions"></span></label>
+              <label class="check"><input type="checkbox" class="switch" data-rule="freeParking"> <span data-i18n="mono.rule.freeParking"></span></label>
+              <label class="check"><input type="checkbox" class="switch" data-rule="noRentInJail"> <span data-i18n="mono.rule.noRentInJail"></span></label>
+              <label class="check"><input type="checkbox" class="switch" data-rule="voice"> <span data-i18n="ui.voice"></span></label>
+              <label class="check"><input type="checkbox" class="switch" data-rule="family"> <span data-i18n="ui.family"></span></label>
+            </div>
+          </div>
+          <ul id="setupSummary" class="summary"></ul>
+          <button id="startBtn" class="primary big-btn hidden" data-i18n="mono.start"></button>
+          <p id="waitHost" class="wait muted hidden"><span class="dots"><i></i><i></i><i></i></span> <span data-i18n="ui.waitHost"></span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- game -->
+    <section id="game" class="screen hidden">
+      <div class="mono-layout">
+        <aside class="players-col">
+          <div id="playerList" class="player-list"></div>
+          <div id="dealsBox" class="deals-box hidden" aria-live="polite"></div>
+          <div id="buildBox" class="build-box hidden"></div>
+          <p id="bankInfo" class="muted small-text bank-info"></p>
+          <div class="row col-actions">
+            <button id="restartBtn" class="danger small hidden" data-i18n="mono.backToLobby"></button>
+            <button id="resignBtn" class="ghost small hidden" data-i18n="mono.resign"></button>
+          </div>
+          <button id="autoEndBtn" class="toggle-chip hidden" type="button" aria-pressed="false"></button>
+          <div id="reactBar" class="react-bar mono-react hidden"></div>
+        </aside>
+        <div class="board-area">
+          <div id="board" class="mboard">
+            <div id="squares" class="squares"></div>
+            <div class="board-center">
+              <div class="center-top">
+                <div class="center-brand" data-i18n="site.monopoly"></div>
+                <div id="dice" class="dice"><span class="die"></span><span class="die"></span></div>
+              </div>
+              <div id="turnInfo" class="turn-info"></div>
+              <div id="actions" class="actions"></div>
+              <ul id="feed" class="feed"></ul>
+              <button id="logBtn" class="ghost small log-btn" type="button"></button>
+              <div id="cardShow" class="card-show hidden" role="status"></div>
+            </div>
+            <div id="tokens" class="tokens"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  <Fragment slot="dialogs">
+  <!-- square details -->
+  <div id="sqInfo" class="overlay hidden" role="dialog" aria-modal="true"><div id="sqCard" class="sq-card"></div></div>
+
+  <!-- player menu, trade window -->
+  <div id="playerMenu" class="mark-menu player-menu hidden" role="menu"></div>
+  <div id="tradeModal" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="sheet trade-sheet">
+      <div class="sheet-head"><h2 id="tradeTitle"></h2><button id="tradeClose" class="ghost small" data-i18n="ui.close"></button></div>
+      <div id="tradeBody" class="sheet-body trade-body"></div>
+    </div>
+  </div>
+
+  <!-- the whole game log -->
+  <div id="logSheet" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="sheet log-sheet">
+      <div class="sheet-head"><h2 data-i18n="mono.log.title"></h2><button id="logClose" class="ghost small" data-i18n="ui.close"></button></div>
+      <ol id="logList" class="sheet-body log-list"></ol>
+    </div>
+  </div>
+
+  <!-- results -->
+  <div id="results" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="sheet results-sheet">
+      <div class="sheet-head"><h2 data-i18n="mono.results"></h2><button id="resultsClose" class="ghost small" data-i18n="ui.close"></button></div>
+      <div id="resultsBody" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- leaderboard and player page -->
+  <div id="boardSheet" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="sheet board-sheet">
+      <div class="sheet-head">
+        <h2><span class="trophy">🏆</span> <span data-i18n="mono.board.title"></span></h2>
+        <button id="boardClose" class="ghost small" data-i18n="ui.close"></button>
+      </div>
+      <div class="sheet-body">
+        <div class="tabs board-tabs" role="tablist">
+          <button data-board="wins" data-i18n="mono.board.tab.wins"></button>
+          <button data-board="winrate" data-i18n="mono.board.tab.winrate"></button>
+          <button data-board="worth" data-i18n="mono.board.tab.worth"></button>
+          <button data-board="rent" data-i18n="mono.board.tab.rent"></button>
+          <button data-board="games" data-i18n="mono.board.tab.games"></button>
+        </div>
+        <ol id="boardList" class="board-list"></ol>
+        <p id="boardNote" class="muted small-text"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- on a phone: an offer made to you, pinned to the bottom of the screen -->
+  <div id="dealSheet" class="deal-sheet hidden" role="dialog" aria-live="assertive"></div>
+  </Fragment>
+</GamePage>

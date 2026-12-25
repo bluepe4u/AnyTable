@@ -15,7 +15,9 @@ to save an account, which keeps everything. Unsaved guests quiet for a month are
 
 ```sh
 npm install
-npm start        # http://localhost:3000  (PORT / HOST env vars to change)
+npm start        # builds the pages, then http://localhost:3000  (PORT / HOST env vars to change)
+npm run dev      # the same, restarting when the server's code changes
+npm run build:watch   # next to it: rebuilds the pages when something in site/ changes
 npm test
 npm run test:browser   # Tycoon played in a real browser (first: npx playwright install chromium)
 ```
@@ -36,7 +38,7 @@ sudo ./deploy/install.sh                     # no domain: plain http://<server-i
 
 For the domain option, first point the domain's DNS A record at the server and make sure ports 80 and 443 are open.
 
-The script installs Node.js 22 (if needed), copies the app to `/opt/mafia`, runs it as an unprivileged `mafia` user under systemd (auto-start on boot, restart on crash), and with a domain sets up Caddy as an HTTPS reverse proxy (WebSockets included) while the app itself only listens on localhost. It opens the ports in `ufw` if the firewall is active.
+The script installs Node.js 22 (if older than 22.23.4), builds the pages, copies the app to `/opt/mafia`, runs it as an unprivileged `mafia` user under systemd (auto-start on boot, restart on crash), and with a domain sets up Caddy as an HTTPS reverse proxy (WebSockets included) while the app itself only listens on localhost. It opens the ports in `ufw` if the firewall is active.
 
 **Update:** `git pull && sudo ./deploy/install.sh <same args>`.
 **Logs:** `journalctl -u mafia -f` · **Restart:** `sudo systemctl restart mafia`
@@ -271,7 +273,13 @@ Default counts by player count (host can override in the lobby):
 
 - `src/game.js` — game rules and state (no I/O), unit-tested in `test/`
 - `server.js` — Express + Socket.IO; rooms are kept in memory
-- `public/` — static client (vanilla JS, no build step); `public/common.js` holds what all the games
+- `site/` — the home page and the games' pages as Astro templates, built into `dist/` as plain HTML:
+  `layouts/Page.astro` is the shell (head, top bar, scripts), `layouts/GamePage.astro` the welcome
+  screen all games share, `pages/` one file per page, `games.js` the list of games. The blog is
+  rendered by the server (`src/blog.js`), and the terms, privacy and fair-deal pages are plain files
+  in `public/`
+- `public/` — the games' scripts, styles and pictures, served as they are (vanilla JS, no build
+  step); `public/common.js` holds what all the games
   share: login, avatars and cosmetics, sounds and turn alerts, the profile window (stats for every
   game, wardrobe, account), the admin panel (who's online, rooms, decency, gifts, renames,
   password resets), gifts and the "back to my game" banner

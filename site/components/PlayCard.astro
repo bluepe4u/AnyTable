@@ -1,0 +1,16 @@
+---
+// Create or join a room. Slots: `top` goes above the Create button, the default one below it.
+const { create, watch = true } = Astro.props;
+---
+<div id="playCard" class="card home-card hidden">
+        <button id="homeProfile" class="me-row" type="button"></button>
+        <slot name="top" />
+        <button id="createBtn" class="primary big-btn" data-i18n={create}></button>
+        <slot />
+        <div class="divider"><span data-i18n="ui.orJoin"></span></div>
+        <div class="row join-row">
+          <input id="joinCode" class="code-input" data-i18n-placeholder="ui.roomCode" maxlength="4" autocapitalize="characters" spellcheck="false">
+          <button id="joinBtn" data-i18n="ui.join"></button>
+          {watch && <button id="watchBtn" class="ghost" data-i18n="ui.watch"></button>}
+        </div>
+      </div>
