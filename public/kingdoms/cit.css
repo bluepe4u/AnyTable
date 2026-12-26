@@ -38,6 +38,7 @@
 
 /* ---------- the running game: characters, cities, your turn ---------- */
 .cit:is([data-phase="playing"], [data-phase="ended"]) { background: var(--floor); overflow-x: clip; }
+.cit:is([data-phase="playing"], [data-phase="ended"]) #game { overflow-x: clip; } /* the 3D reaches a little past the cities; the clip on the body alone leaves the page as wide as that on a phone */
 .cit:is([data-phase="playing"], [data-phase="ended"]) .site-footer { display: none; }
 .cit .phase-chip { font-weight: 700; font-size: var(--t-small); }
 .cit #game { width: 100%; padding: 2px clamp(12px, 1.4vw, 24px) 24px; isolation: isolate; }
@@ -275,8 +276,8 @@
 }
 @media (max-width: 640px) {
   .cit #game { padding: 8px 12px 24px; }
-  .chip-more { display: none; } .cit .phase-chip { padding-inline: 10px; white-space: nowrap; } .cit .phase-chip::before { display: none; }
   .ds.cit:is([data-phase="playing"], [data-phase="ended"]) .topbar { padding-inline: 12px; gap: 6px; }
+  .ds.cit:is([data-phase="playing"], [data-phase="ended"]) .topbar .room-pill .code { padding-inline: 7px; font-size: .9375rem; letter-spacing: .04em; }
   .char-track { gap: 4px; margin-top: 4px; }
   .ccard.tile { min-height: 78px; padding: 5px 3px 5px; align-items: center; border-radius: 10px; gap: 3px; }
   .ccard.tile .cc-art { position: static; width: 28px; height: 28px; } .ccard.tile .cc-rank { font-size: 1rem; order: -1; } .ccard.tile .cc-name { display: none; } .cc-who:has(.avatar) { position: static; }
@@ -316,6 +317,12 @@
   .action-panel { flex: 0 1 auto; min-height: 190px; overflow: auto; scrollbar-width: thin; }
   .log-card { flex: 1; min-height: 70px; display: flex; flex-direction: column; } .cit .log-card .log { max-height: none; flex: 1; min-height: 0; }
   .cit-react, #gameVoiceSlot { flex: none; }
+}
+/* the bar at the top below a tablet's width: no name (the menu has the way home), the round in two lines:
+   it must fit beside the widest room code */
+@media (max-width: 767px) {
+  .cit:not([data-phase="lobby"], [data-phase="home"]) .topbar .brand { display: none; }
+  .chip-more { display: none; } .cit .phase-chip { width: min-content; padding: 4px 7px; border-radius: 12px; font-size: .75rem; line-height: 1.2; text-align: center; } .cit .phase-chip::before { display: none; }
 }
 @media (max-width: 380px) { .cit:not([data-phase="lobby"], [data-phase="home"]) .phase-chip { display: none; } }
 @media (min-width: 1000px) and (max-width: 1180px) {
