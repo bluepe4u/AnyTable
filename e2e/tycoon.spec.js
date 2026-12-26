@@ -10,6 +10,21 @@ const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visib
 const gone = (page, sel) => page.locator(sel).first().waitFor({ state: 'hidden', timeout: PATIENCE });
 const waitFor = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: PATIENCE });
 
+// Mobile browsers can expand innerWidth to fit overflowing content. Keep
+// the requested viewport as a hard limit and report what extended past it.
+async function checkWidth(page, what) {
+  const overflow = await page.evaluate(width => {
+    const limit = Math.min(width, innerWidth);
+    const actual = document.documentElement.scrollWidth;
+    if (actual <= limit) return null;
+    const outside = [...document.body.querySelectorAll('*')]
+      .filter(el => el.getBoundingClientRect().right > limit)
+      .map(el => el.id || el.getAttribute('class') || el.tagName);
+    return { actual, limit, outside: outside.slice(0, 10) };
+  }, page.viewportSize().width);
+  assert.equal(overflow, null, `${what}: no sideways scroll`);
+}
+
 for (const path of ['/tycoon/', '/mafia/']) {
   test(`${path}: a signed-out visitor gets no script errors and can start with just a name`, async ({ browser, server }) => {
     const context = await browser.newContext({ locale: 'en-US', extraHTTPHeaders: visitor() });
@@ -63,11 +78,11 @@ for (const size of Object.keys(SIZES)) {
     const g = await play({ size, count: 3, settings: { turbo: true } });
     const page = await g.turn();
     const check = async what => {
+      await checkWidth(page, what);
       const bad = await page.evaluate(() => {
         const rect = el => el.getBoundingClientRect();
         const squares = [...document.querySelectorAll('#squares .sq')].map(rect);
         const out = [];
-        if (document.documentElement.scrollWidth > window.innerWidth) out.push('the page scrolls sideways');
         for (const el of document.querySelectorAll('#actions button, #actions input, #turnInfo, #dice, #logBtn')) {
           const r = rect(el);
           if (!r.width) continue;
@@ -381,11 +396,7 @@ for (const { width, height, locale } of cases) {
     await page.click('#rollBtn');
     await visible(page, '#cardShow.in');
     assert.equal(await page.evaluate(() => document.querySelector('#cardShow').getBoundingClientRect().top >= document.querySelector('.topbar').getBoundingClientRect().bottom - 30), true);
-    // Mobile Chromium can expand innerWidth to match an overflowing document.
-    const { scrollWidth, innerWidth } = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
-    }));
-    assert.ok(scrollWidth <= Math.min(width, innerWidth), 'no sideways scroll');
+    await checkWidth(page, 'after drawing a card');
     await g.close();
   });
 }

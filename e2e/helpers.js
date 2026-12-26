@@ -84,6 +84,8 @@ async function guest(browser, server, name, size = 'desktop', options = {}) {
   if (!res.ok) throw new Error(`Guest sign-in failed: ${JSON.stringify(res)}`);
   await context.addInitScript(token => { if (!localStorage.getItem('mafia.auth')) localStorage.setItem('mafia.auth', token); }, res.token);
   const page = await context.newPage();
+  // The node:test suites use page.goto directly for a guest's first visit.
+  if (process.env.NODE_TEST_BROWSER) await observeNavigation(page);
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
   return page;
@@ -102,10 +104,14 @@ async function clearDialogs(page) {
 // Firefox can miss the commit of a fast localhost navigation, leaving the
 // next click waiting for a document that already loaded. Let Playwright
 // observe the request before the server responds, without altering it.
-async function openPage(page, url) {
+async function observeNavigation(page) {
   if (page.context().browser().browserType().name() === 'firefox') {
     await page.route('**/*', route => route.continue(), { times: 1 });
   }
+}
+
+async function openPage(page, url) {
+  await observeNavigation(page);
   await page.goto(url);
 }
 
@@ -163,4 +169,4 @@ const test = base.extend({
   },
 });
 
-module.exports = { test, SIZES, visitor, guest, openPage, clearDialogs };
+module.exports = { test, SIZES, visitor, startServer, guest, openPage, clearDialogs, playIn };
