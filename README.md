@@ -129,10 +129,21 @@ progress still live in the single app process.
 with the link); the owner can make a table public, and then it's listed for everyone to find and join. Whoever starts the next game
 from the table — in any of the games — takes everyone at the table into the new room.
 
-**Voice chat:** push-to-talk (or an open mic) straight between the browsers in a room (WebRTC).
-In Mafia the Mafia hear each other at night, and players who are out talk only among themselves —
-each phone simply doesn't send audio to anyone not allowed to hear it. The installer sets up a
-TURN relay (coturn, ports 3478 and 49160–49260/udp) for networks that block direct connections;
+**Voice chat:** push-to-talk (or an open mic) straight between the browsers in a room (WebRTC);
+without a microphone you can still listen. Everyone can mute any one person for themselves. One
+device per player: joining on a second one moves the voice chat there. It is switched on for the
+whole site in the admin panel (Функции / Features); each room's own setting is kept.
+- Mafia: the Mafia hear each other at night, and players who are out talk only among themselves.
+  During a speech only the speaker is heard (a lobby setting, on by default; `Room.floor()` in
+  `src/game.js` decides who it is). An open mic is switched off after the Mafia's night talk, so
+  nothing said there carries on into the morning.
+- Find the spy: people watching a round talk only among themselves until it ends.
+- Poker, Tycoon and Kingdoms: everyone hears everyone.
+
+Each phone simply doesn't send audio to anyone not allowed to hear it. At public tables, and for
+anyone in streamer mode, the sound goes through our relay only, so players don't learn each other's
+IP address. The installer sets up that TURN relay (coturn, ports 3478 and 49160–50359/udp), which
+also carries the sound for networks that block direct connections;
 its secret lives in `/etc/mafia.env`.
 
 **Transcripts and AI notes (optional):** with "Voice transcripts" on in a Mafia lobby, each player's

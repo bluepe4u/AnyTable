@@ -286,9 +286,11 @@ use-auth-secret
 static-auth-secret=$TURN_SECRET
 realm=$DOMAIN
 min-port=49160
-max-port=49260
-total-quota=200
-user-quota=12
+max-port=50359
+# one port per relayed link: a browser asks for up to four per person it talks to, and Mafia seats twelve
+total-quota=1200
+user-quota=60
+no-tcp-relay
 no-multicast-peers
 no-cli
 no-tlsv1
@@ -301,6 +303,9 @@ denied-peer-ip=127.0.0.0-127.255.255.255
 denied-peer-ip=169.254.0.0-169.254.255.255
 denied-peer-ip=172.16.0.0-172.31.255.255
 denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=::1
+denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 syslog
 EOF
   chmod 640 /etc/turnserver.conf
@@ -314,7 +319,7 @@ fi
 if command -v ufw >/dev/null && ufw status | grep -q 'Status: active'; then
   log "Opening firewall ports (ufw)"
   if [[ -n "$DOMAIN" ]]; then ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
-    ufw allow 3478/udp >/dev/null; ufw allow 3478/tcp >/dev/null; ufw allow 49160:49260/udp >/dev/null
+    ufw allow 3478/udp >/dev/null; ufw allow 3478/tcp >/dev/null; ufw allow 49160:50359/udp >/dev/null
   else ufw allow "$PORT/tcp" >/dev/null; fi
 fi
 

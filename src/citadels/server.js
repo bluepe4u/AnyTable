@@ -15,10 +15,10 @@ const { Bots, people, personHere } = require('../bots');
 
 const ROOM_IDLE_MS = 60 * 60 * 1000;
 
-function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, onArchive = () => {}, onStart = () => {} }) {
+function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, strangers, onArchive = () => {}, onStart = () => {} }) {
   const voiceAllowed = room => users.features.voice && room.settings.voice !== false;
   const nsp = io.of('/citadels');
-  const voice = createVoiceHub(nsp);
+  const voice = createVoiceHub(nsp, { strangers });
   const rooms = new Map(); // code -> CitRoom
   const bots = new Bots({ game: 'cit', max: MAX_PLAYERS, isOpen: room => rooms.get(room.code) === room });
   const saved = roomStore(dataDir, 'cit', 'citadels-rooms.json');
@@ -206,7 +206,7 @@ function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, 
     // the admin switched a feature off: turn it off in every room
     applyFeatures: f => {
       for (const room of rooms.values()) {
-        if (!f.voice) { room.settings.voice = false; voice.closeRoom(room.code); }
+        if (!f.voice) voice.closeRoom(room.code); // the room's own choice stays for when it's back on
         room.touch();
       }
     },
