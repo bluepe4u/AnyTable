@@ -45,7 +45,7 @@ A good rule of thumb is one mafia for every three players:
 - 9–11 players: 3 mafia
 - 12 players: 4 mafia
 
-Add a cop from four players and a doctor from five; the hooker joins from nine. That's the set Houseruled suggests by default, and the host can change it in the lobby.
+Add a cop from four players and a doctor from five; the hooker joins from nine. That's the set Houseruled suggests by default, and the host can change it in the lobby. It is a hard set for the town: [this table](/blog/how-many-mafia/) shows how often each side wins with other splits.
 
 ## Tips for the town
 
