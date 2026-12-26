@@ -15,7 +15,7 @@ const game = GAMES.find(g => g.id === id);
   </div>
   <div class="lobby-grid">
     <div class="lobby-col lobby-left">
-      <div class="table-stage" data-stage="lobby" aria-hidden="true"><img src={`/ds/stills/${id}.webp`} alt="" width="600" height="600"></div>
+      <div class="table-stage" data-stage="lobby" aria-hidden="true"><img src={`/ds/stills/table-${id}-lobby.webp`} alt=""></div>
       <div class="card lobby-players">
         <div class="card-head"><h2 data-i18n={t.players}></h2><span id="lobbyCount" class="count-pill"></span></div>
         <ul id="lobbyPlayers" class:list={['list', listClass]}></ul>
