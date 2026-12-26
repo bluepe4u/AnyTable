@@ -84,10 +84,18 @@ Say one true thing that would fit three or four places. On the submarine, "the a
 
 If your answer could be given anywhere at all, people will suspect you. "It's fine, I like it here" sounds like a spy even when it isn't.
 
-## If you are the spy
+## Questions to ask if you are the spy
 
-- Answer with a complaint. Every place has a queue, a bad smell or an annoying person.
-- Ask number 7 or number 26 early. Trouble is different in every place, so the reply narrows the list.
+You need answers that differ from place to place, asked in a voice that knows the place already. Try these five from the list:
+
+- Number 7, about a warning for first-timers. Trouble is different everywhere, so the reply narrows the list.
+- Number 17, about what you can hear. Engines, waves, music and silence are easy to tell apart.
+- Number 26, about what gets people into trouble. The reply usually names a rule of the place.
+- Number 28, about what breaks. People name a machine, and few places share one.
+- Number 32, about what a child would ask. It sounds harmless, and the reply is usually about the thing the place is known for.
+
+When it's your turn to answer, complain. Every place has a queue, a bad smell or an annoying person. Then pick your moment:
+
 - Guess when you are down to two or three places. In Find the spy a correct guess scores 4 points and sitting out the clock only 2.
 - If two people suspect you, guess before one of them accuses you. While the table is voting on you, it's too late to name the place.
 

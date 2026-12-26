@@ -3,11 +3,11 @@ slug: poker-night-at-home
 lang: en
 group: poker-night
 game: poker
-title: Poker night at home: blinds, chips and how long it lasts
+title: Poker home game setup: chips per player, blinds and game length
 description: How many chips to give each player, when to raise the blinds, and how many hands until one player has everything, for 4, 6 and 9 players at the table.
 tags: poker home game, poker blinds structure, how many chips per player, poker night, texas holdem at home
 ---
-For six friends and one evening: **500 in chips each, blinds of 5 and 10, blinds up every 10 hands**. In our simulation such a game took 76 hands from the first deal to the last player standing. At two minutes a hand that is about two and a half hours.
+For six friends and one evening: **500 in chips each (22 chips), blinds of 5 and 10, blinds up every 10 hands**. In our simulation such a game took 76 hands from the first deal to the last player standing. At two minutes a hand that is about two and a half hours.
 
 ## Pick a length
 
@@ -59,7 +59,7 @@ Three values are enough. For 500 per player:
 | 100 | 2 | 200 | 12 | 18 |
 | Total | 22 | 500 | 132 | 198 |
 
-A set of 300 chips covers nine players if it has 90 of each of the two small values. From level 8 on nothing needs fives any more, so swap them for bigger chips.
+Count 22 chips a head for any other number: 44 for two players, 66 for three, 88 for four, 110 for five, 154 for seven and 176 for eight. A set of 300 chips covers nine players if it has 90 of each of the two small values. From level 8 on nothing needs fives any more, so swap them for bigger chips.
 
 ## Someone will be out early
 

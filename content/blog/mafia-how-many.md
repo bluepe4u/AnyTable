@@ -3,11 +3,11 @@ slug: how-many-mafia
 lang: en
 group: how-many-mafia
 game: mafia
-title: How many Mafia for 4 to 12 players, with the town's odds
-description: A table of Mafia setups for 4 to 12 players and how often the town wins each one, counted over 100,000 simulated games per setup. Includes a fix for 6 and 7 players.
-tags: how many mafia, mafia for 7 players, mafia for 8 players, mafia for 10 players, mafia balance
+title: How many Mafia for 4 to 15 players, with the town's odds
+description: A table of Mafia setups for 4 to 15 players and how often the town wins each one, counted over 100,000 simulated games per setup. Includes a fix for 6 and 7 players.
+tags: how many mafia, mafia for 7 players, mafia for 9 players, mafia for 12 players, mafia balance
 ---
-With 8 players, take **2 Mafia, a Cop and a Doctor**. The town then wins 41% to 59% of games, depending on how well it votes. The table has a setup for every group from 4 to 12. We got the numbers by simulating each setup 100,000 times under the rules of [our Mafia](/mafia/), where the game starts with a night and the Mafia kills on it.
+With 8 players, take **2 Mafia, a Cop and a Doctor**. The town then wins 41% to 59% of games, depending on how well it votes. The table has a setup for every group from 4 to 15. We got the numbers by simulating each setup 100,000 times under the rules of [our Mafia](/mafia/), where the game starts with a night and the Mafia kills on it.
 
 ## The table
 
@@ -27,8 +27,11 @@ With 8 players, take **2 Mafia, a Cop and a Doctor**. The town then wins 41% to 
 | 11 | 3 | Cop, Doctor, Hooker | 34% | 54% |
 | 12 | 3 | Cop, Doctor, Hooker | 37% | 58% |
 | 12 | 4 | Cop, Doctor, Hooker | 24% | 41% |
+| 13 | 3 | Cop, Doctor, Hooker | 39% | 60% |
+| 14 | 3 | Cop, Doctor, Hooker | 42% | 64% |
+| 15 | 4 | Cop, Doctor, Hooker | 30% | 52% |
 
-A blind vote means the town throws out someone at random unless the Cop has found a Mafia member. In a sharp vote each Mafia member is twice as likely to go as each innocent player. If your friends are good at catching liars, read the last column.
+A blind vote means the town throws out someone at random unless the Cop has found a Mafia member. In a sharp vote each Mafia member is twice as likely to go as each innocent player. If your friends are good at catching liars, read the last column. Our rooms seat 12, so the rows from 13 up are for a real table with someone to run the night.
 
 ## Six and seven players: skip the first kill
 

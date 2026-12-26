@@ -98,6 +98,10 @@ test('articles: the poker chips add up and the blinds are the table\'s', () => {
     count += num(each); worth += num(sum);
   }
   assert.deepStrictEqual(total.slice(1).map(num), [count, worth, count * 6, count * 9]);
+  for (const f of ['poker-night-at-home.md', 'poker-night-at-home.ru.md']) {
+    const line = article(f).body.split('\n').find(l => /\b44\b.*\b66\b/.test(l));
+    for (const n of [2, 3, 4, 5, 7, 8]) assert.ok(new RegExp(`\\b${n * count}\\b`).test(line), `${f}: chips for ${n} players`);
+  }
   // each level can be paid with the chips handed out: no fives needed from level 8 on
   const blinds = rows(a, /Small blind/).map(r => r.map(num));
   for (const [level, sb, bb] of blinds) assert.ok(bb === sb * 2 && sb % 5 === 0 && (level < 8 || sb % 25 === 0), `level ${level}`);
