@@ -46,7 +46,7 @@ for (const size of Object.keys(SIZES)) {
   test(`${size}: roll, buy, end the turn; the other player sees it`, async ({ play, server }) => {
     const g = await play({ size });
     const page = await g.turn(), other = await g.other();
-    await server.dice([1, 2]);
+    await server.dice(g.code, [1, 2]);
     await page.click('#rollBtn');
     // the very first roll of a game tumbles like any other
     await waitFor(page, () => document.querySelector('#dice').classList.contains('bounce'));
@@ -79,7 +79,7 @@ for (const size of Object.keys(SIZES)) {
     };
     await visible(page, '#rollBtn');
     await check('before the roll');
-    await server.dice([1, 2, 'bus']);
+    await server.dice(g.code, [1, 2, 'bus']);
     await page.click('#rollBtn');
     await visible(page, '[data-bus="2"]');
     await waitFor(page, () => document.querySelector('#dice').getAnimations({ subtree: true }).every(a => a.playState !== 'running')); // the dice come to rest
@@ -107,7 +107,7 @@ for (const size of Object.keys(SIZES)) {
 test('an auction: a rival\'s bid keeps the amount being typed; bids above your cash are off', async ({ play, server }) => {
   const g = await play();
   const page = await g.turn(), rival = await g.other();
-  await server.dice([1, 2]);
+  await server.dice(g.code, [1, 2]);
   await page.click('#rollBtn');
   await visible(page, '#declineBtn');
   await server.room(g.code, room => { room.g.players[room.g.turn.pid].cash = 120; });
@@ -133,7 +133,7 @@ test('buttons stay put when someone else\'s update arrives in the middle of a pr
   const g = await play();
   const page = await g.turn();
   await visible(page, '#rollBtn');
-  await server.dice([1, 2]);
+  await server.dice(g.code, [1, 2]);
   await page.hover('#rollBtn');
   await page.mouse.down();
   const before = await page.evaluate(() => state.serverNow);
@@ -175,7 +175,7 @@ test('a debt: mortgage a property on the board, then pay', async ({ play, server
     room.g.players[pid].cash = 150;
     room.g.props[39] = { owner: pid, houses: 0, mortgaged: false };
   });
-  await server.dice([1, 3]); // income tax: 200
+  await server.dice(g.code, [1, 3]); // income tax: 200
   await page.click('#rollBtn');
   await visible(page, '#payDebtBtn');
   assert.equal(await page.locator('#payDebtBtn').isDisabled(), true);
@@ -288,7 +288,7 @@ test('the host leaves mid-game: whoever stays can go back to the lobby, and no w
 test('a reload in the middle of a turn comes back to the same decision', async ({ play, server }) => {
   const g = await play({ size: 'phone' });
   const page = await g.turn();
-  await server.dice([1, 2]);
+  await server.dice(g.code, [1, 2]);
   await page.click('#rollBtn');
   await visible(page, '#buyBtn');
   await page.reload();
@@ -344,7 +344,7 @@ for (const { width, height, locale } of cases) {
     await asked.click('#dealSheet [data-deal="decline"]');
     await gone(asked, '#dealSheet');
     await server.room(g.code, room => { room.g.players[room.g.turn.pid].pos = 26; });
-    await server.dice([1, 2]);
+    await server.dice(g.code, [1, 2]);
     await page.click('#rollBtn');
     await visible(page, '#declineBtn');
     await reachable('buying', '#buyBtn', '#declineBtn', '.mini-deed');
@@ -385,7 +385,7 @@ for (const { width, height, locale } of cases) {
       room.setStage('roll');
       room.touch();
     });
-    await server.dice([1, 2]);
+    await server.dice(g.code, [1, 2]);
     await page.click('#rollBtn');
     await visible(page, '#cardShow.in');
     assert.equal(await page.evaluate(() => document.querySelector('#cardShow').getBoundingClientRect().top >= document.querySelector('.topbar').getBoundingClientRect().bottom - 30), true);
@@ -412,7 +412,7 @@ for (const { width, height, locale } of cases) {
 test('an auction: the leader\'s bid buttons are off until someone else bids', async ({ play, server }) => {
   const g = await play();
   const page = await g.turn(), rival = await g.other();
-  await server.dice([1, 2]);
+  await server.dice(g.code, [1, 2]);
   await page.click('#rollBtn');
   await page.click('#declineBtn');
   await page.click('#actions [data-bid]');

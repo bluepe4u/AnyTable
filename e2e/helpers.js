@@ -53,7 +53,7 @@ async function startServer() {
     // everything the server printed; with no SMTP_URL that includes the emails
     output: () => output,
     // the next rolls, in order
-    dice: (...rolls) => ask({ op: 'dice', body: rolls }),
+    dice: (code, ...rolls) => ask({ op: 'dice', code, body: rolls }),
     // run fn(room, args) on the live room in the server
     room: (code, fn, args) => ask({ op: 'room', code, body: { fn: fn.toString(), args } }),
     async stop() {
