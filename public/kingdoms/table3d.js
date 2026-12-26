@@ -80,7 +80,7 @@ function settle(pid, row) {
   return p;
 }
 function layTown(pid, r, p) {
-  const old = towns.get(pid), key = [unit, ...[r.left, r.top, p.w, p.W, p.H].map(Math.round), ...p.taken.map(q => q.kind)].join();
+  const old = towns.get(pid), key = [laid, ...[r.left, r.top, p.w, p.W, p.H].map(Math.round), ...p.taken.map(q => q.kind)].join();
   if (old?.key === key) return;
   if (old) removeTown(pid);
   const t = drawTown(p, { at: (x, y, h) => under(r.left + x, r.top + y, h), y: MAT + HILL, s: p.w / unit, lean: LEAN, pieces, seed: pid });
