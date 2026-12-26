@@ -1067,7 +1067,7 @@ class Room {
     const teamOf = p => (this.club ? CLUB_ROLE_INFO : ROLE_INFO)[p.role].team;
     return {
       game: 'mafia', code: this.code, tableId: this.tableId, startedAt: this.startedAt || null, endedAt: Date.now(),
-      days: this.day, winner, family: !!this.settings.family,
+      days: this.day, winner, family: !!this.settings.family && !this.club,
       ...(this.club ? { club: true } : {}),
       players: this.players.filter(p => p.role).map(p => ({
         userId: p.userId || null, name: p.name, role: p.role, team: teamOf(p), survived: p.alive, won: teamOf(p) === winner,
@@ -1113,7 +1113,7 @@ class Room {
       gameId: this.gameId,
       hostId: this.hostId,
       serverNow: Date.now(),
-      settings: { ...this.settings, ...(this.club ? { transcripts: false } : {}) }, // no transcripts in the competitive game yet
+      settings: { ...this.settings, ...(this.settings.club ? { transcripts: false, family: false } : {}) }, // the competitive game has neither yet
       features: this.features(),
       roleCounts: this.effectiveRoleCounts(),
       roleCountsError: this.phase === PHASES.LOBBY ? this.setupError() : null,
