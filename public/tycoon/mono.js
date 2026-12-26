@@ -1,6 +1,6 @@
 'use strict';
 
-// Monopoly client. Same accounts as Mafia, its own Socket.IO namespace. The login, profile,
+// Tycoon client. Same accounts as Mafia, its own Socket.IO namespace. The login, profile,
 // admin panel, sounds and alerts are shared with Mafia (common.js).
 
 const SESSION_KEY = 'mono.session';
@@ -332,28 +332,29 @@ const iconFor = (sq, i) => ICONS[sq.type] || (sq.type === 'utility' ? (i === 12 
 
 // Full-colour drawings for the special squares, in the spirit of the classic board.
 const ART = {
-  chance: `<svg class="art art-chance" viewBox="0 0 40 48" aria-hidden="true">
-    <text x="20" y="41" text-anchor="middle" font-size="46" font-weight="900" font-family="Georgia, 'Times New Roman', serif"
-      fill="#f97316" stroke="#7c2d12" stroke-width="1.6" paint-order="stroke">?</text></svg>`,
-  chest: `<svg class="art art-chest" viewBox="0 0 48 40" aria-hidden="true">
-    <path d="M5 17V12a8 8 0 0 1 8-8h22a8 8 0 0 1 8 8v5z" fill="#2563eb" stroke="#0b1d4a" stroke-width="2"/>
-    <rect x="5" y="17" width="38" height="20" rx="2" fill="#1d4ed8" stroke="#0b1d4a" stroke-width="2"/>
-    <rect x="11" y="4.6" width="5" height="32" fill="#f5c542" stroke="#7a5b00" stroke-width="1"/>
-    <rect x="32" y="4.6" width="5" height="32" fill="#f5c542" stroke="#7a5b00" stroke-width="1"/>
-    <rect x="5" y="16" width="38" height="3.5" fill="#f5c542" stroke="#7a5b00" stroke-width="1"/>
-    <rect x="20" y="14" width="8" height="10" rx="1.5" fill="#fde68a" stroke="#7a5b00" stroke-width="1.2"/>
-    <circle cx="24" cy="18.5" r="1.5" fill="#7a5b00"/><rect x="23.3" y="19" width="1.4" height="3" fill="#7a5b00"/></svg>`,
-  car: `<svg class="art art-car" viewBox="0 0 66 38" aria-hidden="true">
-    <path d="M5 26q0-7 7-8l8-1q6-9 15-9h8q7 0 11 9l5 1q5 1 5 8v3H5z" fill="#dc2626" stroke="#450a0a" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M23 17q5-7 12-7h4v7z M42 10h1q5 0 8 7h-9z" fill="#bae6fd" stroke="#450a0a" stroke-width="1.5"/>
-    <circle cx="18" cy="29" r="6" fill="#111827"/><circle cx="18" cy="29" r="2.4" fill="#d1d5db"/>
-    <circle cx="50" cy="29" r="6" fill="#111827"/><circle cx="50" cy="29" r="2.4" fill="#d1d5db"/>
-    <rect x="57" y="21" width="5" height="3" rx="1" fill="#fde047"/></svg>`,
-  police: `<svg class="art art-police" viewBox="0 0 48 40" aria-hidden="true">
-    <path d="M8 21Q7 7 24 5q17 2 16 16z" fill="#1e3a8a" stroke="#0b1d4a" stroke-width="2"/>
-    <rect x="8" y="20" width="32" height="6" fill="#111827"/>
-    <path d="M5 26h38q-4 9-19 9T5 26z" fill="#0f172a"/>
-    <path d="M24 9l2 4.2 4.6.6-3.4 3.2.9 4.5L24 19.3l-4.1 2.2.9-4.5-3.4-3.2 4.6-.6z" fill="#f5c542" stroke="#7a5b00" stroke-width=".8"/></svg>`,
+  // Rumours: a speech bubble
+  chance: `<svg class="art art-chance" viewBox="0 0 48 44" aria-hidden="true">
+    <path d="M9 4h30a6 6 0 0 1 6 6v15a6 6 0 0 1-6 6H24L13 41V31H9a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6z" fill="#f97316" stroke="#7c2d12" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="14" cy="17.5" r="3.2" fill="#fff8ea"/><circle cx="24" cy="17.5" r="3.2" fill="#fff8ea"/><circle cx="34" cy="17.5" r="3.2" fill="#fff8ea"/></svg>`,
+  // Post: a letterbox with a letter in it
+  chest: `<svg class="art art-chest" viewBox="0 0 48 44" aria-hidden="true">
+    <rect x="20" y="28" width="8" height="14" fill="#7c5a3a" stroke="#0b1d4a" stroke-width="2"/>
+    <path d="M4 30V17A11 11 0 0 1 15 6h18a11 11 0 0 1 11 11v13z" fill="#3d6bff" stroke="#0b1d4a" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M4 30V17a11 11 0 0 1 22 0v13z" fill="#2447c9" stroke="#0b1d4a" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M8 16h14v9H8z" fill="#fff8ea" stroke="#0b1d4a" stroke-width="1.5"/><path d="M8 16l7 5 7-5" fill="none" stroke="#0b1d4a" stroke-width="1.5"/>
+    <path d="M35 17V5h7v5h-5" fill="#f2402b" stroke="#7f1d1d" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+  // the Town Fair: a striped tent
+  tent: `<svg class="art art-tent" viewBox="0 0 60 46" aria-hidden="true">
+    <path d="M9 22h42l3 21H6z" fill="#fff8ea" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M17 22h7l-1 21h-8zM36 22h7l2 21h-8z" fill="#ff7db3"/>
+    <path d="M24 43q0-13 6-17 6 4 6 17z" fill="#1b1530"/>
+    <path d="M30 7L4 23q3 5 7 1 3 5 7 0 3 5 6 0 3 5 6 0 3 5 6 0 3 5 6 0 4 5 7 0 4 4 7-1z" fill="#ff7db3" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M30 8V1l9 3-9 3" fill="#ffcf24" stroke="#1b1530" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+  // Wrong Form!: a paper with a red cross stamped on it
+  form: `<svg class="art art-form" viewBox="0 0 44 46" aria-hidden="true">
+    <path d="M6 3h23l9 9v31H6z" fill="#fff" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/><path d="M29 3v9h9" fill="#e3def0" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M12 12h11M12 18h20M12 24h20M12 30h9" stroke="#8c85a0" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="29" cy="32" r="10" fill="#fff" stroke="#f2402b" stroke-width="3"/><path d="M25 28l8 8M33 28l-8 8" stroke="#f2402b" stroke-width="3" stroke-linecap="round"/></svg>`,
   train: `<svg class="art art-train" viewBox="0 0 66 42" aria-hidden="true">
     <circle cx="16" cy="6" r="3.2" fill="#cbd5e1"/><circle cx="21" cy="3.5" r="2.4" fill="#e2e8f0"/>
     <path d="M13 10h7l-1 6h-5z" fill="#111827"/>
@@ -366,45 +367,47 @@ const ART = {
     <circle cx="30" cy="34" r="5" fill="#111827" stroke="#9ca3af" stroke-width="1.5"/>
     <circle cx="48" cy="33" r="6" fill="#111827" stroke="#9ca3af" stroke-width="1.5"/>
     <path d="M17 34h31" stroke="#9ca3af" stroke-width="1.6"/></svg>`,
-  bulb: `<svg class="art art-bulb" viewBox="0 0 40 48" aria-hidden="true">
-    <path d="M20 4a13 13 0 0 0-8 23c2 2 3 4 3 6h10c0-2 1-4 3-6A13 13 0 0 0 20 4z" fill="#fde047" stroke="#a16207" stroke-width="2"/>
-    <path d="M16 26q4-8 8 0" fill="none" stroke="#a16207" stroke-width="1.6"/>
-    <rect x="14" y="33" width="12" height="4" rx="1" fill="#9ca3af" stroke="#4b5563"/><rect x="15" y="37" width="10" height="4" rx="1" fill="#6b7280" stroke="#374151"/>
-    <rect x="17" y="41" width="6" height="3" rx="1" fill="#374151"/>
-    <path d="M3 17h4M33 17h4M7 5l3 3M33 5l-3 3" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/></svg>`,
-  tap: `<svg class="art art-tap" viewBox="0 0 48 44" aria-hidden="true">
-    <rect x="18" y="4" width="12" height="4" rx="2" fill="#6b7280" stroke="#374151"/><rect x="22.5" y="7" width="3" height="6" fill="#6b7280"/>
-    <path d="M4 14h26a8 8 0 0 1 8 8v4h-8v-4H4z" fill="#9ca3af" stroke="#374151" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M34 30c0 0-4 5-4 8a4 4 0 0 0 8 0c0-3-4-8-4-8z" fill="#38bdf8" stroke="#0369a1" stroke-width="1.5"/></svg>`,
-  coins: `<svg class="art art-coins" viewBox="0 0 48 40" aria-hidden="true">
-    ${[30, 24, 18, 12].map((y, k) => `<ellipse cx="${k % 2 ? 22 : 20}" cy="${y}" rx="13" ry="4.5" fill="#f5c542" stroke="#7a5b00" stroke-width="1.5"/>`).join('')}
-    <ellipse cx="34" cy="31" rx="10" ry="3.6" fill="#fcd34d" stroke="#7a5b00" stroke-width="1.5"/>
-    <text x="20" y="14.2" text-anchor="middle" font-size="7" font-weight="900" fill="#7a5b00">₽</text></svg>`,
-  ring: `<svg class="art art-ring" viewBox="0 0 40 44" aria-hidden="true">
-    <circle cx="20" cy="29" r="11" fill="none" stroke="#d4a017" stroke-width="4"/>
-    <path d="M13 12l7-8 7 8-7 9z" fill="#bae6fd" stroke="#0369a1" stroke-width="1.5"/>
-    <path d="M13 12h14M20 4v17M16.5 8l3.5 4 3.5-4" fill="none" stroke="#0369a1" stroke-width=".8"/></svg>`,
+  windmill: `<svg class="art art-windmill" viewBox="0 0 44 48" aria-hidden="true">
+    <path d="M19.5 20h5l2 26h-9z" fill="#fff" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/>
+    ${[0, 120, 240].map(a => `<path d="M22 18c-4-5-3-12 0-16 3 4 4 11 0 16z" fill="#63ccff" stroke="#1b1530" stroke-width="1.8" stroke-linejoin="round" transform="rotate(${a} 22 18)"/>`).join('')}
+    <circle cx="22" cy="18" r="3.4" fill="#ffcf24" stroke="#1b1530" stroke-width="1.8"/></svg>`,
+  watertower: `<svg class="art art-watertower" viewBox="0 0 44 48" aria-hidden="true">
+    <path d="M13 26L9 46M31 26l4 20M22 26v20M11 37h22" fill="none" stroke="#1b1530" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M7 13h30v15q-15 5-30 0z" fill="#2f9bff" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M22 2L4 14h36z" fill="#f2402b" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M22 16c0 0-4 4.5-4 7a4 4 0 0 0 8 0c0-2.5-4-7-4-7z" fill="#fff"/></svg>`,
+  broom: `<svg class="art art-broom" viewBox="0 0 44 46" aria-hidden="true">
+    <path d="M36 3L22 24" stroke="#1b1530" stroke-width="6.5" stroke-linecap="round"/><path d="M36 3L22 24" stroke="#b8743a" stroke-width="3" stroke-linecap="round"/>
+    <path d="M15 19l13 9-2 4-14-9z" fill="#f2402b" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M12 23l14 9q-3 8-7 12L3 33q6-4 9-10z" fill="#ffcf24" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M14 29l-5 8M19 32l-5 8" stroke="#a16207" stroke-width="2" stroke-linecap="round"/></svg>`,
+  fountain: `<svg class="art art-fountain" viewBox="0 0 48 46" aria-hidden="true">
+    <path d="M24 20V7M24 8q-9-6-12 9M24 8q9-6 12 9" fill="none" stroke="#2f9bff" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M21 22h6l2 14H19z" fill="#d9d3e6" stroke="#1b1530" stroke-width="2"/>
+    <path d="M10 19h28q-2 7-14 7t-14-7z" fill="#d9d3e6" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M3 33h42l-4 11H7z" fill="#d9d3e6" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/><path d="M5 33h38l-1 4H6z" fill="#63ccff"/></svg>`,
   arrow: `<svg class="art art-arrow" viewBox="0 0 64 34" aria-hidden="true">
-    <path d="M62 11H24V2L2 17l22 15v-9h38z" fill="#dc2626" stroke="#7f1d1d" stroke-width="2" stroke-linejoin="round"/></svg>`,
-  bars: `<svg class="art art-bars" viewBox="0 0 40 40" aria-hidden="true">
-    <rect x="1" y="1" width="38" height="38" fill="#f97316" stroke="#111827" stroke-width="2"/>
-    <circle cx="20" cy="17" r="6" fill="#fde68a" stroke="#111827" stroke-width="1.5"/>
-    <path d="M12 39v-8q8-7 16 0v8z" fill="#111827"/>
-    ${[8, 16, 24, 32].map(x => `<rect x="${x - 1.4}" y="1" width="2.8" height="38" fill="#111827"/>`).join('')}</svg>`,
+    <path d="M62 11H24V2L2 17l22 15v-9h38z" fill="#3d6bff" stroke="#0b1d4a" stroke-width="2" stroke-linejoin="round"/></svg>`,
+  // the Queue: posts with a rope between them, in front of the counter
+  ropes: `<svg class="art art-ropes" viewBox="0 0 48 40" aria-hidden="true">
+    <path d="M13 3h22v13H13z" fill="#fff8ea" stroke="#1b1530" stroke-width="2" stroke-linejoin="round"/><path d="M10 16h28" stroke="#1b1530" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="24" cy="8.5" r="3" fill="#1b1530"/><path d="M19 15q5-7 10 0z" fill="#1b1530"/>
+    <path d="M7 22q8.5 10 17 0 8.5 10 17 0" fill="none" stroke="#f2402b" stroke-width="3.5" stroke-linecap="round"/>
+    ${[7, 24, 41].map(x => `<path d="M${x} 21v15" stroke="#1b1530" stroke-width="3.5"/><path d="M${x - 4} 37h8" stroke="#1b1530" stroke-width="3" stroke-linecap="round"/><circle cx="${x}" cy="20" r="3" fill="#ffcf24" stroke="#1b1530" stroke-width="1.5"/>`).join('')}</svg>`,
 };
 
 for (const el of $$('.board-center [data-deck]')) el.innerHTML = ART[el.dataset.deck];
 function cellHtml(sq, i) {
   if (sq.type === 'go') return `<span class="corner-art go-art"><span class="go-word">${esc(sqShort(i))}</span>${ART.arrow}<span class="go-sal">+${money(200)}</span></span>`;
-  if (sq.type === 'jail') return `<span class="jail-art"><span class="jail-cell">${ART.bars}<b>${esc(sqShort(i))}</b></span>
+  if (sq.type === 'jail') return `<span class="jail-art"><span class="jail-cell">${ART.ropes}<b>${esc(sqShort(i))}</b></span>
     <span class="visit visit-l">${esc(t('mono.visit1'))}</span><span class="visit visit-b">${esc(t('mono.visit2'))}</span></span>`;
-  if (sq.type === 'parking') return `<span class="corner-art">${ART.car}<b class="corner-name">${esc(sqShort(i))}</b></span>`;
-  if (sq.type === 'gotojail') return `<span class="corner-art">${ART.police}<b class="corner-name">${esc(sqShort(i))}</b></span>`;
-  // Chance and the Chest: everyone knows the picture, no caption needed
+  if (sq.type === 'parking') return `<span class="corner-art">${ART.tent}<b class="corner-name">${esc(sqShort(i))}</b></span>`;
+  if (sq.type === 'gotojail') return `<span class="corner-art">${ART.form}<b class="corner-name">${esc(sqShort(i))}</b></span>`;
+  // the two decks: the same pictures as on the cards in the middle, no caption needed
   if (sq.type === 'chance') return `<span class="sq-body only-art">${ART.chance}</span>`;
   if (sq.type === 'chest') return `<span class="sq-body only-art">${ART.chest}</span>`;
-  if (sq.type === 'tax') return `<span class="sq-body only-art">${i === 4 ? ART.coins : ART.ring}</span><span class="tag-price tax">${tagMoney(sq.amount)}</span>`;
-  if (sq.type === 'utility') return `<span class="sq-body only-art">${i === 12 ? ART.bulb : ART.tap}</span><span class="tag-price">${tagMoney(sq.price)}</span><span class="lock">${ICONS.lock}</span>`;
+  if (sq.type === 'tax') return `<span class="sq-body only-art">${i === 4 ? ART.broom : ART.fountain}</span><span class="tag-price tax">${tagMoney(sq.amount)}</span>`;
+  if (sq.type === 'utility') return `<span class="sq-body only-art">${i === 12 ? ART.windmill : ART.watertower}</span><span class="tag-price">${tagMoney(sq.price)}</span><span class="lock">${ICONS.lock}</span>`;
   if (sq.type === 'railway') return `<span class="sq-body">${ART.train}<span class="sq-name">${esc(sqShort(i))}</span></span><span class="tag-price">${tagMoney(sq.price)}</span><span class="lock">${ICONS.lock}</span>`;
   return `<span class="strip"><span class="bldg"></span></span>
     <span class="sq-body"><span class="sq-name">${esc(onSquare(i))}</span></span>
@@ -455,7 +458,7 @@ function rentNow(i) {
   }
   if (sq.type === 'railway') return BOARD.railwayRent[Object.entries(g.props).filter(([k, p]) => p.owner === pr.owner && BOARD.squares[k].type === 'railway').length - 1];
   const both = Object.entries(g.props).filter(([k, p]) => p.owner === pr.owner && BOARD.squares[k].type === 'utility').length === 2;
-  return both ? '×10' : '×4';
+  return both ? '×10' : '×5';
 }
 
 function updateBoard() {
@@ -548,7 +551,7 @@ async function stepTo(pid, el, sq, ms) {
   await animateTo(el, [{ transform: tf(a) }, { transform: tf(mid, 14, 1.1), offset: 0.45 }, { transform: tf(b) }], ms, 'cubic-bezier(.33, .7, .4, 1)');
   shownPos[pid] = sq;
 }
-// a card, Mr. Monopoly or triples: the token lifts off and lands on the new square
+// a card, the estate agent or triples: the token lifts off and lands on the new square
 async function leapTo(pid, el, sq, ms, cls) {
   if (view3d) { await view3d.leap(pid, shownPos[pid], sq, skipAnim ? 1 : ms); shownPos[pid] = sq; return; }
   const a = tokenXY(shownPos[pid], 0, 1), b = tokenXY(sq, 0, 1);
@@ -775,10 +778,10 @@ function ensureDice() {
   box.innerHTML = [0, 1].map(() => `<span class="die3d"><span class="cube">${[1, 2, 3, 4, 5, 6].map(faceHtml).join('')}</span></span>`).join('')
     + '<span class="speed-die hidden" aria-live="polite"></span>';
 }
-// the turbo game's third die: +1..3, Mr. Monopoly or the bus
+// the turbo game's third die: +1..3, the estate agent (a key) or the tram
 const SPEED_FACE = {
-  mr: '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="5" width="14" height="14" rx="2" fill="#111827"/><rect x="9" y="15" width="14" height="3" fill="#dc2626"/><rect x="4" y="19" width="24" height="4" rx="2" fill="#111827"/></svg>',
-  bus: '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="7" width="24" height="16" rx="3" fill="#f59e0b" stroke="#78350f" stroke-width="1.5"/><rect x="7" y="10" width="5" height="5" rx="1" fill="#e0f2fe"/><rect x="13.5" y="10" width="5" height="5" rx="1" fill="#e0f2fe"/><rect x="20" y="10" width="5" height="5" rx="1" fill="#e0f2fe"/><circle cx="10" cy="24" r="3" fill="#111827"/><circle cx="22" cy="24" r="3" fill="#111827"/></svg>',
+  mr: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M14 18L26 6M21 11l4 4M24 8l3 3" stroke="#111827" stroke-width="6" stroke-linecap="round"/><circle cx="10" cy="22" r="7.5" fill="#111827"/><path d="M14 18L26 6M21 11l4 4M24 8l3 3" stroke="#ffcf24" stroke-width="3" stroke-linecap="round"/><circle cx="10" cy="22" r="4.5" fill="none" stroke="#ffcf24" stroke-width="3"/></svg>',
+  bus: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9V4M10 3h12" stroke="#111827" stroke-width="2" stroke-linecap="round"/><rect x="6" y="8" width="20" height="18" rx="4" fill="#f59e0b" stroke="#78350f" stroke-width="1.5"/><rect x="9" y="11" width="6" height="7" rx="1" fill="#e0f2fe"/><rect x="17" y="11" width="6" height="7" rx="1" fill="#e0f2fe"/><circle cx="10.5" cy="22" r="1.6" fill="#fff"/><circle cx="21.5" cy="22" r="1.6" fill="#fff"/><path d="M4 29h24" stroke="#111827" stroke-width="2" stroke-linecap="round"/></svg>',
 };
 function drawSpeed(speed, animate) {
   const el = $('#dice .speed-die');
@@ -837,7 +840,7 @@ function renderGame() {
   setHtml($('#bankInfo'), `<span class="bank-round">${esc(t('mono.round', { n: g.round }))}</span><span class="bank-label">${esc(t('mono.bank.title'))}</span>
     <span class="bank-item" title="${esc(t('mono.bankSupply', { h: g.housesLeft, t: g.hotelsLeft }))}"><i class="house"></i><span>${esc(t('mono.bank.houses', { n: g.housesLeft }))}</span></span>
     <span class="bank-item" title="${esc(t('mono.bankSupply', { h: g.housesLeft, t: g.hotelsLeft }))}"><i class="hotel"></i><span>${esc(t('mono.bank.hotels', { n: g.hotelsLeft }))}</span></span>
-    ${state.settings.freeParking ? `<span class="bank-item" title="${esc(t('mono.pot', { n: g.pot }))}">${ART.car}<span>${esc(t('mono.bank.pot', { n: money(g.pot) }))}</span></span>` : ''}`);
+    ${state.settings.freeParking ? `<span class="bank-item" title="${esc(t('mono.pot', { n: g.pot }))}">${ART.tent}<span>${esc(t('mono.bank.pot', { n: money(g.pot) }))}</span></span>` : ''}`);
   $('#turnPanel').classList.toggle('mine', state.phase === 'playing' && g.turn.pid === state.me.id);
   const playing = state.phase === 'playing' && !state.me.spectator && gp(state.me.id) && !gp(state.me.id).bankrupt;
   $('#resignBtn').classList.toggle('hidden', !playing);
@@ -856,7 +859,7 @@ function fmtLog(e) {
 const kbd = k => `<kbd class="kb">${k}</kbd>`;
 
 // Keyboard: Space rolls / ends the turn / pays a debt, B buys, A sends it to auction,
-// P pays bail, 1-3 are the quick bids. Ignored while typing or with a window open.
+// P pays the Queue fee, 1-3 are the quick bids. Ignored while typing or with a window open.
 document.addEventListener('keydown', e => {
   if (!state || state.phase !== 'playing' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   if (e.target.closest && e.target.closest('input, textarea, select, button, [contenteditable]')) return;
@@ -1127,7 +1130,7 @@ function renderPlayers() {
 }
 
 // ---------- who owns what ----------
-const SETS = () => [...GROUP_ORDER.map(grp => [grp, BOARD.groups[grp]]),
+const SETS = () => [...Object.entries(BOARD.groups),
   ...['railway', 'utility'].map(type => [type, BOARD.squares.map((x, i) => (x.type === type ? i : -1)).filter(i => i >= 0)])];
 const holds = (pid, sq) => !!state.game.props[sq] && state.game.props[sq].owner === pid;
 // a player's streets as coloured tabs, one per street; a complete set stands out
@@ -1234,13 +1237,12 @@ function manageHtml(i) {
 }
 
 // ---------- building: every complete set in one list, one click per building ----------
-const GROUP_ORDER = ['brown', 'lightblue', 'pink', 'orange', 'red', 'yellow', 'green', 'darkblue'];
 function renderBuild() {
   const box = $('#buildBox');
   const g = state.game;
   const me = state.me.id;
   const mine = state.phase === 'playing' && gp(me) && !gp(me).bankrupt;
-  const sets = mine ? GROUP_ORDER.filter(grp => BOARD.groups[grp].every(sq => g.props[sq] && g.props[sq].owner === me)) : [];
+  const sets = mine ? Object.keys(BOARD.groups).filter(grp => BOARD.groups[grp].every(sq => g.props[sq] && g.props[sq].owner === me)) : [];
   box.classList.toggle('hidden', !sets.length);
   if (!sets.length) { setHtml(box, ''); return; }
   const myTurn = g.turn && g.turn.pid === me && !g.debts.length && !g.auction;
@@ -1531,7 +1533,7 @@ function highlightsHtml(g, rows) {
   const peak = best(s => s.peakNetWorth || 0);
   if (peak) items.push(['📈', t('mono.sum.peak'), money(peak[1]), who(peak[0])]);
   const jail = best(s => s.jailed || 0);
-  if (jail) items.push(['🚔', t('mono.sum.jailbird'), t('mono.sum.times', { n: jail[1] }), who(jail[0])]);
+  if (jail) items.push(['🎫', t('mono.sum.jailbird'), t('mono.sum.times', { n: jail[1] }), who(jail[0])]);
   const runnerUp = rows[1];
   if (runnerUp && rows.length > 2) items.push(['🛡️', t('mono.sum.heldOut'), t('mono.sum.untilRound', { n: gp(runnerUp.pid).outRound || g.round }), who(runnerUp.pid)]);
   items.push(['⏱️', t('mono.sum.length'), t('mono.sum.rounds', { n: g.round }), '']);
@@ -1546,7 +1548,7 @@ $('#resignBtn').onclick = async () => (await askConfirm({ title: t('mono.resign'
 Talk.use({ items: () => Talk.emoji(['💸', '🏠', '🎲']), can: () => true, send: emoji => send('react', { emoji }) });
 socket.on('reaction', r => Talk.float(r.emoji, $(`[data-token="${r.from}"]`) || $(`#playerList [data-pid="${r.from}"]`)));
 
-// ---------- leaderboard and player pages (Monopoly stats) ----------
+// ---------- leaderboard and player pages (Tycoon stats) ----------
 const pct = pctOf;
 let boardTab = 'wins';
 let boardUsers = [];
