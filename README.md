@@ -218,8 +218,10 @@ house rules sheet: Witch, Thief, Magician, King, Abbot, Merchant, Architect, Dip
 - `public/kingdoms/`: `cit.js` lays the table out as page elements, the same with 3D and without it.
   Where there is a graphics card `table3d.js` stands a mat under each city and a building on each
   card, on the page's one 3D stage; `buildings.js` makes the buildings in code, one simple shape per
-  district. The canvas lies inside `#cities`, so scrolling draws nothing. Without 3D the cards keep
-  their flat pictures (`art.js`). Add `?3d` to the address to see it on a computer without a
+  district. The canvas lies inside `#cities`, so scrolling draws nothing. The pictures on
+  the cards are small 3D scenes with the same buildings, drawn beforehand into
+  `public/kingdoms/cards/`: after changing a building run `node tools/pieces/cards.js`, the scenes
+  and the characters are in `tools/pieces/kingdoms.mjs`. Without 3D the cities show them too. Add `?3d` to the address to see it on a computer without a
   graphics card.
 
 ## Покер (Texas hold'em)
