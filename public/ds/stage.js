@@ -175,12 +175,12 @@ function crawling(ms) { // `ms` since the frame before
   if (!counts || ms<=100) { crawl=0; moved=false; return false; }
   crawl+=Math.min(ms,400)/100; moved||=n==0; return crawl>=12 && !always;
 }
-// Resizing can block on the previous frame. Apply the latest size in draw(), then fill
-// the empty canvas with that frame's quick draw, even if several resizes came in.
+// Resize the offscreen targets once, in draw(), after the previous frame has finished.
+// Keep the old picture on the canvas until the new one is ready.
 let resize = false;
 function size() {
   resize = false;
-  const [W,H]=box(); scale=Math.min(dpr, Math.sqrt(MOST/(W*H))); PW=Math.round(W*scale); PH=Math.round(H*scale); renderer.setSize(PW,PH,false);
+  const [W,H]=box(); scale=Math.min(dpr, Math.sqrt(MOST/(W*H))); PW=Math.round(W*scale); PH=Math.round(H*scale);
   for (const t of [live,one,sum]) t.setSize(PW,PH); aim(); touch();
 }
 function place(jx=0, jy=0) {
@@ -216,7 +216,7 @@ let begun = false, quiet = 0;
 function quick() {
   begun=true; n=0; lit(false); sun(key,light.dir); place(); for (const q of [...onFrame]) q();
   renderer.setRenderTarget(live); renderer.clear(); renderer.render(scene,camera);
-  outM.uniforms.m.value=0; show();
+  outM.uniforms.m.value=0; submit();
 }
 /** Leave the graphics chip to the browser for a moment, while it scrolls the page. */
 export const hold = (ms=180) => { quiet = performance.now()+ms; };
@@ -229,15 +229,22 @@ export const onFail = f => { failed = f; };
 function loop(now) {
   try { draw(now); } catch (e) { stop(e.message); }
 }
-// A quick frame can still be on the graphics chip when the next draw or resize arrives.
-// Wait for either kind of frame without blocking the page. After a slow one, give input
-// a turn and leave the soft lighting for a moment, just as we do during a scroll.
+// Drawing straight to the canvas can make the browser wait for all the 3D work
+// before it can paint the page. For both quick and soft frames, wait offscreen
+// and copy the result to the canvas only when the graphics chip is done.
 let fence = null, sent = 0;
+function submit() {
+  const gl=renderer.getContext(); fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); gl.flush(); sent=performance.now();
+}
 function drawing() {
-  const gl = renderer.getContext(); if (!fence || gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) return !!fence;
+  if (!fence) return false;
+  const gl = renderer.getContext();
+  if (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) return true;
   gl.deleteSync(fence); fence = null;
+  if (canvas.width!==PW || canvas.height!==PH) renderer.setSize(PW,PH,false);
+  quad.material=outM; renderer.setRenderTarget(null); renderer.render(qs,qc);
   if (performance.now() - sent <= 100) return false;
-  hold(); return true;
+  hold(); return true; // give input a turn and postpone the next soft frame after a slow draw
 }
 function draw(now) {
   if (!seen) { ticking=false; return; }
@@ -268,18 +275,14 @@ function draw(now) {
   sun(key,new T.Vector3(K.x+x,K.y,K.z+z)); sun(dome,new T.Vector3(R*Math.cos(P),Math.sqrt(1-R*R)+.08,R*Math.sin(P))); place(jx,jy);
   renderer.setRenderTarget(one); renderer.clear(); renderer.render(scene,camera);
   quad.material=addM; renderer.setRenderTarget(sum); renderer.render(qs,qc); n++;
-  outM.uniforms.k.value=1/n; const s=Math.max(0,Math.min(1,(n-10)/(N-24))); outM.uniforms.m.value=s*s*(3-2*s); show();
-}
-function show() {
-  quad.material=outM; renderer.setRenderTarget(null); renderer.render(qs,qc);
-  const gl=renderer.getContext(); fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); gl.flush(); sent=performance.now();
+  outM.uniforms.k.value=1/n; const s=Math.max(0,Math.min(1,(n-10)/(N-24))); outM.uniforms.m.value=s*s*(3-2*s); submit();
 }
 /** Prepares the shaders for what is in the scene, without freezing the page where the browser can do it on the side. */
 export async function warm() {
   renderer.setRenderTarget(live);
   for (const soft of [true,false]) { lit(soft); await renderer.compileAsync(scene, camera); }
 }
-export const state = {get settled(){ return n>=N && !tweens.size; }};
+export const state = {get settled(){ return n>=N && !dirty && !tweens.size && !fence; }};
 /** Resolves when the picture is finished: nothing moves and the soft light is in. */
 export const settled = () => new Promise(done => {
   const look = () => stopped || (begun && !dirty && !tweens.size && !fence && (n>=N || !canAdd)) ? done() : requestAnimationFrame(look); look();

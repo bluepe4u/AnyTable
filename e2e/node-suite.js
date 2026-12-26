@@ -17,8 +17,9 @@ let browser;
 playwright.chromium.launch = async (options = {}) => {
   // The Mafia suite requests software WebGL for its 3D host. SwiftShader
   // flags are Chromium-only. Linux Firefox needs a display to use Mesa.
-  if (browserName !== 'chromium' && options.args?.includes('--use-angle=swiftshader')) {
-    const args = options.args.filter(a => !['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-rasterization'].includes(a));
+  if (browserName !== 'chromium' && options.args?.includes('--enable-unsafe-swiftshader')) {
+    const chromiumOnly = ['--use-angle=swiftshader', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader', '--disable-gpu-rasterization'];
+    const args = options.args.filter(a => !chromiumOnly.includes(a));
     options = { ...options, args };
     if (browserName === 'firefox' && process.platform === 'linux') options.headless = false;
     if (browserName === 'webkit') process.env.TEST_SOFTWARE_WEBGL = '1';

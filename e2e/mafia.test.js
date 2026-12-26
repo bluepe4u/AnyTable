@@ -8,8 +8,12 @@ const { chromium } = require('playwright');
 const { startServer, guest, clearDialogs } = require('./helpers');
 
 let browser, server;
-// Keep WebGL on SwiftShader without making it rasterize every player's page as well.
-test.before(async () => { [browser, server] = await Promise.all([chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-rasterization'] }), startServer()]); });
+// Use SwiftShader for WebGL alone. Otherwise all five windows can wait for the
+// table's 3D work just to paint a button or check its position.
+test.before(async () => {
+  const args = ['--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader', '--disable-gpu-rasterization'];
+  [browser, server] = await Promise.all([chromium.launch({ args }), startServer()]);
+});
 test.after(async () => { await browser?.close(); await server?.stop(); });
 
 const FIRST = { flat: '', '3d': '&3d' };
