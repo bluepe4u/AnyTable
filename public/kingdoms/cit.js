@@ -460,13 +460,14 @@ function renderMyBoard() {
   const me = myId(), p = gp(me);
   const tr = g.turn;
   const canBuild = myTurn() && tr.stage === 'main' && tr.limit > 0;
+  const spent = c => myTurn() && tr.stage === 'main' && tr.built >= tr.limit && kindOf(c) !== 'stables'; // no more building this turn
   const hand = g.me.hand.map(c => {
     const cost = g.me.buildCosts[c];
     const problem = g.me.buildProblems[c];
     const short = cost - p.gold;
     const ok = canBuild && !problem && (short <= 0 || buildAlternatives(c).length) && (tr.built < tr.limit || kindOf(c) === 'stables');
     const note = problem === 'err.cit.unbuildable' ? '' : problem ? `<span class="hand-note bad">${esc(t('cit.hand.dup'))}</span>`
-      : short > 0 ? `<span class="hand-note bad">${esc(t('cit.hand.short', { n: short }))}</span>` : `<span class="hand-note ok">${esc(t('cit.hand.ok'))}</span>`;
+      : short > 0 ? `<span class="hand-note bad">${esc(t('cit.hand.short', { n: short }))}</span>` : spent(c) ? `<span class="hand-note">${esc(t('cit.hand.spent'))}</span>` : `<span class="hand-note ok">${esc(t('cit.hand.ok'))}</span>`;
     return `<button class="card-btn ${ok ? 'buildable' : ''} ${freshCards.has(c) ? 'fresh' : ''}" data-hand="${c}">${districtHtml(c, { size: 'md', cost, low: lowHand })}${note}</button>`;
   }).join('') || `<p class="muted small-text">${esc(t('cit.emptyHand'))}</p>`;
   const sc = visibleScore(me);
@@ -696,7 +697,7 @@ function drawAction() {
     if (has(myId(), kind)) actions.push(`<button data-act="use:${kind}" class="c-unique" ${used[kind] || !ok ? 'disabled' : ''}>${ICONS.unique} ${esc(t('cit.use.' + kind))}</button>`);
   }
   const limit = tr.limit;
-  const buildLine = limit === 0 ? t('cit.build.none') : t('cit.build.left', { n: Math.max(0, limit - tr.built), total: limit });
+  const buildLine = limit === 0 ? t('cit.build.none') : tr.built >= limit ? t('cit.build.done') : t('cit.build.left', { n: Math.max(0, limit - tr.built), total: limit });
   panel.innerHTML = `${head}
     ${targeting ? `<div class="targeting-bar"><b>${esc(targeting.title)}</b><button class="ghost small" data-act="cancelTarget">${esc(t('ui.cancel'))}</button></div>` : ''}
     <div class="big">${esc(t(tr.char === 'witch' && !tr.witch ? 'cit.main.witch' : 'cit.main.title'))}</div>
