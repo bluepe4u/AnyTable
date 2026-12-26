@@ -20,31 +20,18 @@ const nextMove = () => {
   return { press: ['#buildBox [data-build]:not(:disabled)', '#rollBtn', '#buyBtn', '#declineBtn', '#actions [data-bus="2"]', '#stayBtn', '#endBtn'].map(on).find(Boolean) };
 };
 
-const saleIssue = 'https://github.com/bluepe4u/AnyTable/issues/24';
-
-// If a second sale is blocked, record the failure and open another square to refresh
-// the card. The sale, payment and end of the game must still work through the UI.
-async function raiseMoney(page, { raise, houses }, previousSale) {
-  const square = page.locator(`#squares [data-sq="${raise}"]`);
-  await square.click();
-  const action = page.locator(`#sqCard [data-act="${houses ? 'sell' : 'mortgage'}"]`);
-  await action.waitFor();
-  const blocked = houses > 0 && previousSale === raise && await action.isDisabled();
-  if (blocked) {
-    await page.click('#sqClose');
-    await page.click('#squares [data-sq="4"]'); // income tax
-    await page.click('#sqClose');
-    await square.click();
-  }
-  await action.click();
+async function raiseMoney(page, { raise, houses }) {
+  await page.click(`#squares [data-sq="${raise}"]`);
+  await page.click(`#sqCard [data-act="${houses ? 'sell' : 'mortgage'}"]`);
   await page.waitForFunction(({ raise, houses }) => {
     const property = state.game.props[raise];
     return houses ? property.houses < houses : property.mortgaged;
   }, { raise, houses });
   await page.click('#sqClose');
-  return blocked;
 }
 
+// Regression for https://github.com/bluepe4u/AnyTable/issues/24. Reopen the
+// same street directly, without visiting another square to refresh its card.
 test('a debtor can sell a second house on the same street', async ({ play, server }) => {
   const g = await play({ size: 'phone', settings: { turbo: true, turnSeconds: 0 } });
   const page = await g.turn();
@@ -60,12 +47,10 @@ test('a debtor can sell a second house on the same street', async ({ play, serve
   await pay.waitFor();
   await raiseMoney(page, { raise: '16', houses: 2 });
   assert.ok(await pay.isDisabled());
-  const blocked = await raiseMoney(page, { raise: '16', houses: 1 }, '16');
+  await raiseMoney(page, { raise: '16', houses: 1 });
   await pay.click();
   await page.waitForFunction(() => !state.game.debts.length);
   await g.close();
-  test.fail(true, saleIssue);
-  assert.equal(blocked, false, 'a second sale should not require opening another square');
 });
 
 for (const [size, settings] of [['desktop', { startingCash: 500 }], ['phone', { startingCash: 500, turbo: true, freeParking: true }]]) {
@@ -74,8 +59,6 @@ for (const [size, settings] of [['desktop', { startingCash: 500 }], ['phone', { 
     const g = await play({ size, settings: { ...settings, roundLimit: 12, turnSeconds: 0 }, options: { reducedMotion: 'reduce' } });
     // Slow is fine, stuck is not: it fails when nothing at all has happened for a minute. There is
     // no turn clock, which would play on for a player who can't.
-    const lastSale = new Map();
-    let blockedSale = false;
     let seen = '', since = Date.now();
     for (let over = false; !over;) {
       const now = await server.room(g.code, room => JSON.stringify([room.g.log.at(-1), room.g.turn, room.g.debts, room.g.auction, Object.values(room.g.players).map(p => p.cash)]));
@@ -85,8 +68,7 @@ for (const [size, settings] of [['desktop', { startingCash: 500 }], ['phone', { 
         const move = await page.evaluate(nextMove);
         if (move.over) { over = true; break; }
         if (move.raise !== undefined) {
-          if (await raiseMoney(page, move, lastSale.get(page))) blockedSale = true;
-          lastSale.set(page, move.houses ? move.raise : undefined);
+          await raiseMoney(page, move);
         } else if (move.press) {
           await page.click(move.press, { timeout: 3000 }).catch(e => { if (!/Timeout/.test(e.message)) throw e; }); // the turn moved on
           if (move.press === '#bankruptBtn') await page.click('#askBox button.danger');
@@ -97,7 +79,5 @@ for (const [size, settings] of [['desktop', { startingCash: 500 }], ['phone', { 
     }
     for (const page of g.pages) await page.locator('#results').waitFor();
     await g.close();
-    test.fail(blockedSale, saleIssue);
-    assert.equal(blockedSale, false, 'Sell stayed disabled after a sale on the same street');
   });
 }

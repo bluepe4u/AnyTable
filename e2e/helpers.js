@@ -103,11 +103,16 @@ async function clearDialogs(page) {
 // Wait for the real document to finish loading, including on a join URL that the site rewrites.
 async function openPage(page, url) {
   if (page.context().browser().browserType().name() !== 'firefox') return page.goto(url);
-  await page.evaluate(url => location.assign(url), url);
-  await page.waitForFunction(url => {
-    const target = new URL(url);
-    return location.origin === target.origin && location.pathname === target.pathname && document.readyState === 'complete';
+  const previous = await page.evaluate(url => {
+    location.assign(url);
+    return performance.timeOrigin;
   }, url);
+  await page.waitForFunction(({ url, previous }) => {
+    const target = new URL(url);
+    // Reset and join links can navigate to the same path and then lose their query.
+    return performance.timeOrigin !== previous && location.origin === target.origin &&
+      location.pathname === target.pathname && document.readyState === 'complete';
+  }, { url, previous });
 }
 
 // The first page opens a room, the others join it, and the host starts the game.

@@ -237,7 +237,7 @@ test('lobby: the host picks a quick game and the build limit, and the others see
   assert.equal(await host.isChecked('[data-rule="buildLimit"]'), false);
   const code = (await host.textContent('#topCode')).trim();
   const friend = await open('LobbyFriend');
-  await friend.goto(`${server.url}/tycoon/?room=${code}&join=1`);
+  await openPage(friend, `${server.url}/tycoon/?room=${code}&join=1`);
   await visible(friend, '#lobby');
   await host.click('#gameLength [data-rounds="20"]');
   await visible(host, '#gameLength [data-rounds="20"].on');
@@ -427,7 +427,7 @@ test('an auction: the leader\'s bid buttons are off until someone else bids', as
 test('the host removes a player who is gone; a game left for good is no longer offered', async ({ play, server }) => {
   const g = await play({ count: 4 });
   const [host, gonePage, leaver] = g.pages;
-  await gonePage.goto(`${server.url}/health`);
+  await openPage(gonePage, `${server.url}/health`);
   await waitFor(host, () => state.players[1].connected === false);
   await server.room(g.code, room => { room.players[1].awaySince -= 60000; });
   await host.click(`#playerList [data-pid="${await host.evaluate(() => state.players[1].id)}"]`);
