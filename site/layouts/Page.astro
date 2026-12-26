@@ -3,9 +3,10 @@
 // Slots: head, backdrop, main (default), dialogs (after main).
 // Scripts are plain files in public/, in the order given; the site's Content-Security-Policy
 // allows only those, never inline ones. `modules` are ES modules, loaded after them.
+// `gameColor` is the browser bar's colour while a game runs (Site.look in common.js).
 // A page on the design system passes css ['/ds/ds.css'] and `ds` in bodyClass (see /design/).
 import Topbar from '../components/Topbar.astro';
-const { path, color, title, description, ogTitle = title, ogDescription = description, image, icon, css = [], bodyClass, current, rules, scripts, modules = [], fonts = ['/fonts/geist-latin-wght-normal.woff2', '/fonts/geist-cyrillic-wght-normal.woff2'] } = Astro.props;
+const { path, color, gameColor, title, description, ogTitle = title, ogDescription = description, image, icon, css = [], bodyClass, current, rules, scripts, modules = [], fonts = ['/fonts/geist-latin-wght-normal.woff2', '/fonts/geist-cyrillic-wght-normal.woff2'] } = Astro.props;
 const url = new URL(path, Astro.site).href;
 ---
 <!doctype html>
@@ -13,7 +14,7 @@ const url = new URL(path, Astro.site).href;
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content={color}>
+  <meta name="theme-color" content={color} data-game={gameColor}>
   <title>{title}</title>
   <meta name="description" content={description}>
   <link rel="canonical" href={url}>

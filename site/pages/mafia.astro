@@ -1,5 +1,6 @@
 ---
 import GamePage from '../layouts/GamePage.astro';
+import Lobby from '../components/Lobby.astro';
 
 const game = {
   id: 'mafia',
@@ -44,75 +45,37 @@ const game = {
         <button id="homeBoard" class="ghost home-board"><span class="trophy">🏆</span> <span data-i18n="board.title"></span></button>
   </Fragment>
 
-    <section id="lobby" class="screen hidden">
-      <button id="homeBtn" class="ghost small back-home" type="button" data-i18n="ui.toHome"></button>
-      <div class="lobby-grid">
-        <div class="lobby-col">
-        <div class="card">
-          <div class="card-head">
-            <h2 data-i18n="ui.players"></h2>
-            <span id="lobbyCount" class="count-pill"></span>
-          </div>
-          <ul id="lobbyPlayers" class="list"></ul>
-          <div class="row lobby-me">
-            <button id="readyBtn" class="ready-btn"></button>
-            <button id="watchToggle" class="ghost small"></button>
-            <span id="readyCount" class="count-pill"></span>
-          </div>
-          <div id="spectatorBox" class="spectator-box hidden">
-            <h3 data-i18n="ui.spectators"></h3>
-            <div id="spectatorList" class="spectator-list"></div>
-          </div>
-          <div id="lobbyReactSlot" class="react-slot"></div>
-          <div class="invite">
-            <img id="inviteQr" class="qr" alt="" width="104" height="104">
-            <div class="invite-body">
-              <p id="shareCode" class="share muted"></p>
-              <p class="muted small-text" data-i18n="ui.scanToJoin"></p>
-              <div class="row">
-                <button id="copyLink" class="small" data-i18n="ui.copyLink"></button>
-                <button id="shareLink" class="small ghost hidden" data-i18n="ui.share"></button>
-              </div>
-            </div>
-          </div>
+    <Lobby id="mafia" t={{ players: 'ui.players', setup: 'ui.gameSetup', start: 'ui.startGame' }} share>
+      <div id="lobbyReactSlot" class="react-slot" slot="pieces"></div>
+      <div class="card lobby-chat" slot="chat">
+        <div class="card-head"><h2 data-i18n="tab.chat"></h2></div>
+        <div id="lobbyChatSlot" class="chat-slot"></div>
+      </div>
+      <div id="hostSettings" class="hidden">
+        <div class="grid4">
+          <label class="field role-field" data-team="mafia"><span data-i18n="role.mafia"></span> <input type="number" min="1" max="6" data-role="mafia"></label>
+          <label class="field role-field"><span data-i18n="role.cop"></span> <input type="number" min="0" max="1" data-role="cop"></label>
+          <label class="field role-field"><span data-i18n="role.doctor"></span> <input type="number" min="0" max="1" data-role="doctor"></label>
+          <label class="field role-field"><span data-i18n="role.hooker"></span> <input type="number" min="0" max="1" data-role="hooker"></label>
         </div>
-        <div class="card lobby-chat">
-          <div class="card-head"><h2 data-i18n="tab.chat"></h2></div>
-          <div id="lobbyChatSlot" class="chat-slot"></div>
-        </div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h2 data-i18n="ui.gameSetup"></h2></div>
-          <div id="hostSettings" class="hidden">
-            <div class="grid4">
-              <label class="field role-field" data-team="mafia"><span data-i18n="role.mafia"></span> <input type="number" min="1" max="6" data-role="mafia"></label>
-              <label class="field role-field"><span data-i18n="role.cop"></span> <input type="number" min="0" max="1" data-role="cop"></label>
-              <label class="field role-field"><span data-i18n="role.doctor"></span> <input type="number" min="0" max="1" data-role="doctor"></label>
-              <label class="field role-field"><span data-i18n="role.hooker"></span> <input type="number" min="0" max="1" data-role="hooker"></label>
-            </div>
-            <button id="autoRoles" class="ghost small" data-i18n="ui.resetAuto"></button>
-            <div class="grid2 settings-rest">
-              <div class="checks">
-                <label class="field"><span data-i18n="ui.speechTime"></span> <input type="number" min="10" max="600" id="speechSeconds"></label>
-                <label class="field"><span data-i18n="ui.voteTime"></span> <input type="number" min="0" max="900" step="10" id="voteSeconds"></label>
-                <label class="field"><span data-i18n="ui.nightTime"></span> <input type="number" min="0" max="900" step="10" id="nightSeconds"></label>
-              </div>
-              <div class="checks">
-                <label class="check"><input type="checkbox" class="switch" id="firstNightKill"> <span data-i18n="ui.firstNightKill"></span></label>
-                <label class="check"><input type="checkbox" class="switch" id="revealRole"> <span data-i18n="ui.revealRole"></span></label>
-                <label class="check"><input type="checkbox" class="switch" id="voiceOn"> <span data-i18n="ui.voice"></span></label>
-                <label class="check"><input type="checkbox" class="switch" id="familyMode"> <span data-i18n="ui.family"></span></label>
-                <label class="check"><input type="checkbox" class="switch" id="transcripts"> <span data-i18n="ui.transcripts"></span></label>
-              </div>
-            </div>
+        <button id="autoRoles" class="ghost small" data-i18n="ui.resetAuto"></button>
+        <div class="grid2 settings-rest">
+          <div class="checks">
+            <label class="field"><span data-i18n="ui.speechTime"></span> <input type="number" min="10" max="600" id="speechSeconds"></label>
+            <label class="field"><span data-i18n="ui.voteTime"></span> <input type="number" min="0" max="900" step="10" id="voteSeconds"></label>
+            <label class="field"><span data-i18n="ui.nightTime"></span> <input type="number" min="0" max="900" step="10" id="nightSeconds"></label>
           </div>
-          <ul id="setupSummary" class="summary"></ul>
-          <p id="roleError" class="error"></p>
-          <button id="startBtn" class="primary big-btn hidden" data-i18n="ui.startGame"></button>
-          <p id="waitHost" class="wait muted hidden"><span class="dots"><i></i><i></i><i></i></span> <span data-i18n="ui.waitHost"></span></p>
+          <div class="checks">
+            <label class="check"><input type="checkbox" class="switch" id="firstNightKill"> <span data-i18n="ui.firstNightKill"></span></label>
+            <label class="check"><input type="checkbox" class="switch" id="revealRole"> <span data-i18n="ui.revealRole"></span></label>
+            <label class="check"><input type="checkbox" class="switch" id="voiceOn"> <span data-i18n="ui.voice"></span></label>
+            <label class="check"><input type="checkbox" class="switch" id="familyMode"> <span data-i18n="ui.family"></span></label>
+            <label class="check"><input type="checkbox" class="switch" id="transcripts"> <span data-i18n="ui.transcripts"></span></label>
+          </div>
         </div>
       </div>
-    </section>
+      <ul id="setupSummary" class="summary"></ul>
+    </Lobby>
 
     <section id="game" class="screen hidden">
       <div class="game-grid">

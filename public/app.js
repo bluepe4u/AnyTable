@@ -1158,12 +1158,12 @@ function render() {
   }
   fxOnState();
   renderTopbar();
-  Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
   // the AI's read arrives a little after the game: refresh an open recap
   if (state && state.insights && !recapInsights && !$('#recap').classList.contains('hidden')) openRecap();
   updateAlerts();
   const inRoom = !!(state && state.me) && !homeView;
   document.body.dataset.phase = inRoom ? state.phase : 'home';
+  Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false)); // after the phase: its button moves with it
   document.body.dataset.winner = (state && state.winner) || '';
   document.body.classList.toggle('streamer', streamerOn());
   document.body.classList.toggle('streamer-night', hideSecrets() && state.phase === 'night');

@@ -182,7 +182,7 @@ function renderLobby() {
   $('#startBtn').disabled = state.players.length < state.minPlayers;
   // real money: "ready" is agreeing to the buy-in
   let consent = $('#usdtConsent');
-  if (!consent) { $('#readyBtn').closest('.lobby-me').insertAdjacentHTML('afterend', '<p id="usdtConsent" class="pk-consent hidden"></p>'); consent = $('#usdtConsent'); }
+  if (!consent) { $('#readyBtn').closest('.lobby-acts').insertAdjacentHTML('afterend', '<p id="usdtConsent" class="pk-consent hidden"></p>'); consent = $('#usdtConsent'); }
   const usdt = state.settings.bank === 'usdt';
   consent.classList.toggle('hidden', !usdt);
   if (usdt) consent.innerHTML = `${esc(t('pk.usdt.consent', { n: state.settings.usdtBuyIn }))}${account && !account.usdtSet ? ` <button class="small" id="consentWallet">${esc(t('pk.usdt.setAddress'))}</button>` : ''}`;

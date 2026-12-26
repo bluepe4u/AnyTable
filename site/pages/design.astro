@@ -24,6 +24,7 @@ const SIZES = [['--t-hero', 'Game night'], ['--t-1', 'How it works'], ['--t-2', 
     .swatches div { border-radius: 18px; padding: 70px 14px 12px; box-shadow: 0 6px 0 var(--edge-ink); font-weight: 700; } .swatches small { display: block; font-weight: 600; font-size: .8125rem; }
     .try { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; } .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; align-items: start; }
     .pieces { position: relative; border-radius: 26px; overflow: hidden; background: #ffc21a; } .pieces canvas { width: 100%; height: 100%; display: block; } .pieces .tag { position: absolute; left: 0; top: 0; margin: 0; background: #fff; }
+    .seats { margin-top: 16px; } .seats .seat-tag { position: static; }
     .sizes p { overflow-wrap: anywhere; line-height: 1.2; margin-bottom: 14px; } .sizes small { display: block; font: 600 .8125rem var(--text-font); color: var(--ink-2); }
   </style>
 </head>
@@ -46,6 +47,10 @@ const SIZES = [['--t-hero', 'Game night'], ['--t-1', 'How it works'], ['--t-2', 
     <div class="sheet"><div class="sheet-head"><h2>Leave the game?</h2></div><div class="sheet-body"><p>Your streets go back to the bank.</p><div class="row" style="margin-top:16px"><button class="primary">Leave</button><button class="ghost">Stay</button></div></div></div>
     <div><p><span class="tag">Host</span> <span class="tag">You</span></p></div>
   </div></section>
+
+  <section><h2>At the table</h2><p>A game's welcome screen and lobby stand on the game's colour (<code>on-mafia</code>, <code>on-poker</code> and so on, on the body). <code>table.js</code> seats the players around the table; <code>Lobby.astro</code> has the markup. Names over the pieces:</p>
+    <div class="try seats"><span class="seat-tag me">You</span><span class="seat-tag">Nino</span><span class="seat-tag ready">Max</span><span class="seat-tag away">Anna</span></div>
+    <div class="card" style="max-width:520px;margin-top:20px"><div class="lobby-acts" style="margin:0"><button>Ready?</button><button class="primary" id="startBtn">Start the game</button></div></div></section>
 
   <section><h2>Mats</h2><div class="mats">{GAMES.map(g => <a class={`mat g-${g.id}`} href={`/${g.id}/`}><span class="mat-pic"><img src={`/ds/stills/${g.id}.webp`} alt="" width="600" height="600" loading="lazy"></span><span class="mat-label"><b class="mat-name">{g.name}</b> <span class="mat-players">{g.players} players</span></span><span class="mat-text">{g.text}</span></a>)}</div></section>
 </main>
