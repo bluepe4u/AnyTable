@@ -43,11 +43,10 @@ const inPage = () => {
     return `${x.slice(Math.max(0, at - 80), at + 80)} | ${y.slice(Math.max(0, at - 80), at + 80)}`;
   };
   window.openly = (a, b) => {
-    localStorage.removeItem('mafia.streamer');
+    const press = () => document.querySelector('#streamerBtn').click(); // the real switch also covers what was drawn openly
+    press();
     const seenThen = same(a, b);
-    localStorage.setItem('mafia.streamer', 'on');
-    state = seen(full);
-    render();
+    press();
     return seenThen;
   };
 };
