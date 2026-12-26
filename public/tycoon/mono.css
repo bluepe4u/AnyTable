@@ -16,7 +16,7 @@
 /* ---------- the table: players | board | your turn ---------- */
 .mono:is([data-phase="playing"], [data-phase="ended"]) { background: var(--floor); overflow-x: clip; }
 .mono:is([data-phase="playing"], [data-phase="ended"]) .site-footer { display: none; }
-.mono #game { width: 100%; padding: 4px clamp(12px, 1.6vw, 28px) 20px; isolation: isolate; }
+.mono #game { width: 100%; overflow-x: clip; padding: 4px clamp(12px, 1.6vw, 28px) 20px; isolation: isolate; }
 .mono-layout { display: grid; grid-template-columns: minmax(220px, 17vw) minmax(0, 1fr) minmax(300px, 23vw); gap: 14px clamp(14px, 1.7vw, 32px); align-items: start; }
 .players-col, .side-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .side-more { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
