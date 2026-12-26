@@ -8,11 +8,11 @@ const page = {
   path: '/',
   image: 'site',
   color: '#f7604f',
-  title: 'Anytable — free game nights in the browser: Mafia, poker and party games',
+  title: 'Houseruled — free game nights in the browser: Mafia, poker and party games',
   description: "Mafia, Texas hold'em, Find the spy, Tycoon and Kingdoms with your friends, free in the browser. One link to invite everyone, no sign-up to join, voice chat built in. Мафия, покер и игры для компании онлайн.",
-  ogTitle: 'Anytable — game night, in one link',
+  ogTitle: 'Houseruled — game night, in one link',
   ogDescription: 'Mafia, poker and party games with your friends, free in the browser. One link to invite everyone, no sign-up to join.',
-  icon: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23d93b40%22/%3E%3Cg transform=%22rotate(-8 16 16)%22%3E%3Crect x=%229%22 y=%225%22 width=%2214.5%22 height=%2222%22 rx=%222.6%22 fill=%22%23fff%22/%3E%3Cpath d=%22M16.25 10.5L12.6 20.5M16.25 10.5l3.65 10M13.9 17.2h4.7%22 fill=%22none%22 stroke=%22%23d93b40%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/g%3E%3C/svg%3E',
+  icon: '/icon.svg',
   bodyClass: 'ds hub at-home',
   css: ['/ds/ds.css'],
   fonts: ['/ds/fonts/dela-gothic-one-latin-400-normal.woff2', '/ds/fonts/golos-text-latin-wght-normal.woff2'],
@@ -24,7 +24,7 @@ const page = {
   {/* the 3D's files in one go, not one after another as each names the next */}
   {early('mafia').modules.map(href => <link slot="head" rel="modulepreload" href={href}>)}
   {GAMES.flatMap(g => early(g.id).pieces).filter(p => !p.includes('/pawn.')).map(href => <link slot="head" rel="preload" href={href} as="fetch" crossorigin>)}
-  <script is:inline slot="head" type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Anytable","url":"https://houseruled.com/","inLanguage":["en","ru"],"description":"Free game nights in the browser: Mafia, poker and party games with friends."}</script>
+  <script is:inline slot="head" type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Houseruled","url":"https://houseruled.com/","inLanguage":["en","ru"],"description":"Free game nights in the browser: Mafia, poker and party games with friends."}</script>
 
     <section id="home" class="screen">
       <div class="home-hero">

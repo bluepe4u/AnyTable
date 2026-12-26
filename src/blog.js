@@ -12,7 +12,7 @@ const { Marked } = require('marked');
 const { GameError } = require('./game');
 const { Saved } = require('./db');
 
-const SITE = 'Anytable';
+const SITE = 'Houseruled';
 const LANGS = ['en', 'ru'];
 const GAMES = { mafia: '/mafia/', poker: '/poker/', tycoon: '/tycoon/', spy: '/spy/', kingdoms: '/kingdoms/' };
 const MAX_BODY = 100000;
@@ -169,7 +169,7 @@ class BlogStore {
 // its own index: /blog/ in English, /blog/ru/ in Russian; an article links its translation.
 const T = {
   en: {
-    blog: 'Blog', index: '/blog/', eyebrow: 'The Anytable blog', h1a: 'Game night,', h1b: 'explained.',
+    blog: 'Blog', index: '/blog/', eyebrow: 'The Houseruled blog', h1a: 'Game night,', h1b: 'explained.',
     tagline: 'Rules, strategy and ideas for playing Mafia, poker and party games with friends.',
     min: 'min read', all: 'All articles', more: 'More articles', empty: 'No articles yet: check back soon.',
     play: 'Play', otherLang: 'Читать по-русски', hasOther: 'Есть статьи на русском', rss: 'RSS',
@@ -178,7 +178,7 @@ const T = {
     ctaSub: 'Free, in the browser, one link for everyone.',
   },
   ru: {
-    blog: 'Блог', index: '/blog/ru/', eyebrow: 'Блог Anytable', h1a: 'Игровой вечер —', h1b: 'по правилам.',
+    blog: 'Блог', index: '/blog/ru/', eyebrow: 'Блог Houseruled', h1a: 'Игровой вечер —', h1b: 'по правилам.',
     tagline: 'Правила, стратегия и идеи для Мафии, покера и игр с друзьями.',
     min: 'мин чтения', all: 'Все статьи', more: 'Ещё статьи', empty: 'Статей пока нет — загляните позже.',
     play: 'Играть', otherLang: 'Read in English', hasOther: 'Articles in English', rss: 'RSS',
@@ -189,7 +189,7 @@ const T = {
 };
 const otherOf = lang => (lang === 'ru' ? 'en' : 'ru');
 const dateOf = (ts, lang) => new Date(ts).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-const MARK = '<svg class="brand-mark at-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><g transform="rotate(-8 16 16)"><rect x="9" y="5" width="14.5" height="22" rx="2.6" fill="#fff"/><path d="M16.25 10.5L12.6 20.5M16.25 10.5l3.65 10M13.9 17.2h4.7" fill="none" stroke="#d93b40" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
+const LOGO = '<svg class="wordmark" viewBox="-3 20 681 108" aria-hidden="true"><use class="line" href="/logo.svg#line"/><use href="/logo.svg#name"/></svg>';
 
 function page({ base, lang, title, description, canonical, ogImage, alternates = [], jsonLd = [], body, type = 'website', robots = '', switchTo }) {
   const tr = T[lang];
@@ -227,7 +227,7 @@ function page({ base, lang, title, description, canonical, ogImage, alternates =
 <body class="blog-page" data-phase="home">
   <div class="backdrop" aria-hidden="true"><div class="orb orb-a"></div><div class="orb orb-b"></div><div class="grain"></div></div>
   <header class="topbar blog-top">
-    <a class="brand" href="/">${MARK}<span>Anytable</span></a>
+    <a class="brand" href="/" aria-label="${SITE}">${LOGO}</a>
     <a class="blog-top-link" href="${tr.index}">${esc(tr.blog)}</a>
     <nav class="blog-games" aria-label="Games">${games}</nav>
     <span class="spacer"></span>
