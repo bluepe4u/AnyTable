@@ -369,6 +369,34 @@ function wayIn(A, B, x, z) {
   const d = Math.hypot(dx, dz) || 1;
   return [dx / d, dz / d];
 }
+// An upright phone: names stand in a column at each edge of the screen, their cards beside them and their
+// bets further in, in rows above and below the board; with 2, 4 or 6 at the table one sits across it. Places are
+// counted from the edge of the screen, so a name never lies on its cards.
+const NAME_W = 72; // .pk-seat.col .pk-id
+function narrowSeats(potZ, boardZ) {
+  const { B, w, n, u } = L;
+  const px = z => ((L.at([1, z]).x - L.at([0, z]).x) / 100) * w; // a unit in this row, in pixels
+  const step = z => 68 / (((L.at([0, z + 0.5]).y - L.at([0, z - 0.5]).y) / 100) * L.h); // from one name to the next
+  const full = n > 7; // also beside my cards
+  const near = boardZ - (n > 6 ? 1.72 : 1.9);
+  const far = near - Math.max(1.55, step(near));
+  const low = full ? Math.min(potZ + 0.95, B - 1.3 - step(B - 2)) : potZ + 1.4;
+  const rows = full ? [B - 1.3, low, near, far] : n > 6 ? [low, near, far] : n > 4 ? [low, near] : n > 2 ? [near] : [];
+  const mine = [0, B - (view3d ? 1.2 : 1.45)];
+  const size = full ? 1.05 : 1.3; // beside my cards there are two more players
+  const side = (dir, z) => {
+    const cards = s => [dir * ((w / 2 - NAME_W - 9) / px(z) - s), z];
+    const [x] = cards(0.66);
+    return { col: true, plate: [dir * (w / 2 - NAME_W / 2 - 5) / px(z), z], cards: cards(0.66), size: 0.66, open: cards(0.84), openSize: 0.84,
+      // beside the cards, and higher than mine; next to me there's room only between two players' cards
+      bet: full && z === rows[0] ? [x, B - 2.6] : [x - dir * 1.15, Math.min(z, B - 2.72 - 22 / u)],
+      dealer: full && z === rows[0] ? [x - dir, B - 2.3] : [x, z + (z === far ? 1 : -1)] };
+  };
+  const right = n === 8 ? rows.slice(1) : rows;
+  const across = { plate: [0, -B + 0.1], cards: [0, -B + 1.2], size: 0.66, open: [0, -B + 1.3], openSize: 0.84, bet: [0, -B + 2.25], dealer: [1.05, -B + 1.2] };
+  return [{ plate: [0, B + 0.1], cards: mine, size, open: mine, openSize: size, bet: full ? [0, B - 3.1] : [-2.1, B - 1.6], dealer: full ? [0.75, B - 2.6] : [1.8, B - 0.65] },
+    ...rows.map(z => side(-1, z)), ...(n < 7 && n % 2 === 0 ? [across] : []), ...right.map(z => side(1, z)).reverse()];
+}
 // The table takes the shape of its place: wide on a computer, tall on a phone.
 function placeTable() {
   const el = $('#pkTable');
@@ -379,15 +407,23 @@ function placeTable() {
   const key = [w, h, n, !!view3d].join();
   if (L && L.key === key) return true;
   const small = w < 560;
-  const room = small ? { x: 46, top: view3d ? 44 : 34, bottom: 32 } : { x: 84, top: view3d ? 58 : 36, bottom: 36 }; // for the names round it
-  const r = between(0.5, (h - room.top - room.bottom) / (w - 2 * room.x) / (view3d ? 0.88 : 1), 1.75);
+  const room = small ? { x: 46, top: n > 6 ? 46 : 34, bottom: 32 } : { x: 84, top: view3d ? 58 : 36, bottom: 36 }; // for the names round it
+  const upright = small && h > w * 0.75; // a phone, also a short one
+  const r = between(upright ? 1.15 : 0.5, (h - room.top - room.bottom) / (w - 2 * room.x) / (view3d ? 0.88 : 1), 1.75);
   const A = Math.max(3.3, Math.sqrt((small ? 19 : 26) / r));
   const B = A * r;
-  const tall = r > 1.05;
+  const tall = r > 1.05; // always so on an upright phone
   const potZ = tall ? between(0.6, B - 4.45, 1.3) : Math.min(1.2, B - 2.95);
   const boardZ = potZ - 1.42;
   const low = !tall && B < 3.8; // a phone on its side
-  const seats = Array.from({ length: n }, (_, i) => {
+  L = { key, w, h, A, B, room, tall, small, n, narrow: upright };
+  if (view3d) Object.assign(L, view3d.look(L)); // { u, at }: the camera decides
+  else {
+    L.u = Math.min((w - 2 * room.x) / (2 * A), (h - room.top - room.bottom) / (2 * B));
+    const cy = room.top + (h - room.top - room.bottom) / 2;
+    L.at = ([x, z]) => ({ x: 50 + ((x * L.u) / w) * 100, y: ((cy + z * L.u) / h) * 100 });
+  }
+  const seats = L.narrow ? narrowSeats(potZ, boardZ) : Array.from({ length: n }, (_, i) => {
     if (!i) { // me, or the first player for someone watching
       const cards = [0, B - (view3d ? 1.2 : 1.45)];
       return { plate: [0, B + 0.1], cards, size: 1.3, open: cards, openSize: 1.3, bet: tall ? (B < 5.3 ? [-2, B - 1.6] : [0, B - 3.4]) : low ? [-1.9, B - 0.8] : [-2.35, B - 1.55], dealer: [1.8, B - 0.65] };
@@ -409,17 +445,13 @@ function placeTable() {
         : [s.cards[0] - (low || Math.abs(x) < A * 0.6 ? 0 : Math.sign(x) * (tall ? 0.72 : 0.35)), s.cards[1] - (!tall && !low && Math.abs(x) > A * 0.6 ? 0.3 : 0) + (z < 0 && iz > 0.5 ? 0.1 : tall && Math.abs(z - boardZ) < 1.5 ? Math.sign(z - boardZ) * 0.2 : 0)],
       openSize: tall ? 0.84 : low ? 0.8 : 0.9 };
   });
-  L = { key, w, h, A, B, room, tall, small, seats, n, pot: [tall ? 0.3 : 0, potZ], took: [0, tall ? potZ + 1.15 : low ? potZ + 0.3 : potZ], board: [0, boardZ], deck: [0, boardZ], note: [0, boardZ - 1.6] };
+  Object.assign(L, { seats, pot: [tall ? 0.3 : 0, potZ], took: [0, tall ? potZ + 1.15 : low ? potZ + 0.3 : potZ], board: [0, boardZ], deck: [0, boardZ], note: [0, boardZ - 1.6] });
   L.slot = i => [(i - 2) * 1.1, boardZ];
-  if (view3d) Object.assign(L, view3d.look(L)); // { u, at }: the camera decides
-  else {
-    L.u = Math.min((w - 2 * room.x) / (2 * A), (h - room.top - room.bottom) / (2 * B));
-    const cy = room.top + (h - room.top - room.bottom) / 2;
-    L.at = ([x, z]) => ({ x: 50 + ((x * L.u) / w) * 100, y: ((cy + z * L.u) / h) * 100 });
-  }
   const put = (e, at) => { const q = L.at(at); e.style.left = `${q.x.toFixed(2)}%`; e.style.top = `${q.y.toFixed(2)}%`; };
   el.style.setProperty('--u', `${L.u.toFixed(2)}px`);
   el.classList.toggle('tall', tall);
+  el.classList.toggle('narrow', L.narrow);
+  el.classList.toggle('open-top', L.narrow && (n > 6 || n % 2 === 1)); // nobody sits across
   el.classList.toggle('low', low);
   el.classList.toggle('tight', small && L.u < 40); // no room for the names of the hands
   const rail = el.querySelector('.pk-rail');
@@ -580,7 +612,7 @@ function renderTable() {
   if (h && !T.result || (h && T.result && T.result.n !== h.n && !h.result)) T.result = null;
   // the result: when the pot goes to the winners
   if (h && h.result && (!T.result || T.result.n !== h.n)) {
-    const slowRiver = T.board.some(x => x.slow);
+    const slowRiver = T.board.some(x => x?.slow);
     const delay = newHand ? 0 : h.result.uncontested ? 450 : slowRiver ? 1700 : 1100;
     T.result = { n: h.n, at: performance.now() + delay, done: false };
     setTimeout(() => { if (state && H() && H().n === h.n) { payOut(h); render(); } }, delay + 20);
@@ -596,7 +628,7 @@ function renderTable() {
 
   order.forEach((pid, i) => {
     const pos = L.at(L.seats[i].plate);
-    const edge = ((L.small ? 50 : 64) / L.w) * 100; // a name doesn't leave the page
+    const edge = ((L.seats[i].col ? 0 : L.narrow ? 50 : L.small ? 72 : 64) / L.w) * 100; // a name doesn't leave the page
     pos.x = between(edge, pos.x, 100 - edge);
     let el = T.seats.get(pid);
     if (!el) {
@@ -629,7 +661,7 @@ function renderTable() {
     d.classList.remove('hidden');
   } else d.classList.add('hidden');
   renderCenter(hl, held);
-  $('#pkInfo').textContent = topChip();
+  $('#pkInfo').innerHTML = topChip().split(' · ').map(x => `<span>${esc(x)}</span>`).join('');
   view3d?.draw({ h, order, newHand, fresh: !!h && T.hand === h.n, hl, paid, winners, pot: potNow(h, paid) });
   if (h) T.hand = h.n;
   tick();
@@ -644,7 +676,7 @@ function updateSeat(el, pid, pos, i, { h, newHand, hl, eq, r, paid, winners, hel
   const folded = dealt && !!h.folded[pid];
   const acting = !!(h && h.stage === 'betting' && h.toAct === pid);
   const showdown = !!(r && !r.uncontested && paid);
-  el.className = ['pk-seat', me && 'me', folded && 'folded', acting && 'acting', winners.has(pid) && 'winner', !dealt && 'idle', L.seats[i].plate[1] < 0 ? 'top' : 'bottom', pos.x > 62 && 'east'].filter(Boolean).join(' ');
+  el.className = ['pk-seat', me && 'me', folded && 'folded', acting && 'acting', winners.has(pid) && 'winner', !dealt && 'idle', L.seats[i].col && 'col', L.seats[i].plate[1] < 0 ? 'top' : 'bottom', pos.x > 62 && 'east'].filter(Boolean).join(' ');
   // the avatar (only when it changes: the sticker bubbles live next to it)
   const avaKey = `${p.name}|${p.avatar}|${JSON.stringify(p.cos)}`;
   const ava = el.querySelector('.pk-ava');
@@ -838,7 +870,7 @@ function renderCenter(hl, held) {
   const slots = $$('#pkCenter .pk-slot');
   // a new hand: the old board is swept away
   if (!h || T.boardHand !== h.n) {
-    for (const x of T.board) x.el.animate ? x.el.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-20%) scale(.9)' }], { duration: 300, fill: 'forwards' }).onfinish = () => x.el.remove() : x.el.remove();
+    for (const x of T.board.filter(Boolean)) /* fewer than five if the hand ended early */ x.el.animate ? x.el.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-20%) scale(.9)' }], { duration: 300, fill: 'forwards' }).onfinish = () => x.el.remove() : x.el.remove();
     T.board = [];
     T.boardHand = h ? h.n : null;
   }
@@ -896,7 +928,7 @@ function renderCenter(hl, held) {
   const box = el.querySelector('.pk-potbox');
   const pot = potNow(h, paid);
   const pots = pot > 0 && h.pots && h.pots.length > 1 ? h.pots : null;
-  const potKey = pot > 0 ? `${pot}:${pots ? pots.map(p => p.amount).join() : ''}:${lang}:${prefs.inBB}` : '';
+  const potKey = pot > 0 ? `${pot}:${pots ? pots.map(p => p.amount).join() : ''}:${L.narrow}:${lang}:${prefs.inBB}` : '';
   if (box.dataset.k !== potKey) {
     const was = box.querySelector('.pk-pot-n');
     if (was && pot > 0 && !pots && !box.querySelector('small') && box.dataset.lang === lang) {
@@ -904,7 +936,7 @@ function renderCenter(hl, held) {
       countTo(was, pot);
     } else {
       box.innerHTML = pot > 0 ? `<div class="pk-pot">${chipsHtml(pot)}<span>${esc(t('pk.pot'))}</span><b class="pk-pot-n" data-v="${pot}">${fmt(pot)}</b>
-        ${pots ? `<small>${pots.map((p, i) => esc(t(i ? 'pk.sidePot' : 'pk.mainPot', { n: fmt(p.amount) }))).join(' · ')}</small>` : ''}</div>` : '';
+        ${pots ? `<small>${pots.map((p, i) => (L.narrow ? fmt(p.amount) : esc(t(i ? 'pk.sidePot' : 'pk.mainPot', { n: fmt(p.amount) })))).join(L.narrow ? ' + ' : ' · ')}</small>` : ''}</div>` : '';
     }
     box.dataset.k = potKey;
     box.dataset.lang = lang;
