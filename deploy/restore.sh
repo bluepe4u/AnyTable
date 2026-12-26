@@ -11,7 +11,7 @@ DATA_DIR="${DATA_DIR:-/var/lib/mafia}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/mafia}"
 SERVICE=mafia
 
-[[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
+[[ "$(id -u)" == 0 ]] || { echo "run as root" >&2; exit 1; }
 if [[ $# -eq 0 ]]; then ls -lh "$BACKUP_DIR"/mafia-*.tar.gz; exit 0; fi
 if [[ $1 == latest ]]; then file="$(ls -1t "$BACKUP_DIR"/mafia-*.tar.gz | head -1)"
 elif [[ -f $1 ]]; then file="$1"
