@@ -40,13 +40,18 @@ async function until(what, check, ms = 60000) {
   assert.fail(`waited too long: ${what}\n${logs.join('\n')}`);
 }
 
-async function open(game, settings = {}, inLobby = () => {}) {
+async function enter(game) {
   const { token } = await bots.api('guest', { body: { name: `Host ${game}` } });
   const p = { refused: [] };
   p.socket = new GameSocket(server.url, NAMESPACES[game], token, { onEvent: (e, data) => { if (e === 'state') p.view = data; }, onClose: () => {} });
   await p.socket.ready;
   p.send = async (event, payload) => { const r = await p.socket.send(event, payload); if (!r.ok) p.refused.push(`${event} ${r.error.key}`); return r; };
   await p.send('create');
+  return p;
+}
+
+async function open(game, settings = {}, inLobby = () => {}) {
+  const p = await enter(game);
   await until(`${game}: the bots join and are ready`, () => p.view?.players.length === 6 && p.view.players.every(x => x.id === p.view.me.id || x.ready));
   assert.equal((await p.send('settings', settings)).ok, true);
   await inLobby(p);
@@ -108,25 +113,36 @@ test('a new room gets its bots though the person left rooms of other games behin
   const { maxRooms, awayMs } = bots;
   Object.assign(bots, { maxRooms: 2, awayMs: 600000 });
   const left = [await open('spy'), await open('cit')];
-  const wait = await bots.api('guest', { body: { name: 'Third' } });
-  let code;
-  const third = new GameSocket(server.url, NAMESPACES.poker, wait.token, { onEvent: (e, data) => { if (e === 'state') code = data.code; }, onClose: () => {} });
-  await third.ready;
-  await third.send('create');
+  const third = await enter('poker');
   await until('the third room waits while people are in the other two', () => logs.some(l => /poker:.*has to wait/.test(l)));
   // a person who came back since the last look is in the room, though it was last seen long ago
   const { rooms } = await bots.api('admin/live', { token: bots.state.admin });
   for (const table of bots.tables.values()) table.seenAt = 0;
   assert.equal(await bots.makeSpace('poker:new', rooms), false);
   assert.equal(bots.tables.size, 2);
-  third.close();
-  await bots.api('admin/endRoom', { token: bots.state.admin, body: { game: 'poker', code } });
+  third.socket.close();
+  await bots.api('admin/endRoom', { token: bots.state.admin, body: { game: 'poker', code: third.view.code } });
   left[0].socket.close();
   const p = await open('poker');
   assert.deepEqual([...bots.tables.keys()].sort(), [`cit:${left[1].view.code}`, `poker:${p.view.code}`], 'the room with a person in it stays');
   await p.play(v => v.game.handN >= 2);
   Object.assign(bots, { maxRooms, awayMs });
   left[1].socket.close();
+  p.socket.close();
+  await until('the rooms close', async () => !(await bots.api('admin/live', { token: bots.state.admin })).rooms.length, 15000);
+});
+
+test('one new room closes only one of the rooms left empty', async () => {
+  const { maxRooms, awayMs } = bots;
+  Object.assign(bots, { maxRooms: 2, awayMs: 600000 });
+  const left = [await enter('spy'), await enter('cit')];
+  await until('the bots are in both lobbies', () => left.every(p => p.view?.players.length === 6));
+  for (const p of left) p.socket.close();
+  await until('the bots see that both are empty', () => [...bots.tables.values()].every(t => Date.now() - t.seenAt > bots.pollMs * 3));
+  const p = await enter('poker');
+  await until('the bots join the new room', () => p.view?.players.length === 6);
+  assert.equal(bots.tables.size, 2, 'the other room is still open');
+  Object.assign(bots, { maxRooms, awayMs });
   p.socket.close();
   await until('the rooms close', async () => !(await bots.api('admin/live', { token: bots.state.admin })).rooms.length, 15000);
 });

@@ -120,9 +120,11 @@ class Bots {
   async look() {
     const { rooms } = await this.api('admin/live', { token: this.state.admin });
     const open = new Set(rooms.map(r => `${r.game}:${r.code}`));
+    this.closed = new Set(); // rooms closed during this look are still in `rooms`
     for (const [key, table] of this.tables) if (!open.has(key)) this.forget(key, table);
     for (const room of rooms) {
       const key = `${room.game}:${room.code}`;
+      if (this.closed.has(key)) continue;
       let table = this.tables.get(key);
       if (!table) {
         // a room from before the bots were restarted: they take their seats again
@@ -170,6 +172,7 @@ class Bots {
   async close(key, table) {
     this.log(`${key}: nobody is here any more, closing the room`);
     this.forget(key, table);
+    this.closed.add(key);
     const [game, code] = key.split(':');
     await this.api('admin/endRoom', { token: this.state.admin, body: { game, code } });
   }
