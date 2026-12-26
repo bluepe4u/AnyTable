@@ -4,7 +4,7 @@ import { GAMES } from '../games.js';
 const { id, about } = Astro.props;
 const game = GAMES.find(g => g.id === id);
 const seo = `seo.${id}`, gp = `gp.${id}`;
-const site = { '@type': 'WebSite', name: 'Anytable', url: Astro.site.href };
+const site = { '@type': 'WebSite', name: 'Houseruled', url: Astro.site.href };
 const data = [
   {
     '@context': 'https://schema.org', '@type': 'WebApplication', name: game.name, url: new URL(`/${id}/`, Astro.site).href,
