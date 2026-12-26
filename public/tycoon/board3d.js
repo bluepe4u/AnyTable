@@ -26,7 +26,7 @@ function spot(i, k = 0, n = 1, jailed = false) {
   const c = cell(i);
   if (i === 10) {
     if (jailed) return [c.x + 1.12 + (n > 1 ? (k % 2 - .5) * .42 : 0), c.z + .58 + (n > 2 ? (Math.floor(k / 2) - .5) * .4 : 0)];
-    const along = [[.26, 1.42], [.85, 1.45], [1.4, 1.45], [.26, .85], [.26, .3], [.55, 1.45], [1.12, 1.45], [.26, .57]][n === 1 ? 0 : k % 8]; // just visiting: round the cell
+    const along = [[.26, 1.42], [.85, 1.45], [1.4, 1.45], [.26, .85], [.26, .3], [.55, 1.45], [1.12, 1.45], [.26, .57]][n === 1 ? 0 : k % 8]; // just passing: round the ropes
     return [c.x + along[0], c.z + along[1]];
   }
   const sq = BOARD.squares[i], o = OUT[c.side] || [0, 0];
@@ -60,43 +60,58 @@ function bake(group) {
   return out;
 }
 
-const HOME = [[-.13, 0], [.13, 0], [.13, .15], [0, .29], [-.13, .15]];
-const house = () => put(cut('house', HOME, .2, '#12a05c', .025), 0, .02, 0);
-function hotel() {
-  const roof = put(cut('roof', [[-.36, 0], [.36, 0], [.27, .17], [-.27, .17]], .24, '#8f1c0c', .025), 0, .36, 0);
-  return all(block(.62, .27, .37, .04, '#f2402b', .025), roof, ...[-.18, 0, .18].map(x => put(block(.09, .3, .13, .02, '#ffe9a8', .012), x, .16, 0)));
+const HOME = [[-.13, 0], [.13, 0], [.13, .15], [0, .29], [-.13, .15]], WALL = '#fffdf6', ROOF = '#3d6bff';
+const house = () => all(put(cut('house', HOME, .2, WALL, .025), 0, .02, 0), ...[-1, 1].map(k => { const r = put(block(.225, .27, .035, .012, ROOF, .01), k * .083, .245, 0); r.rotation.z = -k * .82; return r; }));
+function tower() { // two white blocks, windows all round and a blue roof
+  const roof = put(solid(once('spire', () => new T.ConeGeometry(.27, .3, 4).rotateY(Math.PI / 4)), ROOF), 0, .87, 0);
+  return all(block(.62, .27, .22, .03, WALL, .02), put(block(.34, .25, .5, .03, WALL, .02), 0, .22, 0), roof, put(block(.64, .29, .05, .03, ROOF, .015), 0, .2, 0),
+    ...[-.2, 0, .2].map(x => put(block(.09, .3, .11, .02, '#63ccff', .008), x, .06, 0)), ...[.34, .53].flatMap(y => [-.08, .08].map(x => put(block(.08, .28, .11, .02, '#63ccff', .008), x, y, 0))));
 }
 const train = c => all(
   put(block(.86, .34, .09, .04, INK, .02), 0, .1, 0), put(rod(.15, .5, c), .33, .33, 0, 0, 1, 0, Math.PI / 2), put(block(.3, .36, .4, .05, c, .03), -.26, .17, 0), put(block(.38, .42, .06, .04, INK, .02), -.26, .57, 0),
   put(rod(.05, .2, INK), .22, .42, 0), put(rod(.075, .05, INK), .22, .6, 0), put(ball(.055, '#ffb52e', gold), .02, .49, 0),
   ...[-.28, .02, .28].flatMap(x => [.19, -.19].map(z => put(rod(.09, .05, '#ffb52e', gold), x, .1, z + (z > 0 ? 0 : -.05), 0, 1, Math.PI / 2))));
-const car = () => all(put(block(1.0, .5, .24, .12, C.red, .06), 0, .1, 0), put(block(.52, .44, .22, .1, '#fff3dc', .06), -.04, .3, 0), put(block(.4, .47, .11, .05, '#45bdff', .02), -.04, .34, 0),
-  ...[-.3, .3].flatMap(x => [.22, -.28].map(z => put(rod(.12, .07, INK), x, .12, z, 0, 1, Math.PI / 2))), ...[-.13, .13].map(z => put(ball(.05, '#ffcf24'), .5, .24, z)));
-const bolt = () => put(cut('bolt', [[.08, .86], [-.24, .36], [-.03, .36], [-.12, 0], [.24, .52], [.03, .52], [.2, .86]], .12, C.yel, .035), 0, .05, 0);
-const drop = () => solid(once('drop', () => new T.LatheGeometry(Array.from({ length: 25 }, (_, i) => { const a = i / 24; return new T.Vector2(.3 * Math.sin(Math.PI * a) * (1 - a) ** .55 * 1.35 + .0001, .82 * a); }), 40)), '#2f9bff', { roughness: .12, clearcoat: 1 });
+const wood = '#b8743a', stone = '#e3def0', water = { roughness: .12, clearcoat: 1 };
+const lathe = (name, points, c, o) => solid(once('l' + name, () => new T.LatheGeometry(points.map(p => new T.Vector2(...p)), 40)), c, o);
+// the Town Fair: a striped tent with a flag
+const tent = () => all(...Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return put(solid(once('panel', () => new T.CylinderGeometry(.46, .5, .42, 3, 1, true, 0, Math.PI / 6).translate(0, .21, 0)), i % 2 ? '#fff8ea' : C.pnk, { side: T.DoubleSide }), 0, 0, 0, a); }),
+  ...Array.from({ length: 12 }, (_, i) => put(solid(once('gore', () => new T.CylinderGeometry(.02, .6, .4, 3, 1, true, 0, Math.PI / 6).translate(0, .6, 0)), i % 2 ? '#fff8ea' : C.pnk, { side: T.DoubleSide }), 0, 0, 0, i * Math.PI / 6)),
+  put(rod(.02, .3, INK), 0, .78, 0), put(block(.22, .02, .13, .008, '#ffcf24', .006), .12, .93, 0), put(block(.24, .06, .3, .02, INK, .01), 0, 0, .46));
+// the Wind Farm: a white mast with three blades
+const windmill = () => all(put(solid(once('mast', () => new T.CylinderGeometry(.045, .085, .8, 20).translate(0, .4, 0)), '#ffffff'), 0, 0, 0), ...[0, 1, 2].map(i => { const b = put(cut('blade', [[-.02, .04], [-.085, .16], [-.03, .44], [0, .47], [.035, .42], [.05, .1], [.02, .04]], .03, '#63ccff', .012), 0, .8, .1); b.rotation.z = i * Math.PI * 2 / 3 + .3; return b; }), put(ball(.07, '#ffcf24'), 0, .8, .1));
+const watertower = () => all(...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => put(rod(.032, .4, INK), x * .17, 0, z * .17)), put(rod(.27, .34, '#2f9bff', water), 0, .38, 0), put(rod(.285, .04, INK), 0, .37, 0), put(solid(once('cap', () => new T.ConeGeometry(.34, .22, 32).translate(0, .11, 0)), C.red), 0, .72, 0));
+// the two taxes: a broom lying on the street, and a fountain
+const broom = () => all(put(rod(.035, .62, wood), 0, .3, 0), put(block(.34, .13, .09, .03, C.red, .015), 0, .23, 0), put(cut('bristles', [[-.15, .24], [.15, .24], [.23, 0], [-.23, 0]], .1, '#ffcf24', .02), 0, 0, 0));
+const fountain = () => all(lathe('basin', [[0, .05], [.3, .05], [.33, .16], [.4, .16], [.36, 0], [0, 0]], stone), put(rod(.32, .1, '#63ccff', water), 0, .02, 0), put(rod(.055, .34, stone), 0, .05, 0), put(lathe('bowl', [[0, .02], [.05, 0], [.2, .1], [.17, .1], [0, .05]], stone), 0, .34, 0), put(rod(.16, .02, '#63ccff', water), 0, .41, 0),
+  ...Array.from({ length: 6 }, (_, i) => put(solid(once('jet', () => new T.TubeGeometry(new T.QuadraticBezierCurve3(new T.Vector3(0, .42, 0), new T.Vector3(.12, .78, 0), new T.Vector3(.27, .12, 0)), 14, .018, 8)), '#9fdcff', water), 0, 0, 0, i * Math.PI / 3)));
 const coins = n => all(...Array.from({ length: n }, (_, i) => put(rod(.2, .06, '#ffb52e', gold), Math.sin(i * 5) * .02, i * .068, Math.cos(i * 3) * .02)));
-const ring = () => all(put(solid(once('ring', () => new T.TorusGeometry(.2, .05, 14, 44)), '#ffb52e', gold), 0, .25, 0), put(solid(once('gem', () => new T.OctahedronGeometry(.16)), '#45bdff', { roughness: .05, clearcoat: 1, flatShading: true }), 0, .58, 0));
-const chest = () => all(block(.66, .42, .26, .05, '#3d39d6', .03), put(rod(.2, .64, '#5b57ee'), .32, .26, 0, 0, 1, 0, Math.PI / 2), ...[-.2, .2].map(x => put(block(.08, .45, .29, .02, '#ffb52e', .015, gold), x, 0, 0)), put(block(.13, .06, .16, .02, '#ffb52e', .015, gold), 0, .16, .22));
-const query = () => all(put(solid(once('hook', () => new T.TubeGeometry(new T.CatmullRomCurve3([[-.19, .62], [-.13, .78], [.03, .84], [.18, .76], [.2, .6], [.08, .47], [0, .38], [0, .29]].map(([x, y]) => new T.Vector3(x, y, 0))), 40, .068, 16)), C.ora), 0, 0, 0), put(ball(.069, C.ora), -.19, .62, 0), put(ball(.069, C.ora), 0, .29, 0), put(ball(.092, C.ora), 0, .1, 0));
-const arrow = () => put(cut('arrow', [[-.72, 0], [-.28, .42], [-.28, .17], [.62, .17], [.62, -.17], [-.28, -.17], [-.28, -.42]], .12, C.red, .05), 0, .1, 0, 0, 1, -Math.PI / 2);
-const siren = () => all(rod(.42, .14, INK), put(rod(.3, .3, '#3d6bff', { roughness: .1, clearcoat: 1, emissive: new T.Color('#2447ff'), emissiveIntensity: .35 }), 0, .14, 0), put(ball(.3, '#3d6bff', { roughness: .1, clearcoat: 1, emissive: new T.Color('#2447ff'), emissiveIntensity: .35 }), 0, .44, 0), put(rod(.34, .05, '#ffb52e', gold), 0, .13, 0));
-function cage() {
-  const bars = []; for (let i = 0; i < 6; i++) for (const [x, z] of [[-.5 + i * .2, -.5], [-.5, -.5 + i * .2], [.5, -.5 + i * .2]]) bars.push(put(rod(.032, .95, '#4a4458'), x, .05, z));
-  for (const x of [-.5, -.3, .3, .5]) bars.push(put(rod(.032, .95, '#4a4458'), x, .05, .5)); // an open door in front, so whoever sits there is seen
-  const top = [[0, -.5, 1.1, .1], [0, .5, 1.1, .1], [-.5, 0, .1, 1.1], [.5, 0, .1, 1.1]].map(([x, z, w, d]) => put(block(w, d, .1, .03, INK, .02), x, .97, z));
-  return all(block(1.16, 1.16, .06, .08, C.ora, .02), ...bars, ...top);
+// the two decks: a letterbox for the Post, a speech bubble for the Rumours
+const letterbox = () => all(put(rod(.05, .24, wood), 0, 0, 0), put(block(.62, .36, .2, .04, '#3d6bff', .02), 0, .22, 0), put(rod(.18, .6, '#3d6bff'), .3, .42, 0, 0, 1, 0, Math.PI / 2), put(block(.03, .27, .17, .01, INK, .006), .325, .28, 0),
+  put(block(.36, .02, .22, .01, '#fff', .008), -.04, .27, .195), put(cut('flap', [[-.17, .22], [.17, .22], [0, .09]], .012, '#d9d3e6', .006), -.04, .27, .213), put(block(.035, .03, .3, .01, C.red, .008), .16, .42, .2), put(block(.15, .03, .1, .01, C.red, .008), .1, .66, .2));
+const bubble = () => all(put(cut('bubble', [[-.34, .27], [-.42, .35], [-.42, .72], [-.34, .8], [.34, .8], [.42, .72], [.42, .35], [.34, .27], [-.02, .27], [-.24, .06], [-.2, .27]], .1, C.ora, .035), 0, 0, 0), ...[-.21, 0, .21].map(x => put(ball(.062, '#fff8ea'), x, .54, .085)));
+const arrow = () => put(cut('arrow', [[-.72, 0], [-.28, .42], [-.28, .17], [.62, .17], [.62, -.17], [-.28, -.17], [-.28, -.42]], .12, '#3d6bff', .05), 0, .1, 0, 0, 1, -Math.PI / 2);
+// Wrong Form!: a paper with a red cross stamped on it, lying back like the other flat shapes
+const form = () => all(put(cut('paper', [[-.34, 0], [.34, 0], [.34, .7], [.14, .9], [-.34, .9]], .05, '#ffffff', .02), 0, 0, 0), put(cut('corner', [[.14, .9], [.34, .7], [.14, .7]], .02, '#cfc6e4', .008), 0, 0, .055), ...[[.7, -.14, .2], [.56, 0, .46], [.42, 0, .46]].map(([y, x, w]) => put(block(w, .02, .045, .008, '#a79fbd', .006), x, y, .052)),
+  put(solid(once('stamp', () => new T.TorusGeometry(.17, .034, 12, 40)), C.red), .12, .24, .07), ...[-1, 1].map(k => { const l = put(solid(once('stroke', () => new T.CylinderGeometry(.032, .032, .2, 12)), C.red), .12, .24, .07); l.rotation.z = k * Math.PI / 4; return l; }));
+// the Queue: ropes between brass posts, open in front, so whoever waits there is seen
+function ropes() {
+  const at = [[-.5, .5], [-.5, 0], [-.5, -.5], [0, -.5], [.5, -.5], [.5, 0], [.5, .5]];
+  const rope = once('rope', () => new T.TubeGeometry(new T.QuadraticBezierCurve3(new T.Vector3(-.25, 0, 0), new T.Vector3(0, -.26, 0), new T.Vector3(.25, 0, 0)), 16, .032, 10));
+  return all(block(1.16, 1.16, .05, .08, '#c9b8f5', .02), ...at.flatMap(([x, z]) => [put(rod(.09, .04, '#ffb52e', gold), x, .05, z), put(rod(.034, .5, '#ffb52e', gold), x, .05, z), put(ball(.06, '#ffb52e', gold), x, .58, z)]),
+    ...at.slice(1).map(([x, z], i) => put(solid(rope, C.red), (x + at[i][0]) / 2, .5, (z + at[i][1]) / 2, x === at[i][0] ? Math.PI / 2 : 0)));
 }
 
 // ---------- the print: drawn afresh when a street changes hands, a rent changes or the language does ----------
 const wide = () => boardEl.clientWidth > 560; // a phone gets bigger figures and no names
-// a long name goes on two lines in a narrow square, split after a vowel near its middle
+// a long name goes on two lines in a narrow square, split at its soft hyphen or else after a vowel near its middle
 function halve(word) {
+  if (word.includes('\u00ad')) return word.split('\u00ad').map((x, i, all) => (i < all.length - 1 ? x + '-' : x));
   if (word.length < 9) return [word];
   const half = word.length / 2, at = [...word].map((ch, i) => i).filter(i => i > 3 && i < word.length - 2 && /[aeiouyаеёиоуыэюя]/i.test(word[i - 1]) && !/[aeiouyаеёиоуыэюяйьъ]/i.test(word[i])).sort((a, b) => Math.abs(a - half) - Math.abs(b - half))[0];
   return at ? [word.slice(0, at) + '-', word.slice(at)] : [word];
 }
 function words(ctx, text, w, max, min, weight, lines, split) {
-  const parts = text.replace(/\u00ad/g, '').split(' ').flatMap(x => (split ? halve(x) : [x]));
+  const parts = text.split(' ').flatMap(x => (split ? halve(x) : [x.replace(/\u00ad/g, '')]));
   for (let s = max; ; s *= .94) {
     ctx.font = `${weight} ${s}px "Golos Text"`;
     const out = []; let line = '';
@@ -129,7 +144,7 @@ function drawPrint(ctx, W) {
     const ground = pr && pr.mortgaged ? '#cfc9da' : sq.type === 'chance' ? '#ffe3bd' : sq.type === 'chest' ? '#d3e3ff' : c.side === 'corner' ? '#e3f5ea' : PAPER;
     box(x + g, z + g, c.w - 2 * g, c.d - 2 * g, ground);
     const side = c.side === 'left' || c.side === 'right', name = sqShort(i);
-    if (sq.type === 'go') { text(name, x + .85, z + .36, 1.5, names ? .4 : .46, { color: '#b3200c', weight: 900 }); text('+200', x + .85, z + 1.44, 1.4, .3, { color: '#0b7a4b', weight: 900 }); }
+    if (sq.type === 'go') { text(name, x + .85, z + .36, 1.5, names ? .4 : .46, { color: '#2447c9', weight: 900 }); text('+200', x + .85, z + 1.44, 1.4, .3, { color: '#0b7a4b', weight: 900 }); }
     else if (sq.type === 'jail') { if (names) { text(t('mono.visit1') + ' ' + t('mono.visit2'), x + .95, z + 1.47, 1.45, .2, { weight: 700 }); } }
     else if (sq.type === 'parking' || sq.type === 'gotojail') { if (names) text(name, x + .85, z + 1.42, 1.5, .24, { weight: 800, color: sq.type === 'gotojail' ? '#b3200c' : INK }); }
     if (!sq.price && sq.type !== 'tax') return;
@@ -165,14 +180,14 @@ function build() {
     const bx = c.cx, bz = o ? (o[0] ? c.cz - .12 : c.side === 'bottom' ? c.z + .5 : c.z + .85) : c.cz;
     const inner = o && o[0] ? c.cx - o[0] * .36 : bx;
     if (sq.type === 'railway') at(train({ 5: C.red, 15: C.blu, 25: C.grn, 35: C.vio }[i]), inner, o[0] ? c.z + .24 : bz + .1, o[0] ? .8 : .92);
-    if (sq.type === 'utility') at(i === 12 ? bolt() : drop(), inner, bz + .12, .85, 0, i === 12 ? LEAN : -.5);
-    if (sq.type === 'chance') at(query(), inner, bz + .26, 1, 0, LEAN);
-    if (sq.type === 'chest') at(chest(), inner, bz + .05, .95);
-    if (sq.type === 'tax') at(i === 4 ? all(coins(5), put(coins(3), .3, 0, .16)) : ring(), inner - (i === 4 ? .12 : 0), bz, 1);
+    if (sq.type === 'utility') at(i === 12 ? windmill() : watertower(), inner, bz + .1, i === 12 ? .82 : .8, 0, -.35);
+    if (sq.type === 'chance') at(bubble(), inner, bz + .24, .92, 0, LEAN);
+    if (sq.type === 'chest') at(letterbox(), inner, bz + .1, .95, 0, -.3);
+    if (sq.type === 'tax') at(i === 4 ? broom() : fountain(), inner, bz + (i === 4 ? .22 : 0), .95, i === 4 ? -.35 : 0, i === 4 ? LEAN : 0);
     if (sq.type === 'go') at(arrow(), c.cx, c.cz + .04, 1);
-    if (sq.type === 'jail') at(cage(), c.x + 1.12, c.z + .58);
-    if (sq.type === 'parking') at(car(), c.cx - .1, c.cz - .15, 1.15, .32);
-    if (sq.type === 'gotojail') at(siren(), c.cx, c.cz - .16, .95);
+    if (sq.type === 'jail') at(ropes(), c.x + 1.12, c.z + .58);
+    if (sq.type === 'parking') at(tent(), c.cx - .05, c.cz - .12, 1.08, .1);
+    if (sq.type === 'gotojail') at(form(), c.cx, c.cz + .2, .95, .12, LEAN);
   });
   onTop.add(bake(still));
   // a little town at the far side of the park
@@ -182,7 +197,7 @@ function build() {
   for (const [name, x, c, ry] of [['chance', -3.05, C.ora, .22], ['chest', 3.05, '#3d6bff', -.22]]) {
     const g = new T.Group(); onTop.add(put(g, x, 0, .55, ry));
     g.add(block(1.5, 2.0, .07, .16, '#fff', .02), ...Array.from({ length: 5 }, (_, i) => put(block(1.24, 1.74, .055, .14, i === 4 ? c : i % 2 ? '#fff' : '#efe8fa', .018), Math.sin(i * 7) * .015, .07 + i * .058, 0, Math.sin(i * 3) * .03)));
-    const face = put(name === 'chance' ? query() : chest(), 0, .4, .35, 0, name === 'chance' ? 1.25 : 1.35, -Math.PI / 2 * (name === 'chance' ? 1 : 0)); if (name === 'chest') face.position.z = .1; g.add(face);
+    g.add(name === 'chance' ? put(bubble(), .02, .44, .56, 0, 1.2, -Math.PI / 2) : put(letterbox(), 0, .4, .2, 0, 1.35, -.35));
     decks[name] = { x, z: .55, ry, c };
   }
   dice = [0, 1].map(k => { const d = new T.Group(), die = piece('die'); die.position.y = -.5; d.add(die); d.scale.setScalar(.92); onTop.add(d); return d; });
@@ -218,7 +233,7 @@ function sync() {
     if (n !== had.n) {
       for (const x of had.objs) onTop.remove(x);
       const sx = c.cx - (o[0] || 0) * (c.w / 2 - .18), sz = c.cz - o[1] * (c.d / 2 - .18);
-      const objs = n === 5 ? [put(hotel(), sx, .06, sz, o[0] ? Math.PI / 2 : 0)] : Array.from({ length: n }, (_, k) => { const d = (k - (n - 1) / 2) * .245; return put(all(house()), sx + (o[0] ? 0 : d), .06, sz + (o[0] ? d : 0), 0, .8); });
+      const objs = n === 5 ? [put(tower(), sx, .06, sz, o[0] ? Math.PI / 2 : 0)] : Array.from({ length: n }, (_, k) => { const d = (k - (n - 1) / 2) * .245; return put(house(), sx + (o[0] ? 0 : d), .06, sz + (o[0] ? d : 0), 0, .8); });
       for (const x of objs) onTop.add(x);
       if (up && n > had.n) (n === 5 ? objs : objs.slice(had.n)).forEach(x => drop1(x, 2.4, 620));
       homes.set(i, { n, objs });
