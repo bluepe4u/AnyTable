@@ -2,7 +2,7 @@
 // middle, and friends sit down around them as they join. The players come from the lobby's own
 // list (#lobbyPlayers, drawn by the game's script) and from `state`, the room that script keeps.
 // Without 3D the still picture stays, and the list says the same in words.
-import { scene, light, floorC, mount, load, disc, piece, put, frame, onFail, onFrame, project, T, C, go, ease, touch, calm } from './stage.js';
+import { scene, light, floorC, mount, load, disc, piece, put, frame, onFail, onFrame, project, hold, warm, T, C, go, ease, touch, calm } from './stage.js';
 import { COLORS, PIECES, hero } from './games.js';
 
 const game = document.body.className.match(/\bon-(\w+)/)[1];
@@ -116,7 +116,11 @@ async function start() {
   stages.home.prepend(canvas); floorC.set(floor());
   try { mount(canvas); await load([...PIECES[game], 'pawn']); } catch (e) { console.warn('No 3D here, the pictures stay:', e.message); canvas.remove(); return; }
   setUp();
-  onFail(() => { ready3d = false; for (const el of Object.values(stages)) el.classList.remove('has-3d'); canvas.remove(); tags.remove(); });
+  let gone = false;
+  onFail(() => { gone = true; ready3d = false; for (const el of Object.values(stages)) el.classList.remove('has-3d'); canvas.remove(); tags.remove(); });
+  await warm().catch(() => {}); // without it the first frame just takes longer
+  if (gone) return;
+  addEventListener('scroll', () => hold(), { passive: true });
   onFrame.push(placeTags);
   // the picture goes once a frame is on the screen
   onFrame.push(function once() { onFrame.splice(onFrame.indexOf(once), 1); requestAnimationFrame(() => { ready3d = true; if (view) stages[view].classList.add('has-3d'); }); });
