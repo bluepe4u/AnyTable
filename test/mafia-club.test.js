@@ -15,7 +15,7 @@ const options = extra => ({ code: 'CLUB', ...extra });
 function table(t, { players = 10, start = true, extra = {} } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e12 });
   const g = { ended: [], archived: [] };
-  const opts = options({ onClubEnd: (room, sheet) => g.ended.push(sheet), onArchive: r => g.archived.push(r), onGameEnd: () => g.ended.push('casual'), ...extra });
+  const opts = options({ onClubEnd: (room, sheet) => { g.ended.push(sheet); }, onArchive: r => g.archived.push(r), onGameEnd: () => g.ended.push('casual'), ...extra });
   g.room = new Room(opts);
   for (let i = 1; i <= players; i++) g.room.join('P' + i, { userId: 'u' + i });
   g.host = g.room.hostId;
@@ -564,6 +564,26 @@ test('the town wins when the last Mafia leaves', t => {
   g.is('over');
   assert.equal(g.room.winner, 'town');
   assert.deepEqual(g.ended[0].filter(r => r.points === 1).map(r => r.seat), [3, 4, 5, 6, 7, 8, 9]);
+});
+
+test('a group keeps its points from game to game, also after a restart of the site', t => {
+  const g = table(t);
+  firstDay(g);
+  g.room.club.finish('mafia');
+  const rows = () => g.view(9).standings.map(x => [x.name, x.games, x.wins, x.points]);
+  const winners = [1, 2, 3].map(n => g.seat(n).name).sort((a, b) => a.localeCompare(b));
+  assert.deepEqual(rows().slice(0, 3), winners.map(n => [n, 1, 1, 1]));
+  assert.equal(rows().length, 10);
+  assert.deepEqual(g.view(9).standings.filter(x => x.me).map(x => x.name), [g.seat(9).name]);
+  assert.ok(g.view(9).standings.every(x => !('userId' in x)));
+  g.room.restart(g.host);
+  g.room = Room.restore(JSON.parse(JSON.stringify(g.room.toJSON())), options());
+  assert.equal(rows()[0][3], 1);
+  g.room.start(g.host);
+  const who = g.room.players.find(p => p.name === winners[2]);
+  g.room.players.forEach(p => { p.role = p === who ? 'sheriff' : 'mafia'; });
+  g.room.club.finish('town');
+  assert.deepEqual(rows()[0], [winners[2], 2, 2, 2]);
 });
 
 test('a restart of the site: the game waits for the first one back and goes on', t => {

@@ -43,6 +43,21 @@ const TURNS = ['speech', 'defence', 'words', 'best']; // steps that belong to on
 
 const isMafia = p => TEAM[p?.role] === 'mafia';
 
+// Standings of a group: adds the points of one game (results() below) to what everyone already has.
+// Whoever has more points is ahead; with the same points, whoever needed fewer games.
+function addScores(standings, results) {
+  const list = (standings || []).map(x => ({ ...x }));
+  for (const r of results) {
+    let row = list.find(x => (r.userId ? x.userId === r.userId : !x.userId && x.name === r.name));
+    if (!row) list.push(row = { userId: r.userId, games: 0, wins: 0, points: 0 });
+    row.name = r.name;
+    row.games += 1;
+    row.wins += r.won ? 1 : 0;
+    row.points += r.points;
+  }
+  return list.sort((a, b) => b.points - a.points || a.games - b.games || a.name.localeCompare(b.name));
+}
+
 class ClubGame {
   constructor(table, state) {
     this.table = table;
@@ -648,4 +663,4 @@ class ClubGame {
   }
 }
 
-module.exports = { ClubGame, SEATS, TEAM, DECK, SECONDS, MAX_FOULS, isMafia };
+module.exports = { ClubGame, addScores, SEATS, TEAM, DECK, SECONDS, MAX_FOULS, isMafia };

@@ -2,7 +2,7 @@
 
 const HOST_GRACE_MS = 30 * 1000; // how long a disconnected host keeps the lobby
 const crypto = require('crypto');
-const { ClubGame, SEATS, TEAM, isMafia } = require('./mafia-club');
+const { ClubGame, addScores, SEATS, TEAM, isMafia } = require('./mafia-club');
 
 const ROLES = {
   CITIZEN: 'citizen',
@@ -46,7 +46,7 @@ const REACT_MIN_GAP_MS = 600;
 const SAVED_FIELDS = [
   'code', 'players', 'spectators', 'hostId', 'settings', 'phase', 'day', 'gameId', 'nightActions', 'lastDoctorTarget',
   'doctorSelfHealUsed', 'speech', 'lastStarterSeat', 'votes', 'voteEndsAt', 'nightEndsAt', 'log', 'privateLog', 'history', 'chat',
-  'revealedRoles', 'ratings', 'winner', 'lastActivity', 'tableId', 'startedAt', 'transcript', 'insights', 'roundNotes', 'club',
+  'revealedRoles', 'ratings', 'winner', 'lastActivity', 'tableId', 'startedAt', 'transcript', 'insights', 'roundNotes', 'club', 'standings',
 ];
 // what a player's page may ask of the competitive game (mafia-club.js)
 const CLUB_MOVES = [
@@ -121,7 +121,8 @@ class Room {
     onRound = () => {}, onClubEnd = () => {},
   } = {}) {
     this.onRound = onRound; // (room, day) after each day's vote: the AI notes for that round
-    this.onClubEnd = onClubEnd; // (room, score sheet) after a competitive game
+    this.onClubEnd = onClubEnd; // (room, score sheet) after a competitive game; gives back the table's standings, if there is a table
+    this.standings = []; // points from the competitive games of this group (mafia-club.js, addScores)
     this.code = code;
     this.features = features; // the admin's site-wide switches
     this.tableId = tableId; // the table that started this room, if any
@@ -525,7 +526,8 @@ class Room {
     this.inStep();
     this.winner = this.club.s.winner;
     if (!this.withBots()) {
-      this.onClubEnd(this, this.club.results());
+      const results = this.club.results();
+      this.standings = this.onClubEnd(this, results) || addScores(this.standings, results);
       this.onArchive(this.archiveRecord(this.winner));
     }
     this.touch();
@@ -1128,6 +1130,7 @@ class Room {
       myRatings: (me && this.ratings[pid]) || {},
       roleInfo: this.club ? CLUB_ROLE_INFO : ROLE_INFO,
       club: this.club ? this.club.viewFor(pid) : null,
+      standings: this.standings.map(({ userId, ...row }) => ({ ...row, me: !!me?.userId && userId === me.userId })),
       log: this.log,
       privateLog: this.privateLog[pid] || [],
       winner: this.winner,

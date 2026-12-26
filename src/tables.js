@@ -7,6 +7,7 @@
 const crypto = require('crypto');
 const { GameError } = require('./game');
 const { Saved } = require('./db');
+const { addScores } = require('./mafia-club');
 
 const MAX_NAME = 40;
 const MAX_TABLES_PER_USER = 10;
@@ -134,11 +135,21 @@ class TableStore {
     return this.tables[id]?.settings?.[game] || null;
   }
 
+  // Competitive Mafia: the points everyone has collected at this table, in all its rooms.
+  addScores(id, results) {
+    const table = this.tables[id];
+    if (!table) return null;
+    table.standings = addScores(table.standings, results);
+    this.save();
+    return table.standings;
+  }
+
   // Forget accounts that no longer exist (e.g. after the admin wipes accounts).
   prune(userIds) {
     const alive = new Set(userIds);
     for (const table of Object.values(this.tables)) {
       table.members = table.members.filter(m => alive.has(m));
+      if (table.standings) table.standings = table.standings.filter(x => alive.has(x.userId));
       if (!table.members.length) delete this.tables[table.id];
       else if (!alive.has(table.ownerId)) table.ownerId = table.members[0];
     }
