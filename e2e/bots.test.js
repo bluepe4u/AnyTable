@@ -114,6 +114,10 @@ test('a new room gets its bots though the person left rooms of other games behin
   await third.ready;
   await third.send('create');
   await until('the third room waits while people are in the other two', () => logs.some(l => /poker:.*has to wait/.test(l)));
+  // a person who came back since the last look is in the room, though it was last seen long ago
+  const { rooms } = await bots.api('admin/live', { token: bots.state.admin });
+  for (const table of bots.tables.values()) table.seenAt = 0;
+  assert.equal(await bots.makeSpace('poker:new', rooms), false);
   assert.equal(bots.tables.size, 2);
   third.close();
   await bots.api('admin/endRoom', { token: bots.state.admin, body: { game: 'poker', code } });

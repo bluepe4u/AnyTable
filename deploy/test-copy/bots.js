@@ -128,7 +128,7 @@ class Bots {
         // a room from before the bots were restarted: they take their seats again
         const back = this.earlier.get(key);
         const wanted = room.phase === 'lobby' && room.players.some(p => p.connected);
-        if (!back && !(wanted && await this.makeSpace(key))) continue;
+        if (!back && !(wanted && await this.makeSpace(key, rooms))) continue;
         if (!back) {
           await this.checkPlayers();
           this.log(`${key}: joining`);
@@ -155,9 +155,12 @@ class Bots {
 
   // Someone who tries one game after another leaves rooms behind that still wait for them. When the
   // bots have no room to spare, the one that has been empty longest closes for the new one.
-  async makeSpace(key) {
+  async makeSpace(key, rooms) {
     if (this.tables.size < this.maxRooms) return true;
-    const empty = [...this.tables].filter(([, table]) => Date.now() - table.seenAt > this.pollMs * 3).sort((a, b) => a[1].seenAt - b[1].seenAt)[0];
+    // someone may have come back since the last look, which seenAt doesn't show yet
+    const isEmpty = ([k, table]) => Date.now() - table.seenAt > this.pollMs * 3
+      && !this.attended(rooms.find(r => `${r.game}:${r.code}` === k), table);
+    const empty = [...this.tables].filter(isEmpty).sort((a, b) => a[1].seenAt - b[1].seenAt)[0];
     if (empty) await this.close(...empty);
     else if (this.waiting !== key) this.log(`${key}: has to wait, there are people in all ${this.maxRooms} rooms the bots play in`);
     this.waiting = empty ? null : key;
