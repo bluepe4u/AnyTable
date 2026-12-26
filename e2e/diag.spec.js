@@ -27,13 +27,22 @@ const read = page => Promise.race([
 ]).catch(e => 'evaluate failed: ' + e.message.slice(0, 200));
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
+const CSS = {
+  none: '',
+  backdrop: '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
+  filter: '*,*::before,*::after{filter:none!important}',
+  motion: '*,*::before,*::after{animation:none!important;transition:none!important}',
+  shadow: '*,*::before,*::after{box-shadow:none!important;text-shadow:none!important}',
+  overflow: '.deed-tile{overflow:visible!important}',
+}[process.env.DIAG_CSS || 'none'];
+
 for (const size of Object.keys(SIZES)) {
   test(`${size}: diag trade`, async ({ play, server }) => {
     test.setTimeout(150000);
     const g = await play({ size });
     const page = await g.turn(), other = await g.other();
     for (const p of [page, other]) { p.on('crash', () => console.log('DIAG page crashed')); p.context().browser().on('disconnected', () => console.log('DIAG browser gone')); }
-    for (const p of [page, other]) await p.evaluate(watch);
+    for (const p of [page, other]) { await p.evaluate(watch); if (CSS) await p.evaluate(css => { const e = new CSSStyleSheet(); e.replaceSync(css); document.adoptedStyleSheets = [e]; }, CSS); }
     let step = 'start';
     const did = [];
     const run = async (name, f) => { step = name; const t = Date.now(); await f(); did.push(`${name} ${Date.now() - t}ms`); };
@@ -55,7 +64,7 @@ for (const size of Object.keys(SIZES)) {
       console.log('DIAG ok', size, did.join(', '));
     } catch (e) {
       console.log('DIAG FAILED at', step, '|', did.join(', '), '|', e.message.split('\n')[0]);
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 1; i++) {
         for (const [who, p] of [['page', page], ['other', other]]) console.log('DIAG', who, i, JSON.stringify(await read(p)));
         await pause(1000);
       }
