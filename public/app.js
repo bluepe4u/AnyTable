@@ -487,17 +487,22 @@ function nightPrompt() {
   return t('night.prompt.' + me.role);
 }
 
+// the narrator's card over the table: a clock, what is going on, and what you can do about it
+const clockHtml = (on, ico) => on
+  ? '<div class="timer-wrap" id="timerWrap"><div class="timer-ring"></div><div class="timer" id="timer"></div></div>'
+  : `<div class="phase-icon">${ico}</div>`;
+const narratorHtml = (clock, text, acts, below = '') => `${clock}<div class="pp-text">${text}</div>${acts.trim() ? `<div class="pp-acts">${acts}</div>` : ''}${below}`;
+
 function renderPhasePanel() {
   const me = state.me;
   const panel = $('#phasePanel');
 
   if (state.phase === 'night' && hideSecrets()) {
     // the same for every role: nothing on screen says whether you have a night move
-    panel.innerHTML = `
-      ${state.nightEndsAt ? '<div class="timer-wrap small" id="timerWrap"><div class="timer-ring"></div><div class="timer" id="timer"></div></div>' : `<div class="phase-icon">${ICONS.night}</div>`}
+    panel.innerHTML = narratorHtml(clockHtml(state.nightEndsAt, ICONS.night), `
       <div class="big">${esc(t('night.sleeps'))}</div>
-      <div class="prompt">${esc(t('streamer.nightNote'))}</div>
-      <button id="secretNightBtn" type="button">${esc(t('streamer.openSecret'))}</button>`;
+      <div class="prompt">${esc(t('streamer.nightNote'))}</div>`,
+      `<button id="secretNightBtn" type="button">${esc(t('streamer.openSecret'))}</button>`);
     $('#secretNightBtn').onclick = openSecret;
     tickTimer();
   } else if (state.phase === 'night') {
@@ -507,30 +512,24 @@ function renderPhasePanel() {
     const nobodyPickers = state.night.mafiaVotes
       ? Object.entries(state.night.mafiaVotes).filter(([m, tgt]) => tgt === 'none' && m !== me.id).map(([m]) => nameOf(m))
       : [];
-    panel.innerHTML = `
-      ${state.nightEndsAt
-        ? '<div class="timer-wrap small" id="timerWrap"><div class="timer-ring"></div><div class="timer" id="timer"></div></div>'
-        : `<div class="phase-icon">${ICONS.night}</div>`}
+    panel.innerHTML = narratorHtml(clockHtml(state.nightEndsAt, ICONS.night), `
       <div class="big">${esc(t('night.sleeps'))}</div>
       <div class="prompt">${esc(me.alive ? nightPrompt() : t('night.dead'))}</div>
-      ${picked ? `<div class="choice">${esc(picked === 'none' ? t('night.choseNobody') : t('night.yourChoice', { name: nameOf(picked) }))}<div class="muted small-text">${esc(t('night.canChange'))}</div></div>` : ''}
-      ${canPickNobody ? `<button id="nightNobody" ${picked === 'none' ? 'disabled' : ''}>${esc(t('night.nobody.' + me.role))}</button>` : ''}
-      ${nobodyPickers.length ? `<div class="muted small-text">${esc(t('night.mafiaNobody', { names: nobodyPickers.join(', ') }))}</div>` : ''}`;
+      ${picked ? `<div class="choice"><b>${esc(picked === 'none' ? t('night.choseNobody') : t('night.yourChoice', { name: nameOf(picked) }))}</b> <span class="muted small-text">${esc(t('night.canChange'))}</span></div>` : ''}
+      ${nobodyPickers.length ? `<div class="muted small-text">${esc(t('night.mafiaNobody', { names: nobodyPickers.join(', ') }))}</div>` : ''}`,
+      canPickNobody ? `<button id="nightNobody" ${picked === 'none' ? 'disabled' : ''}>${esc(t('night.nobody.' + me.role))}</button>` : '');
     if (canPickNobody) $('#nightNobody').onclick = () => send('nightAction', { targetId: 'none' });
     tickTimer();
   } else if (state.phase === 'speech') {
     const sp = state.speech;
     const mine = sp.current === me.id;
     const canExtend = isHost() || (mine && !sp.extended);
-    panel.innerHTML = `
+    panel.innerHTML = narratorHtml(clockHtml(true), `
       <div class="muted small-text">${esc(t('speech.now'))}</div>
-      <div class="big">${esc(nameOf(sp.current))}${mine ? ' ' + esc(t('speech.you')) : ''}</div>
-      <div class="timer-wrap" id="timerWrap"><div class="timer-ring"></div><div class="timer" id="timer"></div></div>
-      ${mine || canExtend ? `<div class="row center">
-        ${mine ? `<button id="endSpeech" class="primary">${esc(t('speech.finish'))}</button>` : ''}
-        ${canExtend ? `<button id="extendSpeech">${esc(t('speech.extend'))}</button>` : ''}
-      </div>` : ''}
-      <div class="order">${sp.order.map((pid, i) => `<span class="${i < sp.index ? 'done' : i === sp.index ? 'now' : ''}">${i + 1}. ${esc(nameOf(pid))}</span>`).join('')}</div>`;
+      <div class="big">${esc(nameOf(sp.current))}${mine ? ' ' + esc(t('speech.you')) : ''}</div>`,
+      `${mine ? `<button id="endSpeech" class="primary">${esc(t('speech.finish'))}</button>` : ''}
+       ${canExtend ? `<button id="extendSpeech">${esc(t('speech.extend'))}</button>` : ''}`,
+      `<div class="order">${sp.order.map((pid, i) => `<span class="${i < sp.index ? 'done' : i === sp.index ? 'now' : ''}">${i + 1}. ${esc(nameOf(pid))}</span>`).join('')}</div>`);
     if (mine) $('#endSpeech').onclick = () => send('endSpeech');
     if (canExtend) $('#extendSpeech').onclick = () => send('extendSpeech');
     tickTimer();
@@ -539,34 +538,104 @@ function renderPhasePanel() {
     const voted = Object.keys(state.votes).length;
     const myVote = state.votes[me.id];
     const missing = alive.filter(p => !state.votes[p.id]).map(p => p.name);
-    panel.innerHTML = `
-      ${state.voteEndsAt
-        ? '<div class="timer-wrap small" id="timerWrap"><div class="timer-ring"></div><div class="timer" id="timer"></div></div>'
-        : `<div class="phase-icon">${ICONS.vote}</div>`}
+    panel.innerHTML = narratorHtml(clockHtml(state.voteEndsAt, ICONS.vote), `
       <div class="big">${esc(t('vote.title'))}</div>
       ${progress(voted, alive.length)}
       <div class="muted small-text">${esc(t('vote.status', { voted, total: alive.length }))}</div>
       ${missing.length ? `<div class="waiting-for">${esc(t('vote.waitingFor', { names: missing.join(', ') }))}</div>` : ''}
-      ${me.alive ? `<div class="choice">${esc(t('vote.yours', { choice: myVote ? (myVote === 'skip' ? t('vote.skip') : nameOf(myVote)) : '—' }))}</div>
-        <button id="skipVote" ${myVote === 'skip' ? 'disabled' : ''}>${esc(t('vote.skipBtn'))}</button>` : `<div class="muted">${esc(t('vote.dead'))}</div>`}`;
+      ${me.alive ? `<div class="choice"><b>${esc(t('vote.yours', { choice: myVote ? (myVote === 'skip' ? t('vote.skip') : nameOf(myVote)) : '—' }))}</b></div>` : `<div class="muted">${esc(t('vote.dead'))}</div>`}`,
+      me.alive ? `<button id="skipVote" ${myVote === 'skip' ? 'disabled' : ''}>${esc(t('vote.skipBtn'))}</button>` : '');
     if (me.alive) $('#skipVote').onclick = () => send('vote', { targetId: 'skip' });
     tickTimer();
   } else if (state.phase === 'ended') {
-    panel.innerHTML = `
-      <div class="phase-icon">${ICONS.ended}</div>
+    panel.innerHTML = narratorHtml(clockHtml(false, ICONS.ended), `
       <div class="winner">${esc(t('end.' + state.winner))}</div>
       <div class="muted">${esc(t('end.revealed'))}</div>
-      <button id="openRecap" class="primary">${esc(t('end.recap'))}</button>
-      ${me.rateable ? `<div class="muted small-text rate-hint">${esc(t('end.rateHint'))}</div>` : ''}`;
+      ${me.rateable ? `<div class="muted small-text rate-hint">${esc(t('end.rateHint'))}</div>` : ''}`,
+      `<button id="openRecap" class="primary">${esc(t('end.recap'))}</button>`);
     $('#openRecap').onclick = openRecap;
   }
 }
 
-function seatPosition(i, n) {
-  // clockwise from the top of the round table
-  const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
-  return { left: 50 + 40 * Math.cos(a), top: 50 + 40 * Math.sin(a) };
+// ---------- the round table ----------
+// Everyone has the colour of their seat, the same on every screen ("the green one is lying!").
+const SEAT_PAINTS = ['#f2402b', '#0b9a5e', '#ff7db3', '#ffb80f', '#45bdff', '#8b3df0', '#ff8a1f', '#fff3dc', '#1b1530', '#0e8f8a', '#9a5b33', '#c9c4d6'];
+const PAWN = '<svg viewBox="0 0 40 64" aria-hidden="true"><ellipse cx="20" cy="56" rx="17" ry="7" fill="#1b1530" opacity=".25"/><path d="M13 27h14l1 11c1 7 9 9 9 15 0 5-34 5-34 0 0-6 8-8 9-15z"/><path d="M3 53c0 5 34 5 34 0 0-1-.3-2-1-3-3 4-29 4-32 0-.7 1-1 2-1 3z" fill="#1b1530" opacity=".22"/><rect x="10" y="23" width="20" height="6" rx="3"/><circle cx="20" cy="13" r="11"/><circle cx="16" cy="9" r="3.4" fill="#fff" opacity=".5"/></svg>';
+const wideTable = matchMedia('(min-width: 1101px)');
+function seatsAround() { return wideTable.matches; } // seats stand around the table; on narrow screens they're a grid under it
+
+// Your own seat is the nearest one, the others follow clockwise.
+function seatAngle(i) {
+  const n = state.players.length, mine = Math.max(0, state.players.findIndex(p => p.id === state.me.id));
+  return Math.PI / 2 + ((i - mine + n) % n) / n * Math.PI * 2;
 }
+
+// What the pieces on the table may show (public/ds/mafia.js draws them in 3D). A role is in here
+// only once the whole table may see it, so a piece never tells more than the game itself.
+function tableView() {
+  if (!state || !state.me || state.phase === 'lobby') return null;
+  const secretNight = hideSecrets() && state.phase === 'night';
+  const target = state.phase === 'vote' ? state.votes[state.me.id] : state.phase === 'night' && !secretNight ? state.night.myTarget : null;
+  return {
+    phase: state.phase, night: state.phase === 'night', winner: state.winner, votes: state.phase === 'vote' ? state.votes : {},
+    players: state.players.map((p, i) => ({
+      id: p.id, name: p.name, me: p.id === state.me.id, alive: p.alive, connected: p.connected, paint: SEAT_PAINTS[p.seat % SEAT_PAINTS.length], angle: seatAngle(i),
+      role: publicRole(p) ? p.role : null, speaking: !!state.speech && state.speech.current === p.id, selected: target === p.id,
+    })),
+  };
+}
+
+// How much room the labels need around the table: left, top, right, bottom.
+function seatRoom() {
+  const need = [0, 0, 0, 0];
+  state.players.forEach((p, i) => {
+    const el = $(`#table .seat[data-pid="${p.id}"]`), dx = Math.cos(seatAngle(i)), dy = Math.sin(seatAngle(i));
+    if (!el) return;
+    const w = el.offsetWidth, h = el.offsetHeight, step = x => Math.ceil(x / 12) * 12; // small changes don't move the table
+    if (dx < -.8) need[0] = Math.max(need[0], step(w)); else if (dx > .8) need[2] = Math.max(need[2], step(w));
+    if (dy < -.8) need[1] = Math.max(need[1], step(h)); else if (dy > .8) need[3] = Math.max(need[3], step(h));
+  });
+  need[0] = need[2] = Math.max(120, need[0], need[2]);
+  return need;
+}
+
+// Puts each name next to its piece, on the side away from the middle, and draws the flat table
+// where there is no 3D. Runs after every change, and in 3D with every frame.
+function layoutSeats() {
+  const table = $('#table'), W = table.clientWidth, H = table.clientHeight;
+  if (!state || !state.me || !W || !seatsAround()) return;
+  const [left, top, right, bottom] = seatRoom();
+  const rx = Math.max(120, Math.min((W - left - right) / 2 - 24, (H - top - bottom - 84) / 2 / .56)), ry = rx * .56, cy = top + 60 + ry + Math.max(0, H - top - bottom - 84 - 2 * ry) / 2;
+  table.style.setProperty('--rx', `${rx + 60}px`);
+  table.style.setProperty('--ry', `${ry + 46}px`);
+  table.style.setProperty('--cy', `${cy}px`);
+  const spots = [];
+  state.players.forEach((p, i) => {
+    const el = table.querySelector(`.seat[data-pid="${p.id}"]`);
+    if (!el) return;
+    const a = seatAngle(i), dx = Math.cos(a), dy = Math.sin(a);
+    const at = (window.MafiaTable && window.MafiaTable.point(p.id)) || { x: W / 2 + dx * rx, y: cy + dy * ry - 22, w: 24, h: 40 };
+    const pawn = table.querySelector(`.pawn[data-pawn="${p.id}"]`);
+    if (pawn) pawn.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const k = Math.min((w / 2 + at.w + 6) / Math.max(.001, Math.abs(dx)), (h / 2 + at.h + 6) / Math.max(.001, Math.abs(dy)));
+    spots.push({ el, w, h, dy, x: at.x + dx * k - w / 2, y: at.y + dy * k - h / 2 });
+  });
+  const inside = s => { s.x = Math.max(0, Math.min(W - s.w, s.x)); s.y = Math.max(0, Math.min(H - s.h, s.y)); };
+  spots.forEach(inside);
+  // two names that would lie on each other move apart, up at the back and down at the front
+  for (let round = 0; round < 6; round++) {
+    let clash = false;
+    for (const a of spots) for (const b of spots) {
+      if (a === b || a.y > b.y || a.x + a.w + 4 <= b.x || b.x + b.w + 4 <= a.x || a.y + a.h + 4 <= b.y) continue;
+      const over = a.y + a.h + 4 - b.y; clash = true;
+      a.y -= over / 2; b.y += over / 2; inside(a); inside(b);
+    }
+    if (!clash) break;
+  }
+  for (const s of spots) s.el.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px)`;
+}
+new ResizeObserver(() => layoutSeats()).observe($('#table'));
 
 // the cop's own check results, by player name
 function copChecks() {
@@ -580,11 +649,11 @@ function renderSeats() {
   const secret = hideSecrets();
   const night = state.phase === 'night' && state.night.hasAction && !secret ? state.night : null;
   const voting = state.phase === 'vote' && me.alive;
-  const n = state.players.length;
   const checks = secret ? {} : copChecks();
 
-  for (const el of $$('#table .seat')) el.remove();
-  $('#table').style.setProperty('--n', Math.max(4, n));
+  for (const el of $$('#table .seat, #table .pawn, #table .skip-tag')) el.remove();
+  const seen = tableView();
+  const skips = state.phase === 'vote' ? Object.values(state.votes).filter(v => v === 'skip').length : 0;
   const html = state.players.map((p, i) => {
     const mark = notes.marks[p.id];
     const fx = seatFx(p, i);
@@ -633,19 +702,25 @@ function renderSeats() {
       ? `<button class="mark-btn ${mark || ''}" data-mark="${p.id}" aria-label="${esc(t('mark.title', { name: p.name }))}"></button>`
       : '';
     const markTag = mark ? `<span class="tag mark-tag ${mark}">${esc(t('mark.short.' + mark))}</span>` : '';
-    const pos = seatPosition(i, n);
-    return `<div class="${cls}" data-pid="${p.id}" style="left:${pos.left}%;top:${pos.top}%;${fx.style}">
-      <span class="num">${p.seat + 1}</span>
-      ${markBtn}
-      <span class="avatar-wrap" title="${p.score === null ? '' : esc(t('tier.' + tierOf(p.score)))}">${avatar(p.name, p.avatar, p.cos)}${voted}</span>
-      <div class="name ${nameCls(p.cos)}">${esc(p.name)}</div>
+    const look = seen.players[i];
+    const piece = look.role === 'mafia' || look.role === 'doctor' ? `<img src="/ds/stills/role-${look.role}.webp" alt="">` : PAWN;
+    return `<span class="pawn ${p.alive ? '' : 'out'} ${look.speaking ? 'now' : ''} ${look.selected ? 'picked' : ''}" data-pawn="${p.id}" style="--seat:${look.paint}" aria-hidden="true">${piece}</span>
+    <div class="${cls}" data-pid="${p.id}" style="--seat:${look.paint};${fx.style}">
+      <div class="seat-head">
+        <span class="avatar-wrap" title="${p.score === null ? '' : esc(t('tier.' + tierOf(p.score)))}">${avatar(p.name, p.avatar, p.cos)}${voted}</span>
+        <span class="num">${p.seat + 1}</span>
+        <div class="name ${nameCls(p.cos)}">${esc(p.name)}</div>
+        ${markBtn}
+      </div>
       ${(showRole && p.role) || meta.length || p.id === me.id || checked || markTag ? `<div class="meta">${p.id === me.id ? tagHtml('tag.you', 'you') : ''}${markTag}${showRole ? roleTag(p.role) : ''}${checked} ${esc(meta.join(' · '))}</div>` : ''}
       ${note ? `<div class="seat-note">${esc(note)}</div>` : ''}
       ${extra ? `<div class="votes">${esc(extra)}</div>` : ''}
       ${btn}
     </div>`;
   }).join('');
-  $('#table').insertAdjacentHTML('beforeend', html);
+  $('#table').insertAdjacentHTML('beforeend', html + (skips ? `<span class="skip-tag">${esc(t('vote.skip'))} · ${skips}</span>` : ''));
+  layoutSeats();
+  if (window.MafiaTable) window.MafiaTable.draw();
 
   for (const b of $$('[data-night]')) b.onclick = () => send('nightAction', { targetId: b.dataset.night });
   for (const b of $$('[data-vote]')) b.onclick = () => send('vote', { targetId: b.dataset.vote });
@@ -708,6 +783,7 @@ function roleDetails() {
     ? state.players.filter(p => p.role === 'mafia' && p.id !== me.id).map(p => p.name)
     : [];
   return `
+    <img class="role-pic" src="/ds/stills/role-${me.role}.webp" alt="">
     <div class="role-name">${esc(roleName(me.role))}</div>
     <p>${esc(t('blurb.' + me.role))}</p>
     ${allies.length ? `<p class="allies">${esc(t('ui.fellowMafia', { names: allies.join(', ') }))}</p>` : ''}`;
@@ -1180,6 +1256,7 @@ function render() {
   renderReactBar();
   if (state.phase === 'lobby') { show('lobby'); renderLobby(); renderChat(); return; }
   show('game');
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue('--floor').trim(); // dark at night
   renderGame();
   renderChat();
 }
@@ -1330,6 +1407,8 @@ function seatFx(p, i) {
   const cls = [];
   let style = '';
   if (diedAt[p.id] && now - diedAt[p.id] < 1800) { cls.push('dying'); style += `--fx-t:-${now - diedAt[p.id]}ms;`; }
+  // every role's picture, for everyone: asking for just one would tell which
+  if (seatsGame !== state.gameId) for (const r of Object.keys(state.roleInfo)) new Image().src = `/ds/stills/role-${r}.webp`;
   if (seatsGame !== state.gameId) { seatsGame = state.gameId; seatsEnteredAt = now; }
   const sinceEnter = now - seatsEnteredAt - i * 70;
   if (sinceEnter < 600) { cls.push('entering'); style += `--fx-enter:${-sinceEnter}ms;`; }
