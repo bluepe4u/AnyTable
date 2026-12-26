@@ -1,5 +1,5 @@
 // The five games as 3D: which pieces stand for each one, and how they are arranged.
-import { T, C, piece, put } from './stage.js';
+import { T, C, piece, put, disc } from './stage.js';
 
 export const COLORS = { mafia: '#4744db', poker: '#0f9f63', spy: '#ff8fc0', tycoon: '#ffc21a', kingdoms: '#5cc8ff' };
 export const PIECES = { mafia: ['hat'], poker: ['chip', 'card'], spy: ['magnifier'], tycoon: ['house', 'tree'], kingdoms: ['crown'] };
@@ -18,3 +18,16 @@ export function hero(id) {
   if (id === 'kingdoms') g.add(put(piece('crown'), 0, .02, 0, .3, 1.2));
   return g;
 }
+
+/** The round table of a game's welcome screen and lobby, `TOP` high, with the game's pieces in the middle. */
+export const TOP = .5;
+export function tabletop(id) {
+  const g = new T.Group(), top = disc(5, TOP, COLORS[id]), cloth = disc(3.1, .06, C.ivo, { roughness: .9 }), middle = hero(id);
+  cloth.position.y = TOP - .03; middle.scale.setScalar(1.22); middle.position.set(id === 'spy' ? -.2 : 0, TOP + .05, id === 'poker' ? -.1 : 0);
+  g.add(top, cloth, middle); return g;
+}
+/** How the two screens look at it, for frame(). The pictures in stills/table-* are drawn with these too. */
+export const VIEWS = {
+  home: { box: [[-5.1, 0, -4.4], [5.1, 1.6, 5]], dir: [0, .92, 1], dist: 30 },
+  lobby: { box: [[-5.1, 0, -4.9], [5.1, 2.5, 5]], dir: [0, 1.05, 1], dist: 30 },
+};

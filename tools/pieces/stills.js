@@ -2,15 +2,20 @@
 
 // Renders the still pictures in public/ds/stills/ from the same 3D pieces the pages use.
 // They show while the 3D loads, and instead of it where a browser has none.
-// Run after changing a piece: node tools/pieces/stills.js (needs `npm ci`; takes a few minutes).
+// Run after changing a piece, or the words on the home page's mats: node tools/pieces/stills.js
+// (needs `npm ci`; slow without a graphics card, so better one run per name and several at once).
+// Names after it draw only those: mats, mats-phone, table-poker, room.
+// The mats-* and table-* pictures lie exactly over the 3D: the same scene through the same camera,
+// with the margin that ds.css scales past the picture's box. It prints --a and --k for ds.css.
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
 const PUBLIC = path.join(__dirname, '..', '..', 'public');
-const TYPES = { '.js': 'text/javascript', '.html': 'text/html' };
+const TYPES = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' };
 const only = process.argv.slice(2);
+const MATS = { phone: 2600, mid: 1900, big: 2600 }, MARGIN = { mats: .03, table: .08 }; // widths without the margin
 
 const PICTURES = {
   mafia: [600, 600], poker: [600, 600], spy: [600, 600], tycoon: [600, 600], kingdoms: [600, 600],
@@ -39,27 +44,65 @@ async function draw([name, w, h]) { // runs in the page
   window.stage = s;
 }
 
+// The view of a page, and its shape: `a` its width for its height, `k` its width in mats, side to side.
+async function prepare({ name, kind, lang, games, id, screen, floor }) { // runs in the page
+  const s = await import('/ds/stage.js'), g = await import('/ds/games.js'), { T } = s;
+  await s.load([...new Set(Object.values(g.PIECES).flat())]);
+  let view, k = 0;
+  if (kind) {
+    const m = await import('/ds/mats.js');
+    window.eval(`lang = '${lang}'`);
+    const all = games.map(x => ({ id: x.id, name: t(`site.${x.key}`), sub: t('hub.players', { n: x.players }), text: t(`hub.desc.${x.desc}`) }));
+    await m.fonts(all); view = m.lay(all, kind); s.floorC.set(floor); s.light.ext = 12;
+    window.edge = m.edge(view);
+  } else { s.scene.add(g.tabletop(id)); view = g.VIEWS[screen]; s.floorC.set(floor); s.light.ext = 8; }
+  const [lo, hi] = view.box, at = new T.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), cam = new T.PerspectiveCamera(90, 1, .5, 300);
+  cam.position.copy(at).addScaledVector(new T.Vector3(...view.dir).normalize(), view.dist); cam.lookAt(at); cam.updateMatrixWorld();
+  const flat = v => v.clone().project(cam), all = Array.from({ length: 8 }, (_, j) => flat(new T.Vector3(j & 1 ? hi[0] : lo[0], j & 2 ? hi[1] : lo[1], j & 4 ? hi[2] : lo[2])));
+  const span = f => Math.max(...all.map(f)) - Math.min(...all.map(f)), a = span(v => v.x) / span(v => v.y);
+  if (kind) k = span(v => v.x) / (flat(window.edge[1]).x - flat(window.edge[0]).x);
+  Object.assign(window, { stage: s, view }); return { a, k };
+}
+function show([w, h, margin]) { // runs in the page
+  const canvas = document.body.appendChild(document.createElement('canvas')), k = margin / (1 + 2 * margin);
+  canvas.style.cssText = `position:fixed;inset:0;width:${w}px;height:${h}px`;
+  window.stage.mount(canvas);
+  window.stage.frame({ el: canvas, rect: () => ({ left: w * k, right: w * (1 - k), top: h * k, bottom: h * (1 - k) }), ...window.view });
+}
+
 (async () => {
+  const { GAMES, FLOORS } = await import('../../site/games.js');
   const server = http.createServer((req, res) => {
     const file = path.join(PUBLIC, path.normalize(req.url.split('?')[0]));
-    if (req.url === '/?3d') return res.writeHead(200, { 'content-type': 'text/html' }).end('<body style="margin:0">');
+    if (req.url === '/?3d') return res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><link rel="stylesheet" href="/ds/ds.css"><script src="/i18n.js"></script><body style="margin:0">');
     fs.readFile(file, (err, data) => res.writeHead(err ? 404 : 200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(data));
   });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  for (const [name, [w, h]] of Object.entries(PICTURES)) {
-    if (only.length && !only.includes(name)) continue;
-    const page = await browser.newPage({ viewport: { width: w, height: h } });
+  const wanted = name => !only.length || only.some(o => name === o || name.startsWith(`${o}-`));
+  async function picture(name, start) {
+    const page = await browser.newPage({ viewport: { width: 600, height: 600 } });
     page.on('pageerror', e => { console.error(name, e.message); process.exitCode = 1; });
     await page.goto(`http://127.0.0.1:${server.address().port}/?3d`);
-    await page.evaluate(draw, [name, w, h]);
-    await page.waitForFunction(() => window.stage.state.settled, null, { timeout: 300000 });
-    const png = (await page.screenshot({ type: 'png' })).toString('base64');
+    const shape = await start(page);
+    await page.waitForFunction(() => window.stage.state.settled, null, { timeout: 900000, polling: 500 });
+    const png = (await page.screenshot({ type: 'png', timeout: 120000 })).toString('base64');
     const webp = await page.evaluate(async src => { const img = new Image(); img.src = src; await img.decode(); const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }); c.getContext('2d').drawImage(img, 0, 0); return c.toDataURL('image/webp', .86).split(',')[1]; }, `data:image/png;base64,${png}`);
     fs.writeFileSync(path.join(PUBLIC, 'ds', 'stills', `${name}.webp`), Buffer.from(webp, 'base64'));
-    console.log(name);
+    console.log(name, shape || '');
     await page.close();
   }
+  const jobs = [];
+  for (const [name, [w, h]] of Object.entries(PICTURES)) jobs.push([name, async page => { await page.setViewportSize({ width: w, height: h }); await page.evaluate(draw, [name, w, h]); }]);
+  const scene = (name, width, margin, what) => jobs.push([name, async page => {
+    const { a, k } = await page.evaluate(prepare, what), w = Math.round(width * (1 + 2 * margin)), h = Math.round(width / a * (1 + 2 * margin));
+    await page.setViewportSize({ width: w, height: h }); await page.evaluate(show, [w, h, margin]);
+    return `--a: ${a.toFixed(4)};${k ? ` --k: ${k.toFixed(4)};` : ''}`;
+  }]);
+  for (const kind of Object.keys(MATS)) for (const lang of ['en', 'ru']) scene(`mats-${kind}-${lang}`, MATS[kind], MARGIN.mats, { kind, lang, games: GAMES, floor: '#f7604f' });
+  for (const { id } of GAMES) for (const screen of ['home', 'lobby']) scene(`table-${id}-${screen}`, 1100, MARGIN.table, { id, screen, floor: FLOORS[id] });
+  const queue = jobs.filter(([name]) => wanted(name));
+  for (const job of queue) await picture(...job);
   await browser.close();
   server.close();
 })();
