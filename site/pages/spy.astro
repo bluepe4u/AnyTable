@@ -10,7 +10,8 @@ const game = {
   title: 'Find the spy — party game online · Houseruled',
   description: 'Everyone knows the location except the spy: ask, bluff and vote, 3–12 players. Шпион — игра для компании онлайн, бесплатно.',
   icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23fb7185'/%3E%3Ccircle cx='11' cy='18' r='4' fill='none' stroke='%23fff' stroke-width='2.4'/%3E%3Ccircle cx='21' cy='18' r='4' fill='none' stroke='%23fff' stroke-width='2.4'/%3E%3Cpath d='M15 18h2M6 13l4-5h12l4 5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E",
-  bodyClass: 'spyfall',
+  bodyClass: 'spyfall ds-game',
+  modules: ['/ds/table.js', '/spy/table3d.js'],
   css: ['/spy/spy.css'],
   scripts: ['/common.js', '/voice.js', '/spy/spy.js'],
   facts: [
@@ -64,28 +65,38 @@ const game = {
       <ul id="setupSummary" class="summary"></ul>
     </Lobby>
 
-    <!-- game -->
+    <!-- game: the table on the left, your card and the locations on the right. On a phone they
+         follow each other, and your card stays at the bottom of the screen. -->
     <section id="game" class="screen hidden">
-      <div class="spy-layout">
-        <aside class="spy-side">
-          <div class="card spy-card-box">
-            <h3 data-i18n="spy.yourCard"></h3>
-            <div id="spyCard" class="spy-card" tabindex="0"></div>
+      <div class="sp-layout">
+        <div class="sp-left">
+          <div id="stagePanel" class="card sp-status" aria-live="polite"></div>
+          <!-- the round table (table3d.js); the list of players says the same in words -->
+          <div id="spyTable" class="sp-table" aria-hidden="true">
+            <div class="sp-flat"><svg id="spyGlass" class="sp-glass" viewBox="-50 -50 100 100"><path d="M2 0h-42" /><circle cx="23" cy="0" r="20" /></svg></div>
+            <div id="spySeats" class="sp-seats"></div>
           </div>
-          <div class="card">
-            <div class="card-head"><h3 data-i18n="spy.locations"></h3><span id="locCount" class="count-pill"></span></div>
+          <div id="stageActs" class="card sp-acts"></div>
+          <div id="gameVoiceSlot"></div>
+        </div>
+        <div class="sp-right">
+          <div class="card spy-card-box">
+            <h2 data-i18n="spy.yourCard"></h2>
+            <div id="spyCard" class="spy-card" tabindex="0" role="button"></div>
+            <button id="nameBtn" class="sp-name-it" data-i18n="spy.nameIt"></button>
+            <p class="muted small-text sp-name-hint" data-i18n="spy.nameIt.hint"></p>
+          </div>
+          <div class="card sp-places">
+            <div class="card-head"><h2 data-i18n="spy.locations"></h2><span id="locCount" class="count-pill"></span></div>
             <p class="muted small-text" data-i18n="spy.crossOut"></p>
             <div id="locGrid" class="loc-grid"></div>
           </div>
-        </aside>
-        <div class="spy-main">
-          <div id="stagePanel" class="card stage-panel"></div>
           <div class="card">
-            <div class="card-head"><h3 data-i18n="spy.table"></h3><span id="roundInfo" class="count-pill"></span></div>
+            <div class="card-head"><h2 data-i18n="spy.table"></h2><span id="roundInfo" class="count-pill"></span></div>
             <div id="spyPlayers" class="spy-players"></div>
           </div>
           <div id="historyBox" class="card hidden">
-            <h3 data-i18n="spy.history"></h3>
+            <h2 data-i18n="spy.history"></h2>
             <ol id="historyList" class="spy-history"></ol>
           </div>
         </div>
