@@ -45,15 +45,13 @@ async function draw([name, w, h]) { // runs in the page
 }
 
 // The view of a page, and its shape: `a` its width for its height, `k` its width in mats, side to side.
-async function prepare({ name, kind, lang, games, id, screen, floor }) { // runs in the page
+async function prepare({ kind, words, id, screen, floor }) { // runs in the page
   const s = await import('/ds/stage.js'), g = await import('/ds/games.js'), { T } = s;
   await s.load([...new Set(Object.values(g.PIECES).flat())]);
   let view, k = 0;
   if (kind) {
     const m = await import('/ds/mats.js');
-    window.eval(`lang = '${lang}'`);
-    const all = games.map(x => ({ id: x.id, name: t(`site.${x.key}`), sub: t('hub.players', { n: x.players }), text: t(`hub.desc.${x.desc}`) }));
-    await m.fonts(all); view = m.lay(all, kind); s.floorC.set(floor); s.light.ext = 12;
+    await m.fonts(words); view = m.lay(words, kind); s.floorC.set(floor); s.light.ext = 12;
     window.edge = m.edge(view);
   } else { s.scene.add(g.tabletop(id)); view = g.VIEWS[screen]; s.floorC.set(floor); s.light.ext = 8; }
   const [lo, hi] = view.box, at = new T.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), cam = new T.PerspectiveCamera(90, 1, .5, 300);
@@ -70,11 +68,23 @@ function show([w, h, margin]) { // runs in the page
   window.stage.frame({ el: canvas, rect: () => ({ left: w * k, right: w * (1 - k), top: h * k, bottom: h * (1 - k) }), ...window.view });
 }
 
+// `clear`: what is only floor becomes see-through, so that the picture has no edge on the page.
+async function encode([src, clear]) { // runs in the page
+  const img = new Image(); img.src = src; await img.decode();
+  const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  if (clear) {
+    const d = x.getImageData(0, 0, c.width, c.height), p = d.data, floor = p.slice(0, 3);
+    for (let i = 0; i < p.length; i += 4) p[i + 3] = Math.max(0, Math.min(1, (Math.max(...[0, 1, 2].map(j => Math.abs(p[i + j] - floor[j]))) - 2) / 5)) * 255;
+    x.putImageData(d, 0, 0);
+  }
+  return c.toDataURL('image/webp', .88).split(',')[1];
+}
+
 (async () => {
   const { GAMES, FLOORS } = await import('../../site/games.js');
   const server = http.createServer((req, res) => {
     const file = path.join(PUBLIC, path.normalize(req.url.split('?')[0]));
-    if (req.url === '/?3d') return res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><link rel="stylesheet" href="/ds/ds.css"><script src="/i18n.js"></script><body style="margin:0">');
+    if (req.url === '/?3d') return res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/ds/ds.css"><body style="margin:0">');
     fs.readFile(file, (err, data) => res.writeHead(err ? 404 : 200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(data));
   });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
@@ -87,22 +97,23 @@ function show([w, h, margin]) { // runs in the page
     const shape = await start(page);
     await page.waitForFunction(() => window.stage.state.settled, null, { timeout: 900000, polling: 500 });
     const png = (await page.screenshot({ type: 'png', timeout: 120000 })).toString('base64');
-    const webp = await page.evaluate(async src => { const img = new Image(); img.src = src; await img.decode(); const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }); c.getContext('2d').drawImage(img, 0, 0); return c.toDataURL('image/webp', .86).split(',')[1]; }, `data:image/png;base64,${png}`);
+    const webp = await page.evaluate(encode, [`data:image/png;base64,${png}`, !!shape]);
     fs.writeFileSync(path.join(PUBLIC, 'ds', 'stills', `${name}.webp`), Buffer.from(webp, 'base64'));
     console.log(name, shape || '');
     await page.close();
   }
-  const jobs = [];
+  const jobs = [], said = await require('./words')();
   for (const [name, [w, h]] of Object.entries(PICTURES)) jobs.push([name, async page => { await page.setViewportSize({ width: w, height: h }); await page.evaluate(draw, [name, w, h]); }]);
   const scene = (name, width, margin, what) => jobs.push([name, async page => {
     const { a, k } = await page.evaluate(prepare, what), w = Math.round(width * (1 + 2 * margin)), h = Math.round(width / a * (1 + 2 * margin));
     await page.setViewportSize({ width: w, height: h }); await page.evaluate(show, [w, h, margin]);
     return `--a: ${a.toFixed(4)};${k ? ` --k: ${k.toFixed(4)};` : ''}`;
   }]);
-  for (const kind of Object.keys(MATS)) for (const lang of ['en', 'ru']) scene(`mats-${kind}-${lang}`, MATS[kind], MARGIN.mats, { kind, lang, games: GAMES, floor: '#f7604f' });
+  for (const kind of Object.keys(MATS)) for (const lang of ['en', 'ru']) scene(`mats-${kind}-${lang}`, MATS[kind], MARGIN.mats, { kind, words: said[lang], floor: '#f7604f' });
   for (const { id } of GAMES) for (const screen of ['home', 'lobby']) scene(`table-${id}-${screen}`, 1100, MARGIN.table, { id, screen, floor: FLOORS[id] });
   const queue = jobs.filter(([name]) => wanted(name));
   for (const job of queue) await picture(...job);
+  if (wanted('mats')) fs.writeFileSync(path.join(__dirname, 'words.json'), `${JSON.stringify(said, null, 1)}\n`);
   await browser.close();
   server.close();
 })();

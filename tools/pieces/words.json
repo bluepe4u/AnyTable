@@ -1,0 +1,66 @@
+{
+ "en": [
+  {
+   "id": "mafia",
+   "name": "Mafia",
+   "sub": "4–12 players",
+   "text": "Find the mafia hiding among you. The site narrates the nights."
+  },
+  {
+   "id": "poker",
+   "name": "Poker",
+   "sub": "2–9 players",
+   "text": "Texas hold'em for free chips. Every deck can be checked."
+  },
+  {
+   "id": "spy",
+   "name": "Find the spy",
+   "sub": "3–12 players",
+   "text": "Everyone knows the place except the spy. Ask, bluff and vote."
+  },
+  {
+   "id": "tycoon",
+   "name": "Tycoon",
+   "sub": "2–8 players",
+   "text": "Buy streets, build and trade until one of you owns the town."
+  },
+  {
+   "id": "kingdoms",
+   "name": "Kingdoms",
+   "sub": "3–8 players",
+   "text": "Pick a secret character each round and build the finest city."
+  }
+ ],
+ "ru": [
+  {
+   "id": "mafia",
+   "name": "Мафия",
+   "sub": "4–12 игроков",
+   "text": "Найдите мафию, которая прячется среди вас. Ночи ведёт сам сайт."
+  },
+  {
+   "id": "poker",
+   "name": "Покер",
+   "sub": "2–9 игроков",
+   "text": "Холдем на бесплатные фишки. Каждую колоду можно проверить."
+  },
+  {
+   "id": "spy",
+   "name": "Шпион",
+   "sub": "3–12 игроков",
+   "text": "Все знают, где вы, кроме шпиона. Спрашивайте, блефуйте, голосуйте."
+  },
+  {
+   "id": "tycoon",
+   "name": "Магнат",
+   "sub": "2–8 игроков",
+   "text": "Покупайте улицы, стройте и торгуйтесь, пока один из вас не скупит весь город."
+  },
+  {
+   "id": "kingdoms",
+   "name": "Королевства",
+   "sub": "3–8 игроков",
+   "text": "Каждый раунд — тайный персонаж. Постройте лучший город."
+  }
+ ]
+}

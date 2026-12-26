@@ -142,8 +142,8 @@ body.ds {
    height, --k how many mats apart its sides are; tools/pieces/stills.js prints both. The picture has a
    margin of 3% on each side for what stands out over the mats, so it's scaled past its box. */
 .ds .mats { --still: url(stills/mats-big-en.webp); --a: 3.3136; position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; width: 100%; aspect-ratio: var(--a); max-height: max(54vh, 380px); }
-.ds .mats:lang(ru) { --still: url(stills/mats-big-ru.webp); --a: 2.6536; }
-@media (max-width: 1279px) { .ds .mats { --still: url(stills/mats-mid-en.webp); --a: 3.0171; } .ds .mats:lang(ru) { --still: url(stills/mats-mid-ru.webp); --a: 2.2512; } }
+.ds .mats:lang(ru) { --still: url(stills/mats-big-ru.webp); --a: 3.3136; }
+@media (max-width: 1279px) { .ds .mats { --still: url(stills/mats-mid-en.webp); --a: 3.0171; } .ds .mats:lang(ru) { --still: url(stills/mats-mid-ru.webp); --a: 2.8725; } }
 .mats-still { position: absolute; inset: 0; background: var(--still) center / contain no-repeat; transform: scale(1.06); pointer-events: none; }
 .ds .mat { position: relative; display: flex; flex-direction: column; text-decoration: none; border-radius: var(--r-3); }
 .ds :is(.mat-label, .mat-text) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* printed on the mats, here for screen readers */
@@ -188,7 +188,7 @@ body.ds {
   .ticks { display: none; }
   /* --w is a mat, --s from one to the next: all of it grows together, so one picture fits every phone */
   .ds .mats { --still: url(stills/mats-phone-en.webp); --a: 3.1247; --k: 5.0093; --w: max(190px, min(72vw, 340px, 58svh)); --s: calc(var(--w) * 1.05); --h: calc(var(--s) * var(--k) / var(--a)); display: flex; gap: calc(var(--w) * .05); aspect-ratio: auto; max-height: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: var(--s-3) calc(50vw - var(--w) / 2) 10px; margin: 0; }
-  .ds .mats:lang(ru) { --still: url(stills/mats-phone-ru.webp); --a: 2.6737; }
+  .ds .mats:lang(ru) { --still: url(stills/mats-phone-ru.webp); --a: 3.1247; }
   .ds .mats::-webkit-scrollbar { display: none; }
   .mats-still { inset: var(--s-3) auto auto calc(50vw + var(--s) * (2 - var(--k) / 2)); width: calc(var(--s) * var(--k)); height: var(--h); }
   .ds .mat { flex: 0 0 var(--w); scroll-snap-align: center; } .mat-room { height: var(--h); }
