@@ -21,11 +21,17 @@ name="$(basename "$DATA_DIR")"
 mkdir -p "$stage/$name"
 tar --exclude='*.tmp' --exclude='site.db' --exclude='site.db-*' -cf - -C "$DATA_DIR" . | tar -xf - -C "$stage/$name"
 if [[ -f "$DATA_DIR/site.db" ]]; then
-  node --disable-warning=ExperimentalWarning -e '
-    const { DatabaseSync } = require("node:sqlite");
-    const db = new DatabaseSync(process.argv[1], { readOnly: true });
-    db.prepare("VACUUM INTO ?").run(process.argv[2]);
-  ' "$DATA_DIR/site.db" "$stage/$name/site.db"
+  node --disable-warning=ExperimentalWarning - "$DATA_DIR/site.db" "$stage/$name/site.db" <<'NODE'
+    const [source, destination] = process.argv.slice(2);
+    try {
+      const { DatabaseSync } = require("node:sqlite");
+      const db = new DatabaseSync(source, { readOnly: true });
+      db.prepare("VACUUM INTO ?").run(destination);
+    } catch (error) {
+      console.error("backup failed: couldn't copy the database:", error.message.replace(/[\r\n]+/g, " "));
+      process.exitCode = 1;
+    }
+NODE
 fi
 tar -czf "$file.part" -C "$stage" "$name"
 mv "$file.part" "$file"
