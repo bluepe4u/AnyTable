@@ -13,4 +13,4 @@ try {
     el.append(tag); onFrame.push(() => { const [a, b] = project(at); tag.style.transform = `translate(${a}px, ${b}px) translate(-50%, -50%)`; });
   });
   const h = names.length / cols * 1.85; frame({ el, box: [[-cols * gap / 2, 0, -h], [cols * gap / 2, .9, h + .2]], dir: [0, 1.1, 1] });
-} catch (e) { console.warn(e.message); canvas.remove(); el.textContent = 'No 3D in this browser.'; }
+} catch (e) { console.warn(e.message); canvas.remove(); el.textContent = 'No 3D in this browser, or only a slow one: add ?3d to the address to draw it anyway.'; }
