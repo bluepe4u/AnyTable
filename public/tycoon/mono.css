@@ -283,7 +283,7 @@
 /* ---------- a tablet or a small window: players in a row on top ---------- */
 @media (max-width: 1199px) {
   .mono-layout { grid-template-columns: minmax(0, 1fr) minmax(280px, 330px); }
-  .players-col { display: contents; }
+  .players-col { display: contents; } .players-col > * { position: relative; z-index: 1; } /* no box of its own here, so its parts go above the 3D canvas */
   .player-list { grid-column: 1 / -1; order: 1; flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 4px 4px 9px; margin: 0 -4px; gap: 12px; } .player-list::-webkit-scrollbar { display: none; }
   .pcard { flex: 1 0 170px; }
   .board-area { order: 2; } .side-col { order: 3; grid-row: span 4; } #gameVoiceSlot, .news { order: 4; } .tools { order: 5; }

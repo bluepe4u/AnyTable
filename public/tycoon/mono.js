@@ -540,7 +540,7 @@ async function animateTo(el, frames, ms, easing) {
 }
 // one square along the board: a small hop
 async function stepTo(pid, el, sq, ms) {
-  if (view3d) { await view3d.step(pid, shownPos[pid], sq, ms); shownPos[pid] = sq; return; }
+  if (view3d) { await view3d.step(pid, shownPos[pid], sq, skipAnim ? 1 : ms); shownPos[pid] = sq; return; }
   const a = tokenXY(shownPos[pid], 0, 1), b = tokenXY(sq, 0, 1);
   const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   await animateTo(el, [{ transform: tf(a) }, { transform: tf(mid, 14, 1.1), offset: 0.45 }, { transform: tf(b) }], ms, 'cubic-bezier(.33, .7, .4, 1)');
@@ -548,7 +548,7 @@ async function stepTo(pid, el, sq, ms) {
 }
 // a card, Mr. Monopoly or triples: the token lifts off and lands on the new square
 async function leapTo(pid, el, sq, ms, cls) {
-  if (view3d) { await view3d.leap(pid, shownPos[pid], sq, ms); shownPos[pid] = sq; return; }
+  if (view3d) { await view3d.leap(pid, shownPos[pid], sq, skipAnim ? 1 : ms); shownPos[pid] = sq; return; }
   const a = tokenXY(shownPos[pid], 0, 1), b = tokenXY(sq, 0, 1);
   const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
