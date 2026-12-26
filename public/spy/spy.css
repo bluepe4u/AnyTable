@@ -1,62 +1,139 @@
-/* "Find the spy": rose (its colour in the design system), a dossier feel. Shares style.css with the other games. */
-body.spyfall {
-  --accent: #fb7185;
-  --accent-soft: rgba(251, 113, 133, .15);
-  --glow-a: #fb7185;
-  --glow-b: #0ea5e9;
-}
+/* "Find the spy": the running game on the design system (public/ds/ds.css), on its pink floor.
+   The table's 3D is table3d.js; without it the flat table below stays. */
 body.spyfall .spy-mark rect:first-child { fill: #fb7185; }
 body.spyfall .spy-mark circle, body.spyfall .spy-mark path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linejoin: round; }
-body.spyfall main { max-width: 1240px; }
 
-.spy-layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 18px; align-items: start; }
-.spy-side, .spy-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-@media (max-width: 900px) { .spy-layout { grid-template-columns: 1fr; } }
-
-/* your card */
-.spy-card { min-height: 140px; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 16px; border-radius: 16px;
-  border: 1px dashed var(--border-strong); cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
-.spy-card-box.town .spy-card { border: 1px solid rgba(14, 165, 233, .5); background: linear-gradient(135deg, rgba(14, 165, 233, .18), transparent); }
-.spy-card-box.spy .spy-card { border: 1px solid rgba(239, 68, 68, .5); background: linear-gradient(135deg, rgba(239, 68, 68, .2), transparent); }
-.card-big { font-family: var(--serif); font-size: 2rem; line-height: 1.1; }
-.card-role { font-size: 1.15rem; font-weight: 700; }
-
-/* locations */
-.loc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.loc-grid.big { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-.loc { padding: 7px 10px; font-size: .84rem; text-align: left; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
-.loc.out { opacity: .35; text-decoration: line-through; }
-.loc.answer { border-color: #22c55e; background: rgba(34, 197, 94, .18); opacity: 1; text-decoration: none; font-weight: 700; }
-
-/* the stage: questions, accusations, the final vote, the reveal */
-.stage-panel { display: flex; flex-direction: column; gap: 10px; }
-.stage-top { display: flex; align-items: baseline; gap: 10px; }
-.big-timer { font: 700 2.4rem 'Geist Mono', monospace; letter-spacing: -.02em; }
-.big-timer.low { color: #f87171; }
-.stage-title { font-size: 1.35rem; font-weight: 700; }
-.ask-row { gap: 8px; }
-.row.wrap { flex-wrap: wrap; }
-.vote-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.reveal-banner { padding: 14px 18px; border-radius: 14px; font-size: 1.4rem; font-weight: 800; }
-.reveal-banner.spy { background: rgba(239, 68, 68, .16); border: 1px solid rgba(239, 68, 68, .45); }
-.reveal-banner.town { background: rgba(34, 197, 94, .16); border: 1px solid rgba(34, 197, 94, .45); }
-.winner-line { font-size: 1.2rem; font-weight: 700; }
-
-/* the table */
-.spy-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
-.spy-player { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); }
-.spy-player.asking { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.spy-player.me .sp-main b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--accent); }
-.spy-player .avatar { width: 40px; height: 40px; }
-.sp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.sp-tags { display: flex; flex-wrap: wrap; gap: 4px; }
-.sp-score { font: 700 1.2rem 'Geist Mono', monospace; min-width: 28px; text-align: right; }
-.spy-history { margin: 0; padding-left: 18px; line-height: 1.7; font-size: .9rem; }
-.results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.results li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
-.results li.first { border-color: rgba(245, 197, 66, .5); background: linear-gradient(90deg, rgba(245, 197, 66, .14), var(--surface-2)); }
-.results .spacer { flex: 1; }
-
+/* the lobby's location sets */
 .packs-field { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .pack-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 14px; }
 .pack-list .check { margin: 0; }
+
+.ds.spyfall:is([data-phase="playing"], [data-phase="ended"]) { background: var(--floor); }
+.spyfall:is([data-phase="playing"], [data-phase="ended"]) .site-footer { display: none; }
+.spyfall #game { isolation: isolate; overflow-x: clip; padding: var(--s-2) max(clamp(14px, 2.4vw, 36px), calc(50vw - 700px)) var(--s-6); }
+.sp-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, clamp(400px, 42vw, 520px)); gap: var(--s-5) clamp(24px, 3vw, 48px); align-items: start; }
+.sp-left, .sp-right { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.spyfall #game .card { padding: 20px; }
+.spyfall #game h2 { font-size: var(--t-2); }
+.spyfall #game .card-head { margin-bottom: var(--s-2); }
+
+/* ---------- what is happening ---------- */
+.sp-status { display: flex; align-items: center; gap: var(--s-4); }
+.sp-round { display: none; font-size: var(--t-small); font-weight: 700; color: var(--ink-2); }
+.sp-say { flex: 1; min-width: 0; } .sp-say p { margin: 4px 0 0; font-weight: 600; color: var(--ink-2); }
+.spyfall .stage-title { font-size: clamp(1.3rem, 2.3vw, 1.9rem); line-height: 1.15; overflow-wrap: anywhere; }
+.sp-clock { flex: none; text-align: right; font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
+.sp-clock b { display: block; min-width: 4ch; font: 800 clamp(1.9rem, 3vw, 2.6rem)/1 var(--text-font); font-variant-numeric: tabular-nums; color: var(--ink); }
+.sp-clock b.low { color: var(--danger); }
+
+/* ---------- the round table ---------- */
+.sp-table { position: relative; height: clamp(300px, calc(100svh - 440px), 560px); }
+.sp-seats { position: absolute; inset: 0; }
+.has-3d > .sp-seats { inset: -36px -30px; } /* as the canvas */
+.sp-flat { position: absolute; inset: 9% 8% 5%; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(closest-side, var(--ivory) 66%, #ff8fc0 66.6%); box-shadow: 0 14px 0 #c9517f, 0 22px 0 var(--edge-ink); transition: opacity .3s; }
+.has-3d > .sp-flat { opacity: 0; } .sp-table.has-3d > .table-3d { opacity: 1; }
+.sp-glass { height: 62%; aspect-ratio: 1; fill: none; stroke: var(--ink); stroke-width: 8; stroke-linecap: round; transform: rotate(-50deg); transition: transform .7s cubic-bezier(.3, 1.3, .5, 1); }
+.sp-glass circle { fill: #d9efff; stroke: var(--yellow); }
+.sp-glass.at { transform: rotate(var(--turn)); }
+.sp-seat { position: absolute; left: 50%; top: 50%; display: grid; justify-items: center; gap: 3px; transform: translate(-50%, -50%) translate(calc(var(--x) * var(--rx)), calc(var(--v) * var(--ry))); }
+.sp-table { container-type: size; --rx: 41cqw; --ry: 39cqh; }
+.spyfall .sp-face .avatar { width: 48px; height: 48px; box-shadow: 0 0 0 3px var(--white), 0 0 0 7px var(--seat, var(--ink)); }
+.sp-tag { display: flex; gap: 5px; max-width: 150px; white-space: nowrap; padding: 4px 11px 5px; border-radius: 99px; background: var(--white); font-weight: 700; font-size: var(--t-small); line-height: 1.3; box-shadow: 0 3px 0 rgba(27, 21, 48, .28); }
+.sp-tag b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; } .sp-tag i { flex: none; font-style: normal; font-weight: 900; }
+.sp-seat.me .sp-tag { background: var(--yellow); }
+.sp-seat.asking .sp-tag { background: var(--ink); color: #fff; } .sp-seat.asking .sp-tag i { color: var(--yellow); }
+.sp-seat:is(.accused, .spy) .sp-tag { background: var(--red); color: var(--ink); }
+.sp-seat.yes .sp-tag i { color: var(--danger); } .sp-seat.no .sp-tag i { color: var(--green); }
+[data-stage="ended"] .sp-seat.me .sp-tag { background: var(--lilac); } [data-stage="ended"] .sp-seat.first .sp-tag { background: var(--yellow); }
+.sp-seat:is(.asking, .accused, .spy) { z-index: 1; }
+.sp-seat.away { opacity: .6; }
+.sp-seat.pick { cursor: pointer; } .sp-seat.pick .sp-tag { box-shadow: 0 0 0 3px var(--ink), 0 5px 0 2px var(--edge-ink); }
+.spyfall .many .sp-face .avatar { width: 36px; height: 36px; } .many .sp-tag { max-width: 104px; }
+/* over the 3D the name stands above the piece, and the room under it takes presses */
+.has-3d .sp-seat { left: 0; top: 0; transform: none; gap: 0; padding-bottom: var(--piece, 0px); visibility: hidden; } .has-3d .sp-seat.placed { visibility: visible; }
+.has-3d .sp-face { display: none; }
+
+/* ---------- what you can do ---------- */
+.sp-acts { display: flex; flex-direction: column; gap: var(--s-3); }
+.sp-acts > :is(.btn, .primary) { align-self: stretch; } .sp-acts > .ghost { align-self: flex-start; }
+.sp-note { margin: 0; font-weight: 600; color: var(--ink-2); } .sp-note::first-letter, .sp-places .small-text::first-letter { text-transform: uppercase; }
+.sp-loud { margin: 0; font-weight: 700; font-size: var(--t-3); }
+.sp-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.spyfall .sp-pick button { min-height: 48px; background: var(--yellow); box-shadow: 0 4px 0 var(--yellow-edge); margin-bottom: 4px; overflow-wrap: anywhere; }
+.spyfall .sp-pick button:hover { background: var(--yellow); filter: brightness(1.05); } .spyfall .sp-pick button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--yellow-edge); }
+.spyfall .sp-pick button.on, .spyfall .sp-pick button.on:hover { background: var(--ink); color: #fff; box-shadow: 0 4px 0 rgba(27, 21, 48, .4); }
+.sp-vote { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.sp-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.sp-facts div { padding: 10px 12px 12px; border-radius: var(--r-2); background: var(--surface-2); }
+.sp-facts dt { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); } .sp-facts dt::first-letter { text-transform: uppercase; } .sp-facts dd { margin: 0; font: 400 clamp(1rem, 4.3vw, 1.25rem)/1.2 var(--title); overflow-wrap: anywhere; }
+.results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.results li { display: flex; align-items: center; gap: var(--s-3); padding: 10px 16px; border-radius: var(--r-1); background: var(--surface-2); } .results li b { flex: 1; min-width: 0; overflow-wrap: anywhere; } .results li > :last-child { font-weight: 700; }
+.results li.first { background: var(--yellow); } .sp-place { font: 400 1.25rem/1 var(--title); min-width: 1.4ch; }
+
+#gameVoiceSlot { display: flex; justify-content: center; } #gameVoiceSlot .voice-dock { position: static; z-index: auto; } #gameVoiceSlot:not(:has(> :not(.hidden))) { display: none; }
+
+/* ---------- your card: the same back and the same face for everyone ---------- */
+.spyfall .spy-card { margin-top: var(--s-3); min-height: 168px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 16px 20px; border-radius: var(--r-2); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
+  background: var(--ink); color: #fff; box-shadow: 0 var(--edge) 0 rgba(27, 21, 48, .35); margin-bottom: var(--edge); }
+.sp-hold { font-weight: 700; font-size: var(--t-3); text-align: center; text-wrap: balance; }
+.spyfall .spy-card.open { background: var(--ivory); color: var(--ink); box-shadow: 0 var(--edge) 0 #d8bd86; }
+.card-label { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); } .card-label:nth-of-type(n+2) { margin-top: 8px; }
+.card-big { font: 400 1.6rem/1.15 var(--title); overflow-wrap: anywhere; } .card-role { font-weight: 700; font-size: var(--t-3); } .card-more { margin-top: 6px; font-weight: 600; line-height: 1.4; }
+.sp-name-it { width: 100%; margin-top: var(--s-3); }
+.sp-name-hint { margin: var(--s-2) 0 0; } .sp-name-it.hidden + .sp-name-hint { display: none; }
+.spyfall #game#game[data-stage="ended"] :is(.spy-card-box, .sp-places) { display: none; }
+
+/* ---------- the locations ---------- */
+.loc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-2); margin-top: var(--s-3); }
+.spyfall .loc-grid .loc { min-height: 44px; padding: 6px 12px; font-size: var(--t-small); line-height: 1.25; text-align: left; background: var(--surface-2); overflow-wrap: anywhere; }
+@media (hover: hover) { .spyfall .loc-grid .loc:hover { background: var(--lilac); } }
+.spyfall #locGrid .loc.out { background: none; box-shadow: inset 0 0 0 2px var(--border); color: var(--faint); text-decoration: line-through; }
+.spyfall #locGrid .loc.answer { background: var(--yellow); color: var(--ink); text-decoration: none; box-shadow: 0 3px 0 var(--yellow-edge); }
+.loc-grid.big { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+/* ---------- everyone at the table ---------- */
+.spy-players { display: flex; flex-direction: column; gap: var(--s-2); }
+.spy-player { display: flex; align-items: center; gap: var(--s-3); padding: 9px 14px 9px 12px; border-radius: var(--r-2); background: var(--surface-2); }
+.spy-player.me { background: #fff0c4; }
+.spyfall .spy-player .avatar { width: 38px; height: 38px; box-shadow: 0 0 0 2px var(--white), 0 0 0 5px var(--seat, var(--lilac-edge)); }
+.sp-main { flex: 1; min-width: 0; } .sp-main > b { font-weight: 700; overflow-wrap: anywhere; }
+.sp-tags { display: flex; flex-wrap: wrap; gap: 4px; } .spyfall .sp-tags .tag { margin: 2px 0 0; background: var(--white); }
+.spyfall .sp-tags .tag.host { background: var(--ink); color: #fff; } .spyfall .sp-tags .tag.mafia { background: var(--red); }
+.sp-score { flex: none; font-weight: 700; }
+.spy-history { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.spy-history li { padding: 10px 14px; border-radius: var(--r-1); background: var(--surface-2); font-size: var(--t-small); font-weight: 500; } .spy-history b { display: block; font-size: 1rem; }
+.spy-history span:first-of-type::after { content: '.'; } .spy-history span::first-letter { text-transform: uppercase; } .spy-history span { display: inline-block; }
+
+@media (min-width: 901px) { .sp-left { position: sticky; top: 72px; } }
+@media (max-width: 900px) {
+  .spyfall #game { padding: 0 14px 112px; }
+  .sp-layout { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-4); }
+  .sp-left { gap: var(--s-3); }
+  .spyfall #game .card { padding: 14px 16px; }
+  .sp-table { height: clamp(200px, 37svh, 400px); --rx: 39cqw; --ry: 37cqh; }
+  .spyfall .sp-face .avatar { width: 38px; height: 38px; }
+  .sp-tag { font-size: var(--t-min); padding: 3px 9px 4px; max-width: 108px; } .many .sp-tag { max-width: 76px; } .many .sp-tag:has(i) { max-width: 96px; } .spyfall .many .sp-face .avatar { width: 28px; height: 28px; box-shadow: 0 0 0 4px var(--seat, var(--ink)); } .sp-table:has(.many) { --ry: 41cqh; } .many .sp-seat { gap: 2px; }
+  /* your card stays under the thumb; it opens upwards */
+  .spyfall #game:not(.watching) .spy-card-box { position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; padding: 10px 14px max(8px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; align-items: end; border-radius: var(--r-3) var(--r-3) 0 0; box-shadow: 0 -4px 0 var(--edge-ink); }
+  .spyfall #game:not(.watching) .spy-card-box :is(h2, .sp-name-hint) { display: none; }
+  .watching .spy-card-box h2 { display: none; }
+  .spyfall .spy-card { margin-top: 0; min-height: 56px; padding: 8px 14px; } .sp-hold { font-size: var(--t-small); line-height: 1.3; }
+  .spyfall #game:not(.watching) .spy-card.open { position: absolute; left: 14px; right: 14px; bottom: max(8px, env(safe-area-inset-bottom)); min-height: 190px; padding: 18px 22px; }
+  .spyfall #game:not(.watching) .spy-card.open ~ .sp-name-it { visibility: hidden; }
+  .spy-card-box:has(.spy-card.open) { min-height: 80px; }
+  .spyfall .sp-name-it { margin: 0 0 var(--edge); min-height: 56px; font-size: var(--t-small); line-height: 1.2; }
+  .spyfall #game:is([data-stage="reveal"], [data-stage="ended"]) { padding-bottom: 40px; } .spyfall #game#game[data-stage="reveal"] .spy-card-box { display: none; }
+  .spyfall #game[data-stage="accuse"] .spy-card { grid-column: 1 / -1; }
+  .spyfall[data-phase="playing"] .toast { bottom: 100px; }
+  /* once you talk, the button stays within reach, as in the lobby */
+  .spyfall #gameVoiceSlot .voice-dock:not(:has(.voice-join)) { position: fixed; z-index: 7; right: 14px; bottom: 96px; width: 200px; }
+  .spyfall:is([data-phase="playing"], [data-phase="ended"]) .phase-chip { display: none; } .sp-round { display: block; } /* the top bar has no room for it */
+}
+/* a phone on its side: the table on the left, the words and buttons next to it */
+@media (max-width: 900px) and (min-width: 640px) and (max-height: 500px) {
+  .sp-left { display: grid; grid-template: "table say" auto "table acts" 1fr / minmax(0, 1fr) minmax(0, 1fr); } .sp-status { grid-area: say; } .sp-table { grid-area: table; height: calc(100svh - 160px); min-height: 200px; } .sp-acts { grid-area: acts; align-self: start; }
+}
+/* a small phone: the buttons matter more than the size of the table */
+@media (max-width: 639px) and (max-height: 620px) { .sp-table { height: 180px; } .spyfall #game[data-stage="talk"] .sp-say p { display: none; } }
+@media (max-width: 380px) { .sp-pick { grid-template-columns: 1fr 1fr; } .spyfall .sp-pick button { padding-inline: 6px; font-size: var(--t-small); } .loc-grid { grid-template-columns: 1fr 1fr; } .spyfall .stage-title { font-size: 1.15rem; } }
+@media (prefers-reduced-motion: reduce) { .sp-glass { transition: none; } }
