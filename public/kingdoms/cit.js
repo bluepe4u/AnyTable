@@ -914,6 +914,7 @@ function syncPickModal(force) {
   for (const b of $$('#pickBody [data-pick]')) b.onclick = () => send('pick', { char: b.dataset.pick });
   $('#pickModal').classList.remove('hidden');
 }
+phone.addEventListener('change', () => { for (const c of $$('#pickBody .ccard')) c.classList.toggle('strip', phone.matches); });
 $('#pickClose').onclick = () => { pickDismissed = true; closeOverlay('pickModal'); };
 
 // ---------- results ----------

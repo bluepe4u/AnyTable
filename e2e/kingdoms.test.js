@@ -97,3 +97,19 @@ test('a small phone fits the table, and other hands stay secret', async () => {
   }
   await Promise.all(pages.map(p => p.context().close()));
 });
+
+test('kingdoms: characters to choose from fit after the window changes between phone and computer size', async () => {
+  const pages = await play({ size: 'phone', viewport: { width: 390, height: 844 } });
+  const picking = '#pickBody [data-pick]';
+  const page = await Promise.any(pages.map(p => p.locator(picking).first().waitFor({ timeout: 10000 }).then(() => p)));
+  const spills = () => [...document.querySelectorAll('#pickBody .ccard')].filter(c => {
+    const box = c.getBoundingClientRect();
+    return [...c.querySelectorAll('.cc-name, .cc-text, .cc-income')].some(e => { const r = e.getBoundingClientRect(); return r.right > box.right + 1 || e.scrollWidth > e.clientWidth + 1; });
+  }).map(c => c.querySelector('.cc-name').textContent);
+  for (const [width, strips] of [[1440, false], [390, true]]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.waitForFunction(on => [...document.querySelectorAll('#pickBody .ccard')].every(c => c.classList.contains('strip') === on), strips);
+    assert.deepEqual(await page.evaluate(spills), [], `${width} px`);
+  }
+  await Promise.all(pages.map(p => p.context().close()));
+});
