@@ -20,7 +20,9 @@ async function joinByCode() {
   if (!/^[A-Z]{4}$/.test(code)) return toast(t('err.roomNotFound'));
   const res = await fetch(`/api/whereis?code=${encodeURIComponent(code)}`).then(r => r.json()).catch(() => null);
   if (!res || !res.path) return toast(t('err.roomNotFound'));
-  location.href = `${res.path}?room=${code}&join=1`;
+  const search = `room=${code}&join=1`;
+  keepRoomLink(search);
+  location.href = res.path + (streamerOn() ? '' : `?${search}`);
 }
 $('#joinBtn').onclick = joinByCode;
 $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinByCode(); });

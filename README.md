@@ -152,11 +152,20 @@ nosniff, a strict referrer policy, HSTS over HTTPS) and rate-limits socket event
 
 **Docker alternative:** `docker compose up -d --build` serves on port 3000 (put your own HTTPS proxy in front).
 
-**Streamer mode (Mafia, gear menu):** the game window looks the same whatever your role — no role
-card, no teammates, no night buttons or picks, no private results, no Mafia or graveyard chat, the
-night blurred, no "your night move" alerts, room codes masked and kept out of the address bar.
-Everything secret is in a separate "secret window" (role, night moves, results, secret chats, and
-where the Mafia's night voices play) that you keep out of the stream capture.
+**Streamer mode (every game, gear menu):** the game window shows only what someone watching may see.
+Room codes are masked, have no QR picture and stay out of links and the address bar. What only you may
+know is in a separate "secret window" that you keep out of the stream capture, and so are the moves
+that would give it away:
+- Mafia: role, teammates, night moves, results, secret chats, and where the Mafia's night voices play.
+  The game window looks the same whatever your role, with the night blurred.
+- Find the spy: your card, the places you cross out, naming the place, and the final vote.
+- Poker: your cards, the name of your hand and the choices you make before your turn.
+- Kingdoms: your character, your hand, the cards you draw, and building from your hand.
+- Tycoon has no secrets besides the room code, so it needs no second window.
+
+The switch, the codes and the window are in `public/streamer.js`. A game page keeps what the server sent
+in `full` and draws `state = seen(full)`, a copy without the player's secrets. The window finds the game
+page again after a reload (`public/secret.js`).
 
 ## Магнат (Tycoon)
 

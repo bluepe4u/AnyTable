@@ -8,9 +8,10 @@ const SESSION_KEY = 'pk.session';
 const PREFS_KEY = 'pk.prefs';
 const socket = io('/poker', { auth: cb => cb({ token: store.get(AUTH_KEY) }) });
 
-let state = null;
+let state = null; // what this window shows; in streamer mode without my cards, see seen()
+let full = null; // what the server sent
 let clockOffset = 0;
-let urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 4);
+let urlRoom = (qs.get('room') || '').toUpperCase().slice(0, 4);
 let homeView = false;
 let pre = null; // a pre-selected action for when it's my turn: { type, amt, n, street }
 let raise = { key: '', to: 0 }; // the bet slider
@@ -55,7 +56,8 @@ socket.on('state', s => {
   if (s.phase === 'ended' && s.me && !s.me.spectator) Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
   clockOffset = s.serverNow - Date.now();
   const prev = state;
-  state = s;
+  full = s;
+  state = seen(s);
   fairOnState(s);
   fxOnState(prev, s);
   render();
@@ -71,6 +73,36 @@ function leftRoom() {
   for (const id of OVERLAYS) closeOverlay(id);
   render();
 }
+
+// ---------- streamer mode (public/streamer.js): my cards and early choices are only in the secret window ----------
+function seen(s) {
+  if (!streamerOn() || !s.me || !s.game) return s;
+  const cover = h => {
+    if (!h || !h.hole[s.me.id] || h.shown[s.me.id]) return h;
+    const { [s.me.id]: mine, ...hole } = h.hole;
+    return { ...h, hole };
+  };
+  return { ...s, game: { ...s.game, hand: cover(s.game.hand), history: s.game.history.map(cover) } };
+}
+Streamer.use({
+  room: () => state && state.me && state.code,
+  render: () => {
+    if (state) state = seen(full);
+    for (const box of $$('.pk-hole.mine')) box.dataset.n = 'again'; // my cards lie anew: face down, or up again
+    render();
+  },
+  secrets: () => !!(state && state.me && full.game && full.game.hand && full.game.hand.hole[state.me.id]),
+  draw(root) {
+    const h = full.game.hand;
+    const hole = h.hole[myId()];
+    Streamer.parts(root, {
+      hand: `<h3>${esc(t('streamer.yourCards'))}</h3><div class="pk-secret">${hole.map(c => cardHtml(c)).join('')}</div>${myHandHtml(h, hole)}`,
+      board: h.board.length && `<h3>${esc(t('streamer.board'))}</h3><div class="pk-secret">${h.board.map(c => cardHtml(c, { cls: 'sm' })).join('')}</div>`,
+      pre: canPre() && preHtml(),
+    });
+  },
+  press(d) { if (d.pre) { choosePre(d); Streamer.draw(); } },
+});
 
 // ---------- home and top bar ----------
 if (urlRoom) $('#joinCode').value = urlRoom;
@@ -121,9 +153,10 @@ function render() {
   document.body.dataset.phase = inRoom ? state.phase : 'home';
   $('#topRoom').classList.toggle('hidden', !inRoom);
   $('#leaveBtn').classList.toggle('hidden', !inRoom);
-  if (inRoom) $('#topCode').textContent = state.code;
+  if (inRoom) $('#topCode').textContent = codeText(state.code);
   $('#topRound').textContent = inRoom && state.game ? topChip() : '';
-  if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/poker/?room=${state.code}`); }
+  if (inRoom && urlRoom !== state.code) { urlRoom = state.code; Streamer.address(state.code); }
+  Streamer.update();
   updateTurnAlert(myTurn() ? { key: `act:${H().n}:${H().actions.length}`, text: t('pk.alert.turn') } : null);
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
   Talk.update();
@@ -172,9 +205,7 @@ function renderLobby() {
   $('#watchToggle').textContent = t(state.me.spectator ? 'ui.playInstead' : 'ui.watchInstead');
   $('#spectatorBox').classList.toggle('hidden', !state.spectators.length);
   $('#spectatorList').innerHTML = state.spectators.map(w => `<span class="spectator">${avatar(w.name, w.avatar, w.cos)}<b>${esc(w.name)}</b></span>`).join('');
-  $('#shareCode').innerHTML = esc(t('ui.shareCode', { code: '\u0000' })).replace('\u0000', `<strong class="code">${esc(state.code)}</strong>`);
-  const qr = `/qr.svg?room=${state.code}&game=poker`;
-  if ($('#inviteQr').getAttribute('src') !== qr) $('#inviteQr').src = qr;
+  Streamer.invite(state.code, 'poker');
   renderSettings();
   $('#resetRules').classList.toggle('hidden', !isHost());
   $('#startBtn').classList.toggle('hidden', !isHost());
@@ -746,7 +777,8 @@ function updateHole(el, pid, h, newHand, hl) {
   }
   const cards = [...box.children];
   // turned over: at the showdown, or shown
-  if (hole && !me) cards.forEach((c, k) => { if (!c.classList.contains('up')) { setFace(c, hole[k]); flipUp(c); } });
+  // (mine turn over once dealt; in streamer mode they have no face until I show them)
+  if (hole) cards.forEach((c, k) => { if (!c.classList.contains('up') && !(me && c.dataset.card)) { setFace(c, hole[k]); flipUp(c); } });
   // folded: others' cards go into the muck
   if (h.folded[pid] && !me && !box.dataset.mucked && !h.shown[pid]) {
     box.dataset.mucked = '1';
@@ -990,14 +1022,12 @@ function renderDock() {
   const me = myId();
   const seat = mySeat();
   const hole = h && h.hole[me];
-  const playing = state.phase === 'playing';
   // left: my hand — its name only; reading the odds is the player's job
   let info = '';
   if (hole) {
-    const board = h.board;
-    const label = t(h.folded[me] ? 'pk.d.folded' : board.length >= 3 ? 'pk.d.yourHand' : 'pk.d.start');
-    const b = board.length >= 3 ? PH_best([...hole, ...board]) : null;
-    info = `<div class="pk-mine"><span class="muted small-text">${esc(label)}</span><b class="pk-hand-name ${b ? 'cat-' + b.cat : ''}">${esc(b ? handName(b) : startName(hole))}</b></div>`;
+    info = myHandHtml(h, hole);
+  } else if (Streamer.hides() && inHand() && h.stage !== 'done') {
+    info = `<div class="pk-mine"><span class="muted small-text">${esc(t('streamer.cardsHidden'))}</span>${Streamer.button('', 'small')}</div>`;
   } else if (seat) {
     info = `<div class="pk-mine"><span class="muted small-text">${esc(t('pk.d.stack'))}</span><b class="pk-hand-name">${fmt(seat.stack)}</b></div>`;
   } else {
@@ -1008,7 +1038,7 @@ function renderDock() {
   // right: actions
   let right = '';
   if (myTurn()) right = actionsHtml();
-  else if (playing && h && h.stage === 'betting' && inHand() && !h.allIn[me]) right = preHtml();
+  else if (canPre()) right = Streamer.hides() ? '' : preHtml();
   else {
     const x = extras();
     if (x.note) info += `<span class="pk-dock-note">${esc(x.note)}</span>`;
@@ -1020,6 +1050,12 @@ function renderDock() {
   dock.dataset.html = html;
   dock.innerHTML = html;
   bindDock();
+}
+// what my cards make so far
+function myHandHtml(h, hole) {
+  const label = t(h.folded[myId()] ? 'pk.d.folded' : h.board.length >= 3 ? 'pk.d.yourHand' : 'pk.d.start');
+  const b = h.board.length >= 3 ? PH_best([...hole, ...h.board]) : null;
+  return `<div class="pk-mine"><span class="muted small-text">${esc(label)}</span><b class="pk-hand-name ${b ? 'cat-' + b.cat : ''}">${esc(b ? handName(b) : startName(hole))}</b></div>`;
 }
 function startName(hole) {
   const R = 'AKQJT98765432';
@@ -1073,6 +1109,8 @@ function presetList(h, o) {
   return list.filter((p, i, a) => a.findIndex(q => q.to === p.to) === i);
 }
 // before my turn: check/fold, check, call this much, call anything
+const canPre = () => state.phase === 'playing' && inHand() && H().stage === 'betting' && !H().allIn[myId()] && !myTurn();
+const choosePre = d => { pre = pre && pre.type === d.pre ? null : { type: d.pre, amt: Number(d.amt), n: H().n, street: H().street }; };
 function preHtml() {
   const h = H();
   const me = myId();
@@ -1092,7 +1130,7 @@ function extras() {
   const btns = [];
   let note = '';
   if (state.phase !== 'playing') return { note, html: `<div class="pk-extras res-next">${Results.buttons()}</div>` };
-  if (h && h.stage === 'done' && h.hole[me] && !h.shown[me]) btns.push(`<button data-x="show">${esc(t('pk.x.show'))}</button>`);
+  if (h && h.stage === 'done' && h.seats.includes(me) && !h.shown[me]) btns.push(`<button data-x="show">${esc(t('pk.x.show'))}</button>`);
   if (h && h.stage === 'done' && state.settings.rabbit && h.board.length < 5 && !h.rabbit) btns.push(`<button data-x="rabbit">${rabbitIco} ${esc(t('pk.x.rabbit'))}</button>`);
   if (seat) {
     // all-in: wait for the cards; the rebuy comes only once the hand is lost
@@ -1121,12 +1159,7 @@ function bindDock() {
     inp.onchange = () => setRaise(Number(inp.value), 'input');
     inp.onkeydown = e => { if (e.key === 'Enter') { setRaise(Number(inp.value), 'input'); doAct('raise'); } };
   }
-  for (const b of $$('#pkDock [data-pre]')) {
-    b.onclick = () => {
-      pre = pre && pre.type === b.dataset.pre ? null : { type: b.dataset.pre, amt: Number(b.dataset.amt), n: h.n, street: h.street };
-      renderDock();
-    };
-  }
+  for (const b of $$('#pkDock [data-pre]')) b.onclick = () => { choosePre(b.dataset); renderDock(); };
   for (const b of $$('#pkDock [data-x]')) {
     b.onclick = async () => {
       const x = b.dataset.x;

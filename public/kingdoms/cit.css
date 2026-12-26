@@ -333,3 +333,9 @@
   .mb-stats .pips { display: none; } .chip-more { display: none; } .cit :is(.phase-chip, #leaveBtn) { white-space: nowrap; }
   .ccard.tile { padding-inline: 6px; } .ccard.tile .cc-name { font-size: 11.5px; letter-spacing: -.02em; }
 }
+
+/* ---------- streamer mode: my cards face down here, and face up in the secret window ---------- */
+.dcard.face-down { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .16) 0 4px, transparent 4px 12px), #2f86dd; box-shadow: 0 0 0 1.5px var(--ink), inset 0 0 0 5px #fff, 0 5px 0 1px var(--ink); }
+.cit .mb-section h3 [data-secret-open] { margin-left: 12px; }
+.secret-window .s-zoom { display: grid; justify-items: center; gap: 18px; padding: 12px 0 4px; } .secret-window .card-actions { width: 100%; padding: 0; box-shadow: none; }
+.secret-window .pick-info { margin-top: 12px; } .secret-window .hand { --cw: 112px; } .secret-window :is(.chooser-body, .drawn) + .row { margin-top: 14px; }
