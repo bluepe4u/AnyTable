@@ -4,4 +4,4 @@ Disallow: /api/
 Disallow: /secret.html
 Disallow: /avatars/
 
-Sitemap: https://bluepeau.club/sitemap.xml
+Sitemap: https://houseruled.com/sitemap.xml

@@ -2,7 +2,7 @@
 
 Free game nights in the browser: Mafia (Werewolf), Texas hold'em poker, Find the spy, Tycoon and
 Kingdoms, each player on their own phone or computer, with voice chat built in. Live at
-bluepeau.club for now. The home page (`/`) shows the five games; each game has its own page
+houseruled.com. The home page (`/`) shows the five games; each game has its own page
 (`/mafia/`, `/poker/`, `/spy/`, `/tycoon/`, `/kingdoms/`), and they share one account, one top bar,
 tables, the blog (`/blog/`) and the admin panel. Old addresses (`/?room=…` for Mafia, `/monopoly/`,
 `/citadels/`, `/spyfall/`) redirect.
@@ -81,7 +81,7 @@ the pages and the published articles. Articles in `content/blog/*.md` (front mat
 added once on start and then edited in the admin panel like any other. Set `INDEXNOW_KEY` (any 8–128
 letters/digits) in `/etc/mafia.env` to have Bing, Yandex and others notified the moment an article is
 published. To see search traffic, verify the domain in Google Search Console and Yandex Webmaster
-(a DNS TXT record) and submit `https://bluepeau.club/sitemap.xml` there.
+(a DNS TXT record) and submit `https://houseruled.com/sitemap.xml` there.
 
 **Fonts** are served from the site itself (`public/fonts`, SIL Open Font License), each with Latin
 and Cyrillic: Geist and Geist Mono for text, Oranienbaum for headings (Cormorant for their italics),
@@ -102,7 +102,7 @@ links that seat a newcomer at a table.
 
 ```sh
 SMTP_URL=smtps://user:password@smtp.example.com:465
-MAIL_FROM=bluepeau.club <hello@bluepeau.club>
+MAIL_FROM=Houseruled <hello@houseruled.com>
 ```
 
 Without `SMTP_URL` the messages are printed to the log instead (`journalctl -u mafia`). Reset links
