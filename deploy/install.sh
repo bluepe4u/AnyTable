@@ -50,21 +50,18 @@ else
   log "Node.js $(node -v) already installed"
 fi
 NODE_BIN="$(command -v node)"
-NPM_BIN="$(command -v npm)"
+# Keep helpers run by root outside the app user's directory, even with automatic updates off.
+UPDATE_DIR="/usr/local/lib/${SERVICE}-update"
+install -d -m 0755 "$UPDATE_DIR"
+install -m 0755 "$SRC_DIR/deploy/build.sh" "$UPDATE_DIR/"
 
 # --- Pages -------------------------------------------------------------------
 # Built in a temporary folder before the installed app is touched: if this fails, the running
 # version stays as it is.
 log "Building the pages"
 id -u "$APP_USER" >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER"
-BUILD_DIR="$(mktemp -d)"
+BUILD_DIR="$(APP_USER="$APP_USER" "$UPDATE_DIR/build.sh" pages "$SRC_DIR")"
 trap 'rm -rf "$BUILD_DIR"' EXIT
-cp -r "$SRC_DIR/site" "$SRC_DIR/astro.config.mjs" "$SRC_DIR/package.json" "$SRC_DIR/package-lock.json" "$BUILD_DIR/"
-chown -R "$APP_USER:$APP_USER" "$BUILD_DIR"
-builder() { ( cd "$BUILD_DIR" && runuser -u "$APP_USER" -- env HOME="$BUILD_DIR" ASTRO_TELEMETRY_DISABLED=1 "$@" ); }
-builder "$NPM_BIN" ci --no-audit --no-fund --no-update-notifier --loglevel=error
-builder "$NPM_BIN" run build --silent
-[[ -f "$BUILD_DIR/dist/index.html" ]] || die "the pages were not built"
 
 # --- App files ---------------------------------------------------------------
 log "Installing app to $APP_DIR"
@@ -78,7 +75,7 @@ fi
 rm -rf "$APP_DIR/dist"
 cp -r "$BUILD_DIR/dist" "$APP_DIR/dist"
 chown -R "$APP_USER:$APP_USER" "$APP_DIR"
-( cd "$APP_DIR" && runuser -u "$APP_USER" -- env HOME="$APP_DIR" "$NPM_BIN" ci --omit=dev --no-audit --no-fund --no-update-notifier --loglevel=error )
+APP_USER="$APP_USER" "$UPDATE_DIR/build.sh" runtime "$APP_DIR"
 
 # --- Secrets (not in git): /etc/mafia.env --------------------------------------
 # TURN_SECRET / TURN_HOST: the voice relay. Add ANTHROPIC_API_KEY=... here yourself to turn on
@@ -148,6 +145,7 @@ systemctl restart "$SERVICE"
 # Google Drive once connected (deploy/connect-gdrive.sh, run from your own computer).
 log "Scheduling the nightly backup"
 command -v rclone >/dev/null || apt-get install -y -qq rclone >/dev/null || echo "(rclone not installed: backups stay on this server)"
+install -m 0755 "$SRC_DIR/deploy/backup.sh" "$SRC_DIR/deploy/update-tools.js" "$UPDATE_DIR/"
 cat > "/etc/systemd/system/${SERVICE}-backup.service" <<EOF
 [Unit]
 Description=Back up the $SERVICE game data
@@ -155,7 +153,9 @@ Description=Back up the $SERVICE game data
 [Service]
 Type=oneshot
 Environment=DATA_DIR=/var/lib/$SERVICE
-ExecStart=$APP_DIR/deploy/backup.sh
+Environment=APP_DIR=$APP_DIR
+Environment=APP_USER=$APP_USER
+ExecStart=$UPDATE_DIR/backup.sh --nightly
 EOF
 cat > "/etc/systemd/system/${SERVICE}-backup.timer" <<EOF
 [Unit]
@@ -204,9 +204,7 @@ systemctl enable --now "${SERVICE}-watchdog.timer" >/dev/null
 # they live outside $APP_DIR, which belongs to the app user.
 if [[ "${AUTO_UPDATE:-}" == 1 || -f "/etc/systemd/system/${SERVICE}-update.timer" ]]; then
   log "Scheduling automatic updates from main"
-  UPDATE_DIR="/usr/local/lib/${SERVICE}-update"
-  install -d -m 0755 "$UPDATE_DIR"
-  install -m 0755 "$SRC_DIR/deploy/auto-update.sh" "$SRC_DIR/deploy/update-tools.js" "$UPDATE_DIR/"
+  install -m 0755 "$SRC_DIR/deploy/auto-update.sh" "$UPDATE_DIR/"
   cat > "/etc/systemd/system/${SERVICE}-update.service" <<EOF
 [Unit]
 Description=Update $SERVICE to the newest main
