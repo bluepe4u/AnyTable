@@ -1,0 +1,33 @@
+name: Firefox page load diagnosis
+on:
+  push:
+    branches: [codex/firefox-page-loads]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [once, none, always]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.23.4'
+          cache: npm
+      - name: Test 50 fresh host and join pairs
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          unset REDIS_URL SMTP_URL; export PLAYWRIGHT_BROWSERS_PATH=/workspace/.cache/anytable/system-chromium
+          sudo install -d -o "$USER" "$PLAYWRIGHT_BROWSERS_PATH"
+          npm ci
+          npx playwright install --with-deps --only-shell firefox
+          sudo apt-get install -y --no-install-recommends xcompmgr
+          npm run build
+          xvfb-run -a -s "-screen 0 3200x2048x24" sh -c 'unset REDIS_URL SMTP_URL; export PLAYWRIGHT_BROWSERS_PATH=/workspace/.cache/anytable/system-chromium; xcompmgr -a & node e2e/firefox-page-loads.js "$VARIANT"'
