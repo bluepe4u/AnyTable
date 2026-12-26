@@ -25,6 +25,7 @@ const { Stats } = require('./src/stats');
 const { roomStore } = require('./src/db');
 const { createKv, MemoryKv, limit } = require('./src/kv');
 const { createMailer } = require('./src/mail');
+const { createAssets } = require('./src/assets');
 const blogLib = require('./src/blog');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -96,6 +97,12 @@ app.use((req, res, next) => {
   }
   next();
 });
+// the pages' scripts, styles, pictures and models, and a version on their addresses in every page
+const assets = createAssets({
+  pagesDir: PAGES_DIR, publicDir: path.join(__dirname, 'public'), watch: process.env.NODE_ENV !== 'production',
+  extra: { '/socket.io.min.js': path.join(path.dirname(require.resolve('socket.io')), '..', 'client-dist', 'socket.io.min.js') },
+});
+app.use(assets.send);
 app.get('/favicon.ico', (_req, res) => res.type('image/png').set('Cache-Control', 'public, max-age=604800').sendFile(path.join(__dirname, 'public', 'icon-48.png')));
 // Mafia used to be the home page: its old room links (/?room=CODE) go to its new address
 app.get('/', (req, res, next) => (req.query.room ? res.redirect(302, `/mafia/${req.originalUrl.slice(1)}`) : next()));
@@ -106,10 +113,8 @@ app.get(/^\/(monopoly|citadels|spyfall)(\/.*)?$/, (req, res) => {
   const query = req.originalUrl.slice(req.path.length);
   res.redirect(301, `/${MOVED[from]}${rest || '/'}${query}`);
 });
-// browsers re-check the page's files on every load (cheap: unchanged files answer 304), so
-// nobody keeps running an old version after an update
-// fonts never change under the same name: cached for a month
-app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '30d' }));
+app.use(assets.sendPage);
+// what's left: addresses of folders without their last slash
 for (const dir of [PAGES_DIR, path.join(__dirname, 'public')]) {
   app.use(express.static(dir, { setHeaders: res => res.setHeader('Cache-Control', 'no-cache') }));
 }
@@ -1021,6 +1026,7 @@ setInterval(pruneGuests, 6 * 60 * 60 * 1000).unref();
   }
   if (!mailer.enabled) console.log('No SMTP_URL: emails are printed to the log instead of sent');
   server.listen(PORT, HOST, () => console.log(`Mafia server listening on http://${HOST}:${PORT}`));
+  if (process.env.NODE_ENV === 'production') assets.pack().catch(e => console.error('Compressing the files failed, they go out as they are:', e.message));
 })();
 
 // Save before closing sockets, so disconnects during shutdown don't change who is host.

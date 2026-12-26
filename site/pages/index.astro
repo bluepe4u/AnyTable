@@ -3,7 +3,7 @@ import Page from '../layouts/Page.astro';
 import AuthCard from '../components/AuthCard.astro';
 import PlayCard from '../components/PlayCard.astro';
 import Mats from '../components/Mats.astro';
-import { GAMES, early } from '../games.js';
+import { GAMES, FONTS, early } from '../games.js';
 
 const page = {
   path: '/',
@@ -16,15 +16,16 @@ const page = {
   icon: '/icon.svg',
   bodyClass: 'ds hub at-home',
   css: ['/ds/ds.css'],
-  fonts: ['/ds/fonts/dela-gothic-one-latin-400-normal.woff2', '/ds/fonts/golos-text-latin-wght-normal.woff2'],
+  fonts: FONTS,
   scripts: ['/common.js', '/hub.js'],
   modules: ['/ds/home.js'],
+  early: { modules: early('mafia').modules, pieces: GAMES.flatMap(g => early(g.id).pieces).filter(p => !p.includes('/pawn.')) },
 };
+// the picture of the mats (ds.css picks it by the same widths): the page's biggest file, so it comes first
+const MATS = { phone: '(max-width: 900px)', mid: '(min-width: 901px) and (max-width: 1279px)', big: '(min-width: 1280px)' };
 ---
 <Page {...page}>
-  {/* the 3D's files in one go, not one after another as each names the next */}
-  {early('mafia').modules.map(href => <link slot="head" rel="modulepreload" href={href}>)}
-  {GAMES.flatMap(g => early(g.id).pieces).filter(p => !p.includes('/pawn.')).map(href => <link slot="head" rel="preload" href={href} as="fetch" crossorigin>)}
+  {Object.entries(MATS).flatMap(([size, media]) => ['en', 'ru'].map(lang => <link slot="head" rel="preload" href={`/ds/stills/mats-${size}-${lang}.webp`} as="image" media={media} fetchpriority="high" data-lang={lang}>))}
   <script is:inline slot="head" type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Houseruled","url":"https://houseruled.com/","inLanguage":["en","ru"],"description":"Free game nights in the browser: Mafia, poker and party games with friends."}</script>
 
     <section id="home" class="screen">

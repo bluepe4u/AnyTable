@@ -25,7 +25,7 @@ async function checkWidth(page) {
 async function checkBoard(host, position) {
   await host.locator('#board').scrollIntoViewIfNeeded();
   // Wait for the camera to finish moving from the lobby, without waiting for all the soft shadows.
-  const stage = await host.evaluateHandle(() => import('/ds/stage.js'));
+  const stage = await host.evaluateHandle(() => import(document.querySelector('[href^="/ds/stage.js"]').href));
   // Keep the last sample in the page. Once WebGL stops, project() no longer has a canvas.
   const last = await host.evaluateHandle(() => ({ actual: null, target: null }));
   const measure = ({ stage: { T, project, lands, scene }, last }) => {
@@ -239,7 +239,7 @@ test('Tycoon falls back only while a later frame stays stuck on screen', { timeo
   await canvas.waitFor({ timeout: 60000 });
   await page.waitForFunction(() => window.framePolled);
   await page.evaluate(async () => {
-    const { onFrame } = await import('/ds/stage.js');
+    const { onFrame } = await import(document.querySelector('[href^="/ds/stage.js"]').href);
     // Finish all queued work on request, then stall the next quick frame.
     onFrame.push(() => { window.framesFinished = false; });
 
@@ -251,7 +251,7 @@ test('Tycoon falls back only while a later frame stays stuck on screen', { timeo
     window.advance = async ms => { extra += ms; await new Promise(frame); };
   });
   const nextFrame = (newMaterial = false) => page.evaluate(async newMaterial => {
-    const { T, scene, touch } = await import('/ds/stage.js');
+    const { T, scene, touch } = await import(document.querySelector('[href^="/ds/stage.js"]').href);
     if (newMaterial) scene.add(new T.Mesh(new T.BoxGeometry(), new T.MeshNormalMaterial()));
     window.framesFinished = true;
     touch();

@@ -9,24 +9,19 @@ import Page from './Page.astro';
 import AuthCard from '../components/AuthCard.astro';
 import PlayCard from '../components/PlayCard.astro';
 import GameAbout from '../components/GameAbout.astro';
-import { FLOORS, early } from '../games.js';
+import { FLOORS, FONTS, early } from '../games.js';
 const { id, t, ico, facts, about, color, bodyClass = '', css = [], ...page } = Astro.props;
-const fonts = ['/ds/fonts/dela-gothic-one-latin-400-normal.woff2', '/ds/fonts/golos-text-latin-wght-normal.woff2'];
 ---
-<Page path={`/${id}/`} image={id} current={id} color={FLOORS[id]} gameColor={color} bodyClass={`ds on-${id} ${bodyClass}`.trim()} css={[...css, '/ds/ds.css']} fonts={fonts} modules={['/ds/table.js']} {...page}>
-  <Fragment slot="head">
-    {early(id).modules.map(href => <link rel="modulepreload" href={href}>)}
-    {early(id).pieces.map(href => <link rel="preload" href={href} as="fetch" crossorigin>)}
-  </Fragment>
+<Page path={`/${id}/`} image={id} current={id} color={FLOORS[id]} gameColor={color} bodyClass={`ds at-home on-${id} ${bodyClass}`.trim()} css={[...css, '/ds/ds.css']} fonts={FONTS} modules={['/ds/table.js']} early={early(id)} {...page}>
   <slot name="backdrop" slot="backdrop" />
-    <section id="home" class="screen hidden">
+    <section id="home" class="screen">
       <div class="gp-hero">
         <div class="gp-copy">
           <p class="gp-tag"><span class="gp-tag-ico" data-ico={ico}></span><span data-i18n={`${t}.eyebrow`}></span></p>
           <h1><span data-i18n={`${t}.heroA`}></span> <span data-i18n={`${t}.heroB`}></span></h1>
           <p class="gp-sub lead" data-i18n={`${t}.tagline`}></p>
         </div>
-        <div class="table-stage" data-stage="home" aria-hidden="true"><img src={`/ds/stills/table-${id}-home.webp`} alt=""></div>
+        <div class="table-stage" data-stage="home" aria-hidden="true"><img src={`/ds/stills/table-${id}-home.webp`} alt="" fetchpriority="high"></div>
         <div class="gp-play">
           <AuthCard />
           <PlayCard create={`${t}.createRoom`}><slot name="play-top" slot="top" /><slot name="play" /></PlayCard>
