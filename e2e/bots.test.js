@@ -51,7 +51,7 @@ async function open(game, settings = {}) {
       if (game === 'spy' && p.view.game.round.stage === 'reveal') { await p.send('next'); return false; }
       for (const [event, payload] of nextMoves(game, p.view, bots.board)) if ((await p.send(event, payload)).ok) break;
       return false;
-    }, 150000);
+    }, 90000);
   };
   return p;
 }
@@ -67,7 +67,13 @@ test('one person plays each game with bots', { concurrency: true, timeout: 20000
       p.socket.close();
     }),
     t.test('Spy to the end', async () => { const p = await open('spy', { rounds: 2 }); await p.play(ended); p.socket.close(); }),
-    t.test('Kingdoms to the end', async () => { const p = await open('cit', { districtsToEnd: 5 }); await p.play(ended); p.socket.close(); }),
+    t.test('Kingdoms to the end, though the bots lose their connection on the way', async () => {
+      const p = await open('cit', { districtsToEnd: 5, turnSeconds: 0, pickSeconds: 0 }); // no clock to move for them
+      await p.play(v => v.game.round >= 2);
+      for (const seat of bots.tables.get(`cit:${p.view.code}`).seats.values()) seat.socket.close();
+      await p.play(ended);
+      p.socket.close();
+    }),
     t.test('Tycoon for a few rounds', async () => { const p = await open('mono'); await p.play(v => v.game.round >= 4 || ended(v)); p.socket.close(); }),
     t.test('Poker for a few hands', async () => { const p = await open('poker'); await p.play(v => v.game.handN >= 3); p.socket.close(); }),
   ]);

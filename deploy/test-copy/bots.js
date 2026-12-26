@@ -143,7 +143,7 @@ class Bots {
       onClose: () => {
         clearTimeout(seat.timer);
         seat.timer = null;
-        if (!seat.gone) seat.timer = setTimeout(() => this.connect(seat), 2000); // the server restarted
+        if (!seat.gone) seat.timer = setTimeout(() => { seat.timer = null; this.connect(seat); }, 2000); // the server restarted
       },
     });
     socket.ready.then(() => socket.send('join', { code: seat.code })).then(r => {
