@@ -1,0 +1,91 @@
+'use strict';
+
+// Whole games of Kingdoms, every move made by pressing what's on the page.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { startServer, guest, clearDialogs } = require('./helpers');
+
+let browser, server;
+test.before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
+test.after(async () => { await browser?.close(); await server?.stop(); });
+
+// What a player would press next, by looking at the page.
+const nextMove = () => {
+  const on = sel => { const b = document.querySelector(sel); return b && !b.disabled && b.getClientRects().length ? sel : null; };
+  if (state.phase === 'ended') return { over: true };
+  const choice = '#chooser:not(.hidden) [data-i]:not(:disabled)'; // how the Abbot takes the income
+  if (on(choice)) return { press: choice };
+  const card = [...document.querySelectorAll('#cardModal:not(.hidden) [data-build="gold"]:not(:disabled)')].length;
+  if (card) return { press: '#cardActions [data-build="gold"]' };
+  const g = state.game;
+  if (g.stage === 'select') return { press: on('#pickBody [data-pick]') };
+  if (!g.turn || g.turn.pid !== state.me.id) return {};
+  const poor = !g.me.hand.some(c => !g.me.buildProblems[c]);
+  const affordable = g.me.hand.find(c => !g.me.buildProblems[c] && g.me.buildCosts[c] <= g.players[state.me.id].gold);
+  if (g.turn.stage === 'main' && affordable && g.turn.built < g.turn.limit) return { press: on(`#myBoard [data-hand="${affordable}"]`) };
+  return { press: (poor ? ['#actionPanel [data-act="cards"]'] : []).concat(['#actionPanel [data-act="gold"]', '#actionPanel [data-keep]', '#actionPanel [data-act="income"]:not(:disabled)', '#actionPanel [data-act="endTurn"]']).map(on).find(Boolean) };
+};
+
+let games = 0;
+async function play({ size, locale, viewport }) {
+  games += 1;
+  const names = ['a', 'b', 'c'].map(x => `K${games}${x}`);
+  const pages = await Promise.all(names.map(n => guest(browser, server, n, size, { locale, reducedMotion: 'reduce', ...(viewport ? { viewport } : {}) })));
+  const [host, ...others] = pages;
+  await host.goto(`${server.url}/kingdoms/`);
+  await host.locator('#createBtn').waitFor();
+  await clearDialogs(host);
+  await host.click('#createBtn');
+  await host.locator('#lobby').waitFor();
+  const code = (await host.textContent('#topCode')).trim();
+  for (const p of others) {
+    await p.goto(`${server.url}/kingdoms/?room=${code}&join=1`);
+    await p.locator('#lobby').waitFor();
+    await clearDialogs(p);
+  }
+  await host.evaluate(() => send('settings', { districtsToEnd: 5, turnSeconds: 0, pickSeconds: 0 }));
+  await clearDialogs(host);
+  await host.click('#startBtn');
+  for (const p of pages) await p.locator('#game').waitFor();
+  return pages;
+}
+
+// Nothing of a player's city, hand or turn may stick out of the screen, and a phone doesn't scroll sideways.
+const sticksOut = () => {
+  const wide = document.documentElement.scrollWidth - screen.width;
+  const out = [...document.querySelectorAll('#myBoard .dcard, .opp .dcard, #actionPanel button, .topbar button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > screen.width + 1); });
+  return wide > 0 && screen.width < 1000 ? `${wide}px wider` : out.map(e => e.className).join() || null;
+};
+
+test('whole games of Kingdoms', { concurrency: 2 }, async t => {
+  await Promise.all([{ size: 'desktop', locale: 'en-US' }, { size: 'phone', locale: 'ru-RU' }].map(o => t.test(`${o.size}, ${o.locale}: a game reaches the results`, { timeout: 600000 }, async () => {
+    const pages = await play(o);
+    let seen = '', since = Date.now();
+    for (let over = false; !over;) {
+      const now = await pages[0].evaluate(() => JSON.stringify([state.phase, state.game.round, state.game.stage, state.game.sel && state.game.sel.step, state.game.turn, state.game.log.at(-1)]));
+      if (now !== seen) { seen = now; since = Date.now(); assert.equal(await pages[1].evaluate(sticksOut), null); }
+      assert.ok(Date.now() - since < 60000, `the game got stuck: ${now}`);
+      for (const page of pages) {
+        const move = await page.evaluate(nextMove);
+        if (move.over) { over = true; break; }
+        if (move.press) await page.locator(move.press).first().click({ timeout: 3000 }).catch(e => { if (!/Timeout/.test(e.message)) throw e; }); // the turn moved on
+      }
+    }
+    for (const page of pages) await page.locator('#results').waitFor();
+    assert.deepEqual(pages.flatMap(p => p.errors), [], 'script errors on the page');
+    await Promise.all(pages.map(p => p.context().close()));
+  })));
+});
+
+test('a small phone fits the table, and other hands stay secret', async () => {
+  const pages = await play({ size: 'phone', locale: 'ru-RU', viewport: { width: 320, height: 568 } });
+  for (const p of pages) assert.equal(await p.evaluate(sticksOut), null);
+  // only my own cards and character are anywhere on the page
+  const hands = await Promise.all(pages.map(p => p.evaluate(() => state.game.me.hand)));
+  for (const [i, p] of pages.entries()) {
+    const html = await p.evaluate(() => document.body.innerHTML + JSON.stringify(state));
+    for (const card of hands.filter((_, j) => j !== i).flat()) assert.ok(!html.includes(`"${card}"`), `${card} shows to another player`);
+  }
+  await Promise.all(pages.map(p => p.context().close()));
+});
