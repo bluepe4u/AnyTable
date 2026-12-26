@@ -99,20 +99,14 @@ async function clearDialogs(page) {
   }
 }
 
-// Firefox can miss Playwright's navigation event when opening several new tabs.
-// Wait for the real document to finish loading, including on a join URL that the site rewrites.
+// Firefox can miss the commit of a fast localhost navigation, leaving the
+// next click waiting for a document that already loaded. Let Playwright
+// observe the request before the server responds, without altering it.
 async function openPage(page, url) {
-  if (page.context().browser().browserType().name() !== 'firefox') return page.goto(url);
-  const previous = await page.evaluate(url => {
-    location.assign(url);
-    return performance.timeOrigin;
-  }, url);
-  await page.waitForFunction(({ url, previous }) => {
-    const target = new URL(url);
-    // Reset and join links can navigate to the same path and then lose their query.
-    return performance.timeOrigin !== previous && location.origin === target.origin &&
-      location.pathname === target.pathname && document.readyState === 'complete';
-  }, { url, previous });
+  if (page.context().browser().browserType().name() === 'firefox') {
+    await page.route('**/*', route => route.continue(), { times: 1 });
+  }
+  await page.goto(url);
 }
 
 // The first page opens a room, the others join it, and the host starts the game.
