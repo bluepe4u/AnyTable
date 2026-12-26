@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [once, none, always]
+        variant: [plain, coop, pref]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '22.23.4'
           cache: npm
-      - name: Test 50 fresh host and join pairs
+      - name: Compare 100 Firefox navigations
         env:
           VARIANT: ${{ matrix.variant }}
         run: |
