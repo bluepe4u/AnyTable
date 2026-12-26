@@ -157,11 +157,15 @@ const pieceOf = id => {
 const dot = id => `<span class="pdot" style="--pc:${colorOf(id)}"></span>`;
 const owned = pid => Object.entries(state.game.props).filter(([, p]) => p.owner === pid).map(([sq]) => Number(sq));
 
-// one press, one message; a refused one can be tried again
+// Lock only until the reply. setHtml keeps the same button when the next action is still legal.
 async function sendOnce(button, event, payload) {
+  if (button.disabled) return;
   button.disabled = true;
-  const res = await send(event, payload);
-  if (!res || !res.ok) button.disabled = false;
+  try {
+    await send(event, payload);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 // On a phone the middle of the board is too small for the buttons: they sit right under it.
@@ -1107,7 +1111,10 @@ function openSquare(i, refresh = false) {
     <button id="sqClose" class="ghost small">${esc(t('ui.close'))}</button>`);
   if (!refresh) $('#sqInfo').classList.remove('hidden');
   $('#sqClose').onclick = () => { $('#sqInfo').classList.add('hidden'); openSq = null; };
-  for (const b of $$('#sqCard [data-act]')) b.onclick = () => sendOnce(b, b.dataset.act, { square: i });
+  for (const b of $$('#sqCard [data-act]')) b.onclick = e => {
+    // A fast reply can arrive between the two clicks of a double tap.
+    if (e.detail <= 1) sendOnce(b, b.dataset.act, { square: i });
+  };
 }
 
 // Build / sell / mortgage live on the property's own card — the one place to manage it.
