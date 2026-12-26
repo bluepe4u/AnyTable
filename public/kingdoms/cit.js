@@ -56,7 +56,7 @@ function districtHtml(card, { size = 'sm', cls = '', attrs = '', cost } = {}) {
   const kind = kindOf(card);
   const price = cost !== undefined && cost !== d.cost ? `<s>${d.cost}</s>${cost}` : d.cost;
   const text = d.color === 'unique' && size !== 'sm' ? `<span class="dc-text">${esc(t('d.' + kind + '.text'))}</span>` : '';
-  return `<div class="dcard ${size} c-${d.color} ${cls}" data-kind="${kind}" ${attrs} title="${esc(dName(card))}">
+  return `<div class="dcard ${size} c-${d.color} ${cls}" data-kind="${kind}" data-type="${d.color}" ${attrs} title="${esc(dName(card))}">
     <span class="dc-art">${CIT_ART.district(kind)}</span>
     <span class="dc-cost">${d.unbuildable ? '✕' : price}</span>
     <span class="dc-ico">${ICONS[d.color]}</span>
@@ -164,7 +164,7 @@ function render() {
   $('#topRoom').classList.toggle('hidden', !inRoom);
   $('#leaveBtn').classList.toggle('hidden', !inRoom);
   if (inRoom) $('#topCode').textContent = state.code;
-  $('#topRound').textContent = inRoom && state.game ? roundChip() : '';
+  $('#topRound').innerHTML = inRoom && state.game ? roundChip() : '';
   if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/kingdoms/?room=${state.code}`); }
   renderReactBar();
   updateTurnAlert(citNeed());
@@ -182,7 +182,7 @@ function roundChip() {
   if (g.stage === 'select') parts.push(t('cit.stage.select'));
   else if (g.turn) parts.push(cName(g.turn.char));
   if (g.lastRound && state.phase === 'playing') parts.push(t('cit.lastRound'));
-  return parts.join(' · ');
+  return parts.map((p, i) => (i ? `<span class="chip-more"> · ${esc(p)}</span>` : esc(p))).join(''); // a phone has room for the round only
 }
 
 // ---------- lobby ----------
@@ -301,6 +301,7 @@ function renderGame() {
   renderMyBoard();
   renderAction();
   fitTable();
+  document.dispatchEvent(new Event('cit:table')); // table3d.js puts its pieces where the cards are
   renderPop();
   $('#log').innerHTML = g.log.slice().reverse().map(e => `<li>${esc(logText(e))}</li>`).join('');
   $('#restartBtn').classList.toggle('hidden', !(isHost() && state.phase === 'ended'));
@@ -327,7 +328,7 @@ function renderTrack() {
     return charHtml(c, {
       size: 'tile',
       cls: [out && 'out', cur && 'now', done && !cur && 'done', mineChars.includes(c) && 'mine'].filter(Boolean).join(' '),
-      attrs: `data-char-info="${c}"`,
+      attrs: `data-char-info="${c}" data-you="${esc(t('tag.you'))}" title="${esc(cName(c))}"`,
       extra: `${marks}${who}`,
     });
   }).join('');
@@ -378,7 +379,7 @@ function cityCardsHtml(pid) {
     if (targeting) {
       const ok = targeting.can(pid, card);
       cls = ok ? 'can-target' : 'no-target';
-      if (ok && ok.cost !== undefined) attrs += ` data-tcost="${ok.cost}"`;
+      if (ok && ok.cost) attrs += ` data-tcost="${ok.cost}"`;
     }
     return districtHtml(card, { cls: `${cls} ${freshCards.has(card) ? 'fresh' : ''}`, attrs });
   }).join('');
@@ -453,7 +454,7 @@ function renderMyBoard() {
     return `<button class="card-btn ${ok ? 'buildable' : ''} ${freshCards.has(c) ? 'fresh' : ''}" data-hand="${c}">${districtHtml(c, { size: 'md', cost })}${note}</button>`;
   }).join('') || `<p class="muted small-text">${esc(t('cit.emptyHand'))}</p>`;
   const sc = visibleScore(me);
-  box.className = `card my-board ${seatClass(me)}`;
+  box.className = `my-board ${seatClass(me)}`;
   box.dataset.pid = me;
   box.innerHTML = `
     <div class="mb-top">
@@ -512,22 +513,24 @@ function fitTable() {
   const n = $$('#opponents .opp').length;
   game.style.setProperty('--opp-cols', n <= 3 ? Math.max(1, n) : n === 4 ? 2 : n <= 6 ? 3 : 4);
   // a bigger share for my board when there's little else to show
-  game.style.setProperty('--mine-share', n <= 3 ? '1.15fr' : '.95fr');
+  game.style.setProperty('--mine-share', n <= 3 ? '1fr' : '.7fr');
   for (const row of $$('#opponents .city-row, #myBoard .city-row')) {
     const cards = row.querySelectorAll('.dcard').length;
-    const cw = fitRow(row, cards, { aspect: 1.25, min: 30, max: 84 });
-    if (cw && cw < 50) { row.classList.add('tiny'); fitRow2(row, cards); }
+    const cw = fitRow(row, cards, { aspect: 1.12, extra: 16, min: 30, max: 100 });
+    if (cw && cw < 48) { row.classList.add('tiny'); fitRow2(row, cards); }
   }
   const hand = $('#myBoard .hand');
   if (hand) {
     const cards = hand.querySelectorAll('.dcard').length;
-    const cw = fitRow(hand, cards, { aspect: 1.32, extra: 18, gap: 8, min: 64, max: 150 });
-    if (cw && cw < 100) { hand.classList.add('compact'); fitRow(hand, cards, { aspect: 1.05, extra: 18, gap: 8, min: 56, max: 150 }); hand.classList.add('compact'); }
+    const cw = fitRow(hand, cards, { aspect: 1.36, extra: 28, gap: 10, min: 64, max: 150 });
+    if (cw && cw < 100) { hand.classList.add('compact'); fitRow(hand, cards, { aspect: 1.08, extra: 28, gap: 10, min: 52, max: 150 }); hand.classList.add('compact'); }
+    hand.classList.toggle('tight', !!cw && parseFloat(hand.style.getPropertyValue('--cw')) < 80);
+    if (hand.classList.contains('tight')) { fitRow(hand, cards, { aspect: 1.08, extra: 8, gap: 10, min: 48, max: 90 }); hand.classList.add('compact', 'tight'); }
   }
 }
 // small cards drop their name and get shorter: fit again with that shape
 function fitRow2(row, n) {
-  fitRow(row, n, { aspect: 0.9, min: 26, max: 60 });
+  fitRow(row, n, { aspect: 0.92, min: 26, max: 62 });
   row.classList.add('tiny');
 }
 new ResizeObserver(() => { if (state && state.game && !$('#game').classList.contains('hidden')) fitTable(); }).observe(document.body);
@@ -595,6 +598,7 @@ addEventListener('scroll', () => popPid && renderPop(), { passive: true });
 function renderAction() {
   const g = G();
   const panel = $('#actionPanel');
+  panel.classList.toggle('mine', state.phase === 'playing' && (myTurn() || (g.stage === 'select' && !!g.sel.options)));
   const timer = endsAt => (endsAt ? `<span class="turn-timer" data-ends="${endsAt}">${ICONS.clock}<b>${secondsLeft(endsAt)}</b></span>` : '');
   if (state.phase === 'ended') {
     const top = g.scores[0];
@@ -774,7 +778,10 @@ function swapDuplicates(me, mine, other, theirs) {
 function startTargeting(title, can, pick) {
   targeting = { title, can, pick };
   render();
-  toast(title, 'info');
+  if (fitsScreen.matches) return toast(title, 'info');
+  // on a phone the first city to choose in may be far down the page
+  const city = $('#cities .can-target');
+  if (city) city.closest('[data-pid]').scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
 // other ways to pay for this card: the Framework, the Necropolis, the Thieves' Den
