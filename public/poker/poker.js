@@ -405,7 +405,7 @@ function placeTable() {
     return { plate: view3d ? go(iz > 0 ? 0.5 * iz : 0.3 * iz) : [x, z], pawn: go(0.2), ...s,
       // turned over, the cards are bigger and keep clear of the name, the board and my own cards
       open: tall && z > B - 3 ? [Math.sign(x) * (A - 0.95), z - 1.15]
-        : [s.cards[0] - (tall && Math.abs(x) > A * 0.6 ? Math.sign(x) * 0.72 : 0), s.cards[1] + (z < 0 && iz > 0.5 ? 0.1 : tall && Math.abs(z - boardZ) < 1.5 ? Math.sign(z - boardZ) * 0.2 : 0)],
+        : [s.cards[0] - (low || Math.abs(x) < A * 0.6 ? 0 : Math.sign(x) * (tall ? 0.72 : 0.35)), s.cards[1] - (!tall && !low && Math.abs(x) > A * 0.6 ? 0.3 : 0) + (z < 0 && iz > 0.5 ? 0.1 : tall && Math.abs(z - boardZ) < 1.5 ? Math.sign(z - boardZ) * 0.2 : 0)],
       openSize: tall ? 0.84 : low ? 0.8 : 0.9 };
   });
   L = { key, w, h, A, B, room, tall, small, seats, n, pot: [tall ? 0.3 : 0, potZ], took: [0, tall ? potZ + 1.15 : low ? potZ + 0.3 : potZ], board: [0, boardZ], deck: [0, boardZ], note: [0, boardZ - 1.6] };
