@@ -1,0 +1,205 @@
+/* "Set the table": the design system. A page opts in with <body class="ds"> and this file after
+   style.css; the shared markup (top bar, account card, windows) then takes the new look, and pages
+   without the class keep the old one. Every part is shown on /design/. */
+
+@font-face { font-family: 'Dela Gothic One'; font-display: swap; src: url(fonts/dela-gothic-one-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Dela Gothic One'; font-display: swap; src: url(fonts/dela-gothic-one-cyrillic-400-normal.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Golos Text'; font-weight: 400 900; font-display: swap; src: url(fonts/golos-text-latin-wght-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212; }
+@font-face { font-family: 'Golos Text'; font-weight: 400 900; font-display: swap; src: url(fonts/golos-text-latin-ext-wght-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: 'Golos Text'; font-weight: 400 900; font-display: swap; src: url(fonts/golos-text-cyrillic-wght-normal.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+
+/* ---------- 1. tokens ---------- */
+body.ds {
+  color-scheme: light;
+  /* colour: one ink, one ivory, one red for "do this", and a mat for each game */
+  --ink: #1b1530; --ink-2: #544d6b; --ivory: #fff3dc; --white: #fff;
+  --red: #ff5a3c; --red-edge: #a8260f; --yellow: #ffc21a; --yellow-edge: #b27600;
+  --lilac: #ebe6f8; --lilac-edge: #b9b0d8; --green: #0b7a4b; --danger: #b3200c;
+  --floor: #f7604f; /* what the page's first screen stands on */
+  --mafia: #4744db; --poker: #0f9f63; --spy: #ff8fc0; --tycoon: #ffc21a; --kingdoms: #5cc8ff;
+  /* type: seven sizes. Dela Gothic One for titles and buttons, Golos Text for the rest and for
+     money (Dela has no rouble sign) */
+  --title: 'Dela Gothic One', Impact, sans-serif; --text-font: 'Golos Text', system-ui, sans-serif;
+  --t-hero: clamp(2.35rem, 5.6vw, 5.25rem); --t-1: clamp(1.9rem, 3.6vw, 3rem); --t-2: 1.5rem; --t-3: 1.125rem; --t-body: 1rem; --t-small: .875rem; --t-min: .8125rem;
+  /* space: steps of 4 */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 40px; --s-7: 72px;
+  /* shape: everything has thickness, drawn as a solid edge below it */
+  --r-1: 12px; --r-2: 18px; --r-3: 26px; --edge: 6px; --edge-ink: rgba(27, 21, 48, .24);
+  /* the old names, so shared markup follows */
+  --bg: var(--ivory); --surface: var(--white); --surface-2: #f5f1fc; --surface-3: var(--lilac);
+  --border: rgba(27, 21, 48, .12); --border-strong: rgba(27, 21, 48, .28); --text: var(--ink); --muted: var(--ink-2); --faint: #6b6483;
+  --accent: var(--red); --action: var(--red); --accent-soft: #ffe1da; --good: var(--green); --good-soft: #d5f4e4; --warn: #8a5200; --warn-soft: #ffedc2; --me: #5b45e0;
+  --radius: var(--r-3); --radius-sm: var(--r-1); --shadow: 0 var(--edge) 0 var(--edge-ink); --glow-a: var(--red); --glow-b: var(--yellow);
+  --font: var(--text-font); --serif: var(--title); --mono: var(--text-font);
+  background: var(--ivory); color: var(--ink); font: 500 var(--t-body)/1.5 var(--text-font); letter-spacing: 0;
+}
+.ds .backdrop { display: none; }
+.ds ::selection { background: var(--yellow); color: var(--ink); }
+.ds .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- 2. type ---------- */
+.ds h1, .ds h2 { font-family: var(--title); font-weight: 400; letter-spacing: -.01em; line-height: 1.08; text-wrap: balance; }
+.ds h1 { font-size: var(--t-hero); }
+.ds h2 { font-size: var(--t-1); }
+.ds h3 { font: 700 var(--t-3)/1.3 var(--text-font); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.ds .lead { font-size: clamp(1rem, 1.3vw, 1.2rem); font-weight: 600; max-width: 38em; text-wrap: pretty; }
+.ds .small-text { font-size: var(--t-small); font-weight: 500; }
+.ds a { color: inherit; text-underline-offset: .18em; }
+.ds .code { font-family: var(--text-font); font-weight: 800; letter-spacing: .1em; }
+
+/* ---------- 3. controls ---------- */
+.ds button, .ds .btn {
+  font: 700 var(--t-body)/1.2 var(--text-font); color: var(--ink); min-height: 44px; padding: 10px 16px;
+  background: var(--lilac); border: 0; border-radius: var(--r-1); transition: transform .08s, box-shadow .08s, filter .15s; touch-action: manipulation;
+}
+.ds button:hover:not(:disabled) { background: var(--lilac); border: 0; filter: brightness(.96); }
+.ds button:active:not(:disabled) { transform: none; }
+/* the main buttons are pieces too: they stand up and go down when pressed */
+.ds button.primary, .ds .btn {
+  --c: var(--red); --e: var(--red-edge); display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); text-align: center; text-decoration: none;
+  font: 400 1.0625rem/1.15 var(--title); min-height: 54px; padding: 8px 22px 10px; margin-bottom: var(--edge); background: var(--c); border-radius: var(--r-2); box-shadow: 0 var(--edge) 0 var(--e);
+}
+.ds button.primary:hover:not(:disabled), .ds .btn:hover { background: var(--c); filter: brightness(1.05); }
+.ds button.primary:active:not(:disabled), .ds .btn:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--e); }
+.ds .btn.yellow { --c: var(--yellow); --e: var(--yellow-edge); }
+.ds .btn.soft { --c: var(--lilac); --e: var(--lilac-edge); }
+.ds .big-btn { width: 100%; }
+.ds button.small { min-height: 40px; padding: 7px 14px; font-size: var(--t-small); border-radius: var(--r-1); }
+.ds button.primary.small { font: 400 .9rem/1.15 var(--title); --edge: 4px; }
+.ds button.ghost { background: transparent; box-shadow: inset 0 0 0 2px var(--border-strong); }
+.ds button.ghost:hover:not(:disabled) { background: var(--surface-2); }
+.ds button.danger { background: var(--accent-soft); color: var(--danger); }
+.ds button:disabled { opacity: 1; background: #e4e1ea; color: #6d6880; --e: #c6c1d3; }
+.ds :is(a, button, .btn, input, select, summary, [tabindex]):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: none; }
+.ds button.primary:focus-visible, .ds .btn:focus-visible { box-shadow: 0 var(--edge) 0 var(--e); }
+
+.ds label.field { color: var(--ink); font-size: var(--t-small); font-weight: 700; gap: 6px; }
+.ds input:not(.switch, [type=checkbox], [type=radio], [type=file], [type=range]), .ds textarea, .ds .lang-select, .ds select {
+  font: 600 1rem/1.3 var(--text-font); color: var(--ink); min-height: 48px; padding: 10px 14px; background: var(--white); border: 2px solid var(--ink); border-radius: var(--r-1);
+}
+.ds input:hover { border-color: var(--ink); }
+.ds input:focus, .ds textarea:focus { background: #fffbe9; border-color: var(--ink); box-shadow: 0 0 0 3px var(--yellow); outline: 0; }
+.ds input::placeholder { color: var(--faint); }
+.ds .code-input { font-family: var(--text-font); font-weight: 800; letter-spacing: .18em; }
+.ds .code-input::placeholder { font: 600 1rem var(--text-font); letter-spacing: 0; }
+.ds input.switch { width: 50px; height: 30px; background: #cbc4dd; border: 0; }
+.ds input.switch::after { width: 24px; height: 24px; top: 3px; left: 3px; box-shadow: 0 2px 0 var(--edge-ink); }
+.ds input.switch:checked { background: var(--green); }
+.ds input.switch:checked::after { transform: translateX(20px); }
+
+/* a choice between a few views */
+.ds .tabs { background: var(--lilac); border: 0; border-radius: var(--r-2); padding: 5px; }
+.ds .tabs button { min-height: 44px; font-size: var(--t-small); border-radius: 13px; padding: 6px 8px; background: transparent; color: var(--ink-2); }
+.ds .tabs button:hover:not(:disabled) { background: rgba(255, 255, 255, .5); }
+.ds .tabs button.active { background: var(--white); color: var(--ink); box-shadow: 0 3px 0 var(--edge-ink); }
+.ds .icon-btn { width: 44px; height: 44px; min-height: 44px; padding: 0; background: var(--white); color: var(--ink); border-radius: 14px; }
+.ds .icon-btn svg { width: 20px; height: 20px; stroke-width: 2.2; }
+.ds .icon-btn:hover:not(:disabled) { background: var(--white); }
+.ds .tag { font-size: var(--t-min); font-weight: 700; letter-spacing: 0; text-transform: none; padding: 2px 9px; background: var(--lilac); color: var(--ink); box-shadow: none; }
+
+/* ---------- 4. surfaces ---------- */
+.ds .card { background: var(--white); border: 0; border-radius: var(--r-3); box-shadow: var(--shadow); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.ds .divider { color: var(--ink-2); font-size: var(--t-small); font-weight: 600; }
+.ds .divider::before, .ds .divider::after { border-top: 2px solid var(--border); }
+.ds .overlay, .ds .modal { background: rgba(27, 21, 48, .62); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.ds .sheet, .ds .modal-box { background: var(--white); border: 0; border-radius: var(--r-3); box-shadow: 0 10px 0 rgba(27, 21, 48, .5); }
+.ds .sheet-head { border-bottom: 2px solid var(--border); }
+.ds .sheet-head h2, .ds .modal-box h2, .ds .sheet h2 { font-size: var(--t-2); }
+.ds .toast { background: var(--ink); color: #fff; border: 0; border-radius: var(--r-2); font-weight: 600; box-shadow: 0 var(--edge) 0 rgba(27, 21, 48, .3); }
+.ds .profile-tabs { flex: none; overflow-x: auto; scrollbar-width: none; }
+.ds .profile-tabs button { flex: 1 0 auto; padding-inline: 12px; }
+.ds .site-menu, .ds .settings-menu { background: var(--white); border: 0; border-radius: var(--r-2); box-shadow: 0 var(--edge) 0 var(--edge-ink); }
+/* how decent a player is: from red through amber to green, readable on white */
+.ds .status { text-shadow: none; animation: none; border: 0; }
+.ds .status.t0, .ds .status.t1 { background: #ffdfd8; color: #a3200c; }
+.ds .status.t2 { background: #ffe9c2; color: #7a4a00; }
+.ds .status.t4, .ds .status.t5, .ds .status.t6 { background: #d3f3df; color: #0d5c31; }
+.ds .tier-ladder .status { opacity: 1; }
+.ds .tier-ladder .status.current { transform: none; box-shadow: 0 0 0 2px var(--ink); }
+.ds .avatar { box-shadow: 0 0 0 2px var(--ink); }
+
+/* ---------- 5. the top bar and the footer ---------- */
+.ds .topbar { background: var(--floor); border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 12px clamp(14px, 2.4vw, 36px); gap: var(--s-3); }
+.ds .brand { font: 400 1.35rem/1 var(--title); }
+.ds .brand-mark { width: 38px; height: 38px; }
+.ds .topbar .site-brand .brand-mark.at-mark > rect { fill: var(--ink); }
+.ds .topbar .at-mark path { stroke: var(--ink); }
+.ds .game-nav a { color: var(--ink); font-size: 1rem; font-weight: 700; padding: 10px 13px; border-radius: 14px; }
+.ds .game-nav a:hover { color: var(--ink); background: rgba(255, 255, 255, .3); }
+.ds .lang-select { min-height: 44px; margin: 0; border: 0; border-radius: 14px; font-weight: 700; }
+.ds .profile-btn, .ds .profile-btn .avatar { width: 44px; height: 44px; min-height: 44px; }
+.ds .profile-btn { background: none; padding: 0; }
+.ds .site-footer { width: 100%; font-size: var(--t-small); font-weight: 600; color: var(--ink); padding: var(--s-5) var(--s-4) var(--s-6); }
+
+/* ---------- 6. the account card ---------- */
+.ds .home-card { gap: 14px; padding: 20px; width: 100%; }
+.ds .auth-tabs { margin: 0; }
+.ds .me-row { background: var(--surface-2); border: 0; text-align: left; border-radius: var(--r-2); }
+.ds .auth-hint, .ds .auth-legal { color: var(--ink-2); }
+.ds .link-btn, .ds .auth-links button { background: none; color: var(--ink); text-decoration: underline; }
+.ds .active-game { background: var(--warn-soft); border: 0; border-radius: var(--r-2); }
+
+/* ---------- 7. mats: a game to pick ---------- */
+.ds .g-mafia { --g: var(--mafia); } .ds .g-poker { --g: var(--poker); } .ds .g-spy { --g: var(--spy); } .ds .g-tycoon { --g: var(--tycoon); } .ds .g-kingdoms { --g: var(--kingdoms); }
+.ds .mats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
+.ds .mat { display: flex; flex-direction: column; color: var(--ink); text-decoration: none; border-radius: var(--r-3); }
+.ds .mat-pic { display: block; height: clamp(220px, 37vh, 420px); border-radius: var(--r-3); overflow: hidden; background: var(--g); box-shadow: 0 8px 0 var(--edge-ink); transition: transform .15s; }
+.ds .mat-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ds .mat:hover .mat-pic { transform: translateY(-4px); }
+.ds .mat-label { margin-top: var(--s-5); }
+.ds .mat-name { display: block; font: 400 var(--t-2)/1.1 var(--title); }
+.ds .mat-players { font-weight: 700; }
+.ds .mat-text { margin-top: var(--s-2); font-weight: 600; line-height: 1.4; }
+.ds .mat-go { display: none; }
+
+/* ---------- 8. the home page ---------- */
+.ds.hub main { max-width: none; padding: 0; }
+.ds.hub #home { padding: 0; align-items: stretch; animation: none; }
+.home-hero { position: relative; background: var(--floor); padding: clamp(8px, 2vh, 28px) clamp(16px, 2.4vw, 36px) var(--s-6); overflow: clip; }
+.home-hero > :not(.stage3d) { position: relative; max-width: 1480px; margin-inline: auto; }
+.stage3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .35s; pointer-events: none; }
+.has-3d .stage3d { opacity: 1; }
+.has-3d .mat-pic { background: none; box-shadow: none; overflow: visible; } .has-3d .mat-pic img { visibility: hidden; } .has-3d .mat:hover .mat-pic { transform: none; }
+.has-3d .mat-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* the names are printed on the mats */
+.home-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: var(--s-5) var(--s-6); align-items: center; margin-bottom: clamp(12px, 3vh, 36px); }
+.home-copy h1 span { display: block; }
+.home-copy .lead { margin-top: var(--s-4); }
+.ticks { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-weight: 700; }
+.ticks li::before { content: '✓'; margin-right: 7px; font-weight: 900; }
+.ds .band { padding: var(--s-7) clamp(16px, 2.4vw, 36px) 0; width: 100%; max-width: 1240px; margin: 0 auto; }
+.ds .band h2 { margin-bottom: var(--s-5); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
+.step { display: flex; flex-direction: column; border-radius: var(--r-3); overflow: hidden; padding-bottom: var(--s-5); box-shadow: 0 8px 0 var(--edge-ink); }
+.step-room { background: #f9b64b; } .step-friends { background: #f794b8; } .step-again { background: #6fc9f6; } /* the grounds of their pictures */
+.step img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.step b { font: 400 1.35rem/1.15 var(--title); margin: var(--s-4) var(--s-5) var(--s-2); } .step > span { margin: 0 var(--s-5); font-weight: 600; }
+.ds .faq { max-width: 860px; }
+.ds .faq details { background: var(--white); border-radius: var(--r-2); box-shadow: 0 4px 0 var(--edge-ink); margin-bottom: 14px; }
+.ds .faq summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: var(--s-4); padding: 16px 20px; font-weight: 700; font-size: var(--t-3); border-radius: var(--r-2); }
+.ds .faq summary::-webkit-details-marker { display: none; }
+.ds .faq summary::after { content: '+'; font: 400 1.4rem/1 var(--title); } .ds .faq [open] summary::after { content: '–'; }
+.ds .faq details p { padding: 0 20px 18px; }
+.ds .faq > p { margin-top: var(--s-5); }
+
+/* ---------- 9. small screens ---------- */
+@media (max-width: 900px) {
+  .ds .topbar { padding: 8px 14px; gap: var(--s-2); }
+  .home-hero { display: flex; flex-direction: column; padding: 4px 0 var(--s-5); }
+  .home-top { display: contents; }
+  .home-hero > :not(.stage3d) { margin-inline: 0; }
+  .home-copy { order: 1; padding: 0 16px; position: relative; } .home-hero #games { order: 2; } .home-play { order: 3; padding: var(--s-5) 16px 0; position: relative; width: 100%; max-width: 520px; margin: 0 auto; }
+  .home-copy h1 { font-size: clamp(1.9rem, 9.4vw, 3.6rem); } .home-copy .lead { margin-top: var(--s-2); font-size: 1rem; }
+  .ticks { display: none; }
+  .ds .mats { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: var(--s-3) 14vw 10px; margin: 0; }
+  .ds .mats::-webkit-scrollbar { display: none; }
+  .ds .mat { flex: 0 0 72vw; max-width: 340px; scroll-snap-align: center; text-align: center; }
+  .ds .mats:has(.mat) { padding-inline: max(14vw, calc(50vw - 170px)); }
+  .ds .mat-pic { height: clamp(250px, 44svh, 400px); }
+  .ds .mat-text { margin: var(--s-3) 0 var(--s-3); min-height: 2.8em; }
+  .ds .mat-label { margin-top: var(--s-4); } .ds .mat-go { display: flex; margin-top: auto; --c: var(--yellow); --e: var(--yellow-edge); }
+  .steps { grid-template-columns: minmax(0, 1fr); } .step img { aspect-ratio: 3 / 2; }
+  .ds .band { padding-top: 52px; }
+}
+@media (max-width: 420px) { .ds .topbar .brand span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ds *, .ds *::before { transition: none !important; } }
+@media (max-width: 900px) and (max-height: 760px) { .home-copy .lead { display: none; } .ds .mat-pic { height: clamp(210px, 42svh, 320px); } }

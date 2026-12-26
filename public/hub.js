@@ -5,11 +5,10 @@
 // shared code (common.js) and talks to the main namespace like the Mafia page does.
 
 const socket = io('/', { auth: cb => cb({ token: store.get(AUTH_KEY) }) });
-const GAME_ICONS = { mafia: 'hat', poker: 'chip', spy: 'spy', tycoon: 'dice', kingdoms: 'castle' };
 
 function renderGames() {
-  for (const card of $$('[data-game-ico]')) card.querySelector('.hub-game-ico').innerHTML = ico(GAME_ICONS[card.dataset.gameIco] || 'hat');
   for (const el of $$('[data-players]')) el.textContent = t('hub.players', { n: el.dataset.players });
+  document.dispatchEvent(new Event('site:lang')); // the 3D mats (ds/home.js) carry the names too
 }
 
 // "Start a room" on the home page: pick the game first

@@ -2,9 +2,10 @@
 // The shell of the home page and the games: head, top bar, <main>, the shared scripts.
 // Slots: head, backdrop, main (default), dialogs (after main).
 // Scripts are plain files in public/, in the order given; the site's Content-Security-Policy
-// allows only those, never inline ones.
+// allows only those, never inline ones. `modules` are ES modules, loaded after them.
+// A page on the design system passes css ['/ds/ds.css'] and `ds` in bodyClass (see /design/).
 import Topbar from '../components/Topbar.astro';
-const { path, color, title, description, ogTitle = title, ogDescription = description, image, icon, css = [], bodyClass, current, rules, scripts } = Astro.props;
+const { path, color, title, description, ogTitle = title, ogDescription = description, image, icon, css = [], bodyClass, current, rules, scripts, modules = [], fonts = ['/fonts/geist-latin-wght-normal.woff2', '/fonts/geist-cyrillic-wght-normal.woff2'] } = Astro.props;
 const url = new URL(path, Astro.site).href;
 ---
 <!doctype html>
@@ -30,8 +31,7 @@ const url = new URL(path, Astro.site).href;
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" href={icon}>
-  <link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/geist-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  {fonts.map(href => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin>)}
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/style.css">
   {css.map(href => <link rel="stylesheet" href={href}>)}
@@ -52,5 +52,6 @@ const url = new URL(path, Astro.site).href;
 
   <div id="toast" class="toast hidden"></div>
   {['/socket.io/socket.io.js', '/i18n.js', ...scripts].map(src => <script is:inline src={src}></script>)}
+  {modules.map(src => <script is:inline type="module" src={src}></script>)}
 </body>
 </html>

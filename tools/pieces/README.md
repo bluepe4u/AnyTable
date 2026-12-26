@@ -1,0 +1,17 @@
+# The 3D pieces
+
+Python scripts that model the pieces in Blender. Players never load anything from this folder.
+Run from here, with Python and `pip install bpy` (Blender as a package, no window needed):
+
+    python sheet.py Hat Chip          # a preview of the named pieces (or all) in sheet.png
+    python export.py /tmp/raw         # every piece as a .glb file
+    node shrink.mjs /tmp/raw ../../public/ds/pieces
+    node stills.js mafia              # the still pictures again (from the repository's root it's
+                                      # tools/pieces/stills.js; needs `npm ci`)
+
+`shrink.mjs` needs `@gltf-transform/core`, `/extensions` and `/functions`, which aren't in
+`package.json` because nothing else uses them: `npm install --no-save` them first.
+
+A model from anywhere else works too: save it as `public/ds/pieces/<name>.glb`, about the same size
+and standing on the floor like the one it replaces. Materials named as in `stage.js` get the site's
+colours, any others keep their own.
