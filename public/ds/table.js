@@ -14,7 +14,7 @@ const list = document.getElementById('lobbyPlayers');
 const NEAR = { mafia: C.blu, poker: C.grn, spy: C.pnk, tycoon: C.yel, kingdoms: C.sky }; // too close to the game's own colour
 const PAINTS = [C.red, C.blu, C.grn, C.pnk, C.yel, C.sky, C.vio, C.ora, C.ivo, C.ink, '#0e8f8a', '#9a5b33', '#c9c4d6'].filter(c => c !== NEAR[game]);
 export const paints = new Map(); // player id -> colour
-export function people() {
+function people() {
   const room = typeof state === 'undefined' ? null : state; // the page script's room
   if (!room || !room.me) return null;
   for (const id of paints.keys()) if (!room.players.some(p => p.id === id)) paints.delete(id);
@@ -26,6 +26,7 @@ export function people() {
 }
 // a few free seats show that there's room for more
 const seatsFor = r => Math.min(r.maxPlayers, Math.max(4, r.minPlayers, r.players.length + (r.players.length >= r.minPlayers ? 1 : 0)));
+export { people };
 
 function paintList(room) {
   [...list.querySelectorAll('li:not(.empty)')].forEach((li, i) => { const p = room.players[i]; if (p) li.style.setProperty('--seat', paints.get(p.id)); });
