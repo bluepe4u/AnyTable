@@ -330,6 +330,23 @@ test('no room code on the pages before a game: an invitation, and the way back t
   await other.goto(`${server.url}/tycoon/?room=${code}`);
   await other.locator('#inviteBanner').waitFor();
   assert.equal(await other.evaluate(c => shows(c), code), '');
+
+  // a link to the room that is opened in a new tab (the middle button) leads there too, once
+  await other.goto(`${server.url}/mafia/`);
+  await other.evaluate(c => {
+    document.body.insertAdjacentHTML('beforeend', `<a ${roomLink('mono', `room=${c}`)}>go</a>`);
+    document.body.lastElementChild.dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true }));
+  }, code);
+  const tab = await context.newPage();
+  await tab.goto(`${server.url}/tycoon/`);
+  await tab.locator('#inviteBanner').waitFor();
+  assert.equal(await tab.evaluate(c => shows(c), code), '');
+  await tab.reload();
+  await tab.locator('#authCard').waitFor();
+  assert.equal(await tab.evaluate(() => inviteCode()), '');
+  await tab.close();
+  await other.goto(`${server.url}/tycoon/?room=${code}`);
+  await other.locator('#inviteBanner').waitFor();
   await other.fill('#authUser', 'Invited');
   await other.click('#authSubmit');
   await other.waitForFunction(c => state && state.code === c, code);

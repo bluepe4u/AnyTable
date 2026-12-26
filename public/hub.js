@@ -21,7 +21,7 @@ async function joinByCode() {
   const res = await fetch(`/api/whereis?code=${encodeURIComponent(code)}`).then(r => r.json()).catch(() => null);
   if (!res || !res.path) return toast(t('err.roomNotFound'));
   const search = `room=${code}&join=1`;
-  keepRoomLink(search);
+  keepRoomLink(res.path, search);
   location.href = res.path + (streamerOn() ? '' : `?${search}`);
 }
 $('#joinBtn').onclick = joinByCode;

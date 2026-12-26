@@ -79,19 +79,22 @@ const gameInfoOf = game => GAME_INFO[game] || GAME_INFO.mafia;
 const gameTitle = game => t(gameInfoOf(game).name);
 
 // Streamer mode (public/streamer.js) keeps room codes off the screen: viewers could join with one.
-// Links then lead to the game's page only, and the code travels beside them, not in the address.
+// Links then lead to the game's page only, and the code travels beside them, not in the address:
+// the next page opened at that path takes it, in this tab or a new one.
 const STREAMER_KEY = 'mafia.streamer'; // from when only Mafia had it
 const ROOM_LINK_KEY = 'site.roomLink';
 const streamerOn = () => store.get(STREAMER_KEY) === 'on';
 const codeText = code => (streamerOn() ? '••••' : code);
 const roomUrl = (game, search) => gameInfoOf(game).path + (streamerOn() ? '' : `?${search}`);
 const roomLink = (game, search) => `href="${roomUrl(game, search)}" data-room-link="${search}"`;
-const keepRoomLink = search => { try { if (streamerOn()) sessionStorage.setItem(ROOM_LINK_KEY, search); } catch {} };
+const keepRoomLink = (path, search) => { if (streamerOn()) store.set(ROOM_LINK_KEY, JSON.stringify({ path, search, at: Date.now() })); };
 document.body.classList.toggle('streamer', streamerOn());
-document.addEventListener('click', e => {
-  const a = !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.target.closest('[data-room-link]');
-  if (a) keepRoomLink(a.dataset.roomLink);
-});
+for (const ev of ['click', 'auxclick', 'contextmenu']) {
+  document.addEventListener(ev, e => {
+    const a = !e.defaultPrevented && e.target.closest('[data-room-link]');
+    if (a) keepRoomLink(a.pathname, a.dataset.roomLink);
+  });
+}
 const gameIcon = game => ico(gameInfoOf(game).icon);
 
 function toast(msg, kind = '') {
@@ -1566,11 +1569,11 @@ function renderTables() {
 // Someone at one of my tables started the next game: follow them there (or offer to, mid-game).
 async function followTable(call, mine = false) {
   const search = `room=${call.code}&join=1`;
-  const go = async () => { await Site.hooks.leave(); keepRoomLink(search); location.href = roomUrl(call.game, search); };
+  const go = async () => { await Site.hooks.leave(); keepRoomLink(gameInfoOf(call.game).path, search); location.href = roomUrl(call.game, search); };
   if (!mine && Site.hooks.busy()) {
     const box = $('#tableCall');
     box.innerHTML = `<span>${gameIcon(call.game)} ${esc(t('table.call', { name: call.by, table: call.table, game: gameTitle(call.game) }))}</span>
-      <a class="primary small btn-link" href="${roomUrl(call.game, search)}">${esc(t('table.go'))}</a><button class="ghost small" type="button" aria-label="×">×</button>`;
+      <a class="primary small btn-link" ${roomLink(call.game, search)}>${esc(t('table.go'))}</a><button class="ghost small" type="button" aria-label="×">×</button>`;
     box.classList.remove('hidden');
     box.querySelector('button').onclick = () => box.classList.add('hidden');
     box.querySelector('a').onclick = e => { e.preventDefault(); go(); };
@@ -1869,8 +1872,11 @@ async function joinPendingTable() {
 const qs = new URLSearchParams(location.search);
 if (streamerOn()) {
   try {
-    for (const [k, v] of new URLSearchParams(sessionStorage.getItem(ROOM_LINK_KEY) || '')) qs.set(k, v);
-    sessionStorage.removeItem(ROOM_LINK_KEY);
+    const link = JSON.parse(store.get(ROOM_LINK_KEY));
+    if (link && link.path === location.pathname) {
+      store.set(ROOM_LINK_KEY, null);
+      if (Date.now() - link.at < 60000) for (const [k, v] of new URLSearchParams(link.search)) qs.set(k, v); // an old one was never followed
+    }
   } catch {}
   if (['room', 'table'].some(k => new URLSearchParams(location.search).has(k))) history.replaceState(null, '', location.pathname);
 }
