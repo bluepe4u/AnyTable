@@ -165,6 +165,11 @@ accounts, photos and decency status with Mafia, and keeps its own stats and lead
   property going back to the bank after a number of its owner's turns.
 - `src/monopoly/` holds the board, the rules engine (no I/O, tested in `test/monopoly.test.js`,
   including a random-play test) and its Socket.IO namespace; rooms are saved in the database.
+- The page: `public/tycoon/mono.js` runs the game and draws the flat board, `mono.css` styles both boards,
+  and `board3d.js` draws the 3D one. The 3D board only shows what `mono.js` tells it; the page's own
+  squares lie over it, so clicks and highlights work the same on both. Without 3D, or with the
+  "3D board" switch off, the flat board is played. Add `?3d` to the address to see it on a computer
+  without a graphics card.
 
 ## Шпион (Find the spy)
 
@@ -297,7 +302,8 @@ Default counts by player count (host can override in the lobby):
   replacing its file. A page joins with `class="ds"` on its body and `/ds/ds.css` after `style.css`;
   the home page has, and so have the games' welcome screens and lobbies (`layouts/GamePage.astro`,
   `components/Lobby.astro`, `table.js`): `Site.look()` takes the class off while a game runs, until
-  that game has moved too. `/design/` shows every part. The pieces are made with
+  that game has moved too (`ds-game` on its body, as Tycoon has). A running game borrows the page's 3D
+  through `duringGame()` in `table.js`. `/design/` shows every part. The pieces are made with
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
 - `public/` — the games' scripts, styles and pictures, served as they are (vanilla JS, no build
   step); `public/common.js` holds what all the games
