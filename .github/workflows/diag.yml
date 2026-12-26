@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        css: [none, backdrop, filter, motion, shadow, overflow]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,4 +28,4 @@ jobs:
       - run: npm run test:browser -- --project=webkit --workers=1 --repeat-each=20 diag.spec.js
         env:
           TEST_SOFTWARE_WEBGL: none
-          DIAG_CSS: ${{ matrix.css }}
+          DIAG_CSS: none
