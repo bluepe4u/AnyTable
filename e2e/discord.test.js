@@ -98,7 +98,8 @@ async function player(name, instance, { query = '', slow, ...options } = {}) {
   if (slow) await page.route(slow.address, async route => { await new Promise(r => setTimeout(r, slow.ms)); await route.continue().catch(() => {}); });
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
-  await page.goto(`https://discord.com/channels/1/2?user=${ID.slice(0, 14)}${1000 + ++ids}&name=${encodeURIComponent(name)}&instance=${instance}${options.phone ? '&platform=mobile' : ''}${query}`);
+  page.opens = who => page.goto(`https://discord.com/channels/1/2?user=${ID.slice(0, 14)}${1000 + ++ids}&name=${encodeURIComponent(who)}&instance=${instance}${options.phone ? '&platform=mobile' : ''}${query}`);
+  await page.opens(name);
   page.shell = page.frameLocator('#activity');
   page.game = page.shell.frameLocator('#game iframe');
   page.asked = cmd => page.evaluate(c => asked.filter(a => a.cmd === c), cmd);
@@ -249,6 +250,37 @@ test('one person and bots: a reload keeps the seat, and an empty game does not b
   await ben.game.locator('#lobby').waitFor();
   noErrors([ben]);
   await close([ben]);
+});
+
+test('another Discord account in the same browser does not get the seat of the one before', { timeout: 60000 }, async () => {
+  const ann = await player('Ann', 'i-switch-1');
+  const cat = await player('Cat', 'i-switch-1');
+  await ann.shell.locator('[data-game="mafia"]').click();
+  await Promise.all([ann, cat].map(p => p.game.locator('#lobby').waitFor()));
+  await clearDialogs({ locator: s => ann.game.locator(s), waitForTimeout: ms => ann.waitForTimeout(ms) });
+  for (let n = 2; n < 4; n++) {
+    await ann.game.locator('#addBot').click();
+    await ann.game.locator('#lobbyPlayers li').nth(n).waitFor();
+  }
+  await ann.game.locator('#startBtn').click();
+  await Promise.all([ann, cat].map(p => p.game.locator('#game').waitFor()));
+  // every seat the page holds from now on, however briefly
+  await ann.context().exposeFunction('held', name => ann.held.push(name));
+  ann.held = [];
+  await ann.addInitScript(() => {
+    let io, last;
+    const note = s => { const now = s.me && [...s.players, ...s.spectators].find(p => p.id === s.me.id)?.name; if (now && now !== last) held(last = now); };
+    // listening from the moment the page makes its socket
+    Object.defineProperty(window, 'io', { set(v) { io = v; }, get: () => io && ((...args) => io(...args).on('state', note)) });
+  });
+  await ann.opens('Ben');
+  await ann.game.locator('#game').waitFor();
+  await ann.waitForTimeout(1000);
+  assert.deepEqual(ann.held, ['Ben']);
+  assert.equal(await ann.inGame(() => state.spectators.find(s => s.id === state.me.id)?.name), 'Ben', 'Ben watches');
+  assert.equal(await ann.inGame(() => state.me.role ?? null), null, "Ann's role stays hers");
+  noErrors([ann, cat]);
+  await close([ann, cat]);
 });
 
 test('saying no to Discord explains why, and trying again works', { timeout: 60000 }, async () => {

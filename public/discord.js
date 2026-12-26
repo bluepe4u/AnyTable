@@ -143,9 +143,14 @@
           ({ code } = await sdk.commands.authorize({ client_id: clientId, response_type: 'code', state: '', prompt: 'none', scope: ['identify'] }));
         } catch { throw new Refused('denied'); }
         try { token = localStorage.getItem(AUTH_KEY); } catch {}
+        const before = token;
         const me = await call('login', { code });
         token = me.token;
-        try { localStorage.setItem(AUTH_KEY, token); } catch {}
+        try {
+          localStorage.setItem(AUTH_KEY, token);
+          // the same account keeps its login; anyone else must not get the seats the games' pages remember
+          if (token !== before) for (const game of ['mafia', 'spy', 'mono', 'cit']) localStorage.removeItem(`${game}.session`);
+        } catch {}
         // some of Discord's own windows (inviting) want this; the game works without it
         sdk.commands.authenticate({ access_token: me.accessToken }).catch(() => {});
         await look(true);
