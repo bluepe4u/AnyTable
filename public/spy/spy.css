@@ -66,11 +66,7 @@ body.spyfall .spy-mark circle, body.spyfall .spy-mark path { fill: none; stroke:
 .sp-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .sp-facts div { padding: 10px 12px 12px; border-radius: var(--r-2); background: var(--surface-2); }
 .sp-facts dt { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); } .sp-facts dt::first-letter { text-transform: uppercase; } .sp-facts dd { margin: 0; font: 400 clamp(1rem, 4.3vw, 1.25rem)/1.2 var(--title); overflow-wrap: anywhere; }
-.results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
-.results li { display: flex; align-items: center; gap: var(--s-3); padding: 10px 16px; border-radius: var(--r-1); background: var(--surface-2); } .results li b { flex: 1; min-width: 0; overflow-wrap: anywhere; } .results li > :last-child { font-weight: 700; }
-.results li.first { background: var(--yellow); } .sp-place { font: 400 1.25rem/1 var(--title); min-width: 1.4ch; }
 
-#gameVoiceSlot { display: flex; justify-content: center; } #gameVoiceSlot .voice-dock { position: static; z-index: auto; } #gameVoiceSlot:not(:has(> :not(.hidden))) { display: none; }
 
 /* ---------- your card: the same back and the same face for everyone ---------- */
 .spyfall .spy-card { margin-top: var(--s-3); min-height: 168px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 16px 20px; border-radius: var(--r-2); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
@@ -126,7 +122,6 @@ body.spyfall .spy-mark circle, body.spyfall .spy-mark path { fill: none; stroke:
   .spyfall #game[data-stage="accuse"] .spy-card { grid-column: 1 / -1; }
   .spyfall[data-phase="playing"] .toast { bottom: 100px; }
   /* once you talk, the button stays within reach, as in the lobby */
-  .spyfall #gameVoiceSlot .voice-dock:not(:has(.voice-join)) { position: fixed; z-index: 7; right: 14px; bottom: 96px; width: 200px; }
   .spyfall:is([data-phase="playing"], [data-phase="ended"]) .phase-chip { display: none; } .sp-round { display: block; } /* the top bar has no room for it */
 }
 /* a phone on its side: the table on the left, the words and buttons next to it */
@@ -137,3 +132,4 @@ body.spyfall .spy-mark circle, body.spyfall .spy-mark path { fill: none; stroke:
 @media (max-width: 639px) and (max-height: 620px) { .sp-table { height: 180px; } .spyfall #game[data-stage="talk"] .sp-say p { display: none; } }
 @media (max-width: 380px) { .sp-pick { grid-template-columns: 1fr 1fr; } .spyfall .sp-pick button { padding-inline: 6px; font-size: var(--t-small); } .loc-grid { grid-template-columns: 1fr 1fr; } .spyfall .stage-title { font-size: 1.15rem; } }
 @media (prefers-reduced-motion: reduce) { .sp-glass { transition: none; } }
+@media (max-width: 360px) { .spyfall .stage-title { font-size: 1.0625rem; } } /* the longest word of a Russian title stays whole */

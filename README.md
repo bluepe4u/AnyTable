@@ -323,6 +323,9 @@ Default counts by player count (host can override in the lobby):
   share: login, avatars and cosmetics, sounds and turn alerts, the profile window (stats for every
   game, wardrobe, account), the admin panel (who's online, rooms, decency, gifts, renames,
   password resets), gifts and the "back to my game" banner
+- `public/results.js` with `components/Results.astro` — the window at the end of every game;
+  `public/talk.js` — the button in the top bar with the voice chat (`voice.js`) and the reactions.
+  Each game only says what goes into them (`Results.use()`, `Talk.use()`)
 - `public/i18n.js` — English and Russian translations. The server never sends display text: log entries and errors are `{ key, params }`, rendered in each player's chosen language (auto-detected from the browser, switchable in the top bar). To add a language, add a dictionary to `DICT` and an entry to `LANGS`.
 
 Players reconnect automatically after a refresh (session token in `localStorage`).

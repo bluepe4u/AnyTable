@@ -180,7 +180,7 @@ function show(screen) {
 
 // what belongs to a running game goes away with it (left the room, back to the lobby)
 function closeGameWindows() {
-  for (const id of ['sqInfo', 'tradeModal', 'results', 'logSheet', 'playerMenu', 'dealSheet', 'cardShow']) $('#' + id).classList.add('hidden');
+  for (const id of ['sqInfo', 'tradeModal', 'logSheet', 'playerMenu', 'dealSheet', 'cardShow']) $('#' + id).classList.add('hidden');
   openSq = null;
   deal = null;
   document.body.classList.remove('picking');
@@ -195,9 +195,10 @@ function render() {
   if (inRoom) $('#topCode').textContent = state.code;
   $('#topRound').textContent = inRoom && state.game ? t('mono.round', { n: state.game.round }) : '';
   if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/tycoon/?room=${state.code}`); }
-  renderReactBar();
   updateTurnAlert(monoNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
+  Talk.update();
+  Results.sync();
   if (!inRoom || state.phase === 'lobby') closeGameWindows();
   if (!inRoom) return show('home');
   if (state.phase === 'lobby') { show('lobby'); return renderLobby(); }
@@ -693,7 +694,7 @@ function fxOnState(prev, s) {
     if (g.players[me].cash > pg.cash) SFX.coin();
     else if (g.players[me].cash < pg.cash) SFX.pay();
   }
-  if (s.phase === 'ended' && prev.phase !== 'ended') { SFX.win(); setTimeout(() => { if (state && state.phase === 'ended' && state.gameId === s.gameId) openResults(); }, 900); }
+  if (s.phase === 'ended' && prev.phase !== 'ended') SFX.win();
   const houses = gg => Object.values(gg.props).reduce((n, p) => n + (p.houses || 0), 0);
   if (houses(g) > houses(prev.game)) SFX.build();
 }
@@ -832,7 +833,7 @@ function renderGame() {
   renderDeal();
   if (deal && !$('#tradeModal').classList.contains('hidden')) renderTrade();
   if (!$('#sqInfo').classList.contains('hidden') && openSq !== null) openSquare(openSq, true);
-  setHtml($('#bankInfo'), `<span class="bank-label">${esc(t('mono.bank.title'))}</span>
+  setHtml($('#bankInfo'), `<span class="bank-round">${esc(t('mono.round', { n: g.round }))}</span><span class="bank-label">${esc(t('mono.bank.title'))}</span>
     <span class="bank-item" title="${esc(t('mono.bankSupply', { h: g.housesLeft, t: g.hotelsLeft }))}"><i class="house"></i><span>${esc(t('mono.bank.houses', { n: g.housesLeft }))}</span></span>
     <span class="bank-item" title="${esc(t('mono.bankSupply', { h: g.housesLeft, t: g.hotelsLeft }))}"><i class="hotel"></i><span>${esc(t('mono.bank.hotels', { n: g.hotelsLeft }))}</span></span>
     ${state.settings.freeParking ? `<span class="bank-item" title="${esc(t('mono.pot', { n: g.pot }))}">${ART.car}<span>${esc(t('mono.bank.pot', { n: money(g.pot) }))}</span></span>` : ''}`);
@@ -841,7 +842,6 @@ function renderGame() {
   $('#resignBtn').classList.toggle('hidden', !playing);
   $('#autoEndBtn').classList.toggle('hidden', !playing);
   renderAutoEnd();
-  $('#restartBtn').classList.toggle('hidden', !(isHost() && state.phase === 'ended'));
 }
 
 function fmtLog(e) {
@@ -941,9 +941,8 @@ function renderCenter() {
   const info = $('#turnInfo');
   let html = '';
   if (state.phase === 'ended') {
-    setHtml(info, `<div class="winner-line">${esc(t('mono.winner', { name: nameOf(g.winner) }))}</div>`);
-    setHtml(actions, `<button id="openResults" class="primary">${esc(t('mono.results'))}</button>`);
-    $('#openResults').onclick = openResults;
+    setHtml(info, `<div class="winner-line">${esc(Results.names([nameOf(g.winner)]))}</div>`);
+    setHtml(actions, Results.buttons());
     renderFeed();
     hideCard();
     document.body.classList.remove('picking');
@@ -1467,7 +1466,7 @@ function renderDeal() {
 $('#sqInfo').addEventListener('pointerdown', e => { if (e.target.id === 'sqInfo') $('#sqInfo').classList.add('hidden'); });
 
 // ---------- results: standings, net worth over the game, highlights ----------
-function openResults() {
+Results.use(() => {
   const g = state.game;
   const rows = g.order.map(pid => ({ pid, s: gp(pid) })).sort((a, b) => {
     if (a.pid === g.winner) return -1;
@@ -1475,16 +1474,15 @@ function openResults() {
     // whoever went bankrupt later finished higher (bankruptAt counts the players still left)
     return (a.s.bankruptAt || 0) - (b.s.bankruptAt || 0) || b.s.netWorth - a.s.netWorth;
   });
-  const standings = `<ol class="results">${rows.map(({ pid, s }, i) => {
-    const p = member(pid) || { name: '?' };
-    return `<li class="${i === 0 ? 'first' : ''}"><span class="board-rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>
-      ${pieceOf(pid)}
-      <b class="${nameCls(p.cos)}">${esc(p.name)}</b><span class="spacer"></span>
-      ${s.bankrupt ? `<span class="tag mafia">${esc(t('mono.bankrupt'))}</span>` : `<b>${money(s.netWorth)}</b>`}</li>`;
-  }).join('')}</ol>`;
-  $('#resultsBody').innerHTML = standings + worthChart(g) + highlightsHtml(g, rows);
-  $('#results').classList.remove('hidden');
-}
+  return {
+    title: Results.names([nameOf(g.winner)]),
+    rows: rows.map(({ pid, s }, i) => {
+      const m = member(pid) || { name: '?' };
+      return { n: i + 1, first: !i, icon: pieceOf(pid), who: `<span class="${nameCls(m.cos)}">${esc(m.name)}</span>`, value: s.bankrupt ? `<span class="tag mafia">${esc(t('mono.bankrupt'))}</span>` : money(s.netWorth) };
+    }),
+    more: worthChart(g) + highlightsHtml(g, rows),
+  };
+});
 
 // net worth of every player, one point per round
 function worthChart(g) {
@@ -1541,38 +1539,11 @@ function highlightsHtml(g, rows) {
       <span class="hl-text"><span class="muted small-text">${esc(label)}</span><b>${value}</b><span class="small-text">${sub}</span></span></div>`).join('')}</div>
   </section>`;
 }
-$('#resultsClose').onclick = () => $('#results').classList.add('hidden');
-$('#restartBtn').onclick = () => send('restart');
 $('#resignBtn').onclick = async () => (await askConfirm({ title: t('mono.resign'), text: resignText(), danger: true })) && send('resign');
 
 // ---------- reactions ----------
-const REACTIONS = ['👍', '👎', '😂', '🤔', '😱', '🤥', '🔥', '💀', '💸', '🏠', '🎲'];
-function renderReactBar() {
-  const bar = $('#reactBar');
-  const list = [...REACTIONS, ...((account && account.reactions) || [])];
-  if (bar.childElementCount !== list.length) {
-    bar.innerHTML = list.map(e => `<button class="react-btn" data-react="${e}">${e}</button>`).join('');
-    for (const b of bar.querySelectorAll('[data-react]')) b.onclick = () => send('react', { emoji: b.dataset.react });
-  }
-  bar.classList.toggle('hidden', !(state && state.me && state.phase !== 'lobby'));
-}
-const reactLayer = document.createElement('div');
-reactLayer.className = 'react-layer';
-document.body.append(reactLayer);
-socket.on('reaction', r => {
-  const anchor = $(`[data-token="${r.from}"]`) || $(`#playerList [data-pid="${r.from}"]`);
-  const rect = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2, width: 0, top: innerHeight / 2 };
-  const el = document.createElement('span');
-  el.className = 'reaction';
-  el.textContent = r.emoji;
-  el.style.left = `${rect.left + rect.width / 2}px`;
-  el.style.top = `${rect.top}px`;
-  el.style.setProperty('--dx', `${Math.round(Math.random() * 40 - 20)}px`);
-  el.style.setProperty('--rot', `${Math.round(Math.random() * 30 - 15)}deg`);
-  reactLayer.append(el);
-  el.addEventListener('animationend', () => el.remove());
-  setTimeout(() => el.remove(), 2500);
-});
+Talk.use({ items: () => Talk.emoji(['💸', '🏠', '🎲']), can: () => true, send: emoji => send('react', { emoji }) });
+socket.on('reaction', r => Talk.float(r.emoji, $(`[data-token="${r.from}"]`) || $(`#playerList [data-pid="${r.from}"]`)));
 
 // ---------- leaderboard and player pages (Monopoly stats) ----------
 const pct = pctOf;
@@ -1624,10 +1595,10 @@ function renderLog() {
   }).join('');
 }
 
-for (const id of ['boardSheet', 'results', 'logSheet']) $('#' + id).addEventListener('pointerdown', e => { if (e.target.id === id) $('#' + id).classList.add('hidden'); });
+for (const id of ['boardSheet', 'logSheet']) $('#' + id).addEventListener('pointerdown', e => { if (e.target.id === id) $('#' + id).classList.add('hidden'); });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  for (const id of ['boardSheet', 'results', 'sqInfo', 'tradeModal', 'playerMenu', 'logSheet']) $('#' + id).classList.add('hidden');
+  for (const id of ['boardSheet', 'sqInfo', 'tradeModal', 'playerMenu', 'logSheet']) $('#' + id).classList.add('hidden');
 });
 
 applyStaticTranslations();

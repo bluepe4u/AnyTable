@@ -82,11 +82,19 @@ test('spy: a round of questions, a failed accusation, the spy names the location
   assert.equal(await host.locator('#spySeats .spy').count(), 1);
   await host.click('#nextBtn');
   await stage(host, 'ended');
-  assert.equal(await host.locator('.results li').count(), 4);
+  // the window with the results opens for everyone; only the host can take them back
+  for (const p of g.pages) await p.locator('#results .results li').nth(3).waitFor();
+  const guest = g.pages[1];
+  assert.equal(await guest.locator('[data-to-lobby]').count(), 0);
+  await guest.locator('#resultsFoot').getByText(/^Waiting for/).waitFor();
+  await guest.click('#resultsClose');
+  await guest.click('[data-results]');
+  await guest.locator('#results').waitFor();
   await host.locator('#acctNudge, .overlay:not(.hidden)').first().waitFor({ timeout: 3000 }).catch(() => {});
   await host.evaluate(() => { for (const el of document.querySelectorAll('.overlay')) el.classList.add('hidden'); });
   await host.click('#restartBtn');
   await host.locator('#lobby').waitFor();
+  await guest.locator('#results').waitFor({ state: 'hidden' });
   await g.close();
 });
 

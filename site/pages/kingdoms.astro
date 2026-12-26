@@ -1,6 +1,7 @@
 ---
 import GamePage from '../layouts/GamePage.astro';
 import Lobby from '../components/Lobby.astro';
+import Results from '../components/Results.astro';
 
 const game = {
   id: 'kingdoms',
@@ -13,7 +14,7 @@ const game = {
   bodyClass: 'cit ds-game',
   rules: true,
   css: ['/kingdoms/cit.css'],
-  scripts: ['/kingdoms/cit-i18n.js', '/common.js', '/voice.js', '/kingdoms/art.js', '/kingdoms/cit.js'],
+  scripts: ['/kingdoms/cit-i18n.js', '/common.js', '/voice.js', '/talk.js', '/results.js', '/kingdoms/art.js', '/kingdoms/cit.js'],
   modules: ['/ds/table.js', '/kingdoms/table3d.js'],
   facts: [
     ['players', 'Players', '3–8'],
@@ -74,11 +75,6 @@ const game = {
             <h3 data-i18n="cit.log.title"></h3>
             <ul id="log" class="log"></ul>
           </div>
-          <div id="gameVoiceSlot"></div>
-          <div id="reactBar" class="react-bar cit-react hidden"></div>
-          <div class="row col-actions">
-            <button id="restartBtn" class="danger small hidden" data-i18n="cit.backToLobby"></button>
-          </div>
         </aside>
       </div>
     </section>
@@ -113,12 +109,7 @@ const game = {
   </div>
 
   <!-- results -->
-  <div id="results" class="overlay hidden" role="dialog" aria-modal="true">
-    <div class="sheet results-sheet">
-      <div class="sheet-head"><h2 data-i18n="cit.results"></h2><button id="resultsClose" class="ghost small" data-i18n="ui.close"></button></div>
-      <div id="resultsBody" class="sheet-body"></div>
-    </div>
-  </div>
+  <Results />
 
   <!-- leaderboard -->
   <div id="boardSheet" class="overlay hidden" role="dialog" aria-modal="true">
