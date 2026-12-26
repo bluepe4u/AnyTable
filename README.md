@@ -113,6 +113,19 @@ Without `SMTP_URL` the messages are printed to the log instead (`journalctl -u m
 work once, for 30 minutes; `PUBLIC_URL` (set by the installer) is the address the links point to.
 Signing up, logging in and reset requests are rate-limited per address. Old recovery codes keep working.
 
+**Discord** (optional): the games also open inside Discord as an Activity. Players sign in with their
+Discord account, and everyone in the same Activity shares a room. In Discord's developer portal the app
+needs any OAuth2 redirect (`https://127.0.0.1` will do; it's never used), Activities switched on, and the
+root URL mapping `/` pointing at `<your domain>/discord`. Then in `/etc/mafia.env`, followed by
+`systemctl restart mafia`:
+
+```
+DISCORD_CLIENT_ID=...
+DISCORD_CLIENT_SECRET=...
+```
+
+Without both, `/discord/` doesn't exist. How it works is at the top of `src/discord.js`.
+
 **Storage:** everything lives in one SQLite database, `/var/lib/mafia/site.db` (Node's built-in
 `node:sqlite`, `src/db.js`): each record is one row, and saving writes only what changed. On the
 first start after the update the old JSON files are imported once and renamed to `*.json.migrated`.

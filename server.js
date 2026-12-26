@@ -25,6 +25,7 @@ const { Stats } = require('./src/stats');
 const { roomStore } = require('./src/db');
 const { createKv, MemoryKv, limit } = require('./src/kv');
 const { createMailer } = require('./src/mail');
+const { createDiscord } = require('./src/discord');
 const blogLib = require('./src/blog');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -51,6 +52,7 @@ blog.seedFrom(path.join(__dirname, 'content', 'blog'));
 // rate limits and one-time email links: Redis when REDIS_URL is set (connected at start), else memory
 let kv = new MemoryKv();
 const mailer = createMailer();
+const discord = createDiscord({ users, kv: () => kv, pagesDir: PAGES_DIR }); // off without its keys
 const RESET_TTL = 30 * 60; // seconds
 const VERIFY_TTL = 3 * 24 * 60 * 60;
 // a fresh site: the first account is created with a one-time admin invite left in the data dir
@@ -96,6 +98,7 @@ app.use((req, res, next) => {
   }
   next();
 });
+app.use(discord.pages);
 app.get('/favicon.ico', (_req, res) => res.type('image/png').set('Cache-Control', 'public, max-age=604800').sendFile(path.join(__dirname, 'public', 'icon-48.png')));
 // Mafia used to be the home page: its old room links (/?room=CODE) go to its new address
 app.get('/', (req, res, next) => (req.query.room ? res.redirect(302, `/mafia/${req.originalUrl.slice(1)}`) : next()));
@@ -253,6 +256,16 @@ app.post('/api/login', api(async req => {
   const { user, token } = users.login(req.body.username, req.body.password);
   return { token, user: users.selfProfile(user) };
 }));
+discord.routes({
+  app, api, currentUser, bearer, throttle, gameInfo: (game, code) => gameInfo(game, code),
+  // voice off: Discord has its own, and blocks ours
+  createRoom: game => {
+    if (otherGame(game)) return otherGame(game).create(null, { voice: false });
+    const room = createRoom();
+    room.settings.voice = false;
+    return room.code;
+  },
+});
 app.post('/api/logout', api(req => { users.logout(bearer(req)); return {}; }));
 app.get('/api/me', api(req => {
   const user = currentUser(req);
@@ -720,6 +733,7 @@ app.get('/qr.svg', async (req, res) => {
 
 const server = http.createServer(app);
 const io = new Server(server);
+discord.listen(server); // after socket.io, which puts its own listeners first
 
 const rooms = new Map(); // code -> Room
 // Monopoly: its own namespace and rooms, same accounts; room codes are unique across both games
