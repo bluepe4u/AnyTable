@@ -19,8 +19,12 @@ npm start        # builds the pages, then http://localhost:3000  (PORT / HOST en
 npm run dev      # the same, restarting when the server's code changes
 npm run build:watch   # next to it: rebuilds the pages when something in site/ changes
 npm test
-npm run test:browser   # Tycoon played in a real browser (first: npx playwright install chromium)
+npm run test:browser   # all games in Chromium, Firefox and WebKit (first: npx playwright install --with-deps chromium firefox webkit)
+npm run test:browser -- --project=chromium   # in Chromium only
 ```
+
+GitHub runs both kinds of tests on every pull request and on `main`. On Linux without a screen, start all three
+browsers with `xvfb-run -a npm run test:browser`.
 
 One player creates a room and shares the 4-letter code; others join with it. The creator is the host.
 
