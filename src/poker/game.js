@@ -32,17 +32,11 @@ const INT_SETTINGS = {
   turnSeconds: [10, 120], // 0: no clock
 };
 const BOOL_SETTINGS = ['rebuy', 'rabbit', 'showEquity', 'lateJoin', 'voice'];
-// what the chips are: site chips from the players' wallets (the fun part), or USDT settled
-// player to player after the session (the site only works out who pays whom and records it)
-const BANKS = ['chips', 'usdt'];
-const USDT_MIN = 1;
-const USDT_MAX = 10000;
 // a wallet that never runs out (tests, rooms made without one)
 const OPEN_WALLET = { balance: () => Infinity, take: () => true, give: () => {} };
 const defaultSettings = () => ({
   startStack: 500, smallBlind: 5, bigBlind: 10, ante: 0, levelHands: 0, turnSeconds: 30,
   rebuy: true, rabbit: true, showEquity: false, lateJoin: true, voice: true,
-  bank: 'chips', usdtBuyIn: 10,
 });
 
 const SAVED_FIELDS = ['code', 'players', 'spectators', 'hostId', 'settings', 'phase', 'g', 'gameId', 'lastActivity', 'tableId', 'fairNext'];
@@ -53,14 +47,12 @@ class PokerRoom {
   constructor({
     code, rng = Math.random, onChange = () => {}, setTimer = setTimeout, clearTimer = clearTimeout,
     profileOf = () => null, onGameEnd = () => {}, onStart = () => {}, onArchive = () => {}, onSettle = () => {}, tableId = null,
-    wallet = OPEN_WALLET, usdtOk = () => true, usdtAccess = () => true, fair = null,
+    wallet = OPEN_WALLET, fair = null,
     features = () => ({ family: true, voice: true, transcripts: true }),
   } = {}) {
-    this.onSettle = onSettle;
+    this.onSettle = onSettle; // who owes whom after a USDT session from before those tables went (see restore)
     this.fair = fair; // provably fair decks (src/poker/fair.js); without it the deck comes from rng
     this.wallet = wallet; // site chips: { balance(userId), take(userId, n, reason, extra) -> bool, give(userId, n, reason, extra) }
-    this.usdtOk = usdtOk; // userId -> has a USDT address to be paid at
-    this.usdtAccess = usdtAccess; // userId -> may play at USDT tables (given in the admin panel; private, never public)
     this.code = code;
     this.rng = rng;
     this.onChange = onChange;
@@ -113,9 +105,17 @@ class PokerRoom {
     const room = new PokerRoom({ ...opts, code: data.code });
     const defaults = room.settings;
     for (const k of SAVED_FIELDS) if (data[k] !== undefined) room[k] = data[k];
-    room.settings = { ...defaults, ...room.settings };
+    const { bank, usdtBuyIn = 10, ...settings } = room.settings;
+    room.settings = { ...defaults, ...settings };
     for (const p of [...room.players, ...room.spectators]) p.connected = false;
     room.armFair();
+    // USDT tables are gone. One saved from before: a session being played is settled as it stands (its
+    // buy-ins never came from the wallets, so it can't go on for site chips); a lobby is for site chips
+    // now, and "ready" there meant agreeing to a USDT buy-in.
+    if (bank === 'usdt') {
+      if (room.phase === 'playing') room.abandon(usdtBuyIn);
+      else if (room.phase === 'lobby') for (const p of room.players) p.ready = false;
+    }
     // a fresh clock for whatever was running when the server went down
     const h = room.g && room.g.hand;
     if (room.phase === 'playing' && h) {
@@ -153,8 +153,6 @@ class PokerRoom {
   join(name, { userId = null, spectate = false } = {}) {
     name = String(name || '').trim().slice(0, 20);
     this.assert(name, 'err.nameRequired');
-    // a USDT table is only for players the admin let in; to anyone else it doesn't exist
-    this.assert(this.settings.bank !== 'usdt' || (userId && this.usdtAccess(userId)), 'err.roomNotFound');
     this.assert(![...this.players, ...this.spectators].some(p => p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
     if (spectate || this.phase !== 'lobby' || this.players.length >= MAX_PLAYERS) {
       this.assert(this.spectators.length < MAX_SPECTATORS, 'err.roomFull', { max: MAX_SPECTATORS });
@@ -259,19 +257,6 @@ class PokerRoom {
       next[k] = v;
     }
     for (const k of BOOL_SETTINGS) if (s[k] !== undefined) next[k] = !!s[k];
-    if (s.bank !== undefined) {
-      this.assert(BANKS.includes(s.bank), 'err.invalidTarget');
-      if (s.bank === 'usdt') {
-        const people = [...this.players, ...this.spectators];
-        this.assert(people.every(p => p.userId && this.usdtAccess(p.userId)), 'err.invalidTarget');
-      }
-      next.bank = s.bank;
-    }
-    if (s.usdtBuyIn !== undefined) {
-      const v = Math.round(Number(s.usdtBuyIn) * 100) / 100;
-      this.assert(Number.isFinite(v) && v >= USDT_MIN && v <= USDT_MAX, 'err.pk.range', { min: USDT_MIN, max: USDT_MAX });
-      next.usdtBuyIn = v;
-    }
     if (s.voice) this.assert(this.features().voice, 'err.featureOff');
     // the big blind is at least the small one; changing one moves the other along if needed
     if (next.bigBlind < next.smallBlind) {
@@ -282,19 +267,18 @@ class PokerRoom {
     this.touch();
   }
 
-  // ---------- money: site chips from wallets, or USDT settled player to player ----------
+  // ---------- site chips from the players' wallets ----------
   uidOf(pid) { return this.player(pid)?.userId || null; }
 
   // take a buy-in from a player's wallet (site chips)
   buyIn(pid, reason) {
-    if (this.settings.bank !== 'chips') return;
     const uid = this.uidOf(pid);
     this.assert(uid && this.wallet.take(uid, this.settings.startStack, reason, { code: this.code }), 'err.pk.noChipsMe', { n: this.settings.startStack });
   }
 
-  // USDT: each player's result in cents, then the fewest transfers that settle it
-  settlement(st) {
-    const rate = Math.round(this.settings.usdtBuyIn * 100) / this.settings.startStack; // cents per chip
+  // an old USDT session: each player's result in cents, then the fewest transfers that settle it
+  settlement(st, usdtBuyIn) {
+    const rate = Math.round(usdtBuyIn * 100) / this.settings.startStack; // cents per chip
     const rows = st.map(x => ({ pid: x.pid, c: Math.round(x.net * rate) }));
     // rounding: the biggest winner takes up the odd cents so it adds up to zero
     const drift = rows.reduce((a, x) => a + x.c, 0);
@@ -321,18 +305,9 @@ class PokerRoom {
     this.assert(this.phase === 'lobby', 'err.gameStarted');
     this.assert(this.players.length >= MIN_PLAYERS, 'err.needPlayers', { min: MIN_PLAYERS });
     const names = list => list.map(p => p.name).join(', ');
-    if (this.settings.bank === 'chips') {
-      const short = this.players.filter(p => !p.userId || this.wallet.balance(p.userId) < this.settings.startStack);
-      this.assert(!short.length, 'err.pk.noChips', { names: names(short), n: this.settings.startStack });
-    } else {
-      // real money: only players the admin let in, everyone agrees to the buy-in (ready) and has an address to be paid at
-      this.assert(this.players.every(p => p.userId && this.usdtAccess(p.userId)), 'err.invalidTarget');
-      const noAddr = this.players.filter(p => !p.userId || !this.usdtOk(p.userId));
-      this.assert(!noAddr.length, 'err.pk.usdtNoAddress', { names: names(noAddr) });
-      const notReady = this.players.filter(p => !p.ready);
-      this.assert(!notReady.length, 'err.pk.usdtNotReady', { names: names(notReady) });
-    }
-    if (this.settings.bank === 'chips') for (const p of this.players) this.wallet.take(p.userId, this.settings.startStack, 'pk.buyin', { code: this.code });
+    const short = this.players.filter(p => !p.userId || this.wallet.balance(p.userId) < this.settings.startStack);
+    this.assert(!short.length, 'err.pk.noChips', { names: names(short), n: this.settings.startStack });
+    for (const p of this.players) this.wallet.take(p.userId, this.settings.startStack, 'pk.buyin', { code: this.code });
     const order = this.shuffle(this.players.map(p => p.id));
     this.gameId = id();
     this.g = {
@@ -878,8 +853,6 @@ class PokerRoom {
     this.assert(this.phase === 'playing' && sp, 'err.notInRoom');
     this.assert(this.settings.lateJoin, 'err.featureOff');
     this.assert(this.g.order.length < MAX_PLAYERS, 'err.roomFull', { max: MAX_PLAYERS });
-    // real money: no joining halfway (everyone agreed to the buy-in before the start)
-    this.assert(this.settings.bank === 'chips', 'err.pk.usdtNoLate');
     this.assert(sp.userId && this.wallet.take(sp.userId, this.settings.startStack, 'pk.buyin', { code: this.code }), 'err.pk.noChipsMe', { n: this.settings.startStack });
     this.spectators = this.spectators.filter(x => x.id !== pid);
     this.players.push({ ...sp, ready: false });
@@ -915,7 +888,8 @@ class PokerRoom {
       .sort((a, b) => b.net - a.net || (b.bustedAt ?? Infinity) - (a.bustedAt ?? Infinity));
   }
 
-  endGame() {
+  // usdtBuyIn: only for an old USDT session (see restore), which never touched the wallets
+  endGame(usdtBuyIn = null) {
     const g = this.g;
     this.phase = 'ended';
     this.dispose();
@@ -925,16 +899,16 @@ class PokerRoom {
     g.winners = st.filter(x => x.net === st[0].net && x.net > 0).map(x => x.pid);
     if (!g.winners.length) g.winners = [st[0].pid];
     const uid = pid => this.uidOf(pid);
-    if (this.settings.bank === 'chips') {
+    if (usdtBuyIn === null) {
       // the stacks go back to the wallets
       for (const x of st) if (uid(x.pid) && x.stack > 0) this.wallet.give(uid(x.pid), x.stack, 'pk.cashout', { code: this.code });
     } else {
-      const s2 = this.settlement(st);
+      const s2 = this.settlement(st, usdtBuyIn);
       g.settlement = s2.transfers;
       g.usdt = Object.fromEntries(s2.rows.map(x => [x.pid, x.c]));
       if (s2.transfers.length) {
         this.onSettle({
-          code: this.code, tableId: this.tableId, buyIn: this.settings.usdtBuyIn,
+          code: this.code, tableId: this.tableId, buyIn: usdtBuyIn,
           transfers: s2.transfers.filter(x => uid(x.from) && uid(x.to)).map(x => ({ from: uid(x.from), to: uid(x.to), cents: x.cents })),
         });
       }
@@ -946,14 +920,14 @@ class PokerRoom {
 
   // the room is closed while playing (the admin, everyone gone): the hand being played is called
   // off (everyone gets back what they put in) and the session is settled as it stands
-  abandon() {
+  abandon(usdtBuyIn = null) {
     if (this.phase !== 'playing') return;
     const h = this.g.hand;
     if (h && h.stage !== 'done') {
       for (const p of h.seats) this.g.seats[p].stack += h.total[p];
       this.g.hand = null;
     }
-    this.endGame();
+    this.endGame(usdtBuyIn);
   }
 
   restart(pid) {
@@ -1018,7 +992,7 @@ class PokerRoom {
         userId: p.userId, won: g.winners.includes(x.pid), place: i + 1, players: st.length, net: x.net, buyins: x.buyins,
         hands: s.hands, vpip: s.vpip, pfr: s.pfr, handsWon: s.won, showdowns: s.showdowns, sdWon: s.sdWon,
         allIns: s.allIns, allInsWon: s.allInsWon, biggestPot: s.biggestPot, best: s.best, at: Date.now(),
-        runnerRunner: s.rr || 0, won72: s.w72 || 0, bank: this.settings.bank,
+        runnerRunner: s.rr || 0, won72: s.w72 || 0,
       };
     }).filter(Boolean);
   }
@@ -1043,7 +1017,7 @@ class PokerRoom {
       return {
         id: p.id, userId: p.userId, name: p.name, connected: p.connected, ready: !!p.ready,
         avatar: profile?.avatar || null, score: profile ? profile.score : null, cos: profile?.equipped || {}, title: profile?.title || null,
-        chips: profile ? profile.chips : null, usdtSet: !!profile?.usdtSet,
+        chips: profile ? profile.chips : null,
       };
     };
     const view = {
@@ -1074,7 +1048,8 @@ class PokerRoom {
       handN: g.handN, button: g.button, level: g.level, blinds: g.blinds,
       nextLevelIn: s.levelHands && g.level < LEVELS.length - 1 ? s.levelHands - ((g.handN - 1) % s.levelHands) - 1 : null,
       paused: g.paused, ending: g.ending, biggest: g.biggest,
-      winners: g.winners || null, final: g.final || null, settlement: g.settlement || null, usdt: g.usdt || null,
+      winners: g.winners || null, final: g.final || null,
+      siteChips: !g.settlement, // false for an old USDT session: its stacks didn't go back to the wallets
       history: g.history.map(({ rabbitCards, ...x }) => ({ ...x, hole: holeFor(x, false), canRabbit: !!rabbitCards && !x.rabbit })),
       hand: h && {
         n: h.n, button: h.button, sbPid: h.sbPid, bbPid: h.bbPid, seats: h.seats, board: h.board, blinds: h.blinds,

@@ -31,8 +31,6 @@ const todayMD = () => { const d = new Date(); return `${String(d.getMonth() + 1)
 // "YYYY-MM-DD" of a day, in the server's time zone
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const CHIP_LOG_KEEP = 60;
-// USDT addresses by network: TRON (TRC-20) or an EVM chain (ERC-20, BEP-20)
-const USDT_NETWORKS = { trc20: /^T[1-9A-HJ-NP-Za-km-z]{33}$/, erc20: /^0x[0-9a-fA-F]{40}$/, bep20: /^0x[0-9a-fA-F]{40}$/ };
 
 const sha256 = s => crypto.createHash('sha256').update(s).digest('hex');
 
@@ -99,13 +97,6 @@ class UserStore {
     this.ratingLog = data.ratingLog || [];
     this.invites = data.invites || {};
     this.features = { ...DEFAULT_FEATURES, ...data.features };
-    // USDT poker is private: everyone who had an account before it went private keeps access
-    // (once); everyone else only gets it from the admin panel
-    if (!this.store.db.meta('grant:usdtAccess')) {
-      for (const u of Object.values(this.users)) u.usdtAccess = true;
-      this.store.db.meta('grant:usdtAccess', Date.now());
-      if (Object.keys(this.users).length) this.saveNow();
-    }
   }
 
   saveNow() {
@@ -453,7 +444,7 @@ class UserStore {
   adminView(user) {
     return {
       ...this.publicProfile(user),
-      email: user.email || null, emailVerified: !!user.emailVerified, usdtAccess: !!user.usdtAccess,
+      email: user.email || null, emailVerified: !!user.emailVerified,
       rawLikes: user.likes, rawDislikes: user.dislikes,
       bonus: user.bonus || 0, dislikeShield: !!user.dislikeShield, admin: !!user.admin,
       dislikedBy: this.dislikedBy(user.id),
@@ -685,14 +676,6 @@ class UserStore {
     return { n, streak };
   }
 
-  setUsdt(user, { network, address }) {
-    address = String(address || '').trim();
-    if (!address) { delete user.usdt; this.save(); return; }
-    if (!USDT_NETWORKS[network] || !USDT_NETWORKS[network].test(address)) throw new GameError('err.usdt.address');
-    user.usdt = { network, address };
-    this.save();
-  }
-
   // the owner's own view of the wallet
   walletView(user) {
     this.wallet(user);
@@ -701,19 +684,13 @@ class UserStore {
       log: user.chipLog || [],
       achievements: Object.entries(ACHIEVEMENTS).map(([id, a]) => ({ id, reward: a.reward, game: a.game || null, at: (user.achievements.find(x => x.id === id) || {}).at || null })),
       daily: user.daily || null,
-      usdt: user.usdt || null,
     };
   }
 
   // The user's own view: the public profile and the email (never shown to anyone else).
   selfProfile(user) {
     if (!user) return null;
-    return { ...this.publicProfile(user), email: user.email || null, emailVerified: !!user.emailVerified, usdtAccess: !!user.usdtAccess, guest: !!user.guest };
-  }
-
-  setUsdtAccess(user, on) {
-    user.usdtAccess = !!on;
-    this.save();
+    return { ...this.publicProfile(user), email: user.email || null, emailVerified: !!user.emailVerified, guest: !!user.guest };
   }
 
   // What other players (and the user) get to see.
@@ -737,7 +714,6 @@ class UserStore {
       citStats: { ...emptyCitStats(), ...user.citStats },
       pokerStats: { ...emptyPokerStats(), ...user.pokerStats },
       chips: typeof user.chips === 'number' ? user.chips : null,
-      usdtSet: !!user.usdt,
       admin: !!user.admin,
       hasRecovery: !!user.recovery,
       inventory,

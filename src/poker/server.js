@@ -15,7 +15,7 @@ const { createVoiceHub } = require('../voice');
 const ROOM_IDLE_MS = 60 * 60 * 1000;
 const STICKERS = ['nh', 'gg', 'ship', 'fish', 'tilt', 'bluff', 'snap', 'cry', 'lucky', 'think', 'allin', 'cooler'];
 
-function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, onArchive = () => {}, onStart = () => {}, onSettle = () => {}, wallet, usdtOk, usdtAccess }) {
+function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, onArchive = () => {}, onStart = () => {}, onSettle = () => {}, wallet }) {
   const voiceAllowed = room => users.features.voice && room.settings.voice !== false;
   const nsp = io.of('/poker');
   const voice = createVoiceHub(nsp);
@@ -50,8 +50,6 @@ function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, onA
     onStart,
     onSettle,
     wallet,
-    usdtOk,
-    usdtAccess,
     features: () => users.features,
     fair,
   });
@@ -196,7 +194,6 @@ function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, onA
   const summary = room => ({
     game: 'poker', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
     players: room.players.map(p => ({ name: p.name, connected: p.connected })), spectators: room.spectators.length,
-    private: room.settings.bank === 'usdt',
   });
 
   return {

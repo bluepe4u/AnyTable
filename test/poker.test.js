@@ -366,27 +366,60 @@ test('site chips: buy-ins come from the wallets and the stacks go back', () => {
   assert.deepStrictEqual(g.final.map(x => x.net), [500, 0, -500]);
 });
 
-test('USDT: everyone ready with an address; the fewest transfers settle it, to the cent', () => {
+// a room as the version with USDT tables saved it
+function oldUsdtRoom(room, usdtBuyIn = 10) {
+  const data = JSON.parse(JSON.stringify(room));
+  data.settings = { ...data.settings, bank: 'usdt', usdtBuyIn };
+  return data;
+}
+
+test('a USDT session saved by an older version is settled as it stands, to the cent, without site chips', () => {
+  const old = new PokerRoom({ code: 'T', rng: seeded(5), setTimer: () => 1, clearTimer: () => {} });
+  const [A, B, C, D] = ['Ann', 'Bob', 'Cid', 'Dan'].map(n => old.join(n, { userId: 'u' + n }).id);
+  old.updateSettings(A, { turnSeconds: 0 });
+  old.start(A);
+  const data = oldUsdtRoom(old);
+  // in the middle of a hand: what is in the pot goes back first. 2000 chips in play = 40 USDT
+  const stacks = { [A]: 1100, [B]: 650, [C]: 250, [D]: 0 };
+  for (const p of [A, B, C, D]) data.g.seats[p].stack = stacks[p] - data.g.hand.total[p];
   const settled = [];
-  const room = new PokerRoom({ code: 'T', rng: seeded(5), setTimer: () => 1, clearTimer: () => {}, usdtOk: u => u !== 'uDan', onSettle: x => settled.push(x) });
-  const ps = ['Ann', 'Bob', 'Cid', 'Dan'].map(n => room.join(n, { userId: 'u' + n }));
-  const [A, B, C, D] = ps.map(p => p.id);
-  room.updateSettings(A, { turnSeconds: 0, bank: 'usdt', usdtBuyIn: 10 });
-  assert.throws(() => room.start(A), /usdtNoAddress/);
-  room.usdtOk = () => true;
-  assert.throws(() => room.start(A), /usdtNotReady/);
-  for (const p of ps) room.setReady(p.id, true);
-  room.start(A);
-  const g = room.g;
-  g.hand = null;
-  // 2000 chips in play = 40 USDT
-  g.seats[A].stack = 1100; g.seats[B].stack = 650; g.seats[C].stack = 250; g.seats[D].stack = 0;
-  room.finish(A);
-  assert.deepStrictEqual(g.usdt, { [A]: 1200, [B]: 300, [C]: -500, [D]: -1000 });
-  const sum = g.settlement.reduce((a, x) => a + x.cents, 0);
-  assert.strictEqual(sum, 1500);
-  assert.ok(g.settlement.length <= 3);
+  const archived = [];
+  const w = fakeWallet();
+  const load = saved => PokerRoom.restore(JSON.parse(JSON.stringify(saved)), { setTimer: () => 1, clearTimer: () => {}, wallet: w, onSettle: x => settled.push(x), onArchive: x => archived.push(x) });
+  const room = load(data);
+  assert.strictEqual(room.phase, 'ended');
+  assert.deepStrictEqual(room.g.final.map(x => x.net), [600, 150, -250, -500]);
+  assert.strictEqual(settled.length, 1);
+  assert.strictEqual(settled[0].buyIn, 10);
   assert.deepStrictEqual(settled[0].transfers, [{ from: 'uDan', to: 'uAnn', cents: 1000 }, { from: 'uCid', to: 'uAnn', cents: 200 }, { from: 'uCid', to: 'uBob', cents: 300 }]);
+  assert.strictEqual(archived.length, 1);
+  assert.deepStrictEqual(w.bal, {}, 'the buy-ins never came from the wallets');
+  // nobody at the table is told who owes whom, only that no site chips came back
+  const seen = room.viewFor(A);
+  assert.strictEqual(seen.game.siteChips, false);
+  assert.ok(!/usdt|cents/i.test(JSON.stringify(seen)));
+  // loaded again after the next restart: nothing is settled twice, and the room goes on with site chips
+  const again = load(room);
+  assert.strictEqual(settled.length, 1);
+  for (const p of again.players) p.connected = true;
+  again.restart(A);
+  assert.throws(() => again.start(A), /noChips/);
+});
+
+test('USDT tables are gone: the setting is ignored, and an old lobby is for site chips', () => {
+  const old = new PokerRoom({ code: 'T', setTimer: () => 1, clearTimer: () => {} });
+  const [ann, bob] = ['Ann', 'Bob'].map(n => old.join(n, { userId: 'u' + n }));
+  old.updateSettings(ann.id, { bank: 'usdt', usdtBuyIn: 50 });
+  assert.ok(!('bank' in old.settings) && !('usdtBuyIn' in old.settings));
+  old.setReady(bob.id, true);
+  const w = fakeWallet({ uAnn: 500, uBob: 500 });
+  const room = PokerRoom.restore(oldUsdtRoom(old), { setTimer: () => 1, clearTimer: () => {}, wallet: w });
+  assert.strictEqual(room.phase, 'lobby');
+  assert.ok(!('bank' in room.settings) && !('usdtBuyIn' in room.settings));
+  assert.strictEqual(room.player(bob.id).ready, false, 'ready meant agreeing to a USDT buy-in');
+  room.start(ann.id);
+  assert.deepStrictEqual(w.bal, { uAnn: 0, uBob: 0 });
+  assert.strictEqual(room.viewFor(ann.id).game.siteChips, true);
 });
 
 test('a room closed mid-hand: the hand is called off and the chips go back', () => {
@@ -398,19 +431,4 @@ test('a room closed mid-hand: the hand is called off and the chips go back', () 
   room.abandon();
   assert.strictEqual(room.phase, 'ended');
   assert.deepStrictEqual(w.bal, { uA: 500, uB: 500 });
-});
-
-test('USDT: private tables, only for accounts the admin let in', () => {
-  const ok = new Set(['uAnn', 'uBob']);
-  const room = new PokerRoom({ code: 'T', setTimer: () => 1, clearTimer: () => {}, usdtAccess: u => ok.has(u) });
-  const ann = room.join('Ann', { userId: 'uAnn' });
-  const cid = room.join('Cid', { userId: 'uCid' });
-  // someone without access at the table: it can't become a USDT table
-  assert.throws(() => room.updateSettings(ann.id, { bank: 'usdt' }), /err\.invalidTarget/);
-  room.leave(cid.id);
-  room.updateSettings(ann.id, { bank: 'usdt' });
-  // and to anyone without access a USDT table doesn't exist
-  assert.throws(() => room.join('Cid', { userId: 'uCid' }), /err\.roomNotFound/);
-  assert.throws(() => room.join('Guest'), /err\.roomNotFound/);
-  assert.ok(room.join('Bob', { userId: 'uBob' }));
 });

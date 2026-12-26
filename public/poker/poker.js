@@ -155,9 +155,7 @@ function renderLobby() {
     <li class="${p.connected ? '' : 'offline'} ${p.ready ? 'is-ready' : ''}" data-pid="${p.id}">
       <span class="avatar-wrap clickable" data-open-player="${p.userId || ''}">${avatar(p.name, p.avatar, p.cos)}${p.ready ? '<span class="voted ready-mark">✓</span>' : ''}</span>
       <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${statusPill(p.score)}${p.id === state.hostId ? `<span class="tag host">${esc(t('tag.host'))}</span>` : ''}</span>
-      ${state.settings.bank === 'usdt'
-        ? `<span class="tag ${p.usdtSet ? 'town' : 'mafia'}" title="${esc(t(p.usdtSet ? 'pk.usdt.has' : 'pk.usdt.none'))}">${p.usdtSet ? '✓' : '✗'} USDT</span>`
-        : `<span class="pk-lot-price ${p.chips !== null && p.chips < state.settings.startStack ? 'short' : ''}" title="${esc(t('pk.chips.balance'))}">${p.chips === null ? '—' : fmtRaw(p.chips)}</span>`}
+      <span class="pk-lot-price ${p.chips !== null && p.chips < state.settings.startStack ? 'short' : ''}" title="${esc(t('pk.chips.balance'))}">${p.chips === null ? '—' : fmtRaw(p.chips)}</span>
       ${isHost() ? `<button class="ghost small icon-only" data-rename="${p.id}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}
       ${isHost() && p.id !== state.me.id ? `<button class="ghost small" data-kick="${p.id}">${esc(t('ui.remove'))}</button>` : ''}
     </li>`).join('');
@@ -181,13 +179,6 @@ function renderLobby() {
   $('#startBtn').classList.toggle('hidden', !isHost());
   $('#waitHost').classList.toggle('hidden', isHost());
   $('#startBtn').disabled = state.players.length < state.minPlayers;
-  // real money: "ready" is agreeing to the buy-in
-  let consent = $('#usdtConsent');
-  if (!consent) { $('#readyBtn').closest('.lobby-acts').insertAdjacentHTML('afterend', '<p id="usdtConsent" class="pk-consent hidden"></p>'); consent = $('#usdtConsent'); }
-  const usdt = state.settings.bank === 'usdt';
-  consent.classList.toggle('hidden', !usdt);
-  if (usdt) consent.innerHTML = `${esc(t('pk.usdt.consent', { n: state.settings.usdtBuyIn }))}${account && !account.usdtSet ? ` <button class="small" id="consentWallet">${esc(t('pk.usdt.setAddress'))}</button>` : ''}`;
-  if ($('#consentWallet')) $('#consentWallet').onclick = () => openWallet();
   $('#startBtn').textContent = state.players.length < state.minPlayers ? t('mono.needPlayers', { n: state.minPlayers }) : `${t('pk.start')} · ${t('ui.readyCount', { n: readyN, total: state.players.length })}`;
 }
 
@@ -219,30 +210,14 @@ function renderSettings() {
       <span><b>${esc(t('pk.set.' + k))}</b><small class="muted">${esc(t('pk.set.' + k + '.hint'))}</small></span></label>`).join('')}
     ${voiceOk ? `<label class="check"><input type="checkbox" class="switch" data-bool="voice" ${s.voice !== false ? 'checked' : ''} ${host ? '' : 'disabled'}> <span><b>${esc(t('ui.voice'))}</b></span></label>` : ''}
   </div>`;
-  const usdt = s.bank === 'usdt';
-  // USDT tables are private: the choice only shows to accounts the admin let in
-  const usdtAllowed = !!(account && account.usdtAccess);
-  const bank = !usdtAllowed && !usdt ? '' : `<h3>${esc(t('pk.set.group.bank'))}</h3>
-    <div class="pk-bank">${['chips', 'usdt'].map(b => `<button class="pk-bank-opt ${s.bank === b ? 'on' : ''}" data-bank="${b}" ${host ? '' : 'disabled'}>
-      <b>${esc(t('pk.bank.' + b))}</b><small>${esc(t('pk.bank.' + b + '.hint'))}</small></button>`).join('')}</div>
-    ${usdt ? `<div class="num-grid pk-usdt-row"><label class="field"><span>${esc(t('pk.set.usdtBuyIn'))}</span>
-      ${host ? `<input type="number" data-usdt="1" value="${s.usdtBuyIn}" min="1" max="10000" step="0.5">` : `<b class="num-ro">${s.usdtBuyIn} USDT</b>`}
-      <small class="muted">${esc(t('pk.set.usdtBuyIn.hint'))}</small></label></div>` : ''}`;
-  const sum = usdt
-    ? t('pk.set.sumUsdt', { usdt: s.usdtBuyIn, stack: fmtRaw(s.startStack), rate: +(s.usdtBuyIn / s.startStack).toFixed(4), sb: fmtRaw(s.smallBlind), bb: fmtRaw(s.bigBlind) })
-    : t('pk.set.sum', { stack: fmtRaw(s.startStack), sb: fmtRaw(s.smallBlind), bb: fmtRaw(s.bigBlind), n: Math.round(s.startStack / s.bigBlind) });
-  const blinds = `<div class="pk-set-sum ${usdt ? 'usdt' : ''}"><span>${esc(sum)}</span></div>`;
-  box.innerHTML = bank + blinds + nums + toggles;
+  const sum = t('pk.set.sum', { stack: fmtRaw(s.startStack), sb: fmtRaw(s.smallBlind), bb: fmtRaw(s.bigBlind), n: Math.round(s.startStack / s.bigBlind) });
+  box.innerHTML = `<div class="pk-set-sum"><span>${esc(sum)}</span></div>${nums}${toggles}`;
   if (!host) return;
-  for (const b of $$('#settingsBox [data-bank]')) b.onclick = () => send('settings', { bank: b.dataset.bank });
-  const ui = box.querySelector('[data-usdt]');
-  if (ui) ui.onchange = () => send('settings', { usdtBuyIn: Number(ui.value) }).then(res => { if (!res.ok) { settingsKey = ''; renderSettings(); } });
   for (const inp of $$('#settingsBox [data-num]')) inp.onchange = () => send('settings', { [inp.dataset.num]: parseInt(inp.value, 10) || 0 }).then(res => { if (!res.ok) { settingsKey = ''; renderSettings(); } });
   for (const inp of $$('#settingsBox [data-bool]')) inp.onchange = () => send('settings', { [inp.dataset.bool]: inp.checked });
 }
 
-// ---------- the wallet: site chips, achievements, where to be paid in USDT ----------
-const USDT_NETS = { trc20: 'TRON (TRC-20)', erc20: 'Ethereum (ERC-20)', bep20: 'BNB Chain (BEP-20)' };
+// ---------- the wallet: site chips, achievements ----------
 async function openWallet() {
   const res = await api('wallet');
   if (!res.ok) return;
@@ -254,16 +229,7 @@ async function openWallet() {
       <p class="muted small-text">${esc(t('pk.chips.hint'))}${w.daily ? ` ${esc(t('pk.chips.streak', { n: w.daily.streak }))}` : ''}</p></div>
     <h4>${esc(t('pk.ach.title'))} · ${done.length}/${w.achievements.length}</h4>
     <div class="pk-ach-grid">${w.achievements.map(a => `<div class="pk-ach ${a.at ? 'got' : ''}"><b>${esc(t('ach.' + a.id))}</b><span class="muted small-text">${esc(t('ach.' + a.id + '.text'))}</span><span class="pk-lot-price">+${fmtRaw(a.reward)}</span></div>`).join('')}</div>
-    ${account && account.usdtAccess ? `<h4>${esc(t('pk.usdt.title'))}</h4>
-    <p class="muted small-text">${esc(t('pk.usdt.hint'))}</p>
-    <div class="row pk-usdt-form"><select id="usdtNet">${Object.entries(USDT_NETS).map(([k, n]) => `<option value="${k}" ${w.usdt && w.usdt.network === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <input id="usdtAddr" placeholder="${esc(t('pk.usdt.address'))}" value="${esc(w.usdt ? w.usdt.address : '')}" spellcheck="false" autocomplete="off">
-      <button id="usdtSave" class="primary small">${esc(t('pk.usdt.save'))}</button></div>` : ''}
     ${w.log.length ? `<h4>${esc(t('pk.chips.log'))}</h4><ul class="pk-log">${w.log.slice(0, 25).map(e => `<li><span class="muted">${esc(fmtTime(e.at))}</span> <b class="${e.n > 0 ? 'pos' : 'neg'}">${e.n > 0 ? '+' : ''}${fmtRaw(e.n)}</b> ${esc(reason(e))}</li>`).join('')}</ul>` : ''}`;
-  if ($('#usdtSave')) $('#usdtSave').onclick = async () => {
-    const r = await api('wallet/usdt', { network: $('#usdtNet').value, address: $('#usdtAddr').value });
-    if (r.ok) { toast(t('pk.usdt.saved'), 'info'); refreshAccount(); }
-  };
   $('#walletSheet').classList.remove('hidden');
 }
 $('#homeWallet').onclick = () => openWallet();
@@ -274,15 +240,14 @@ function renderHomeWallet() {
   el.innerHTML = `<span class="muted small-text">${esc(t('pk.chips.balance'))}</span><b class="pk-lot-price">${account && account.chips !== null && account.chips !== undefined ? fmtRaw(account.chips) : '—'}</b>`;
 }
 
-// who owes whom in USDT after the sessions (home screen)
+// Unpaid settlements from before USDT tables went (home screen): only the two players see one
+const USDT_NETS = { trc20: 'TRON (TRC-20)', erc20: 'Ethereum (ERC-20)', bep20: 'BNB Chain (BEP-20)' };
 const EXPLORER = { trc20: 'https://tronscan.org/#/transaction/', erc20: 'https://etherscan.io/tx/', bep20: 'https://bscscan.com/tx/' };
 const usd = cents => `${(cents / 100).toFixed(2)} USDT`;
 async function openPledges() {
   const res = await api('pledges');
   if (!res.ok) return;
   const me = account && account.id;
-  const open = res.pledges.filter(p => p.status === 'owed' || p.status === 'sent');
-  const done = res.pledges.filter(p => !open.includes(p)).slice(0, 20);
   const row = p => {
     const owe = p.from === me;
     const isUsdt = p.kind === 'usdt';
@@ -291,7 +256,7 @@ async function openPledges() {
       btns.push(isUsdt ? `<input class="pk-tx" data-tx="${p.id}" placeholder="${esc(t('pk.pl.txHash'))}" spellcheck="false"><button class="small primary" data-pl="${p.id}:sent">${esc(t('pk.pl.paid'))}</button>`
         : `<button class="small" data-pl="${p.id}:sent">${esc(t('pk.pl.sent'))}</button>`);
     }
-    if (!owe && (p.status === 'owed' || p.status === 'sent')) btns.push(`<button class="primary small" data-pl="${p.id}:received">${esc(t('pk.pl.received'))}</button>`, `<button class="ghost small" data-pl="${p.id}:forgiven">${esc(t('pk.pl.forgive'))}</button>`);
+    if (!owe) btns.push(`<button class="primary small" data-pl="${p.id}:received">${esc(t('pk.pl.received'))}</button>`, `<button class="ghost small" data-pl="${p.id}:forgiven">${esc(t('pk.pl.forgive'))}</button>`);
     if (!owe && isUsdt && p.status === 'sent') btns.push(`<button class="danger small" data-pl="${p.id}:disputed">${esc(t('pk.pl.dispute'))}</button>`);
     const what = isUsdt ? `<span class="pk-usd">${usd(p.cents)}</span>` : `${esc(p.title)}${p.price ? ` <span class="pk-lot-price">${fmtRaw(p.price)}</span>` : ''}`;
     const pay = isUsdt && owe && p.status === 'owed'
@@ -302,8 +267,7 @@ async function openPledges() {
       <span class="tag">${esc(t('pk.pl.st.' + p.status))}</span>${btns.join('')}</li>`;
   };
   $('#pledgeBody').innerHTML = `<p class="muted small-text">${esc(t('pk.pl.hint'))}</p>
-    ${open.length ? `<ul class="pk-pl-list">${open.map(row).join('')}</ul>` : `<p class="muted">${esc(t('pk.pl.none'))}</p>`}
-    ${done.length ? `<h4>${esc(t('pk.pl.done'))}</h4><ul class="pk-pl-list">${done.map(row).join('')}</ul>` : ''}`;
+    ${res.pledges.length ? `<ul class="pk-pl-list">${res.pledges.map(row).join('')}</ul>` : `<p class="muted">${esc(t('pk.pl.none'))}</p>`}`;
   for (const b of $$('#pledgeBody [data-pl]')) {
     b.onclick = async () => {
       const [id, status] = b.dataset.pl.split(':');
@@ -320,16 +284,16 @@ async function openPledges() {
   $('#pledgeSheet').classList.remove('hidden');
 }
 async function refreshPledgeCount() {
-  // settlements belong to the private USDT tables: hidden from everyone else
-  $('#homePledges').classList.toggle('hidden', !(account && account.usdtAccess));
-  if (!account || !account.usdtAccess) return $('#pledgeCount').classList.add('hidden');
+  let n = 0;
   const token = store.get(AUTH_KEY);
-  try {
-    const res = await fetch('/api/pledges', { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());
-    const n = res.ok ? res.pledges.filter(p => p.status === 'owed' || p.status === 'sent').length : 0;
-    $('#pledgeCount').textContent = n;
-    $('#pledgeCount').classList.toggle('hidden', !n);
-  } catch {}
+  if (account && token) {
+    try {
+      const res = await fetch('/api/pledges', { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());
+      if (res.ok) n = res.pledges.length;
+    } catch { return; } // offline: leave the button as it was
+  }
+  $('#pledgeCount').textContent = n;
+  $('#homePledges').classList.toggle('hidden', !n);
 }
 $('#homePledges').onclick = openPledges;
 $('#pledgeClose').onclick = () => closeOverlay('pledgeSheet');
@@ -1468,15 +1432,13 @@ Results.use(() => {
         n: 1 + st.filter(y => y.net > x.net).length, // the same money, the same place
         first: g.winners.includes(x.pid), icon: avatar(p.name, p.avatar, p.cos), who: esc(nameOf(x.pid)),
         note: `<span class="muted small-text">${esc(t('pk.res.stack', { n: fmtRaw(x.stack), b: x.buyins }))}</span>`,
-        value: `<span class="${x.net > 0 ? 'pos' : x.net < 0 ? 'neg' : ''}">${x.net > 0 ? '+' : ''}${fmtRaw(x.net)}${g.usdt ? ` · ${g.usdt[x.pid] > 0 ? '+' : ''}${usd(g.usdt[x.pid])}` : ''}</span>`,
+        value: `<span class="${x.net > 0 ? 'pos' : x.net < 0 ? 'neg' : ''}">${x.net > 0 ? '+' : ''}${fmtRaw(x.net)}</span>`,
       };
     }),
     more: `${g.biggest ? `<p class="muted">${esc(t('pk.biggest', { n: fmtRaw(g.biggest.amount), name: nameOf(g.biggest.pid), hand: g.biggest.n }))} · ${esc(t('pk.handsN', { n: g.handN }))}</p>` : ''}
-    ${state.settings.bank === 'usdt' && g.settlement ? `<h4>${esc(t('pk.usdt.results'))}</h4>
-      <ul class="pk-transfers">${g.settlement.map(x => `<li><b>${esc(nameOf(x.from))}</b> → <b>${esc(nameOf(x.to))}</b>: <span class="pk-usd">${usd(x.cents)}</span></li>`).join('') || `<li>${esc(t('pk.usdt.even'))}</li>`}</ul>
-      <p class="muted small-text">${esc(t('pk.usdt.resultsHint'))}</p><button id="resPledges" class="ghost">${esc(t('pk.pl.title'))}</button>` : ''}
     ${g.history.some(x => x.fair) ? `<button id="resFair" class="ghost">🔒 ${esc(t('pk.fair.check'))}</button>` : ''}
-    ${state.settings.bank === 'chips' ? `<p class="muted small-text">${esc(t('pk.chips.back'))}</p>` : ''}`,
+    ${g.siteChips ? `<p class="muted small-text">${esc(t('pk.chips.back'))}</p>`
+      : state.me.spectator ? '' : `<p class="muted small-text">${esc(t('pk.pl.ended'))}</p><button id="resPledges" class="ghost">${esc(t('pk.pl.title'))}</button>`}`,
   };
 }, body => {
   for (const [id, go] of [['resPledges', openPledges], ['resFair', openFair]]) {
