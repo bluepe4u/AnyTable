@@ -130,12 +130,12 @@ test('an auction: a rival\'s bid keeps the amount being typed; bids above your c
   await visible(rival, '#bidInput');
   await page.click('#bidInput');
   await page.fill('#bidInput', '75');
-  await rival.click('#actions [data-bid="30"]');
-  await waitFor(page, () => state.game.auction.bid === 30);
+  await rival.click('#actions [data-bid="35"]');
+  await waitFor(page, () => state.game.auction.bid === 35);
   assert.equal(await page.inputValue('#bidInput'), '75');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'bidInput');
-  assert.equal(await page.locator('#actions [data-bid="130"]').isDisabled(), true);
-  assert.equal(await page.locator('#actions [data-bid="80"]').isDisabled(), false);
+  assert.equal(await page.locator('#actions [data-bid="135"]').isDisabled(), true);
+  assert.equal(await page.locator('#actions [data-bid="85"]').isDisabled(), false);
   await page.keyboard.press('Enter');
   await waitFor(rival, () => state.game.auction.bid === 75);
   await server.room(g.code, room => room.closeAuction());
@@ -187,10 +187,10 @@ test('a debt: mortgage a property on the board, then pay', async ({ play, server
   const page = await g.turn();
   await server.room(g.code, room => {
     const pid = room.g.turn.pid;
-    room.g.players[pid].cash = 150;
+    room.g.players[pid].cash = 100;
     room.g.props[39] = { owner: pid, houses: 0, mortgaged: false };
   });
-  await server.dice(g.code, [1, 3]); // income tax: 200
+  await server.dice(g.code, [1, 3]); // street cleaning: 150
   await page.click('#rollBtn');
   await visible(page, '#payDebtBtn');
   assert.equal(await page.locator('#payDebtBtn').isDisabled(), true);
@@ -388,7 +388,7 @@ for (const { width, height, locale } of cases) {
       room.g.debts = [];
       room.g.players[pid].cash = 500;
       room.g.players[pid].pos = 4;
-      room.g.decks.chance.unshift('c.chairman');
+      room.g.decks.chance.unshift('r.tea');
       room.setStage('roll');
       room.touch();
     });

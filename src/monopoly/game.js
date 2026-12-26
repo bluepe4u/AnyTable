@@ -1,12 +1,16 @@
 'use strict';
 
-// Monopoly rules and state (no I/O). Official rules: 2–8 players, salary on GO, doubles and
-// three-doubles-to-jail, jail (bail, card or doubles within three turns), buying or auctioning,
-// colour sets and even building with the bank's 32 houses / 12 hotels, mortgages, trades,
-// Chance / Community Chest, debts and bankruptcy. House rules are lobby settings.
+// Tycoon's rules and state (no I/O): 2–8 players, salary at Start, doubles and three-doubles-to-
+// the-Queue, the Queue (a fee, a pass or doubles within three turns), buying or auctioning, colour
+// sets and even building with the bank's 32 houses / 12 towers, mortgages, trades, the Rumours and
+// Post cards, debts and bankruptcy. House rules are lobby settings.
+//
+// The code keeps the plain board-game words, also in saved games: "jail" is the Queue, "hotel" a
+// tower, "railway" a station, "chance" and "chest" the Rumours and Post decks, and on the speed die
+// "mr" is the estate agent and "bus" the tram. What players read is in public/i18n.js.
 
 const crypto = require('crypto');
-const { SCALE, SQUARES, JAIL, GO_TO_JAIL, RAILWAY_RENT, GROUPS, CHANCE, CHEST, isProperty } = require('./board');
+const { SQUARES, JAIL, GO_TO_JAIL, RAILWAY_RENT, UTILITY_RENT, GROUPS, CHANCE, CHEST, isProperty } = require('./board');
 const { GameError } = require('../game');
 
 const HOST_GRACE_MS = 30 * 1000; // how long a disconnected host keeps the lobby
@@ -16,9 +20,9 @@ const AWAY_STEP_MS = 5000;
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 8;
 const MAX_SPECTATORS = 20;
-const SALARY = 200 * SCALE;
-const BAIL = 50 * SCALE;
-const JAIL_CARD_VALUE = 50 * SCALE; // what a "Get out of jail" card counts for when judging a trade
+const SALARY = 200;
+const BAIL = 50;
+const JAIL_CARD_VALUE = 50; // what a Queue pass counts for when judging a trade
 const UNFAIR_RATIO = 2; // giving more than twice what you get (without completing a set) is refused
 const HOUSES = 32;
 const HOTELS = 12;
@@ -28,11 +32,15 @@ const OFFERS_PER_TARGET = 3; // offers a player may send to each opponent per tu
 const OFFER_MS = 30 * 1000; // how long the other side has to answer; the turn clock waits meanwhile
 const BUILDS_PER_GROUP = 1; // with the build limit on: buildings a player may add to each colour set per turn
 const OLD_MORTGAGE_TURNS = 15; // the mortgage limit every room had by default before it became opt-in
-// the turbo game's third die: 1–3 extra steps, Mr. Monopoly (twice) or the bus
+// the turbo game's third die: 1–3 extra steps, the estate agent (twice) or the tram
 const SPEED_FACES = [1, 2, 3, 'mr', 'mr', 'bus'];
 const LOG_KEEP = 300;
 // player colours: each player's piece on the board is a ring in their colour
 const TOKENS = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#eab308', '#64748b'];
+
+const cardIds = { chance: CHANCE.map(c => c.id), chest: CHEST.map(c => c.id) };
+const deckOf = card => (cardIds.chance.includes(card) ? 'chance' : 'chest');
+const OLD_PASSES = { 'c.jailfree': 'r.pass', 'k.jailfree': 'p.pass' };
 
 const id = (bytes = 6) => crypto.randomBytes(bytes).toString('hex');
 
@@ -70,7 +78,7 @@ class MonoRoom {
     this.hostId = null;
     // mortgageTurns: a mortgaged property goes back to the bank after this many of its owner's turns (0 = never)
     this.settings = {
-      startingCash: 1500 * SCALE, doubleGo: true, freeParking: false, auctions: true, noRentInJail: false, turnSeconds: 90, mortgageTurns: 0,
+      startingCash: 1500, doubleGo: true, freeParking: false, auctions: true, noRentInJail: false, turnSeconds: 90, mortgageTurns: 0,
       buildLimit: false, // at most one building per colour set per turn
       roundLimit: 0, // a shorter game: after this many rounds the richest player wins (0 = play to the end)
       turbo: false, // the speed die, and no even-building rule
@@ -97,6 +105,22 @@ class MonoRoom {
     return rest;
   }
 
+  // A game saved with the decks of before December 2026 goes on with today's: freshly shuffled, with
+  // the passes players hold swapped for the new ones. Old cards leave the log: their texts are gone.
+  upgradeCards() {
+    const g = this.g, known = card => cardIds.chance.includes(card) || cardIds.chest.includes(card);
+    if ([...g.decks.chance, ...g.decks.chest].every(known)) return;
+    const held = [];
+    for (const gp of Object.values(g.players)) {
+      gp.jailCards = gp.jailCards.map(card => OLD_PASSES[card] || card).filter(known);
+      held.push(...gp.jailCards);
+    }
+    for (const deck of ['chance', 'chest']) g.decks[deck] = shuffle(cardIds[deck].filter(card => !held.includes(card)), this.rng);
+    g.log = g.log.filter(e => !e.params.card || known(e.params.card));
+    if (g.lastCard && !known(g.lastCard.id)) g.lastCard = null;
+    if (g.lastMove) g.lastMove.segs = g.lastMove.segs.filter(sg => sg.kind !== 'draw' || known(sg.card));
+  }
+
   static restore(data, opts = {}) {
     const room = new MonoRoom({ ...opts, code: data.code });
     const defaults = room.settings;
@@ -104,7 +128,7 @@ class MonoRoom {
     // a game already under way keeps the rules it started with
     const saved = room.phase === 'playing' ? { buildLimit: true, ...room.settings } : MonoRoom.upgradeSettings(room.settings);
     room.settings = { ...defaults, ...saved };
-    if (room.g) { room.g.worth ||= []; room.g.highlights ||= { rent: null, deal: null }; room.g.moveSeq ||= 0; }
+    if (room.g) { room.g.worth ||= []; room.g.highlights ||= { rent: null, deal: null }; room.g.moveSeq ||= 0; room.upgradeCards(); }
     for (const p of [...room.players, ...room.spectators]) { p.connected = !!p.bot; p.awaySince = Date.now(); }
     // give whoever was acting a fresh turn clock after the downtime
     if (room.g && room.phase === 'playing') {
@@ -274,7 +298,7 @@ class MonoRoom {
     this.assert(this.phase === 'lobby', 'err.settingsLobbyOnly');
     if (s.startingCash !== undefined) {
       const v = Number(s.startingCash);
-      this.assert(Number.isInteger(v) && v >= 500 * SCALE && v <= 5000 * SCALE, 'err.mono.cashRange', { min: 500 * SCALE, max: 5000 * SCALE });
+      this.assert(Number.isInteger(v) && v >= 500 && v <= 5000, 'err.mono.cashRange', { min: 500, max: 5000 });
       this.settings.startingCash = v;
     }
     if (s.turnSeconds !== undefined) {
@@ -319,7 +343,7 @@ class MonoRoom {
       props: {}, // square -> { owner, houses (5 = hotel), mortgaged }
       housesLeft: HOUSES,
       hotelsLeft: HOTELS,
-      decks: { chance: shuffle(CHANCE.map(c => c.id), this.rng), chest: shuffle(CHEST.map(c => c.id), this.rng) },
+      decks: { chance: shuffle(cardIds.chance, this.rng), chest: shuffle(cardIds.chest, this.rng) },
       pot: 0,
       turn: null,
       debts: [], // [{ pid, amount, to (pid | null = bank) }], the first one is being settled
@@ -634,7 +658,7 @@ class MonoRoom {
         this.setStage('pick');
         return this.touch();
       }
-      // the bus: move by either die or by both
+      // the tram: move by either die or by both
       if (speed === 'bus') {
         this.setStage('bus');
         return this.touch();
@@ -645,7 +669,7 @@ class MonoRoom {
     return this.afterAction();
   }
 
-  // The bus on the speed die: 0 = the first die, 1 = the second, 2 = both.
+  // The tram on the speed die: 0 = the first die, 1 = the second, 2 = both.
   busMove(pid, choice) {
     this.requireTurn(pid, 'bus');
     const d = this.g.turn.dice;
@@ -657,7 +681,7 @@ class MonoRoom {
     return this.afterAction();
   }
 
-  // Triples on the speed die: move to any square (salary if that means passing GO).
+  // Triples on the speed die: move to any square (salary if that means passing Start).
   pickSquare(pid, sq) {
     this.requireTurn(pid, 'pick');
     sq = Number(sq);
@@ -670,7 +694,7 @@ class MonoRoom {
     return this.afterAction();
   }
 
-  // Mr. Monopoly: after the move, go on to the next property nobody owns; if every one is owned,
+  // The estate agent: after the move, go on to the next property nobody owns; if every one is owned,
   // to the next one where rent is due.
   mrMonopolyMove(pid) {
     const gp = this.gp(pid);
@@ -694,7 +718,7 @@ class MonoRoom {
     this.land(pid);
   }
 
-  // move forward to a square (cards, Mr. Monopoly, triples), collecting salary when passing GO
+  // move forward to a square (cards, the estate agent, triples), collecting salary when passing Start
   advanceTo(pid, sq, kind = 'card') {
     const gp = this.gp(pid);
     this.pushSeg(pid, { kind, from: gp.pos, to: sq });
@@ -775,9 +799,9 @@ class MonoRoom {
       const n = this.owned(pr.owner).filter(s => SQUARES[s].type === 'railway').length;
       return RAILWAY_RENT[n - 1] * multiplier;
     }
-    // utilities: 4× the dice, 10× with both (or when a card says so)
-    const both = this.owned(pr.owner).filter(s => SQUARES[s].type === 'utility').length === 2;
-    const times = utilityTimes || (both ? 10 : 4);
+    // utilities: 5× the dice, 10× with both (or when a card says so)
+    const n = this.owned(pr.owner).filter(s => SQUARES[s].type === 'utility').length;
+    const times = utilityTimes || UTILITY_RENT[n - 1];
     const dice = this.g.turn?.dice || [0, 0];
     return times * (dice[0] + dice[1]);
   }
@@ -822,7 +846,7 @@ class MonoRoom {
       this.afterAction();
       return;
     }
-    // Mr. Monopoly moves on once the first square is dealt with (not from jail)
+    // the estate agent moves on once the first square is dealt with (not from jail)
     if (g.turn.mrPending) {
       g.turn.mrPending = false;
       if (!this.gp(g.turn.pid).inJail) {
@@ -891,7 +915,7 @@ class MonoRoom {
     const gp = this.gp(pid);
     this.assert(gp.inJail && gp.jailCards.length, 'err.mono.noJailCard');
     const card = gp.jailCards.shift();
-    this.g.decks[card.startsWith('c.') ? 'chance' : 'chest'].push(card); // back to the bottom of its deck
+    this.g.decks[deckOf(card)].push(card); // back to the bottom of its deck
     gp.inJail = false;
     gp.jailTurns = 0;
     this.addLog('mono.log.jailCard', { name: this.nameOf(pid) });
@@ -1192,7 +1216,7 @@ class MonoRoom {
       this.gp(creditor).cash += Math.max(0, gp.cash);
       this.gp(creditor).jailCards.push(...gp.jailCards);
     } else {
-      for (const card of gp.jailCards) g.decks[card.startsWith('c.') ? 'chance' : 'chest'].push(card);
+      for (const card of gp.jailCards) g.decks[deckOf(card)].push(card);
     }
     gp.cash = 0;
     gp.jailCards = [];
@@ -1412,7 +1436,7 @@ class MonoRoom {
     }).filter(Boolean);
   }
 
-  // ---------- view: in Monopoly everything is public ----------
+  // ---------- view: in Tycoon everything is public ----------
   viewFor(pid) {
     const me = this.member(pid);
     const decorate = p => {
@@ -1468,4 +1492,4 @@ class MonoRoom {
   }
 }
 
-module.exports = { MonoRoom, TOKENS, MIN_PLAYERS, MAX_PLAYERS, AUCTION_MS, BAIL, SALARY, SCALE, SPEED_FACES, OFFER_MS, OFFERS_PER_TARGET, AWAY_GRACE_MS, AWAY_STEP_MS };
+module.exports = { MonoRoom, TOKENS, MIN_PLAYERS, MAX_PLAYERS, AUCTION_MS, BAIL, SALARY, SPEED_FACES, OFFER_MS, OFFERS_PER_TARGET, AWAY_GRACE_MS, AWAY_STEP_MS };
