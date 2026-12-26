@@ -39,10 +39,14 @@ for (const [game, count, shown] of [['poker', 2, '.pk-sticker-say'], ['spy', 3, 
   test(`${game}: a reaction from the top bar reaches the others`, async () => {
     const { pages } = await play(game, count);
     const [host, phone] = pages;
-    await phone.evaluate(() => {
-      for (const o of document.querySelectorAll('.overlay')) o.classList.add('hidden'); // Kingdoms may ask for a character
-      document.querySelector('#topCode').textContent = 'WWWW';
-    });
+    if (game === 'kingdoms') {
+      // a random player chooses a character first, in a window over the page: they put it off
+      const first = await Promise.all(pages.map(p => p.evaluate(() => state.game.sel.seq[state.game.sel.step] === state.me.id)));
+      const picker = pages[first.indexOf(true)];
+      await picker.click('#pickClose');
+      await picker.locator('#pickModal').waitFor({ state: 'hidden' });
+    }
+    await phone.evaluate(() => { document.querySelector('#topCode').textContent = 'WWWW'; });
     assert.equal(await phone.evaluate(() => Math.max(innerWidth, document.documentElement.scrollWidth)), PHONE.width, 'the bar holds the widest code');
 
     await phone.click('#talkBtn');
