@@ -1,14 +1,14 @@
 // The home page in 3D: five mats with a game's pieces on each. The links to the games are plain
 // HTML (site/pages/index.astro) with a still picture each; this draws over the pictures once the
 // pieces have loaded, and leaves them alone where the browser can't.
-import { scene, light, floorC, mount, load, slab, decal, frame, onFail, onFrame, go, ease, touch, calm } from './stage.js';
+import { scene, light, floorC, mount, load, slab, decal, frame, lands, hold, warm, onFail, onFrame, go, ease, touch, calm, T } from './stage.js';
 import { COLORS, PIECES, hero } from './games.js';
 
 const PITCH = 3.95, INK = '#1b1530', WIDE = 2 * PITCH + 1.9;
 const BACK = -3.05, NAMES = 2.94, SQUASH = .74; // a mat's back edge, where its name ends, and how flat the camera sees what lies on it
 const heroEl = document.querySelector('.home-hero'), strip = document.querySelector('.mats'), links = [...strip.children];
 const narrow = () => strip.scrollWidth > strip.clientWidth + 40; // the mats don't fit: they slide
-const mats = [];
+const mats = [], canvas = document.createElement('canvas');
 
 const ink = i => links[i].dataset.game === 'mafia' ? '#fff' : INK;
 function lettering(c, W, H, i) {
@@ -57,26 +57,36 @@ function printTexts() {
   });
 }
 const picture = i => links[i].querySelector('.mat-pic').getBoundingClientRect();
-// the part of the page the mats fill, pictures and texts: all five, or the one in the middle of the strip
+// the part of the page the mats fill, pictures and texts
 function space() {
-  const a = picture(0), z = picture(4), bottom = Math.max(...links.map(l => l.querySelector('.mat-text').getBoundingClientRect().bottom));
-  if (!narrow()) return { left: a.left, right: z.right, top: a.top, bottom };
-  const s = strip.getBoundingClientRect(), mid = (s.left + s.right) / 2; return { left: mid - a.width / 2, right: mid + a.width / 2, top: a.top, bottom };
+  const bottom = Math.max(...links.map(l => l.querySelector('.mat-text').getBoundingClientRect().bottom));
+  return { left: picture(0).left, right: picture(4).right, top: picture(0).top, bottom };
 }
+// Where the mats slide, the canvas lies inside the strip and is as long as all five: the browser moves
+// one finished picture under the finger, and nothing is drawn while it does.
+function lay() {
+  const n = narrow(), home = n ? strip : heroEl, [a, z] = [links[0], links[4]], room = Math.min(40, a.offsetLeft);
+  if (canvas.parentNode !== home) home.prepend(canvas);
+  canvas.style.cssText = n ? `left:${a.offsetLeft - room}px;width:${z.offsetLeft + z.offsetWidth - a.offsetLeft + 2 * room}px` : '';
+}
+let seenAs = '', gone = false; // gone: the 3D broke or was too slow, the pictures are back
+const shape = () => [innerWidth, strip.offsetWidth, strip.offsetHeight, links[0].offsetWidth].join();
 function look() {
-  const n = narrow(); printTexts();
-  if (n) slide(); else mats.forEach(({ m }, i) => { m.position.x = (i - 2) * PITCH; });
-  frame({
-    el: strip, dir: [0, 1.06, 1],
-    box: n ? [[-1.86, 0, BACK], [1.86, 1.4, front]] : [[-WIDE, 0, BACK], [WIDE, 1.2, front]], rect: space,
-  });
-  touch();
+  if (gone) return;
+  lay(); printTexts(); seenAs = shape();
+  if (narrow()) return along();
+  mats.forEach(({ m }, i) => { m.position.x = (i - 2) * PITCH; });
+  frame({ el: strip, dir: [0, 1.06, 1], box: [[-WIDE, 0, BACK], [WIDE, 1.2, front]], rect: space });
 }
-// on a phone the strip scrolls and the mats follow it
-function slide() {
-  const step = links[1].offsetLeft - links[0].offsetLeft, at = strip.scrollLeft / step;
-  for (const [i, { m }] of mats.entries()) m.position.x = (i - at) * PITCH;
-  touch();
+// Every mat over its own link: set them apart until their front edges are as far from each other as the
+// links. The lens is long, so that the outer mats aren't seen from the side.
+function along() {
+  const step = links[1].offsetLeft - links[0].offsetLeft, edge = i => lands(new T.Vector3(mats[i].m.position.x, 0, front))[0];
+  for (let i = 0, pitch = PITCH; i < 5; i++) {
+    mats.forEach(({ m }, k) => { m.position.x = (k - 2) * pitch; });
+    const w = 2 * pitch + 1.9; frame({ el: strip, dir: [0, 1.06, 1], box: [[-w, 0, BACK], [w, 1.4, front]], rect: space, fov: 4, cut: true });
+    const now = (edge(4) - edge(0)) / 4; if (Math.abs(now - step) < .5) break; pitch *= step / now;
+  }
 }
 function hop(i) {
   const { h, y } = mats[i]; if (h.userData.up || calm) return; h.userData.up = true; const r = h.rotation.y;
@@ -95,20 +105,22 @@ export async function relabel() {
 
 async function start() {
   if (navigator.connection?.saveData) return;
-  const canvas = document.createElement('canvas'); canvas.className = 'stage3d'; canvas.setAttribute('aria-hidden', 'true');
-  heroEl.prepend(canvas); floorC.set('#f7604f'); light.ext = 12;
+  canvas.className = 'stage3d'; canvas.setAttribute('aria-hidden', 'true');
+  lay(); floorC.set('#f7604f'); light.ext = 12;
   try {
     mount(canvas);
     await Promise.all([load([...new Set(Object.values(PIECES).flat())]), fonts()]);
   } catch (e) { console.warn('No 3D here, the pictures stay:', e.message); canvas.remove(); return; }
+  onFail(() => { gone = true; heroEl.classList.remove('has-3d'); canvas.remove(); });
   links.forEach((a, i) => build(a.dataset.game, i));
-  // the pictures go once a frame is on the screen, and come back if the 3D breaks
+  lay(); printTexts(); await warm().catch(() => {}); // without it the first frame just takes longer
+  // the pictures fade once a frame is on the screen, and come back if the 3D breaks
   onFrame.push(function once() { onFrame.splice(onFrame.indexOf(once), 1); requestAnimationFrame(() => heroEl.classList.add('has-3d')); });
-  onFail(() => { heroEl.classList.remove('has-3d'); canvas.remove(); });
   look();
-  mats.forEach(({ h, y }, i) => { h.visible = false; go(640, t => { h.visible = true; h.position.y = y + (1 - t) * 4.5; }, ease.bounce, 120 + i * 110); });
-  strip.addEventListener('scroll', () => { if (narrow()) slide(); }, { passive: true });
-  addEventListener('resize', look);
+  for (const el of [strip, window]) el.addEventListener('scroll', () => hold(), { passive: true });
+  // a phone also reports a resize when its address bar hides, and then there's nothing to redraw
+  const check = () => { if (shape() !== seenAs) look(); };
+  addEventListener('resize', check); new ResizeObserver(check).observe(strip);
   document.addEventListener('site:lang', relabel);
   links.forEach((a, i) => { a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hop(i); }); a.addEventListener('focus', () => hop(i)); });
 }
