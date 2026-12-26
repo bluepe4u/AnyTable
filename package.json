@@ -12,7 +12,7 @@
     "dev": "node --watch server.js",
     "test": "node --test \"test/**/*.test.js\"",
     "pretest:browser": "npm run build",
-    "test:browser": "node --test \"e2e/*.test.js\""
+    "test:browser": "playwright test --config=e2e/playwright.config.js"
   },
   "repository": {
     "type": "git",

@@ -1,5 +1,6 @@
 'use strict';
 
+const { test: base } = require('playwright/test');
 const assert = require('node:assert/strict');
 const { fork } = require('node:child_process');
 const fs = require('node:fs');
@@ -52,7 +53,7 @@ async function startServer() {
     // everything the server printed; with no SMTP_URL that includes the emails
     output: () => output,
     // the next rolls, in order
-    dice: (...rolls) => ask({ op: 'dice', body: rolls }),
+    dice: (code, ...rolls) => ask({ op: 'dice', code, body: rolls }),
     // run fn(room, args) on the live room in the server
     room: (code, fn, args) => ask({ op: 'room', code, body: { fn: fn.toString(), args } }),
     async stop() {
@@ -70,11 +71,45 @@ const visitor = () => ({ 'X-Forwarded-For': `10.0.0.${++visitors}` });
 
 // A signed-in guest with their own browser session. Script errors are collected in `errors`.
 async function guest(browser, server, name, size = 'desktop', options = {}) {
-  const context = await browser.newContext({ viewport: SIZES[size], hasTouch: size === 'phone', isMobile: size === 'phone', locale: 'en-US', extraHTTPHeaders: visitor(), ...options });
+  const suite = process.env.NODE_BROWSER_SUITE;
+  // Linux headless WebKit crashes even on a standalone animated blur
+  // like Mafia's countdown. Use the same reduced-motion preference
+  // as the full Mafia tests for this spectator game.
+  const reduceMotion = suite === 'watching.test.js' && name.startsWith('mafia') &&
+    process.platform === 'linux' && browser.browserType().name() === 'webkit';
+  const context = await browser.newContext({
+    reducedMotion: reduceMotion ? 'reduce' : 'no-preference',
+    viewport: SIZES[size],
+    hasTouch: size === 'phone',
+    // Playwright supports touch and a small viewport in Firefox, but not isMobile.
+    isMobile: size === 'phone' && browser.browserType().name() !== 'firefox',
+    locale: 'en-US',
+    extraHTTPHeaders: visitor(),
+    ...options,
+  });
+  // Suites that request SwiftShader exercise both flat and 3D tables.
+  // WebKit reports even software rendering as "Apple GPU". Emulate a phone
+  // without WebGL for flat pages only. The ?3d host uses real WebGL.
+  if (process.env.TEST_SOFTWARE_WEBGL) {
+    await context.addInitScript(() => {
+      if (new URLSearchParams(location.search).has('3d')) return;
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+        return type === 'webgl2' ? null : getContext.call(this, type, ...args);
+      };
+    });
+  }
   const res = await (await context.request.post(`${server.url}/api/guest`, { data: { name } })).json();
   if (!res.ok) throw new Error(`Guest sign-in failed: ${JSON.stringify(res)}`);
   await context.addInitScript(token => { if (!localStorage.getItem('mafia.auth')) localStorage.setItem('mafia.auth', token); }, res.token);
   const page = await context.newPage();
+  // The node:test suites use page.goto directly for a guest's first visit.
+  if (suite) await observeNavigation(page);
+  if (suite === 'poker.test.js') {
+    // The account offer can appear after the results are dismissed and
+    // before the host presses Back to the lobby. Use its real close button.
+    await page.addLocatorHandler(page.locator('#saveSheet #saveClose'), button => button.click());
+  }
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
   return page;
@@ -90,17 +125,43 @@ async function clearDialogs(page) {
   }
 }
 
+// Firefox can miss the commit of a fast localhost navigation, leaving the
+// next click waiting for a document that already loaded. Let Playwright
+// observe the request before the server responds, without altering it.
+async function observeNavigation(page) {
+  if (page.context().browser().browserType().name() === 'firefox') {
+    await page.route('**/*', route => route.continue(), { times: 1 });
+  }
+}
+
+async function openPage(page, url) {
+  await observeNavigation(page);
+  await page.goto(url);
+}
+
+// Home is visible before the active-room request finishes. Reloading during
+// that request produces a network error in WebKit.
+async function loadActiveRooms(page, server, action) {
+  const [response] = await Promise.all([
+    page.waitForResponse(`${server.url}/api/active`),
+    action(),
+  ]);
+  const result = await response.json();
+  assert.ok(result.ok, 'guest active rooms loaded');
+  return result.rooms;
+}
+
 // The first page opens a room, the others join it, and the host starts the game.
 async function startGame(server, pages, settings = {}) {
   const [host, ...others] = pages;
-  await host.goto(`${server.url}/tycoon/`);
+  await openPage(host, `${server.url}/tycoon/`);
   await host.locator('#createBtn').waitFor();
   await clearDialogs(host);
   await host.click('#createBtn');
   await host.locator('#lobby').waitFor();
   const code = (await host.textContent('#topCode')).trim();
   for (const p of others) {
-    await p.goto(`${server.url}/tycoon/?room=${code}&join=1`);
+    await openPage(p, `${server.url}/tycoon/?room=${code}&join=1`);
     await p.locator('#lobby').waitFor();
     await clearDialogs(p);
   }
@@ -133,4 +194,15 @@ async function playIn(browser, server, { count = 2, size = 'desktop', settings =
   };
 }
 
-module.exports = { SIZES, visitor, startServer, guest, playIn, clearDialogs };
+// One isolated server per worker. Rooms and scripted dice never cross workers.
+const test = base.extend({
+  server: [async ({}, use) => {
+    const server = await startServer();
+    try { await use(server); } finally { await server.stop(); }
+  }, { scope: 'worker' }],
+  play: async ({ browser, server }, use) => {
+    await use(options => playIn(browser, server, options));
+  },
+});
+
+module.exports = { test, SIZES, visitor, startServer, guest, openPage, loadActiveRooms, clearDialogs, playIn };

@@ -2,21 +2,31 @@
 
 // The account window and the password reset in a real browser, on the real server.
 // Run with `npm run test:browser`.
-const test = require('node:test');
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
-const { SIZES, visitor, startServer, guest, clearDialogs } = require('./helpers');
-
-let browser, server;
-test.before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
-test.after(async () => { await browser?.close(); await server?.stop(); });
+const { test, SIZES, visitor, guest, openPage, loadActiveRooms, clearDialogs } = require('./helpers');
 
 const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visible', timeout: 20000 });
 
+// https://github.com/bluepe4u/AnyTable/issues/36: drawing the 3D home page in
+// software can keep the browser too busy to open the account or submit a reset.
+test('the home page does not run live 3D on a software renderer', async ({ page, server }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await openPage(page, server.url);
+  await visible(page, '#authCard');
+  const renderer = await page.evaluate(() => {
+    const gl = document.querySelector('canvas.stage3d')?.getContext('webgl2');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+  });
+  assert.deepEqual(errors, []);
+  assert.doesNotMatch(renderer, /swiftshader|llvmpipe|softpipe|software|basic render/i);
+});
+
 // a browser signed in to a full account (a guest who saved it)
-async function member(name, size) {
+async function member(browser, server, name, size) {
   const page = await guest(browser, server, name, size);
-  await page.goto(server.url);
+  await loadActiveRooms(page, server, () => openPage(page, server.url));
   const saved = await page.evaluate(n => api('guest/save', { username: n, email: `${n}@example.com`, password: 'old-password' }), name);
   assert.ok(saved.ok, JSON.stringify(saved));
   await page.reload();
@@ -27,7 +37,7 @@ async function member(name, size) {
 }
 
 // the reset link from the latest email to this address
-async function resetLink(name) {
+async function resetLink(server, name) {
   for (let i = 0; i < 50; i++) {
     const mail = server.output().split('[mail, not sent').filter(m => m.includes(`to ${name}@example.com`)).pop();
     const token = mail && mail.match(/\?reset=([0-9a-f]{48})/);
@@ -37,8 +47,8 @@ async function resetLink(name) {
   throw new Error('No reset email');
 }
 
-async function setNewPassword(page, name) {
-  await page.goto(await resetLink(name));
+async function setNewPassword(server, page, name) {
+  await openPage(page, await resetLink(server, name));
   await visible(page, '#authPass');
   await page.fill('#authPass', 'new-password');
   await page.click('#authSubmit');
@@ -49,9 +59,9 @@ async function setNewPassword(page, name) {
 
 for (const size of Object.keys(SIZES)) {
   for (const button of ['#profileBtn', '#homeProfile']) {
-    test(`${size}: ${button} on the home page opens the account`, async () => {
+    test(`${size}: ${button} on the home page opens the account`, async ({ browser, server }) => {
       const name = `${size}${button.slice(1, 5)}`;
-      const page = await member(name, size);
+      const page = await member(browser, server, name, size);
       await page.click(button);
       await visible(page, '#passwordForm');
       assert.deepEqual(page.errors, []);
@@ -60,34 +70,34 @@ for (const size of Object.keys(SIZES)) {
   }
 }
 
-test('the rules open from the home page', async () => {
-  const page = await member('rulesfan');
+test('the rules open from the home page', async ({ browser, server }) => {
+  const page = await member(browser, server, 'rulesfan');
   await page.click('#settingsBtn');
   await page.click('#rulesBtn');
   await visible(page, '#rulesBody h3');
   await page.context().close();
 });
 
-test('signed in: a reset link can be requested from the account window', async () => {
-  const page = await member('forgetful');
+test('signed in: a reset link can be requested from the account window', async ({ browser, server }) => {
+  const page = await member(browser, server, 'forgetful');
   await page.click('#profileBtn');
   await page.click('#oldPassForgot');
   await page.click('#askYes');
   await page.locator('#askTitle', { hasText: 'Check your email' }).waitFor();
-  await setNewPassword(page, 'forgetful');
+  await setNewPassword(server, page, 'forgetful');
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });
 
-test('signed out: a reset link can be requested from the log-in form', async () => {
-  await (await member('loggedout')).context().close();
+test('signed out: a reset link can be requested from the log-in form', async ({ browser, server }) => {
+  await (await member(browser, server, 'loggedout')).context().close();
   const page = await (await browser.newContext({ locale: 'en-US', extraHTTPHeaders: visitor() })).newPage();
-  await page.goto(server.url);
+  await openPage(page, server.url);
   await page.click('[data-auth-mode="login"]');
   await page.click('#forgotBtn');
   await page.fill('#authEmail', 'loggedout@example.com');
   await page.click('#authSubmit');
   await visible(page, '#askBox');
-  await setNewPassword(page, 'loggedout');
+  await setNewPassword(server, page, 'loggedout');
   await page.context().close();
 });

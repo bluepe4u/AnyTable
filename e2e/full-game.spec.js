@@ -1,14 +1,8 @@
 'use strict';
 
 // Whole games of Tycoon, every move made by pressing what's on the page.
-const test = require('node:test');
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
-const { startServer, playIn } = require('./helpers');
-
-let browser, server;
-test.before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
-test.after(async () => { await browser?.close(); await server?.stop(); });
+const { test } = require('./helpers');
 
 // What a player would press next, by looking at the page.
 const nextMove = () => {
@@ -21,14 +15,48 @@ const nextMove = () => {
     const mine = Object.entries(g.props).filter(([, p]) => p.owner === state.me.id);
     const top = ([sq, p]) => p.houses && p.houses === Math.max(...BOARD.groups[BOARD.squares[sq].group].map(x => g.props[x].houses));
     const sq = (mine.find(top) || mine.find(([, p]) => !p.mortgaged) || [])[0];
-    return sq === undefined ? { press: '#bankruptBtn' } : { raise: sq, act: g.props[sq].houses ? 'sell' : 'mortgage' };
+    return sq === undefined ? { press: '#bankruptBtn' } : { raise: sq, houses: g.props[sq].houses };
   }
   return { press: ['#buildBox [data-build]:not(:disabled)', '#rollBtn', '#buyBtn', '#declineBtn', '#actions [data-bus="2"]', '#stayBtn', '#endBtn'].map(on).find(Boolean) };
 };
 
-test('whole games', { concurrency: 2 }, async t => {
-  await Promise.all([['desktop', { startingCash: 500 }], ['phone', { startingCash: 500, turbo: true, freeParking: true }]].map(([size, settings]) => t.test(`${size}: played through the page, a game reaches the results`, { timeout: 900000 }, async () => {
-    const g = await playIn(browser, server, { size, settings: { ...settings, roundLimit: 12, turnSeconds: 0 }, options: { reducedMotion: 'reduce' } });
+async function raiseMoney(page, { raise, houses }) {
+  await page.click(`#squares [data-sq="${raise}"]`);
+  await page.click(`#sqCard [data-act="${houses ? 'sell' : 'mortgage'}"]`);
+  await page.waitForFunction(({ raise, houses }) => {
+    const property = state.game.props[raise];
+    return houses ? property.houses < houses : property.mortgaged;
+  }, { raise, houses });
+  await page.click('#sqClose');
+}
+
+// Regression for https://github.com/bluepe4u/AnyTable/issues/24. Reopen the
+// same street directly, without visiting another square to refresh its card.
+test('a debtor can sell a second house on the same street', async ({ play, server }) => {
+  const g = await play({ size: 'phone', settings: { turbo: true, turnSeconds: 0 } });
+  const page = await g.turn();
+  await server.room(g.code, room => {
+    const pid = room.g.turn.pid;
+    for (const sq of [16, 18, 19]) room.g.props[sq] = { owner: pid, houses: sq === 16 ? 2 : 0, mortgaged: false };
+    room.g.housesLeft -= 2;
+    room.g.players[pid].cash = 10;
+    room.charge(pid, 100, null, 'tax');
+    room.afterAction();
+  });
+  const pay = page.locator('#payDebtBtn');
+  await pay.waitFor();
+  await raiseMoney(page, { raise: '16', houses: 2 });
+  assert.ok(await pay.isDisabled());
+  await raiseMoney(page, { raise: '16', houses: 1 });
+  await pay.click();
+  await page.waitForFunction(() => !state.game.debts.length);
+  await g.close();
+});
+
+for (const [size, settings] of [['desktop', { startingCash: 500 }], ['phone', { startingCash: 500, turbo: true, freeParking: true }]]) {
+  test(`${size}: played through the page, a game reaches the results`, async ({ play, server }) => {
+    test.setTimeout(900000);
+    const g = await play({ size, settings: { ...settings, roundLimit: 12, turnSeconds: 0 }, options: { reducedMotion: 'reduce' } });
     // Slow is fine, stuck is not: it fails when nothing at all has happened for a minute. There is
     // no turn clock, which would play on for a player who can't.
     let seen = '', since = Date.now();
@@ -40,9 +68,7 @@ test('whole games', { concurrency: 2 }, async t => {
         const move = await page.evaluate(nextMove);
         if (move.over) { over = true; break; }
         if (move.raise !== undefined) {
-          await page.click(`#squares [data-sq="${move.raise}"]`);
-          await page.click(`#sqCard [data-act="${move.act}"]`);
-          await page.click('#sqClose');
+          await raiseMoney(page, move);
         } else if (move.press) {
           await page.click(move.press, { timeout: 3000 }).catch(e => { if (!/Timeout/.test(e.message)) throw e; }); // the turn moved on
           if (move.press === '#bankruptBtn') await page.click('#askBox button.danger');
@@ -53,5 +79,5 @@ test('whole games', { concurrency: 2 }, async t => {
     }
     for (const page of g.pages) await page.locator('#results').waitFor();
     await g.close();
-  })));
-});
+  });
+}

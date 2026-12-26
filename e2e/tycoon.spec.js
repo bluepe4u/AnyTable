@@ -2,28 +2,36 @@
 
 // Tycoon in a real browser: two or three guests on their own "devices" play on the real server.
 // Run with `npm run test:browser`.
-const test = require('node:test');
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
-const { SIZES, visitor, startServer, playIn, clearDialogs } = require('./helpers');
-
-let browser, server;
-const play = options => playIn(browser, server, options);
-test.before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
-test.after(async () => { await browser?.close(); await server?.stop(); });
+const { test, SIZES, visitor, openPage, loadActiveRooms, clearDialogs } = require('./helpers');
 
 const PATIENCE = 20000; // only a failing test waits this long, so slow machines get the time they need
 const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visible', timeout: PATIENCE });
 const gone = (page, sel) => page.locator(sel).first().waitFor({ state: 'hidden', timeout: PATIENCE });
 const waitFor = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: PATIENCE });
 
+// Mobile browsers can expand innerWidth to fit overflowing content. Keep
+// the requested viewport as a hard limit and report what extended past it.
+async function checkWidth(page, what) {
+  const overflow = await page.evaluate(width => {
+    const limit = Math.min(width, innerWidth);
+    const actual = document.documentElement.scrollWidth;
+    if (actual <= limit) return null;
+    const outside = [...document.body.querySelectorAll('*')]
+      .filter(el => el.getBoundingClientRect().right > limit)
+      .map(el => el.id || el.getAttribute('class') || el.tagName);
+    return { actual, limit, outside: outside.slice(0, 10) };
+  }, page.viewportSize().width);
+  assert.equal(overflow, null, `${what}: no sideways scroll`);
+}
+
 for (const path of ['/tycoon/', '/mafia/']) {
-  test(`${path}: a signed-out visitor gets no script errors and can start with just a name`, async () => {
+  test(`${path}: a signed-out visitor gets no script errors and can start with just a name`, async ({ browser, server }) => {
     const context = await browser.newContext({ locale: 'en-US', extraHTTPHeaders: visitor() });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(server.url + path);
+    await openPage(page, server.url + path);
     await visible(page, '#authCard');
     await page.fill('#authUser', `Guest${path.length}`);
     await page.click('#authSubmit');
@@ -36,13 +44,13 @@ for (const path of ['/tycoon/', '/mafia/']) {
   });
 }
 
-test('the home page and the other games open without script errors when signed out', async () => {
+test('the home page and the other games open without script errors when signed out', async ({ browser, server }) => {
   const context = await browser.newContext({ locale: 'en-US', extraHTTPHeaders: visitor() });
   for (const path of ['/', '/poker/', '/spy/', '/kingdoms/']) {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(server.url + path);
+    await openPage(page, server.url + path);
     await visible(page, '#authCard');
     assert.deepEqual(errors, [], path);
   }
@@ -50,10 +58,10 @@ test('the home page and the other games open without script errors when signed o
 });
 
 for (const size of Object.keys(SIZES)) {
-  test(`${size}: roll, buy, end the turn; the other player sees it`, async () => {
+  test(`${size}: roll, buy, end the turn; the other player sees it`, async ({ play, server }) => {
     const g = await play({ size });
     const page = await g.turn(), other = await g.other();
-    await server.dice([1, 2]);
+    await server.dice(g.code, [1, 2]);
     await page.click('#rollBtn');
     // the very first roll of a game tumbles like any other
     await waitFor(page, () => document.querySelector('#dice').classList.contains('bounce'));
@@ -66,15 +74,15 @@ for (const size of Object.keys(SIZES)) {
     await g.close();
   });
 
-  test(`${size}: the controls never cover the board or fall outside the screen's width`, async () => {
+  test(`${size}: the controls never cover the board or fall outside the screen's width`, async ({ play, server }) => {
     const g = await play({ size, count: 3, settings: { turbo: true } });
     const page = await g.turn();
     const check = async what => {
+      await checkWidth(page, what);
       const bad = await page.evaluate(() => {
         const rect = el => el.getBoundingClientRect();
         const squares = [...document.querySelectorAll('#squares .sq')].map(rect);
         const out = [];
-        if (document.documentElement.scrollWidth > window.innerWidth) out.push('the page scrolls sideways');
         for (const el of document.querySelectorAll('#actions button, #actions input, #turnInfo, #dice, #logBtn')) {
           const r = rect(el);
           if (!r.width) continue;
@@ -86,7 +94,7 @@ for (const size of Object.keys(SIZES)) {
     };
     await visible(page, '#rollBtn');
     await check('before the roll');
-    await server.dice([1, 2, 'bus']);
+    await server.dice(g.code, [1, 2, 'bus']);
     await page.click('#rollBtn');
     await visible(page, '[data-bus="2"]');
     await waitFor(page, () => document.querySelector('#dice').getAnimations({ subtree: true }).every(a => a.playState !== 'running')); // the dice come to rest
@@ -111,10 +119,10 @@ for (const size of Object.keys(SIZES)) {
   });
 }
 
-test('an auction: a rival\'s bid keeps the amount being typed; bids above your cash are off', async () => {
+test('an auction: a rival\'s bid keeps the amount being typed; bids above your cash are off', async ({ play, server }) => {
   const g = await play();
   const page = await g.turn(), rival = await g.other();
-  await server.dice([1, 2]);
+  await server.dice(g.code, [1, 2]);
   await page.click('#rollBtn');
   await visible(page, '#declineBtn');
   await server.room(g.code, room => { room.g.players[room.g.turn.pid].cash = 120; });
@@ -136,11 +144,11 @@ test('an auction: a rival\'s bid keeps the amount being typed; bids above your c
   await g.close();
 });
 
-test('buttons stay put when someone else\'s update arrives in the middle of a press', async () => {
+test('buttons stay put when someone else\'s update arrives in the middle of a press', async ({ play, server }) => {
   const g = await play();
   const page = await g.turn();
   await visible(page, '#rollBtn');
-  await server.dice([1, 2]);
+  await server.dice(g.code, [1, 2]);
   await page.hover('#rollBtn');
   await page.mouse.down();
   const before = await page.evaluate(() => state.serverNow);
@@ -152,7 +160,7 @@ test('buttons stay put when someone else\'s update arrives in the middle of a pr
 });
 
 for (const size of Object.keys(SIZES)) {
-  test(`${size}: a trade is offered, accepted and changes hands`, async () => {
+  test(`${size}: a trade is offered, accepted and changes hands`, async ({ play, server }) => {
     const g = await play({ size });
     const page = await g.turn(), other = await g.other();
     await server.room(g.code, room => {
@@ -174,7 +182,7 @@ for (const size of Object.keys(SIZES)) {
   });
 }
 
-test('a debt: mortgage a property on the board, then pay', async () => {
+test('a debt: mortgage a property on the board, then pay', async ({ play, server }) => {
   const g = await play({ size: 'phone' });
   const page = await g.turn();
   await server.room(g.code, room => {
@@ -182,7 +190,7 @@ test('a debt: mortgage a property on the board, then pay', async () => {
     room.g.players[pid].cash = 150;
     room.g.props[39] = { owner: pid, houses: 0, mortgaged: false };
   });
-  await server.dice([1, 3]); // income tax: 200
+  await server.dice(g.code, [1, 3]); // income tax: 200
   await page.click('#rollBtn');
   await visible(page, '#payDebtBtn');
   assert.equal(await page.locator('#payDebtBtn').isDisabled(), true);
@@ -195,7 +203,7 @@ test('a debt: mortgage a property on the board, then pay', async () => {
   await g.close();
 });
 
-test('building: one press in the list puts up a house for everyone to see', async () => {
+test('building: one press in the list puts up a house for everyone to see', async ({ play, server }) => {
   const g = await play();
   const page = await g.turn(), other = await g.other();
   await server.room(g.code, room => {
@@ -211,7 +219,7 @@ test('building: one press in the list puts up a house for everyone to see', asyn
   await g.close();
 });
 
-test('building with the one-per-turn limit on: the rest of the set waits for the next turn', async () => {
+test('building with the one-per-turn limit on: the rest of the set waits for the next turn', async ({ play, server }) => {
   const g = await play({ settings: { buildLimit: true } });
   const page = await g.turn();
   await server.room(g.code, room => {
@@ -224,13 +232,13 @@ test('building with the one-per-turn limit on: the rest of the set waits for the
   await g.close();
 });
 
-test('lobby: the host picks a quick game and the build limit, and the others see it', async () => {
+test('lobby: the host picks a quick game and the build limit, and the others see it', async ({ browser, server }) => {
   const contexts = [];
   const open = async name => {
     const context = await browser.newContext({ locale: 'en-US', viewport: SIZES.phone, extraHTTPHeaders: visitor() });
     contexts.push(context);
     const page = await context.newPage();
-    await page.goto(server.url + '/tycoon/');
+    await openPage(page, server.url + '/tycoon/');
     await page.fill('#authUser', name);
     await page.click('#authSubmit');
     await visible(page, '#createBtn');
@@ -244,7 +252,7 @@ test('lobby: the host picks a quick game and the build limit, and the others see
   assert.equal(await host.isChecked('[data-rule="buildLimit"]'), false);
   const code = (await host.textContent('#topCode')).trim();
   const friend = await open('LobbyFriend');
-  await friend.goto(`${server.url}/tycoon/?room=${code}&join=1`);
+  await openPage(friend, `${server.url}/tycoon/?room=${code}&join=1`);
   await visible(friend, '#lobby');
   await host.click('#gameLength [data-rounds="20"]');
   await visible(host, '#gameLength [data-rounds="20"].on');
@@ -257,7 +265,7 @@ test('lobby: the host picks a quick game and the build limit, and the others see
   await Promise.all(contexts.map(c => c.close()));
 });
 
-test('someone leaving doesn\'t take away the roll of whoever is to move', async () => {
+test('someone leaving doesn\'t take away the roll of whoever is to move', async ({ play }) => {
   const g = await play({ count: 3 });
   const page = await g.turn(), leaver = await g.other();
   await leaver.click('#resignBtn');
@@ -267,7 +275,7 @@ test('someone leaving doesn\'t take away the roll of whoever is to move', async 
   await g.close();
 });
 
-test('the host leaves mid-game: whoever stays can go back to the lobby, and no windows are left over', async () => {
+test('the host leaves mid-game: whoever stays can go back to the lobby, and no windows are left over', async ({ play, server }) => {
   const g = await play({ count: 3 });
   const [host, second, third] = g.pages;
   await host.click('#leaveBtn');
@@ -292,10 +300,10 @@ test('the host leaves mid-game: whoever stays can go back to the lobby, and no w
   await g.close();
 });
 
-test('a reload in the middle of a turn comes back to the same decision', async () => {
+test('a reload in the middle of a turn comes back to the same decision', async ({ play, server }) => {
   const g = await play({ size: 'phone' });
   const page = await g.turn();
-  await server.dice([1, 2]);
+  await server.dice(g.code, [1, 2]);
   await page.click('#rollBtn');
   await visible(page, '#buyBtn');
   await page.reload();
@@ -306,27 +314,32 @@ test('a reload in the middle of a turn comes back to the same decision', async (
 });
 
 // what's left of a phone's screen with the browser's own bars showing, a small phone, and sideways
-for (const [width, height] of [[390, 664], [360, 640], [844, 390]]) {
-  test(`${width}×${height}: every button of the turn and of a street's window can be pressed without hunting`, async () => {
-    const g = await play({ count: 4, options: { viewport: { width, height }, hasTouch: true, isMobile: true, locale: 'ru-RU' } });
+const phones = [[390, 664], [360, 640], [360, 600], [320, 568], [844, 390]];
+const cases = phones.flatMap(([width, height]) => ['en-US', 'ru-RU'].map(locale => ({ width, height, locale })));
+for (const { width, height, locale } of cases) {
+  test(`${locale} ${width}×${height}: every button of the turn and of a street's window can be pressed without hunting`, async ({ play, server }) => {
+    const g = await play({ count: 4, size: 'phone', options: { viewport: { width, height }, locale } });
     const page = await g.turn();
     // nothing cut off by the screen and nothing else on top of it, with the page at the top
-    const reachable = async (what, ...sels) => reachableOn(page, what, ...sels);
-    const reachableOn = async (p, what, ...sels) => {
-      const bad = await p.evaluate(list => {
-        window.scrollTo(0, 0);
-        return list.filter(sel => {
-          const el = document.querySelector(sel), r = el.getBoundingClientRect();
-          return [[0.1, 0.5], [0.5, 0.15], [0.5, 0.5], [0.5, 0.85], [0.9, 0.5]].some(([x, y]) => {
-            const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
-            return !hit || !el.contains(hit);
-          });
+    const unreachableOn = (p, ...sels) => p.evaluate(list => {
+      window.scrollTo(0, 0);
+      return list.filter(sel => {
+        const el = document.querySelector(sel), r = el.getBoundingClientRect();
+        return [[0.1, 0.5], [0.5, 0.15], [0.5, 0.5], [0.5, 0.85], [0.9, 0.5]].some(([x, y]) => {
+          const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+          if (hit && !el.contains(hit)) throw new Error(`${sel} is covered by ${hit.id || hit.tagName}`);
+          return !hit;
         });
-      }, sels);
-      assert.deepEqual(bad, [], what);
-    };
+      });
+    }, sels);
+    const reachableOn = async (p, what, ...sels) => assert.deepEqual(await unreachableOn(p, ...sels), [], what);
+    const reachable = (what, ...sels) => reachableOn(page, what, ...sels);
     await visible(page, '#rollBtn');
+    assert.equal(await page.locator('html').getAttribute('lang'), locale.slice(0, 2));
+    assert.ok((await page.textContent('#rollBtn')).includes(locale === 'ru-RU' ? 'Бросить кубики' : 'Roll the dice'));
     await reachable('the roll', '#rollBtn', '#leaveBtn');
+    const leaveRight = await page.locator('#leaveBtn').evaluate(el => el.getBoundingClientRect().right);
+    assert.ok(leaveRight <= width, 'the leave button fits the screen (#22)');
     // an offer that came in
     await server.room(g.code, room => {
       const [a, b] = room.g.order;
@@ -341,7 +354,7 @@ for (const [width, height] of [[390, 664], [360, 640], [844, 390]]) {
     await asked.click('#dealSheet [data-deal="decline"]');
     await gone(asked, '#dealSheet');
     await server.room(g.code, room => { room.g.players[room.g.turn.pid].pos = 26; });
-    await server.dice([1, 2]);
+    await server.dice(g.code, [1, 2]);
     await page.click('#rollBtn');
     await visible(page, '#declineBtn');
     await reachable('buying', '#buyBtn', '#declineBtn', '.mini-deed');
@@ -358,6 +371,8 @@ for (const [width, height] of [[390, 664], [360, 640], [844, 390]]) {
     });
     await visible(page, '#payDebtBtn');
     await reachable('a debt', '#payDebtBtn', '#bankruptBtn');
+    const bankruptBottom = await page.locator('#bankruptBtn').evaluate(el => el.getBoundingClientRect().bottom);
+    assert.ok(bankruptBottom <= height, 'the bankruptcy button fits the screen (#21)');
     // a street's window: all of it on the screen, or it scrolls
     await page.click('#squares [data-sq="21"]');
     await visible(page, '#sqClose');
@@ -377,19 +392,19 @@ for (const [width, height] of [[390, 664], [360, 640], [844, 390]]) {
       room.setStage('roll');
       room.touch();
     });
-    await server.dice([1, 2]);
+    await server.dice(g.code, [1, 2]);
     await page.click('#rollBtn');
     await visible(page, '#cardShow.in');
     assert.equal(await page.evaluate(() => document.querySelector('#cardShow').getBoundingClientRect().top >= document.querySelector('.topbar').getBoundingClientRect().bottom - 30), true);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scroll');
+    await checkWidth(page, 'after drawing a card');
     await g.close();
   });
 }
 
-test('an auction: the leader\'s bid buttons are off until someone else bids', async () => {
+test('an auction: the leader\'s bid buttons are off until someone else bids', async ({ play, server }) => {
   const g = await play();
   const page = await g.turn(), rival = await g.other();
-  await server.dice([1, 2]);
+  await server.dice(g.code, [1, 2]);
   await page.click('#rollBtn');
   await page.click('#declineBtn');
   await page.click('#actions [data-bid]');
@@ -401,10 +416,10 @@ test('an auction: the leader\'s bid buttons are off until someone else bids', as
   await g.close();
 });
 
-test('the host removes a player who is gone; a game left for good is no longer offered', async () => {
+test('the host removes a player who is gone; a game left for good is no longer offered', async ({ play, server }) => {
   const g = await play({ count: 4 });
   const [host, gonePage, leaver] = g.pages;
-  await gonePage.goto(`${server.url}/health`);
+  await openPage(gonePage, `${server.url}/health`);
   await waitFor(host, () => state.players[1].connected === false);
   await server.room(g.code, room => { room.players[1].awaySince -= 60000; });
   await host.click(`#playerList [data-pid="${await host.evaluate(() => state.players[1].id)}"]`);
@@ -412,7 +427,8 @@ test('the host removes a player who is gone; a game left for good is no longer o
   await host.click('#askBox button.danger');
   await waitFor(host, () => state.game.players[state.players[1].id].bankrupt);
   await leaver.click('#leaveBtn');
-  await leaver.click('#askBox button.danger');
+  const rooms = await loadActiveRooms(leaver, server, () => leaver.click('#askBox button.danger'));
+  assert.ok(!rooms.some(room => room.code === g.code), 'the room is absent from active games');
   await visible(leaver, '#home');
   await leaver.reload();
   await visible(leaver, '#createBtn');
