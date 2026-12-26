@@ -40,7 +40,7 @@
 .cit:is([data-phase="playing"], [data-phase="ended"]) { background: var(--floor); overflow-x: clip; }
 .cit:is([data-phase="playing"], [data-phase="ended"]) .site-footer { display: none; }
 .cit .phase-chip { font-weight: 700; font-size: var(--t-small); }
-.cit #game { width: 100%; padding: 2px clamp(12px, 1.4vw, 24px) 24px; isolation: isolate; }
+.cit #game { width: 100%; overflow-x: clip; padding: 2px clamp(12px, 1.4vw, 24px) 24px; isolation: isolate; }
 .cit-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 23vw, 380px); gap: 16px clamp(14px, 1.4vw, 24px); align-items: start; }
 .cit-main, .cit-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .cit .cit-side .card { padding: 16px; border-radius: var(--r-2); box-shadow: 0 5px 0 var(--edge-ink); }
