@@ -47,6 +47,17 @@ test('voice hub: presence per room, offers relayed only to someone in the same v
   assert.deepStrictEqual(hub.peersOf('ROOM'), ['pa']);
 });
 
+test('voice hub: a message without its fields is ignored', () => {
+  const { nsp, connect } = fakeNsp();
+  const hub = createVoiceHub(nsp);
+  const a = connect('s1', 'ROOM', 'pa');
+  hub.attach(a.s, a.ctx, { onTranscript: (_room, _pid, text) => { assert.strictEqual(text, undefined); } });
+  for (const joined of [false, true]) {
+    if (joined) a.s.fire('voice:join', null);
+    for (const ev of ['voice:signal', 'voice:transcript', 'voice:peers', 'voice:leave']) for (const payload of [null, undefined, 1, 'x']) assert.doesNotThrow(() => a.s.fire(ev, payload));
+  }
+});
+
 test('ice servers: STUN always; TURN with time-limited credentials when configured', () => {
   delete process.env.TURN_SECRET;
   assert.strictEqual(iceServers('u1').length, 1);
