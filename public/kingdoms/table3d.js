@@ -50,14 +50,16 @@ async function fetchKind(kind) {
 
 // ---------- from the page to the table ----------
 const at = new T.Vector3();
+let wide = 0, high = 0; // the canvas's size as layOut() got it
 /** The point at height y that lands on this spot of the canvas (CSS pixels). */
 function under(px, py, y) {
-  at.set((px - canvas.clientWidth / 2) / unit, y, (py - canvas.clientHeight / 2) / unit / SIN);
+  at.set((px - wide / 2) / unit, y, (py - high / 2) / unit / SIN);
   for (let i = 0; i < 5; i++) { const [x, z] = lands(at); at.x += (px - x) / unit; at.z += (py - z) / unit / SIN; }
   return at.clone();
 }
 
 function layOut(w, h) {
+  wide = w; high = h;
   // a long lens keeps the mats square with the page; the stage's camera can step back 200 at most
   unit = 50;
   const fov = Math.max(5, 2 * Math.atan(Math.hypot(w, h) / unit / 2 / 170) * 180 / Math.PI);
@@ -69,22 +71,28 @@ function layOut(w, h) {
 // ---------- the town ----------
 const towns = new Map(); // player id -> { key, town, dispose }
 const roomy = matchMedia('(min-width: 1000px) and (min-height: 600px)'); // the table fills the screen; else a town is as tall as it needs
-// moves a city's cards to their plots
-function settle(pid, row) {
+// moves a city's cards to their plots, in a row this wide and high
+function settle(pid, row, wide, high) {
   const cards = [...row.querySelectorAll('[data-city][data-card]')];
-  row.classList.add('town'); row.style.height = '';
-  const p = plan(cards.map(e => e.dataset.kind), row.clientWidth, roomy.matches ? row.clientHeight : 0, pid);
+  const p = plan(cards.map(e => e.dataset.kind), wide, roomy.matches ? high : 0, pid);
   row.style.setProperty('--cw', `${p.w}px`); row.classList.toggle('tiny', !p.name); row.classList.toggle('mini', p.w < 20); // too small for names, then for prices
   if (!roomy.matches) row.style.height = `${p.H}px`;
   cards.forEach((e, i) => { e.style.left = `${p.taken[i].x - p.w * .64}px`; e.style.top = `${p.taken[i].y - p.w * .92}px`; });
   return p;
 }
+// A town is painted again only when its city changes. When the page around it grows or moves (a card
+// more in the hand is enough), the same town is moved, and stretched by the hair the lens asks for.
 function layTown(pid, r, p) {
-  const old = towns.get(pid), key = [laid, ...[r.left, r.top, p.w, p.W, p.H].map(Math.round), ...p.taken.map(q => q.kind)].join();
-  if (old?.key === key) return;
-  if (old) removeTown(pid);
-  const t = drawTown(p, { at: (x, y, h) => under(r.left + x, r.top + y, h), y: MAT + HILL, s: p.w / unit, lean: LEAN, pieces, seed: pid });
-  towns.set(pid, { key, ...t }); all.add(t.town); touch();
+  const h = MAT + HILL, spot = (x, y) => under(r.left + x, r.top + y, h), o = spot(0, 0), kx = (spot(p.W, 0).x - o.x) / p.W, kz = (spot(0, p.H).z - o.z) / p.H;
+  const key = [p.w.toFixed(1), Math.round(p.W), Math.round(p.H), ...p.taken.map(q => q.kind)].join();
+  let t = towns.get(pid);
+  if (t?.key !== key) {
+    if (t) removeTown(pid);
+    t = { key, o, kx, kz, ...drawTown(p, { at: (x, y, up) => under(r.left + x, r.top + y, up), y: h, s: p.w / unit, lean: LEAN, pieces, seed: pid }) };
+    towns.set(pid, t); all.add(t.town); touch();
+  }
+  const sx = kx / t.kx, sz = kz / t.kz, x = o.x - t.o.x * sx, z = o.z - t.o.z * sz, { position, scale } = t.town;
+  if (Math.abs(position.x - x) + Math.abs(position.z - z) + Math.abs(scale.x - sx) + Math.abs(scale.z - sz) > .001) { position.set(x, 0, z); scale.set(sx, 1, sz); touch(); }
 }
 function removeTown(pid) { const t = towns.get(pid); all.remove(t.town); t.dispose(); towns.delete(pid); touch(); }
 
@@ -152,7 +160,11 @@ function sync() {
   if (!settled && slots.some(e => kinds.get(e.dataset.kind) === null)) return; // the first picture has every building
   // the plots first: a phone's page gets longer or shorter with them
   const cities = [...root.querySelectorAll('[data-pid]')].filter(el => el.offsetParent !== null);
-  const plans = new Map(cities.map(el => { const row = el.querySelector('.city-row'); return [row, settle(el.dataset.pid, row)]; }));
+  // (first all the changes, then all the sizes, then the plots: in turns the browser would lay the page out for each city)
+  const rows = cities.map(el => el.querySelector('.city-row'));
+  for (const row of rows) { row.classList.add('town'); if (roomy.matches) row.style.height = ''; }
+  const sizes = rows.map(row => [row.clientWidth, row.clientHeight]);
+  const plans = new Map(rows.map((row, i) => [row, settle(cities[i].dataset.pid, row, ...sizes[i])]));
   const c = canvas.getBoundingClientRect(), rel = el => { const r = el.getBoundingClientRect(); return { left: r.left - c.left, right: r.right - c.left, top: r.top - c.top, bottom: r.bottom - c.top, width: r.width, height: r.height }; };
   const size = `${canvas.clientWidth}x${canvas.clientHeight}`, first = laid !== size;
   if (first) { layOut(canvas.clientWidth, canvas.clientHeight); laid = size; }
