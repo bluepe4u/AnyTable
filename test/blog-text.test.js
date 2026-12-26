@@ -46,7 +46,7 @@ test('articles: the Mafia odds come out of the model, and the lobby still sugges
     const got = 100 * townWins(setup, w, 30000);
     assert.ok(Math.abs(got - said) < 2.5, `${what}: the article says ${said}%, the model ${got.toFixed(1)}%`);
   };
-  const has = s => ({ cop: +/Cop/.test(s), doctor: +/Doctor/.test(s), hooker: +/Hooker/.test(s) });
+  const has = s => ({ cop: +/Cop/.test(s), doctor: +/Doctor/.test(s), hooker: +/Singer/.test(s) });
   for (const [n, mafia, others, blind, sharp] of rows(a, /Other roles/)) {
     const setup = { n: num(n), mafia: num(mafia), ...has(others) };
     near(setup, 1, num(blind), `${n} players, ${mafia} Mafia`);
@@ -60,7 +60,13 @@ test('articles: the Mafia odds come out of the model, and the lobby still sugges
   for (const [others, blind] of rows(a, /Roles in play/)) near({ n: 10, mafia: 3, ...has(others) }, 1, num(blind), `10 players with ${others}`);
   near({ n: 10, mafia: 3, cop: 0, doctor: 1, hooker: 1 }, 1, 13, '10 players without a Cop');
   for (const [n, said] of [[8, 23], [9, 16], [10, 30]]) near({ n, mafia: 2, cop: 0, doctor: 0, hooker: 0 }, 1, said, `${n} players without roles`);
-  assert.deepStrictEqual([6, 9, 12].map(n => defaultRoleCounts(n).mafia), [2, 3, 4]);
+  // the lobby's suggestion for every size it seats is in the table, with the split the text describes
+  const table = rows(a, /Other roles/).map(r => ({ n: num(r[0]), mafia: num(r[1]), ...has(r[2]) }));
+  for (let n = 4; n <= 12; n++) {
+    const { mafia, cop, doctor, hooker } = defaultRoleCounts(n);
+    assert.strictEqual(mafia, n < 8 ? 1 : n < 12 ? 2 : 3, `${n} players`);
+    assert.ok(table.some(r => JSON.stringify(r) === JSON.stringify({ n, mafia, cop, doctor, hooker })), `the table has the lobby's set for ${n} players`);
+  }
 });
 
 test('articles: the spy questions count the places right, and the rules are the game\'s', () => {

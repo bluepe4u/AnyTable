@@ -20,18 +20,19 @@ With 8 players, take **2 Mafia, a Cop and a Doctor**. The town then wins 41% to 
 | 7 | 1 | Cop, Doctor | 60% | 74% |
 | 7 | 2 | Cop, Doctor | 31% | 44% |
 | 8 | 2 | Cop, Doctor | 41% | 59% |
-| 9 | 2 | Cop, Doctor, Hooker | 46% | 64% |
-| 9 | 3 | Cop, Doctor, Hooker | 28% | 44% |
-| 10 | 2 | Cop, Doctor, Hooker | 50% | 69% |
-| 10 | 3 | Cop, Doctor, Hooker | 32% | 50% |
-| 11 | 3 | Cop, Doctor, Hooker | 34% | 54% |
-| 12 | 3 | Cop, Doctor, Hooker | 37% | 58% |
-| 12 | 4 | Cop, Doctor, Hooker | 24% | 41% |
-| 13 | 3 | Cop, Doctor, Hooker | 39% | 60% |
-| 14 | 3 | Cop, Doctor, Hooker | 42% | 64% |
-| 15 | 4 | Cop, Doctor, Hooker | 30% | 52% |
+| 9 | 2 | Cop, Doctor, Singer | 46% | 64% |
+| 9 | 3 | Cop, Doctor, Singer | 28% | 44% |
+| 10 | 2 | Cop, Doctor, Singer | 50% | 69% |
+| 10 | 3 | Cop, Doctor, Singer | 32% | 50% |
+| 11 | 2 | Cop, Doctor, Singer | 51% | 70% |
+| 11 | 3 | Cop, Doctor, Singer | 34% | 54% |
+| 12 | 3 | Cop, Doctor, Singer | 37% | 58% |
+| 12 | 4 | Cop, Doctor, Singer | 24% | 41% |
+| 13 | 3 | Cop, Doctor, Singer | 39% | 60% |
+| 14 | 3 | Cop, Doctor, Singer | 42% | 64% |
+| 15 | 4 | Cop, Doctor, Singer | 30% | 52% |
 
-A blind vote means the town throws out someone at random unless the Cop has found a Mafia member. In a sharp vote each Mafia member is twice as likely to go as each innocent player. If your friends are good at catching liars, read the last column. With 9 or 12 players take the smaller number of Mafia. With 10, take three for sharp friends and two for everyone else. Our rooms seat 12, so the rows from 13 up are for a real table with someone to run the night.
+The Singer visits one player each night, and that player misses their move. A blind vote means the town throws out someone at random unless the Cop has found a Mafia member. In a sharp vote each Mafia member is twice as likely to go as each innocent player. If your friends are good at catching liars, read the last column. With 9 or 12 players take the smaller number of Mafia. With 10 or 11, take three for sharp friends and two for everyone else. Our rooms seat 12, so the rows from 13 up are for a real table with someone to run the night.
 
 ## Six and seven players: skip the first kill
 
@@ -44,11 +45,11 @@ Neither row for 6 or 7 is close to even. One Mafia member is too few and two are
 | 7 | 2 | Kill | 31% | 44% |
 | 7 | 2 | No kill | 48% | 64% |
 
-On Houseruled this is the "Mafia kill on the first night" switch in the lobby. It also means nobody has to sit out before they have said a word.
+On Houseruled, set two Mafia in the lobby, which starts with one, and turn off "Mafia kill on the first night". It also means nobody has to sit out before they have said a word.
 
 ## One in three is hard on the town
 
-You will often see the advice to take one Mafia member for every three players. That gives 2 at six, 3 at nine and 4 at twelve, and in all three the town loses more than half the time even with a sharp vote. Our own lobby suggests the same split, so change it if the Mafia keeps winning at your table. One in four, rounded to the nearest whole number, gives a more even game at nine and at twelve. For 8, 10 and 11 players it changes nothing.
+You will often see the advice to take one Mafia member for every three players. That gives 2 at six, 3 at nine and 4 at twelve, and in all three the town loses more than half the time even with a sharp vote. Our own lobby suggested the same split until December 2026, when we counted these games. Now it starts from one in four, rounded down: one up to seven players, two from eight to eleven and three at twelve.
 
 ## A ninth player doesn't help the town
 
@@ -56,7 +57,7 @@ Take away the special roles and count the votes. Eight players with two Mafia lo
 
 With nine players the town still gets two. The extra person only adds one more innocent to hit by mistake, and the town's odds in a blind vote drop from 23% to 16%. A tenth player buys a third vote, and the odds climb to 30%.
 
-With a Cop and a Doctor (and no Hooker) the ninth player still adds nothing: 41% at eight, 40% at nine. If you are nine, add the Hooker, as in the table, or let a friend who would rather watch do so.
+With a Cop and a Doctor (and no Singer) the ninth player still adds nothing: 41% at eight, 40% at nine. If you are nine, add the Singer, as in the table, or let a friend who would rather watch do so.
 
 ## What each role adds
 
@@ -67,11 +68,11 @@ Ten players, three Mafia, blind vote:
 | None | 12% |
 | Cop | 20% |
 | Cop, Doctor | 25% |
-| Cop, Doctor, Hooker | 32% |
+| Cop, Doctor, Singer | 32% |
 
-The Cop is worth the most, and the other two need one. Leave the Cop out and the Doctor and the Hooker together only lift the town from 12% to 13%. Like the ninth player, one saved life doesn't buy another vote.
+The Cop is worth the most, and the other two need one. Leave the Cop out and the Doctor and the Singer together only lift the town from 12% to 13%. Like the ninth player, one saved life doesn't buy another vote.
 
-With a Cop in play the Hooker is worth as much as the Doctor, because visiting any one Mafia member cancels the whole kill. On the first night that is 3 people out of the 9 she can visit, so even a random visit stops the kill one time in three. What each role may and may not do is in [the full rules](/blog/mafia-game-rules-and-roles/).
+With a Cop in play the Singer is worth as much as the Doctor, because visiting any one Mafia member cancels the whole kill. On the first night that is 3 people out of the 9 the Singer can visit, so even a random visit stops the kill one time in three. What each role may and may not do is in [the full rules](/blog/mafia-game-rules-and-roles/).
 
 ## What the simulation leaves out
 
