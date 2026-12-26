@@ -310,14 +310,6 @@ app.get('/api/admin/users', api(req => {
   adminUser(req);
   return { users: Object.values(users.users).map(u => users.adminView(u)).sort((a, b) => a.username.localeCompare(b.username)) };
 }));
-// USDT poker tables: private, only for the accounts the admin lets in
-app.post('/api/admin/usdt', api(req => {
-  adminUser(req);
-  const u = targetUser(req);
-  users.setUsdtAccess(u, req.body.on);
-  refreshUser(u.id);
-  return { user: users.adminView(u) };
-}));
 app.post('/api/admin/karma', api(req => {
   adminUser(req);
   const u = targetUser(req);
@@ -493,14 +485,14 @@ app.get('/api/tables/public', api(req => {
 const GAME_PATHS = { mafia: '/mafia/', mono: '/tycoon/', spy: '/spy/', cit: '/kingdoms/', poker: '/poker/' };
 app.get('/api/whereis', (req, res) => {
   const code = String(req.query.code || '').toUpperCase();
-  const game = /^[A-Z]{4}$/.test(code) ? GAMES.find(g => { const i = gameInfo(g, code); return i && !i.private; }) : null;
+  const game = /^[A-Z]{4}$/.test(code) ? GAMES.find(g => gameInfo(g, code)) : null;
   res.json({ ok: true, path: game ? GAME_PATHS[game] : null });
 });
 // what an invite link shows before joining: the game, who's there (no account needed)
 app.get('/api/invite', (req, res) => {
   const code = String(req.query.code || '').toUpperCase();
   const info = /^[A-Z]{4}$/.test(code) && GAMES.includes(req.query.game) ? gameInfo(req.query.game, code) : null;
-  if (!info || info.private || info.phase === 'ended') return res.json({ ok: true, room: null });
+  if (!info || info.phase === 'ended') return res.json({ ok: true, room: null });
   res.json({ ok: true, room: { phase: info.phase, players: info.players.map(p => p.name).slice(0, 12) } });
 });
 // the next game: a fresh room, and everyone at the table is called into it
@@ -594,11 +586,11 @@ app.post('/api/voice/clip', express.raw({ type: () => true, limit: '3mb' }), api
 // ---------- voice: STUN/TURN servers for the browser-to-browser audio ----------
 app.get('/api/voice/ice', api(req => ({ iceServers: iceServers(currentUser(req).id), insights: insights.enabled(), stt: stt.enabled() })));
 
-// ---------- stakes between friends: who owes whom what ----------
+// ---------- unpaid settlements from before USDT tables went: each only to its two players ----------
 const pledgeView = p => ({ ...p, kind: p.kind || 'lot', address: p.address || users.users[p.to]?.usdt?.address || null, network: p.network || users.users[p.to]?.usdt?.network || null, fromName: users.users[p.from]?.username || '?', toName: users.users[p.to]?.username || '?' });
 app.get('/api/pledges', api(req => {
   const user = currentUser(req);
-  return { pledges: pledges.mine(user.id).map(pledgeView) };
+  return { pledges: pledges.open(user.id).map(pledgeView) };
 }));
 app.post('/api/pledges/mark', api(req => {
   const user = currentUser(req);
@@ -607,15 +599,6 @@ app.post('/api/pledges/mark', api(req => {
 
 // ---------- site chips: the wallet, achievements ----------
 app.get('/api/wallet', api(req => ({ wallet: users.walletView(currentUser(req)) })));
-// where to be paid in USDT (only its owner sees it; in a settlement the payer sees the receiver's)
-app.post('/api/wallet/usdt', api(req => {
-  if (!currentUser(req).usdtAccess) throw new GameError('err.invalidTarget');
-  const user = currentUser(req);
-  users.setUsdt(user, { network: String(req.body.network || ''), address: req.body.address });
-  refreshUser(user.id);
-  return { wallet: users.walletView(user) };
-}));
-
 // ---------- the game night archive ----------
 app.get('/api/archive', api(req => {
   const user = currentUser(req);
@@ -763,7 +746,7 @@ const cit = attachCitadels({
 const poker = attachPoker({
   io, app, users, api, currentUser, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || spy.has(code) || cit.has(code),
   onArchive: record => archive.add(record),
-  // USDT: who pays whom, with the receiver's address as it is now; paid wallet to wallet
+  // a USDT session cut off by the update that removed those tables: who pays whom, and where
   onSettle: ({ code, transfers, buyIn }) => pledges.add(transfers.map(x => ({
     kind: 'usdt', from: x.from, to: x.to, cents: x.cents, buyIn, game: 'poker', code,
     network: users.users[x.to]?.usdt?.network || null, address: users.users[x.to]?.usdt?.address || null,
@@ -773,8 +756,6 @@ const poker = attachPoker({
     take: (uid, n, reason, extra) => { const u = users.users[uid]; const ok = !!u && users.takeChips(u, n, reason, extra); if (ok) setImmediate(() => refreshUser(uid)); return ok; },
     give: (uid, n, reason, extra) => { const u = users.users[uid]; if (u) { users.addChips(u, n, reason, extra); setImmediate(() => refreshUser(uid)); } },
   },
-  usdtOk: uid => !!users.users[uid]?.usdt,
-  usdtAccess: uid => !!users.users[uid]?.usdtAccess,
   onStart: room => { stats.game('poker'); if (room.tableId) tables.saveSettings(room.tableId, 'poker', room.settings); },
 });
 const allSockets = () => [...io.sockets.sockets.values(), ...mono.sockets(), ...spy.sockets(), ...cit.sockets(), ...poker.sockets()];

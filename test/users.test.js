@@ -240,7 +240,7 @@ test('site features: defaults (family off), changed by the admin, saved', () => 
   assert.deepStrictEqual(new UserStore(dir).features, { family: true, voice: false, transcripts: true, signup: true });
 });
 
-test('site chips: the welcome gift, the daily bonus with its streak, achievements paid once, USDT addresses', () => {
+test('site chips: the welcome gift, the daily bonus with its streak, achievements paid once', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chips-'));
   const store = new UserStore(dir);
   reg(store, 'Ann', 'secret');
@@ -254,10 +254,9 @@ test('site chips: the welcome gift, the daily bonus with its streak, achievement
   assert.ok(!store.takeChips(u, 100000, 'test'));
   assert.ok(store.takeChips(u, 100, 'test'));
   assert.strictEqual(u.chips, 700);
-  assert.throws(() => store.setUsdt(u, { network: 'trc20', address: '0x123' }), /usdt.address/);
-  store.setUsdt(u, { network: 'trc20', address: 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE' });
-  assert.ok(store.publicProfile(u).usdtSet);
-  assert.strictEqual(store.publicProfile(u).usdt, undefined); // the address itself stays private
+  // an address from the time of USDT tables is kept for unpaid settlements and shown in no profile
+  u.usdt = { network: 'trc20', address: 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE' };
+  for (const view of ['publicProfile', 'selfProfile', 'walletView', 'adminView']) assert.ok(!/usdt|TQn9/i.test(JSON.stringify(store[view](u))), view);
 });
 
 test('email: required for new accounts, unique, login by email, optional for older accounts', () => {
@@ -301,16 +300,15 @@ test('database: the old users.json is imported once, as it was', () => {
   const legacy = { users: { u1: { id: 'u1', username: 'Вася', salt: 's', hash: 'h', likes: 3, dislikes: 1, createdAt: 1 } }, sessions: { abc: 'u1' }, invites: {}, ratingLog: [{ from: 'u1', to: 'u1', value: 1, at: 1 }], features: { family: true } };
   fs.writeFileSync(path.join(dir, 'users.json'), JSON.stringify(legacy));
   const store = new UserStore(dir);
-  // the accounts from before keep everything, and get the private USDT tables (granted once)
-  assert.deepStrictEqual(store.users, { u1: { ...legacy.users.u1, usdtAccess: true } });
+  // the accounts from before keep everything
+  assert.deepStrictEqual(store.users, legacy.users);
   assert.deepStrictEqual(store.sessions, legacy.sessions);
   assert.strictEqual(store.features.family, true);
   assert.strictEqual(store.features.signup, true);
   assert.ok(!fs.existsSync(path.join(dir, 'users.json')));
   assert.ok(fs.existsSync(path.join(dir, 'users.json.migrated')));
   store.users.u1.likes = 4;
-  const { user: fresh } = store.register('Новый', 'pass', null, { email: 'new@example.com' });
-  assert.ok(!fresh.usdtAccess);
+  store.register('Новый', 'pass', null, { email: 'new@example.com' });
   store.saveNow();
   assert.strictEqual(new UserStore(dir).users.u1.likes, 4);
 });

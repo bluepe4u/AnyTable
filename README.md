@@ -254,19 +254,14 @@ house rules sheet: Witch, Thief, Magician, King, Abbot, Merchant, Architect, Dip
   out for the hand history and the story of the hand: the deciding card glows, suckout, saved by
   the river, runner-runner, bad beat, cooler, split pot. Hands that ended early can show what the
   board would have been; anyone may show their cards.
-- Playing for (a table setting): **site chips** — the fun part: every account has a wallet of site
-  chips (500 to start, a daily bonus for coming by that grows with the streak, achievements in poker
-  and the other games); the buy-in comes from the wallet and the stack goes back to it. Or
-  **USDT**: everyone agrees to the buy-in by pressing Ready and needs a USDT address (TRC-20,
-  ERC-20 or BEP-20) in their wallet; after the session the site works out the fewest transfers that
-  settle it, to the cent, and "Settlements" shows each payer the receiver's address; the payer pays
-  wallet to wallet and pastes the transaction hash (linked to the explorer), the receiver confirms.
-  The site never holds money, and site chips and USDT never convert into each other
-  (`src/pledges.js`, `src/achievements.js`).
-- USDT tables are private: only accounts with access (admin panel → Players → "Private USDT poker
-  tables"; every account from before this change has it) see the option, can open, start or join
-  one; to everyone else such a table doesn't exist. Nothing about USDT is enforced: the site only
-  shows who owes whom and lets players mark payments.
+- Played for **site chips** only: every account has a wallet of them (500 to start, a daily bonus for
+  coming by that grows with the streak, achievements in poker and the other games; see
+  `src/achievements.js`). The buy-in comes from the wallet and the stack goes back to it. They have
+  no money value.
+- There were private USDT tables until December 2026. What is still unpaid from them stays visible to
+  its two players under "Settlements" on the Poker page, where they mark it paid, received or let go
+  (`src/pledges.js`); the button isn't there for anyone else. A USDT session cut off by the update is
+  settled as it stands, and an old room or table setup goes on with site chips.
 - GGPoker-style controls: presets (2.5/3/4 BB, ⅓ ½ ¾ pot, pot, max), a slider, pre-actions
   (check/fold, call, call any), F/C/R keys, amounts in chips or big blinds, a four-colour deck,
   drawn poker stickers instead of emoji, the hand history with each street's equity.

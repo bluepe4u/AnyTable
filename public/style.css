@@ -1185,9 +1185,6 @@ body.streamer .room-pill .code { letter-spacing: .2em; }
   font: 700 .8rem 'Geist Mono', monospace; box-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 .mini-card.s-h { color: #dc2626; } .mini-card.s-d { color: #2563eb; } .mini-card.s-c { color: #15803d; }
 
-/* unpaid USDT debts */
-  background: rgba(234, 179, 8, .14); color: #fde68a; border-bottom: 1px solid rgba(234, 179, 8, .35); }
-
 /* the legal pages and the poker fair check page */
 .legal-page { overflow-y: auto; }
 .legal { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; line-height: 1.6; }
