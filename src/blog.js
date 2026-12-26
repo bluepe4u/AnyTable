@@ -12,9 +12,9 @@ const { Marked } = require('marked');
 const { GameError } = require('./game');
 const { Saved } = require('./db');
 
-const SITE = 'Anytable';
+const SITE = 'Houseruled';
 const LANGS = ['en', 'ru'];
-const GAMES = { mafia: '/mafia/', poker: '/poker/', tycoon: '/tycoon/', spy: '/spy/', kingdoms: '/kingdoms/' };
+const GAMES = { mafia: '/mafia/', poker: '/poker/', spy: '/spy/', tycoon: '/tycoon/', kingdoms: '/kingdoms/' };
 const MAX_BODY = 100000;
 const RESERVED = ['ru', 'en', 'rss', 'img']; // paths of the blog itself
 const MAX_IMAGE = 3 * 1024 * 1024;
@@ -169,7 +169,7 @@ class BlogStore {
 // its own index: /blog/ in English, /blog/ru/ in Russian; an article links its translation.
 const T = {
   en: {
-    blog: 'Blog', index: '/blog/', eyebrow: 'The Anytable blog', h1a: 'Game night,', h1b: 'explained.',
+    blog: 'Blog', index: '/blog/', eyebrow: 'The Houseruled blog', h1a: 'Game night,', h1b: 'explained.',
     tagline: 'Rules, strategy and ideas for playing Mafia, poker and party games with friends.',
     min: 'min read', all: 'All articles', more: 'More articles', empty: 'No articles yet: check back soon.',
     play: 'Play', otherLang: 'Читать по-русски', hasOther: 'Есть статьи на русском', rss: 'RSS',
@@ -178,7 +178,7 @@ const T = {
     ctaSub: 'Free, in the browser, one link for everyone.',
   },
   ru: {
-    blog: 'Блог', index: '/blog/ru/', eyebrow: 'Блог Anytable', h1a: 'Игровой вечер —', h1b: 'по правилам.',
+    blog: 'Блог', index: '/blog/ru/', eyebrow: 'Блог Houseruled', h1a: 'Игровой вечер —', h1b: 'по правилам.',
     tagline: 'Правила, стратегия и идеи для Мафии, покера и игр с друзьями.',
     min: 'мин чтения', all: 'Все статьи', more: 'Ещё статьи', empty: 'Статей пока нет — загляните позже.',
     play: 'Играть', otherLang: 'Read in English', hasOther: 'Articles in English', rss: 'RSS',
@@ -189,18 +189,19 @@ const T = {
 };
 const otherOf = lang => (lang === 'ru' ? 'en' : 'ru');
 const dateOf = (ts, lang) => new Date(ts).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-const MARK = '<svg class="brand-mark at-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><g transform="rotate(-8 16 16)"><rect x="9" y="5" width="14.5" height="22" rx="2.6" fill="#fff"/><path d="M16.25 10.5L12.6 20.5M16.25 10.5l3.65 10M13.9 17.2h4.7" fill="none" stroke="#d93b40" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
+const LOGO = '<svg class="wordmark" viewBox="-3 20 681 108" aria-hidden="true"><use class="line" href="/logo.svg#line"/><use href="/logo.svg#name"/></svg>';
 
 function page({ base, lang, title, description, canonical, ogImage, alternates = [], jsonLd = [], body, type = 'website', robots = '', switchTo }) {
   const tr = T[lang];
   const alt = alternates.map(a => `<link rel="alternate" hreflang="${a.lang}" href="${base}${a.path}">`).join('\n  ');
-  const games = Object.entries(GAMES).map(([g, href]) => `<a href="${href}">${esc(tr.games[g])}</a>`).join('');
+  const games = [...Object.entries(GAMES).map(([g, href]) => [href, tr.games[g]]), [tr.index, tr.blog]]
+    .map(([href, name]) => `<a href="${href}"${href === tr.index ? ' aria-current="page"' : ''}>${esc(name)}</a>`).join('');
   return `<!doctype html>
 <html lang="${lang}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#08080c">
+  <meta name="theme-color" content="#f7604f">
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
   <link rel="canonical" href="${base}${canonical}">
@@ -218,17 +219,17 @@ function page({ base, lang, title, description, canonical, ogImage, alternates =
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/geist-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/ds/fonts/dela-gothic-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/ds/fonts/golos-text-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/ds/ds.css">
+  <link rel="stylesheet" href="/ds/pages.css">
   ${jsonLd.map(j => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, '\\u003c')}</script>`).join('\n  ')}
 </head>
-<body class="blog-page" data-phase="home">
-  <div class="backdrop" aria-hidden="true"><div class="orb orb-a"></div><div class="orb orb-b"></div><div class="grain"></div></div>
+<body class="ds blog-page" data-phase="home">
   <header class="topbar blog-top">
-    <a class="brand" href="/">${MARK}<span>Anytable</span></a>
-    <a class="blog-top-link" href="${tr.index}">${esc(tr.blog)}</a>
+    <a class="brand" href="/" aria-label="${SITE}">${LOGO}</a>
     <nav class="blog-games" aria-label="Games">${games}</nav>
     <span class="spacer"></span>
     <nav class="blog-lang" aria-label="Language">${['en', 'ru'].map(l => `<a href="${l === lang ? canonical : switchTo}" hreflang="${l}" class="${l === lang ? 'on' : ''}"${l === lang ? ' aria-current="true"' : ''}>${l.toUpperCase()}</a>`).join('')}</nav>
