@@ -261,7 +261,7 @@ body.ds {
 .ds .gp-section { width: 100%; max-width: 1240px; margin: 0 auto; padding: var(--s-7) clamp(16px, 2.4vw, 36px) 0; }
 .ds .gp-h2 { font: 400 var(--t-1)/1.08 var(--title); margin-bottom: var(--s-4); }
 .ds .gp-h3 { font: 400 var(--t-2)/1.15 var(--title); margin: var(--s-6) 0 var(--s-4); }
-.ds .gp-intro { color: var(--ink); opacity: 1; font-size: 1.0625rem; }
+.ds .gp-intro { color: var(--ink); opacity: 1; font-size: 1.0625rem; } .ds .gp-intro + .gp-grid { margin-top: var(--s-4); }
 .ds .gp-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--s-4); }
 .ds .gp-card { background: var(--white); border: 0; border-radius: var(--r-3); padding: var(--s-5); box-shadow: var(--shadow); } .ds .gp-card b { font-size: var(--t-3); } .ds .gp-card span { color: var(--ink-2); }
 .ds .gp-steps .gp-card { background: var(--floor); } .ds .gp-steps .gp-card span { color: var(--on-floor); font-weight: 600; } .ds .gp-steps .gp-n { font: 400 2.6rem/1 var(--title); }
