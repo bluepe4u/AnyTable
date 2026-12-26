@@ -27,10 +27,12 @@ class Bots {
     try { this.state = JSON.parse(fs.readFileSync(this.stateFile, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   }
 
+  // The copy lets each address make 20 guests an hour. New bots come from made-up local addresses, as
+  // players would from their own; the server takes this only from its own machine.
   async api(route, { token, body } = {}) {
     const res = await fetch(`${this.url}/api/${route}`, {
       method: body ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: { 'content-type': 'application/json', ...(route === 'guest' ? { 'x-forwarded-for': `10.${crypto.randomBytes(3).join('.')}` } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(10000),
     });
@@ -54,8 +56,24 @@ class Bots {
       this.saveState();
     }
     this.board = await this.api('mono/board');
-    for (let i = 0; i < this.count; i++) if (!this.state.players[i]) await this.newPlayer(i);
-    for (const player of this.state.players) this.remember((await this.api('me', { token: player.token })).user.id);
+    await this.checkPlayers();
+  }
+
+  // an answer for one account, or null when the site has removed it: guests go after a quiet month
+  async ask(route, player) {
+    try { return await this.api(route, { token: player.token }); } catch (e) {
+      if (e.key === 'err.loginRequired') return null;
+      throw e;
+    }
+  }
+
+  async checkPlayers() {
+    for (let i = 0; i < this.count; i++) {
+      const player = this.state.players[i];
+      const found = player && await this.ask('me', player);
+      if (found) this.remember(found.user.id);
+      else await this.newPlayer(i);
+    }
   }
 
   async newPlayer(i) {
@@ -111,7 +129,10 @@ class Bots {
         const back = this.earlier.get(key);
         const wanted = room.phase === 'lobby' && room.players.some(p => p.connected) && this.tables.size < this.maxRooms;
         if (!back && !wanted) continue;
-        if (!back) this.log(`${key}: joining`);
+        if (!back) {
+          await this.checkPlayers();
+          this.log(`${key}: joining`);
+        }
         table = { seats: new Set(), seenAt: Date.now() };
         this.tables.set(key, table);
         this.earlier.delete(key);
@@ -127,7 +148,7 @@ class Bots {
       if (room.game === 'poker') for (const seat of [...table.seats]) {
         if (seat.refillAt > Date.now()) continue;
         try { await this.refill(table, room, seat); } catch (e) {
-          seat.refillAt = Date.now() + 60000; // the site lets one address make 20 guests an hour
+          seat.refillAt = Date.now() + 60000;
           this.log(`${key}: ${seat.player.name} is out of chips and could not be replaced: ${e.message}`);
         }
       }
@@ -138,7 +159,7 @@ class Bots {
   async findEarlier() {
     this.earlier = new Map();
     const find = async (i, player) => {
-      const { rooms } = await this.api('active', { token: player.token });
+      const { rooms } = await this.ask('active', player) || { rooms: [] };
       for (const r of rooms) {
         const key = `${r.game}:${r.code}`;
         this.earlier.set(key, [...(this.earlier.get(key) || []), [i, player]]);

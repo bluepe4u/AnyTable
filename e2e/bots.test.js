@@ -113,6 +113,19 @@ test('after a restart the bots take their seats again, also under another name',
   await until('the room closes', async () => !(await bots.api('admin/live', { token: bots.state.admin })).rooms.length, 15000);
 });
 
+test('bots whose accounts the site has removed are replaced', async () => {
+  const lost = { token: 'gone', name: 'Bot gone' };
+  Object.assign(bots.state, { players: bots.state.players.map(() => lost), replaced: [{ ...lost, i: 0 }] });
+  const p = await open('spy'); // while the bots are running
+  p.socket.close();
+  bots.stop();
+  bots.state.players = bots.state.players.map(() => lost);
+  bots.saveState();
+  bots = newBots(); // and when they start
+  await bots.start();
+  assert.ok(bots.state.players.every(x => x.token !== 'gone') && !bots.state.replaced.some(x => x.token === 'gone'));
+});
+
 test("the bots can't get into a site that already has accounts", async () => {
   const other = new Bots({ url: server.url, dataDir, stateDir: path.join(stateDir, 'other'), log: () => {} });
   await assert.rejects(other.start(), /ENOENT/);
