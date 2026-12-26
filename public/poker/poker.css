@@ -14,12 +14,6 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
 .pk-bools { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 16px; }
 .pk-bools .check { align-items: flex-start; margin: 0; } .pk-bools .check span { display: flex; flex-direction: column; gap: 2px; }
 .pk-set-sum { padding: 10px 14px; margin-top: 12px; font-size: .9rem; }
-.pk-bank { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.poker .pk-bank-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 11px 13px; text-align: left; background: var(--surface-2); }
-.pk-bank-opt small { font: 500 var(--t-min)/1.35 var(--text-font); color: var(--ink-2); }
-.poker .pk-bank-opt.on, .poker .pk-bank-opt.on:hover:not(:disabled) { background: #d5f4e4; box-shadow: inset 0 0 0 2px var(--green); } .poker .pk-bank-opt:disabled { color: var(--ink); cursor: default; }
-.pk-usdt-row { margin-top: 10px; }
-.pk-consent { margin: 8px 0 0; padding: 10px 14px; border-radius: var(--r-1); background: #d5f4e4; color: #0d5c31; font-size: var(--t-small); font-weight: 600; line-height: 1.45; }
 .pk-lot-price { font-weight: 800; font-variant-numeric: tabular-nums; } .pk-lot-price.short { color: var(--danger); }
 .poker .pk-home-wallet { width: 100%; display: flex; justify-content: space-between; align-items: center; background: var(--warn-soft); } .poker .pk-home-wallet:hover:not(:disabled) { background: var(--warn-soft); } .pk-home-wallet .pk-lot-price { font-size: 1.15rem; }
 
@@ -183,10 +177,9 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
 .poker #resultsBody > button { margin: 8px 10px 10px 0; }
 .pk-usd { font-weight: 800; color: var(--green); }
 .pk-addr { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; } .pk-addr code { font: 600 .8125rem ui-monospace, monospace; padding: 4px 8px; border-radius: 8px; background: var(--lilac); word-break: break-all; }
-.poker .pk-tx { flex: 1 1 220px; min-width: 0; font-size: .875rem; } .pk-usdt-form { gap: 8px; flex-wrap: wrap; } .pk-usdt-form select { flex: 0 0 auto; } .poker .pk-usdt-form input { flex: 1 1 260px; min-width: 0; font-size: .875rem; }
+.poker .pk-tx { flex: 1 1 220px; min-width: 0; font-size: .875rem; }
 .pk-ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; } .pk-ach { display: flex; flex-direction: column; gap: 2px; padding: 10px 13px; border-radius: var(--r-1); }
 .pk-pl { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: var(--r-1); background: var(--surface-2); flex-wrap: wrap; } .pk-pl > div { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .pk-pl > div > b { display: flex; align-items: baseline; gap: 8px; } .pk-pl.owe { background: #ffe9e4; } .pk-pl.owed { background: #dcf5e7; }
-.pk-transfers { margin: 0 0 6px; padding-left: 18px; line-height: 1.7; }
 .pk-fair-sheet { max-width: 640px; } .pk-fair-sum { margin: 0 0 8px; } .pk-fair-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
 .pk-fair-table th, .pk-fair-table td { padding: 7px 6px; text-align: left; border-bottom: 2px solid var(--border); vertical-align: middle; } .pk-fair-table th { font-weight: 600; color: var(--ink-2); font-size: var(--t-min); } .pk-fair-table tr.bad td { background: #ffdfd8; }
 .pk-fair-board { display: flex; gap: 3px; flex-wrap: wrap; } :is(.pk-fair-line, .pk-fair-sheet) code { font-family: ui-monospace, monospace; font-size: .85em; }

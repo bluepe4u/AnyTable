@@ -18,9 +18,11 @@ const freePort = () => new Promise((resolve, reject) => {
   });
 });
 
-// The real server on a free port with an empty data folder.
-async function startServer() {
+// The real server on a free port with an empty data folder. `files`: what an older version left in
+// it, { 'users.json': data }.
+async function startServer({ files = {} } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'anytable-e2e-'));
+  for (const [name, data] of Object.entries(files)) fs.writeFileSync(path.join(dataDir, name), JSON.stringify(data));
   const port = await freePort();
   const child = fork(path.join(ROOT, 'server.js'), [], {
     cwd: ROOT,

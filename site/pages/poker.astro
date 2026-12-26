@@ -52,7 +52,7 @@ const game = {
           <button id="homeRules" class="ghost" data-i18n="pk.cheat.title"></button>
         </div>
         <div class="row home-links">
-          <button id="homePledges" class="ghost"><span data-i18n="pk.pl.title"></span> <span id="pledgeCount" class="count-pill hidden"></span></button>
+          <button id="homePledges" class="ghost hidden"><span data-i18n="pk.pl.title"></span> <span id="pledgeCount" class="count-pill"></span></button>
         </div>
   </Fragment>
 
@@ -112,7 +112,7 @@ const game = {
     </div>
   </div>
 
-  <!-- stakes: who owes whom -->
+  <!-- unpaid settlements from before USDT tables went -->
   <div id="pledgeSheet" class="overlay hidden" role="dialog" aria-modal="true">
     <div class="sheet">
       <div class="sheet-head"><h2 data-i18n="pk.pl.title"></h2><button id="pledgeClose" class="ghost small" data-i18n="ui.close"></button></div>
