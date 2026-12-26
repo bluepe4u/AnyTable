@@ -2,15 +2,8 @@
 
 // Tycoon in a real browser: two or three guests on their own "devices" play on the real server.
 // Run with `npm run test:browser`.
-const test = require('node:test');
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
-const { SIZES, visitor, startServer, playIn, clearDialogs } = require('./helpers');
-
-let browser, server;
-const play = options => playIn(browser, server, options);
-test.before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
-test.after(async () => { await browser?.close(); await server?.stop(); });
+const { test, SIZES, visitor, clearDialogs } = require('./helpers');
 
 const PATIENCE = 20000; // only a failing test waits this long, so slow machines get the time they need
 const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visible', timeout: PATIENCE });
@@ -18,7 +11,7 @@ const gone = (page, sel) => page.locator(sel).first().waitFor({ state: 'hidden',
 const waitFor = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: PATIENCE });
 
 for (const path of ['/tycoon/', '/mafia/']) {
-  test(`${path}: a signed-out visitor gets no script errors and can start with just a name`, async () => {
+  test(`${path}: a signed-out visitor gets no script errors and can start with just a name`, async ({ browser, server }) => {
     const context = await browser.newContext({ locale: 'en-US', extraHTTPHeaders: visitor() });
     const page = await context.newPage();
     const errors = [];
@@ -36,7 +29,7 @@ for (const path of ['/tycoon/', '/mafia/']) {
   });
 }
 
-test('the home page and the other games open without script errors when signed out', async () => {
+test('the home page and the other games open without script errors when signed out', async ({ browser, server }) => {
   const context = await browser.newContext({ locale: 'en-US', extraHTTPHeaders: visitor() });
   for (const path of ['/', '/poker/', '/spy/', '/kingdoms/']) {
     const page = await context.newPage();
@@ -50,7 +43,7 @@ test('the home page and the other games open without script errors when signed o
 });
 
 for (const size of Object.keys(SIZES)) {
-  test(`${size}: roll, buy, end the turn; the other player sees it`, async () => {
+  test(`${size}: roll, buy, end the turn; the other player sees it`, async ({ play, server }) => {
     const g = await play({ size });
     const page = await g.turn(), other = await g.other();
     await server.dice([1, 2]);
@@ -66,7 +59,7 @@ for (const size of Object.keys(SIZES)) {
     await g.close();
   });
 
-  test(`${size}: the controls never cover the board or fall outside the screen's width`, async () => {
+  test(`${size}: the controls never cover the board or fall outside the screen's width`, async ({ play, server }) => {
     const g = await play({ size, count: 3, settings: { turbo: true } });
     const page = await g.turn();
     const check = async what => {
@@ -111,7 +104,7 @@ for (const size of Object.keys(SIZES)) {
   });
 }
 
-test('an auction: a rival\'s bid keeps the amount being typed; bids above your cash are off', async () => {
+test('an auction: a rival\'s bid keeps the amount being typed; bids above your cash are off', async ({ play, server }) => {
   const g = await play();
   const page = await g.turn(), rival = await g.other();
   await server.dice([1, 2]);
@@ -136,7 +129,7 @@ test('an auction: a rival\'s bid keeps the amount being typed; bids above your c
   await g.close();
 });
 
-test('buttons stay put when someone else\'s update arrives in the middle of a press', async () => {
+test('buttons stay put when someone else\'s update arrives in the middle of a press', async ({ play, server }) => {
   const g = await play();
   const page = await g.turn();
   await visible(page, '#rollBtn');
@@ -152,7 +145,7 @@ test('buttons stay put when someone else\'s update arrives in the middle of a pr
 });
 
 for (const size of Object.keys(SIZES)) {
-  test(`${size}: a trade is offered, accepted and changes hands`, async () => {
+  test(`${size}: a trade is offered, accepted and changes hands`, async ({ play, server }) => {
     const g = await play({ size });
     const page = await g.turn(), other = await g.other();
     await server.room(g.code, room => {
@@ -174,7 +167,7 @@ for (const size of Object.keys(SIZES)) {
   });
 }
 
-test('a debt: mortgage a property on the board, then pay', async () => {
+test('a debt: mortgage a property on the board, then pay', async ({ play, server }) => {
   const g = await play({ size: 'phone' });
   const page = await g.turn();
   await server.room(g.code, room => {
@@ -195,7 +188,7 @@ test('a debt: mortgage a property on the board, then pay', async () => {
   await g.close();
 });
 
-test('building: one press in the list puts up a house for everyone to see', async () => {
+test('building: one press in the list puts up a house for everyone to see', async ({ play, server }) => {
   const g = await play();
   const page = await g.turn(), other = await g.other();
   await server.room(g.code, room => {
@@ -211,7 +204,7 @@ test('building: one press in the list puts up a house for everyone to see', asyn
   await g.close();
 });
 
-test('building with the one-per-turn limit on: the rest of the set waits for the next turn', async () => {
+test('building with the one-per-turn limit on: the rest of the set waits for the next turn', async ({ play, server }) => {
   const g = await play({ settings: { buildLimit: true } });
   const page = await g.turn();
   await server.room(g.code, room => {
@@ -224,7 +217,7 @@ test('building with the one-per-turn limit on: the rest of the set waits for the
   await g.close();
 });
 
-test('lobby: the host picks a quick game and the build limit, and the others see it', async () => {
+test('lobby: the host picks a quick game and the build limit, and the others see it', async ({ browser, server }) => {
   const contexts = [];
   const open = async name => {
     const context = await browser.newContext({ locale: 'en-US', viewport: SIZES.phone, extraHTTPHeaders: visitor() });
@@ -257,7 +250,7 @@ test('lobby: the host picks a quick game and the build limit, and the others see
   await Promise.all(contexts.map(c => c.close()));
 });
 
-test('someone leaving doesn\'t take away the roll of whoever is to move', async () => {
+test('someone leaving doesn\'t take away the roll of whoever is to move', async ({ play }) => {
   const g = await play({ count: 3 });
   const page = await g.turn(), leaver = await g.other();
   await leaver.click('#resignBtn');
@@ -267,7 +260,7 @@ test('someone leaving doesn\'t take away the roll of whoever is to move', async 
   await g.close();
 });
 
-test('the host leaves mid-game: whoever stays can go back to the lobby, and no windows are left over', async () => {
+test('the host leaves mid-game: whoever stays can go back to the lobby, and no windows are left over', async ({ play, server }) => {
   const g = await play({ count: 3 });
   const [host, second, third] = g.pages;
   await host.click('#leaveBtn');
@@ -292,7 +285,7 @@ test('the host leaves mid-game: whoever stays can go back to the lobby, and no w
   await g.close();
 });
 
-test('a reload in the middle of a turn comes back to the same decision', async () => {
+test('a reload in the middle of a turn comes back to the same decision', async ({ play, server }) => {
   const g = await play({ size: 'phone' });
   const page = await g.turn();
   await server.dice([1, 2]);
@@ -306,9 +299,11 @@ test('a reload in the middle of a turn comes back to the same decision', async (
 });
 
 // what's left of a phone's screen with the browser's own bars showing, a small phone, and sideways
-for (const [width, height] of [[390, 664], [360, 640], [844, 390]]) {
-  test(`${width}×${height}: every button of the turn and of a street's window can be pressed without hunting`, async () => {
-    const g = await play({ count: 4, options: { viewport: { width, height }, hasTouch: true, isMobile: true, locale: 'ru-RU' } });
+const phones = [[390, 664], [360, 640], [360, 600], [320, 568], [844, 390]];
+const cases = phones.flatMap(([width, height]) => ['en-US', 'ru-RU'].map(locale => ({ width, height, locale })));
+for (const { width, height, locale } of cases) {
+  test(`${locale} ${width}×${height}: every button of the turn and of a street's window can be pressed without hunting`, async ({ play, server }) => {
+    const g = await play({ count: 4, size: 'phone', options: { viewport: { width, height }, locale } });
     const page = await g.turn();
     // nothing cut off by the screen and nothing else on top of it, with the page at the top
     const reachable = async (what, ...sels) => reachableOn(page, what, ...sels);
@@ -326,6 +321,8 @@ for (const [width, height] of [[390, 664], [360, 640], [844, 390]]) {
       assert.deepEqual(bad, [], what);
     };
     await visible(page, '#rollBtn');
+    assert.equal(await page.locator('html').getAttribute('lang'), locale.slice(0, 2));
+    assert.ok((await page.textContent('#rollBtn')).includes(locale === 'ru-RU' ? 'Бросить кубики' : 'Roll the dice'));
     await reachable('the roll', '#rollBtn', '#leaveBtn');
     // an offer that came in
     await server.room(g.code, room => {
@@ -386,7 +383,7 @@ for (const [width, height] of [[390, 664], [360, 640], [844, 390]]) {
   });
 }
 
-test('an auction: the leader\'s bid buttons are off until someone else bids', async () => {
+test('an auction: the leader\'s bid buttons are off until someone else bids', async ({ play, server }) => {
   const g = await play();
   const page = await g.turn(), rival = await g.other();
   await server.dice([1, 2]);
@@ -401,7 +398,7 @@ test('an auction: the leader\'s bid buttons are off until someone else bids', as
   await g.close();
 });
 
-test('the host removes a player who is gone; a game left for good is no longer offered', async () => {
+test('the host removes a player who is gone; a game left for good is no longer offered', async ({ play, server }) => {
   const g = await play({ count: 4 });
   const [host, gonePage, leaver] = g.pages;
   await gonePage.goto(`${server.url}/health`);

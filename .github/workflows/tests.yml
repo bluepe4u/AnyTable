@@ -1,0 +1,42 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.23.4'
+          cache: npm
+      - run: npm ci
+        id: dependencies
+      - run: npm test
+      - name: Run browser tests even if regular tests failed
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          npx playwright install --with-deps --only-shell chromium firefox webkit
+          npm run test:browser
+      - name: Save browser failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-failures
+          path: e2e/test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,5 +1,6 @@
 'use strict';
 
+const { test: base } = require('playwright/test');
 const assert = require('node:assert/strict');
 const { fork } = require('node:child_process');
 const fs = require('node:fs');
@@ -70,7 +71,15 @@ const visitor = () => ({ 'X-Forwarded-For': `10.0.0.${++visitors}` });
 
 // A signed-in guest with their own browser session. Script errors are collected in `errors`.
 async function guest(browser, server, name, size = 'desktop', options = {}) {
-  const context = await browser.newContext({ viewport: SIZES[size], hasTouch: size === 'phone', isMobile: size === 'phone', locale: 'en-US', extraHTTPHeaders: visitor(), ...options });
+  const context = await browser.newContext({
+    viewport: SIZES[size],
+    hasTouch: size === 'phone',
+    // Playwright supports touch and a small viewport in Firefox, but not isMobile.
+    isMobile: size === 'phone' && browser.browserType().name() !== 'firefox',
+    locale: 'en-US',
+    extraHTTPHeaders: visitor(),
+    ...options,
+  });
   const res = await (await context.request.post(`${server.url}/api/guest`, { data: { name } })).json();
   if (!res.ok) throw new Error(`Guest sign-in failed: ${JSON.stringify(res)}`);
   await context.addInitScript(token => { if (!localStorage.getItem('mafia.auth')) localStorage.setItem('mafia.auth', token); }, res.token);
@@ -133,4 +142,15 @@ async function playIn(browser, server, { count = 2, size = 'desktop', settings =
   };
 }
 
-module.exports = { SIZES, visitor, startServer, guest, playIn, clearDialogs };
+// One isolated server per worker. Rooms and scripted dice never cross workers.
+const test = base.extend({
+  server: [async ({}, use) => {
+    const server = await startServer();
+    try { await use(server); } finally { await server.stop(); }
+  }, { scope: 'worker' }],
+  play: async ({ browser, server }, use) => {
+    await use(options => playIn(browser, server, options));
+  },
+});
+
+module.exports = { test, SIZES, visitor, guest, clearDialogs };

@@ -1,14 +1,8 @@
 'use strict';
 
 // Whole games of Tycoon, every move made by pressing what's on the page.
-const test = require('node:test');
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
-const { startServer, playIn } = require('./helpers');
-
-let browser, server;
-test.before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
-test.after(async () => { await browser?.close(); await server?.stop(); });
+const { test } = require('./helpers');
 
 // What a player would press next, by looking at the page.
 const nextMove = () => {
@@ -26,9 +20,10 @@ const nextMove = () => {
   return { press: ['#buildBox [data-build]:not(:disabled)', '#rollBtn', '#buyBtn', '#declineBtn', '#actions [data-bus="2"]', '#stayBtn', '#endBtn'].map(on).find(Boolean) };
 };
 
-test('whole games', { concurrency: 2 }, async t => {
-  await Promise.all([['desktop', { startingCash: 500 }], ['phone', { startingCash: 500, turbo: true, freeParking: true }]].map(([size, settings]) => t.test(`${size}: played through the page, a game reaches the results`, { timeout: 900000 }, async () => {
-    const g = await playIn(browser, server, { size, settings: { ...settings, roundLimit: 12, turnSeconds: 0 }, options: { reducedMotion: 'reduce' } });
+for (const [size, settings] of [['desktop', { startingCash: 500 }], ['phone', { startingCash: 500, turbo: true, freeParking: true }]]) {
+  test(`${size}: played through the page, a game reaches the results`, async ({ play, server }) => {
+    test.setTimeout(900000);
+    const g = await play({ size, settings: { ...settings, roundLimit: 12, turnSeconds: 0 }, options: { reducedMotion: 'reduce' } });
     // Slow is fine, stuck is not: it fails when nothing at all has happened for a minute. There is
     // no turn clock, which would play on for a player who can't.
     let seen = '', since = Date.now();
@@ -53,5 +48,5 @@ test('whole games', { concurrency: 2 }, async t => {
     }
     for (const page of g.pages) await page.locator('#results').waitFor();
     await g.close();
-  })));
-});
+  });
+}
