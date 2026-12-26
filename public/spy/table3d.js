@@ -5,7 +5,8 @@
 // Without 3D the flat table on the page stays, and only the colours come from here.
 import { T, C, scene, floorC, disc, slab, decal, piece, put, go, ease, touch, frame, project, onFrame } from '/ds/stage.js';
 import { COLORS } from '/ds/games.js';
-import { duringGame, people, paints } from '/ds/table.js';
+import { people, paints } from '/ds/table.js';
+import { duringGame } from '/ds/switch3d.js';
 
 const SEAT = 4.05, TOP = .5, LENS = 1.55; // as in table.js; LENS: from the middle to the lens
 // at the end of a round: the spy on the lens to the left of the card, the handle towards the front

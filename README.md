@@ -312,7 +312,7 @@ Default counts by player count (host can override in the lobby):
   the home page has, and so have the games' welcome screens and lobbies (`layouts/GamePage.astro`,
   `components/Lobby.astro`, `table.js`): `Site.look()` takes the class off while a game runs, until
   that game has moved too (`ds-game` on its body, as Tycoon and Kingdoms have). A running game borrows the page's 3D
-  through `duringGame()` in `table.js`. `/design/` shows every part. The pieces are made with
+  through `duringGame()` in `table.js`, or in `switch3d.js` with a 3D switch in the settings menu. `/design/` shows every part. The pieces are made with
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
 - `public/` — the games' scripts, styles and pictures, served as they are (vanilla JS, no build
   step); `public/common.js` holds what all the games

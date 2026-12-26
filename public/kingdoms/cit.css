@@ -112,6 +112,8 @@
 @container (max-width: 330px) {
   .city-head { flex-wrap: wrap; row-gap: 5px; } .cities .opp .city-id { flex: 1 1 60%; flex-flow: row nowrap; align-items: center; } .city-id :is(.city-name, .city-chars) { flex-wrap: nowrap; min-width: 0; } .city-chars { flex: 0 1 auto; }
   .city-name { flex: 0 1 auto; } .city-id .tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; padding-inline: 7px; }
+  /* a player who left or lost the connection: that is readable first, the character is its number and the turn is the mat's colour */
+  .city-id .tag.out { flex: none; } .city-id:has(.out) :is(.ch-tag > span, .tag.now) { display: none; } .city-id:has(.out) .ch-tag { flex: none; }
   .city-stats { width: 100%; } .stat-chip { padding: 2px 8px; font-size: var(--t-min); }
   .pips { display: none; } .opp .opp-colors { position: absolute; right: 13px; top: 47px; margin: 0; } .opp-score { font-size: var(--t-min); }
 }
