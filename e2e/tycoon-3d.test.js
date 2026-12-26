@@ -7,7 +7,12 @@ const { startServer, guest, openPage, clearDialogs } = require('./helpers');
 
 let browser, server;
 before(async () => {
-  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  // Keep compositing asynchronous as in mafia.test.js (#63).
+  const args = [
+    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-rasterization',
+    '--disable-gpu-vsync', '--disable-frame-rate-limit',
+  ];
+  browser = await chromium.launch({ args });
   server = await startServer();
 });
 after(async () => { await browser?.close(); await server?.stop(); });
@@ -23,12 +28,13 @@ async function checkBoard(host, position) {
   await host.locator('#board').scrollIntoViewIfNeeded();
   // Wait for the camera to finish moving from the lobby, without waiting for all the soft shadows.
   const stage = await host.evaluateHandle(() => import('/ds/stage.js'));
-  await host.waitForFunction(({ T, project, lands }) => {
+  // Keep the last sample in the page. Once WebGL stops, project() no longer has a canvas.
+  const last = await host.evaluateHandle(() => ({ actual: null, target: null }));
+  const measure = ({ stage: { T, project, lands, scene }, last }) => {
     const corner = new T.Vector3(6, 0, 6);
-    const target = lands(corner);
-    return project(corner).every((v, i) => Math.abs(v - target[i]) < 1);
-  }, stage);
-  const { corners, pawn, tap } = await stage.evaluate(({ scene, project, T }) => {
+    last.actual = project(corner);
+    last.target = lands(corner);
+    if (!last.actual.every((v, i) => Math.abs(v - last.target[i]) < 1)) return false;
     const canvas = document.querySelector('#board canvas').getBoundingClientRect();
     const screen = point => {
       const [x, y] = project(point);
@@ -42,6 +48,15 @@ async function checkBoard(host, position) {
     });
     if (!print) throw new Error('No printed board in the visible scene');
     if (!piece) throw new Error('No visible pawn in the host’s colour');
+    // Buy can appear before Three.js draws the last step. Wait for the pawn's
+    // parent transforms to reach the scene, independently of the expected square.
+    const drawn = new T.Vector3();
+    for (let obj = piece; obj; obj = obj.parent) {
+      if (!drawn.setFromMatrixPosition(obj.matrix).equals(obj.position)) {
+        last.pawn = { drawn: drawn.toArray(), current: obj.position.toArray() };
+        return false;
+      }
+    }
     const { width, height } = print.geometry.parameters;
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([dx, dy]) => {
       const [x, y] = screen(print.localToWorld(new T.Vector3(dx * width / 2, -dy * height / 2, 0)));
@@ -58,23 +73,48 @@ async function checkBoard(host, position) {
     // Square 20 is the 1.7-unit corner at the top left. Tap its centre.
     const tap = screen(print.localToWorld(new T.Vector3(-width / 2 + .85, height / 2 - .85, 0)));
     return { corners, pawn: hit(...screen(foot)), tap };
-  });
-  await stage.dispose();
+  };
+  let result;
+  try {
+    result = await host.waitForFunction(measure, { stage, last });
+  } catch (error) {
+    const status = await last.evaluate(sample => ({
+      ...sample,
+      'board-3d': document.body.classList.contains('board-3d'),
+      canvas: !!document.querySelector('#board canvas'),
+    }));
+    throw new Error(`Board at square ${position}: ${JSON.stringify({ ...status, warnings: host.boardWarnings })}`,
+      { cause: error });
+  } finally {
+    await last.dispose();
+    await stage.dispose();
+  }
+  const { corners, pawn, tap } = await result.jsonValue();
+  await result.dispose();
   assert.deepEqual(corners, ['20', '30', '0', '10'].map(inside => ({ inside, outsideX: null, outsideY: null })),
     'clickable corners match the printed board within 3 CSS pixels');
   assert.equal(pawn, String(position), 'square under the host’s 3D pawn');
   return tap;
 }
 
+async function dismiss(page, button, dialog) {
+  await page.tap(button);
+  await page.locator(dialog).waitFor({ state: 'hidden' });
+}
+
 async function checkCard(host, square) {
   await host.locator('#sqInfo').waitFor();
   assert.equal(await host.textContent('#sqCard .sq-head'), await host.evaluate(i => BOARD.squares[i].en, square));
-  await host.tap('#sqClose');
+  await dismiss(host, '#sqClose', '#sqInfo');
 }
 
 test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { timeout: 420000 }, async () => {
   const host = await guest(browser, server, 'Host', 'phone');
   const rival = await guest(browser, server, 'Rival', 'phone');
+  host.boardWarnings = [];
+  host.on('console', msg => {
+    if (/^(3D stopped|No 3D board)/.test(msg.text())) host.boardWarnings.push(msg.text());
+  });
   host.setDefaultTimeout(90000);
   rival.setDefaultTimeout(90000);
   const url = server.url + '/tycoon/';
@@ -146,11 +186,12 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   await checkBoard(host, 9);
 
   await rival.tap('#resignBtn');
-  await rival.tap('#askBox button.danger');
-  await Promise.all([host, rival].map(async page => {
-    await page.tap('#resultsClose');
-    await page.tap('#saveClose');
-  }));
+  await dismiss(rival, '#askBox button.danger', '#askBox');
+  // The account offer can cover the results. Only the top dialog can receive a tap.
+  await Promise.all([host, rival].flatMap(page => [
+    dismiss(page, '#resultsClose', '#results'),
+    dismiss(page, '#saveClose', '#saveSheet'),
+  ]));
   await host.tap('#restartBtn');
   await host.locator('#lobby').waitFor();
   await host.locator('.table-stage.has-3d[data-stage="lobby"] canvas').waitFor();
