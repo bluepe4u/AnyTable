@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const path = require('node:path');
-const { beforeEach, afterEach } = require('node:test');
+const { afterEach } = require('node:test');
 const playwright = require('playwright');
 
 const [file, browserName, output] = process.argv.slice(2);
@@ -18,8 +18,9 @@ playwright.chromium.launch = async (options = {}) => {
   // The Mafia suite requests software WebGL for its 3D host. SwiftShader
   // flags are Chromium-only. Linux Firefox needs a display to use Mesa.
   if (browserName !== 'chromium' && options.args?.includes('--use-angle=swiftshader')) {
-    const args = options.args.filter(a => !['--use-angle=swiftshader', '--enable-unsafe-swiftshader'].includes(a));
-    options = { ...options, args };
+    const chromiumOnly = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+      '--disable-gpu-rasterization', '--disable-gpu-vsync', '--disable-frame-rate-limit'];
+    options = { ...options, args: options.args.filter(a => !chromiumOnly.includes(a)) };
     if (browserName === 'firefox' && process.platform === 'linux') options.headless = false;
     if (browserName === 'webkit') process.env.TEST_SOFTWARE_WEBGL = '1';
   }
@@ -37,20 +38,5 @@ afterEach(async t => {
     await page.screenshot({ path: path.join(output, `failure-${++screenshot}.png`), timeout: 5000 }).catch(console.error);
   }
 });
-
-// Mafia starts three five-player games at once. On a software renderer
-// the 15 windows can stall a click (#63). Run these sibling games in
-// order without changing the actions or time limits inside each game.
-if (file === 'mafia.test.js') {
-  let next = Promise.resolve();
-  const release = new WeakMap();
-  beforeEach(async t => {
-    if (t.fullName === t.name) return; // the parent starts the games
-    const previous = next;
-    next = new Promise(resolve => release.set(t, resolve));
-    await previous;
-  });
-  afterEach(t => release.get(t)?.());
-}
 
 require(path.join(__dirname, file));
