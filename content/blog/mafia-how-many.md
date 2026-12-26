@@ -34,9 +34,11 @@ With 8 players, take **2 Mafia, a Cop and a Doctor**. The town then wins 41% to 
 
 The Singer visits one player each night, and that player misses their move. A blind vote means the town throws out someone at random unless the Cop has found a Mafia member. In a sharp vote each Mafia member is twice as likely to go as each innocent player. If your friends are good at catching liars, read the last column. With 9 or 12 players take the smaller number of Mafia. With 10 or 11, take three for sharp friends and two for everyone else. Our rooms seat 12, so the rows from 13 up are for a real table with someone to run the night.
 
-## Six and seven players: skip the first kill
+## Six and seven players: how well do your friends lie?
 
-Neither row for 6 or 7 is close to even. One Mafia member is too few and two are too many. Changing the first night helps more than changing the roles: let everyone wake up and do their job, but nobody dies.
+Neither row for 6 or 7 is close to even. One Mafia member is too few and two are too many. There are two ways out, and the choice depends on your liars.
+
+If nobody at the table lies well, take two Mafia and change the first night: everyone wakes up and does their job, but nobody dies.
 
 | Players | Mafia | First night | Town wins, blind vote | Town wins, sharp vote |
 |---|---|---|---|---|
@@ -46,6 +48,8 @@ Neither row for 6 or 7 is close to even. One Mafia member is too few and two are
 | 7 | 2 | No kill | 48% | 64% |
 
 On Houseruled, set two Mafia in the lobby, which starts with one, and turn off "Mafia kill on the first night". It also means nobody has to sit out before they have said a word.
+
+If somebody does lie well, keep one Mafia member and the normal first night. We let every Mafia member who was about to be voted out claim to be the Cop, once, and had the town believe half of them. One Mafia member then gave the town 50% to 60% at six players and 48% to 59% at seven. Two Mafia with a quiet first night dropped to 35% to 44% at six.
 
 ## One in three is hard on the town
 
@@ -76,4 +80,4 @@ With a Cop in play the Singer is worth as much as the Doctor, because visiting a
 
 ## What the simulation leaves out
 
-Nobody in it bluffs. The Cop keeps quiet until they find a Mafia member, then tells everyone, and the town believes it. A real Mafia member can claim to be the Cop, so expect the Mafia to do somewhat better than the table says. Use it to compare setups with each other. The script is [open](https://github.com/bluepe4u/AnyTable/blob/main/tools/blog/mafia-odds.js) if you want to try your own mix of roles.
+In the tables nobody bluffs. The Cop keeps quiet until they find a Mafia member, then tells everyone, and the town believes it. A real Mafia member can claim to be the Cop. Allow each of them that one lie, as above, and the town at eight players wins 33% to 46% of games instead of 41% to 59%. Every setup in the table moves the same way. Use the table to compare setups with each other. The script is [open](https://github.com/bluepe4u/AnyTable/blob/main/tools/blog/mafia-odds.js) if you want to try your own mix of roles.

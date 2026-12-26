@@ -59,6 +59,13 @@ test('articles: the Mafia odds come out of the model, and the lobby still sugges
   }
   for (const [others, blind] of rows(a, /Roles in play/)) near({ n: 10, mafia: 3, ...has(others) }, 1, num(blind), `10 players with ${others}`);
   near({ n: 10, mafia: 3, cop: 0, doctor: 1, hooker: 1 }, 1, 13, '10 players without a Cop');
+  // the test with one believed lie in two
+  for (const [n, mafia, firstKill, blind, sharp] of [[6, 1, true, 50, 60], [7, 1, true, 48, 59], [6, 2, false, 35, 44], [8, 2, true, 33, 46]]) {
+    const setup = { n, mafia, cop: 1, doctor: 1, hooker: 0, firstKill, bluff: 0.5 };
+    assert.match(a.body, new RegExp(`${blind}% to ${sharp}%`));
+    near(setup, 1, blind, `${n} players, ${mafia} Mafia who lie`);
+    near(setup, 2, sharp, `${n} players, ${mafia} Mafia who lie, sharp vote`);
+  }
   for (const [n, said] of [[8, 23], [9, 16], [10, 30]]) near({ n, mafia: 2, cop: 0, doctor: 0, hooker: 0 }, 1, said, `${n} players without roles`);
   // the lobby's suggestion for every size it seats is in the table, with the split the text describes
   const table = rows(a, /Other roles/).map(r => ({ n: num(r[0]), mafia: num(r[1]), ...has(r[2]) }));
