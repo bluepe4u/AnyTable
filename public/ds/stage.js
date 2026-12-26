@@ -171,13 +171,17 @@ document.addEventListener('visibilitychange', () => { away = true; });
 function crawling(ms) { // `ms` since the frame before
   const p=renderer.info.programs.length, counts=drew && p==programs; programs=p;
   if (drew && !counts) return false;
+  if (!drew && n>0 && n<N) return false; // a pause between soft frames doesn't count as a fast frame
   if (!counts || ms<=100) { crawl=0; moved=false; return false; }
   crawl+=Math.min(ms,400)/100; moved||=n==0; return crawl>=12 && !always;
 }
+// Resizing can block on the previous frame. Apply the latest size in draw(), then fill
+// the empty canvas with that frame's quick draw, even if several resizes came in.
+let resize = false;
 function size() {
+  resize = false;
   const [W,H]=box(); scale=Math.min(dpr, Math.sqrt(MOST/(W*H))); PW=Math.round(W*scale); PH=Math.round(H*scale); renderer.setSize(PW,PH,false);
   for (const t of [live,one,sum]) t.setSize(PW,PH); aim(); touch();
-  if (begun) quick(); // a resized canvas is empty: fill it before the browser shows it
 }
 function place(jx=0, jy=0) {
   camera.aspect=PW/PH; camera.position.copy(cam.pos); camera.lookAt(cam.at);
@@ -225,18 +229,21 @@ export const onFail = f => { failed = f; };
 function loop(now) {
   try { draw(now); } catch (e) { stop(e.message); }
 }
-// The graphics chip draws later than it is told to. Behind a still picture nothing holds the page back, so without
-// waiting for each soft frame all of them pile up and the page freezes until they are done.
-// After a slow one the page gets a turn before the next, so that taps and scrolling still come through.
+// A quick frame can still be on the graphics chip when the next draw or resize arrives.
+// Wait for either kind of frame without blocking the page. After a slow one, give input
+// a turn and leave the soft lighting for a moment, just as we do during a scroll.
 let fence = null, sent = 0;
 function drawing() {
   const gl = renderer.getContext(); if (!fence || gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) return !!fence;
-  gl.deleteSync(fence); fence = null; return performance.now() - sent > 100;
+  gl.deleteSync(fence); fence = null;
+  if (performance.now() - sent <= 100) return false;
+  hold(); return true;
 }
 function draw(now) {
   if (!seen) { ticking=false; return; }
   requestAnimationFrame(loop);
   if (drawing()) return;
+  if (resize) size();
   const ms=now-last, dt=Math.min(ms,60), unseen=away; away=document.hidden; if (unseen || away) { crawl=0; moved=false; }
   const stuck=!unseen && !away && crawling(ms); last=now; drew=false;
   if (stuck) { // fewer pixels first; if that doesn't help, no 3D. The soft frames are only a finish: just leave them out
@@ -249,8 +256,8 @@ function draw(now) {
   if (far>.004) { cam.pos.lerp(want.pos,f); cam.at.lerp(want.at,f); cam.ox+=(want.ox-cam.ox)*f; cam.oy+=(want.oy-cam.oy)*f; dirty=true; }
   if (!shot) return; // nothing to show yet
   if (dirty) {
-    dirty=false; drew=true; quick();
     slow = unseen || away ? 0 : dt>34 ? slow+1 : Math.max(0,slow-2); if (slow>45 && dpr>1) { dpr=Math.max(1,dpr*.75); slow=0; size(); }
+    dirty=false; drew=true; quick();
     return;
   }
   if (!canAdd || n>=N || now<quiet) return;
@@ -262,9 +269,11 @@ function draw(now) {
   renderer.setRenderTarget(one); renderer.clear(); renderer.render(scene,camera);
   quad.material=addM; renderer.setRenderTarget(sum); renderer.render(qs,qc); n++;
   outM.uniforms.k.value=1/n; const s=Math.max(0,Math.min(1,(n-10)/(N-24))); outM.uniforms.m.value=s*s*(3-2*s); show();
-  { const gl=renderer.getContext(); fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); gl.flush(); sent=performance.now(); }
 }
-function show() { quad.material=outM; renderer.setRenderTarget(null); renderer.render(qs,qc); }
+function show() {
+  quad.material=outM; renderer.setRenderTarget(null); renderer.render(qs,qc);
+  const gl=renderer.getContext(); fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); gl.flush(); sent=performance.now();
+}
 /** Prepares the shaders for what is in the scene, without freezing the page where the browser can do it on the side. */
 export async function warm() {
   renderer.setRenderTarget(live);
@@ -286,6 +295,6 @@ export function mount(el) {
   scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
   const gl = renderer.getContext(); gl.getExtension('EXT_color_buffer_float'); canAdd = !!gl.getExtension('EXT_float_blend');
   el.addEventListener('webglcontextlost', () => stop('the graphics driver dropped the page'));
-  new ResizeObserver(() => canvas && size()).observe(el); size();
+  new ResizeObserver(() => { resize=true; touch(); }).observe(el); size();
   new IntersectionObserver(([e]) => { if (canvas) { seen = e.isIntersecting; wake(); } }).observe(el); wake();
 }
