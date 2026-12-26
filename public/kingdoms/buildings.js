@@ -102,13 +102,18 @@ const DRAW = {
   secretVault() { box(.62, .6, .46, 0, UP, 0, 'c'); box(.5, .48, .04, 0, UP + .06, .23, 's'); ring(.13, .022, 0, UP + .3, .27, 'g'); beam([-.12, UP + .3, .27], [.12, UP + .3, .27], .016, 'g'); beam([0, UP + .18, .27], [0, UP + .42, .27], .016, 'g'); },
 };
 
-const made = {};
-/** The shape of a district, `kind` as in src/citadels/cards.js. */
-export function shapeOf(kind, type) {
-  if (made[kind]) return made[kind];
-  parts = []; paint = { ...PAINT, c: TYPES[type], e: '#' + new T.Color(TYPES[type]).lerp(new T.Color('#fff'), .5).getHexString() };
-  box(1.1, UP, .9, 0, 0, 0, 'e', .03);
-  (DRAW[kind] || DRAW.manor)();
+/** The shapes above, for tools/pieces/kingdoms.mjs, which makes the characters on the cards from them. */
+export const shapes = { add, extrude, poly, box, cyl, ball, dome, ring, beam, star, UP };
+/** Puts one figure together: `c` is its own colour; `tile` false leaves out the tile under it. */
+export function make(c, draw, tile = true) {
+  parts = []; paint = { ...PAINT, c, e: '#' + new T.Color(c).lerp(new T.Color('#fff'), .5).getHexString() };
+  if (tile) box(1.1, UP, .9, 0, 0, 0, 'e', .03);
+  draw();
   const g = mergeGeometries(parts); parts = null;
-  return made[kind] = g;
+  return g;
 }
+const made = {}, drawing = kind => DRAW[kind] || DRAW.manor;
+/** The shape of a district, `kind` as in src/citadels/cards.js. */
+export const shapeOf = (kind, type) => made[kind] ||= make(TYPES[type], drawing(kind));
+/** The same building without its tile, for its card. */
+export const bareShape = (kind, type) => make(TYPES[type], drawing(kind), false);

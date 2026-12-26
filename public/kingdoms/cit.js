@@ -50,14 +50,29 @@ const cName = c => t('char.' + c);
 const rankOf = c => (CARDS ? CARDS.characters[c].rank : 0);
 const charColor = c => (CARDS && CARDS.characters[c].color) || null;
 
+// ---------- the pictures on the cards ----------
+// Small 3D scenes, drawn beforehand (tools/pieces/cards.js): a tall one for each card and a wide one, -low.
+// The table is drawn anew after every move, so the page holds on to the pictures it has shown: a new
+// <img> with the same address then appears at once.
+const shown = new Map();
+document.addEventListener('load', e => { if (e.target.matches?.('.card-pic')) shown.set(e.target.currentSrc, e.target); }, true);
+const picSrc = (name, low) => `/kingdoms/cards/${name}${low ? '-low' : ''}.webp`;
+const PHONE = '(max-width: 640px)', phone = matchMedia(PHONE);
+// `low`: true, false, or 'wide' for the wide one except on a phone; `lazy`: not loaded while it's hidden
+const pic = (name, low, lazy) => {
+  const img = `<img class="card-pic" src="${picSrc(name, low)}" alt="" draggable="false"${lazy ? ' loading="lazy"' : ''}>`;
+  return low === 'wide' ? `<picture><source media="${PHONE}" srcset="${picSrc(name)}">${img}</picture>` : img;
+};
+let lowHand = false; // the hand's cards are low ones now (fitTable)
+
 // a district card; size 'sm' (in a city), 'md' (in the hand) or 'lg' (up close)
-function districtHtml(card, { size = 'sm', cls = '', attrs = '', cost } = {}) {
+function districtHtml(card, { size = 'sm', cls = '', attrs = '', cost, low } = {}) {
   const d = dinfo(card);
   const kind = kindOf(card);
   const price = cost !== undefined && cost !== d.cost ? `<s>${d.cost}</s>${cost}` : d.cost;
   const text = d.color === 'unique' && size !== 'sm' ? `<span class="dc-text">${esc(t('d.' + kind + '.text'))}</span>` : '';
   return `<div class="dcard ${size} c-${d.color} ${cls}" data-kind="${kind}" data-type="${d.color}" ${attrs} title="${esc(dName(card))}">
-    <span class="dc-art">${CIT_ART.district(kind)}</span>
+    <span class="dc-art">${pic(kind, low, size === 'sm')}</span>
     <span class="dc-cost">${d.unbuildable ? '✕' : price}</span>
     <span class="dc-ico">${ICONS[d.color]}</span>
     ${kind === 'monument' ? `<span class="dc-x2" title="${esc(t('cit.monumentTwo'))}">×2</span>` : ''}
@@ -68,8 +83,9 @@ function districtHtml(card, { size = 'sm', cls = '', attrs = '', cost } = {}) {
 // a character card; size 'tile' (the track) or 'full' (choosing, rules)
 function charHtml(c, { size = 'full', cls = '', attrs = '', extra = '' } = {}) {
   const color = charColor(c);
+  const art = size === 'tile' ? 'wide' : !cls.includes('strip');
   return `<div class="ccard ${size} ch-${c} ${cls}" ${attrs}>
-    <span class="cc-art">${CIT_ART.character(c)}</span>
+    <span class="cc-art">${pic(c, art)}</span>
     <span class="cc-rank">${rankOf(c)}</span>
     <span class="cc-name">${esc(cName(c))}</span>
     ${size === 'full' ? `<span class="cc-text">${esc(t('char.' + c + '.text'))}</span>` : ''}
@@ -451,7 +467,7 @@ function renderMyBoard() {
     const ok = canBuild && !problem && (short <= 0 || buildAlternatives(c).length) && (tr.built < tr.limit || kindOf(c) === 'stables');
     const note = problem === 'err.cit.unbuildable' ? '' : problem ? `<span class="hand-note bad">${esc(t('cit.hand.dup'))}</span>`
       : short > 0 ? `<span class="hand-note bad">${esc(t('cit.hand.short', { n: short }))}</span>` : `<span class="hand-note ok">${esc(t('cit.hand.ok'))}</span>`;
-    return `<button class="card-btn ${ok ? 'buildable' : ''} ${freshCards.has(c) ? 'fresh' : ''}" data-hand="${c}">${districtHtml(c, { size: 'md', cost })}${note}</button>`;
+    return `<button class="card-btn ${ok ? 'buildable' : ''} ${freshCards.has(c) ? 'fresh' : ''}" data-hand="${c}">${districtHtml(c, { size: 'md', cost, low: lowHand })}${note}</button>`;
   }).join('') || `<p class="muted small-text">${esc(t('cit.emptyHand'))}</p>`;
   const sc = visibleScore(me);
   box.className = `my-board ${seatClass(me)}`;
@@ -493,7 +509,7 @@ function fitRow(row, n, { aspect, extra = 0, gap = 5, min, max }) {
   row.style.removeProperty('--cw');
   row.classList.remove('tiny', 'compact');
   if (!fitsScreen.matches || !n) return;
-  const W = row.clientWidth, H = row.clientHeight;
+  const W = row.clientWidth - 1, H = row.clientHeight; // clientWidth may be rounded up, and then the last card wraps
   if (!W || !H) return;
   let cw = min;
   for (let w = max; w >= min; w--) {
@@ -514,9 +530,12 @@ function fitTable() {
   game.style.setProperty('--opp-cols', n <= 3 ? Math.max(1, n) : n === 4 ? 2 : n <= 6 ? 3 : 4);
   // a bigger share for my board when there's little else to show
   game.style.setProperty('--mine-share', n <= 3 ? '1fr' : '.7fr');
+  // a young city leaves its room to the hand
+  const built = $$('#myBoard .city-row .dcard').length, held = $$('#myBoard .hand .dcard').length;
+  game.style.setProperty('--hand-share', `${Math.min(2, Math.max(1.15, held / Math.max(2, built))).toFixed(2)}fr`);
   for (const row of $$('#opponents .city-row, #myBoard .city-row')) {
     const cards = row.querySelectorAll('.dcard').length;
-    const cw = fitRow(row, cards, { aspect: 1.12, extra: 16, min: 30, max: 100 });
+    const cw = fitRow(row, cards, { aspect: 1.12, extra: 20, min: 30, max: 100 });
     if (cw && cw < 48) { row.classList.add('tiny'); fitRow2(row, cards); }
   }
   const hand = $('#myBoard .hand');
@@ -526,6 +545,8 @@ function fitTable() {
     if (cw && cw < 100) { hand.classList.add('compact'); fitRow(hand, cards, { aspect: 1.08, extra: 28, gap: 10, min: 52, max: 150 }); hand.classList.add('compact'); }
     hand.classList.toggle('tight', !!cw && parseFloat(hand.style.getPropertyValue('--cw')) < 80);
     if (hand.classList.contains('tight')) { fitRow(hand, cards, { aspect: 1.08, extra: 8, gap: 10, min: 48, max: 90 }); hand.classList.add('compact', 'tight'); }
+    lowHand = hand.classList.contains('compact');
+    for (const img of hand.querySelectorAll('.card-pic')) { const src = picSrc(kindOf(img.closest('[data-hand]').dataset.hand), lowHand); if (img.getAttribute('src') !== src) img.src = src; }
   }
 }
 // small cards drop their name and get shorter: fit again with that shape
@@ -630,7 +651,7 @@ function drawAction() {
   if (!myTurn()) {
     panel.innerHTML = `${head}<div class="big">${esc(nameOf(tr.pid))}</div>
       <p class="muted small-text">${esc(t('cit.stageOther.' + tr.stage, { name: nameOf(tr.pid) }))}</p>
-      ${charHtml(tr.char, { size: 'full', cls: 'inline' })}`;
+      ${charHtml(tr.char, { size: 'full', cls: 'strip' })}`;
     return bindActions();
   }
   const me = gp(myId());
@@ -883,7 +904,7 @@ function syncPickModal(force) {
   if (pickDismissed && !force) return;
   const before = g.sel.step;
   $('#pickBody').innerHTML = `
-    <div class="pick-grid">${options.slice().sort((x, y) => rankOf(x) - rankOf(y)).map(c => `<button class="choose-item" data-pick="${c}">${charHtml(c, { size: 'full' })}</button>`).join('')}</div>
+    <div class="pick-grid">${options.slice().sort((x, y) => rankOf(x) - rankOf(y)).map(c => `<button class="choose-item" data-pick="${c}">${charHtml(c, { size: 'full', cls: phone.matches ? 'strip' : '' })}</button>`).join('')}</div>
     <div class="pick-info muted small-text">
       ${g.sel.faceUp.length ? `<p>${esc(t('cit.faceUpList', { chars: g.sel.faceUp.map(cName).join(', ') }))}</p>` : ''}
       <p>${esc(t('cit.pick.info', { before, hidden: g.sel.faceDown }))}</p>

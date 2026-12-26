@@ -285,7 +285,7 @@
     'cit.myCity': 'Мой город',
     'cit.goldWord': p => ruPlural(p.n, 'золотой', 'золотых', 'золотых'),
     'cit.hand.ok': 'хватает',
-    'cit.hand.short': p => `не хватает ${gold(p.n)}`,
+    'cit.hand.short': 'нужно ещё {n}',
     'cit.hand.dup': 'уже построен',
     'cit.score.now': p => `≈ ${pl(p.n, 'очко', 'очка', 'очков')}`,
     'cit.pop.scoreHint': 'Столько очков, если бы игра кончилась сейчас',
