@@ -1,0 +1,82 @@
+/* The pages for reading in the "Set the table" look: the blog, Terms, Privacy and the fair deal check.
+   After style.css and ds.css; their markup is in src/blog.js, public/terms, public/privacy and
+   public/poker/fair.html. */
+
+.ds.blog-page, .ds.legal-page { overflow-y: auto; }
+.ds.blog-page main, .ds.legal-page main { max-width: none; padding: 0; }
+.ds .blog-games a, .ds .blog-lang a { color: var(--ink); font-size: 1rem; font-weight: 700; padding: 10px 13px; border-radius: 14px; text-decoration: none; }
+.ds .blog-games a:hover { color: var(--ink); background: rgba(255, 255, 255, .3); }
+.ds .blog-games { gap: 2px; }
+.ds .blog-games a[aria-current] { background: var(--white); box-shadow: 0 3px 0 var(--edge-ink); }
+.ds .blog-top .brand { color: var(--ink); }
+.ds .blog-lang { background: var(--white); border: 0; border-radius: 14px; padding: 4px; }
+.ds .blog-lang a { font-size: var(--t-small); padding: 8px 11px; border-radius: 10px; }
+.ds .blog-lang a.on { background: var(--lilac); color: var(--ink); }
+.ds .blog-play { background: var(--yellow); color: var(--ink); font: 400 1rem/1.15 var(--title); padding: 12px 18px 13px; border-radius: 14px; }
+.ds .blog-play:hover { filter: brightness(1.05); }
+
+/* the game an article is about */
+.ds .g-mafia { --g: var(--mafia); --on: #fff; } .ds .g-poker { --g: #22b573; } .ds .g-spy { --g: var(--spy); } .ds .g-tycoon { --g: var(--tycoon); } .ds .g-kingdoms { --g: var(--kingdoms); }
+.ds .tag.blog-game { background: var(--g); color: var(--on, var(--ink)); padding: 4px 12px; font-size: var(--t-small); }
+
+/* the list */
+.ds .blog-hero { margin: 0; background: var(--floor); text-align: left; padding: clamp(24px, 6vh, 64px) max(16px, calc((100% - 1080px) / 2)) clamp(72px, 12vh, 120px); }
+.ds .blog-hero .eyebrow { margin: 0 0 12px; font: 700 1rem/1.4 var(--text-font); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.ds .blog-hero h1 { margin: 0 0 14px; font-size: clamp(2.2rem, 6vw, 4.4rem); line-height: 1.04; }
+.ds .blog-hero h1 em { font-style: normal; color: inherit; }
+.ds .blog-hero .hero-sub { margin: 0; max-width: 38em; font-size: 1.125rem; font-weight: 600; color: var(--ink); opacity: 1; text-wrap: pretty; }
+.ds .blog-hero-other { margin: 14px 0 0; font-size: 1rem; font-weight: 700; }
+.ds :is(.blog-hero-other a, .blog-other, .blog-crumbs a) { color: inherit; text-decoration: underline; }
+.ds .blog-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 24px; }
+.ds .blog-hero ~ .blog-grid, .ds .blog-hero ~ .blog-empty { width: min(100% - 32px, 1080px); margin: calc(-1 * clamp(40px, 7vh, 72px)) auto 72px; }
+.ds .blog-card { padding: 24px; gap: 14px; }
+.ds .blog-card::before, .ds .blog-post::before { height: 10px; background: var(--g, var(--lilac)); opacity: 1; }
+.ds .blog-card { padding-top: 34px; }
+.ds .blog-card-cover { width: calc(100% + 48px); margin: -24px -24px 4px; }
+.ds .blog-card-meta { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); gap: 10px; }
+.ds .blog-card-title { font-size: 1.35rem; line-height: 1.18; text-wrap: balance; }
+.ds .blog-card-text { font-size: 1rem; color: var(--ink-2); }
+
+/* an article */
+.ds .blog-post { width: min(100% - 32px, 800px); max-width: none; margin: clamp(16px, 4vh, 40px) auto 0; padding: 44px clamp(20px, 6vw, 56px) 48px; }
+.ds .blog-crumbs { font-size: 1rem; font-weight: 700; margin: 0 0 18px; }
+.ds .blog-other { font-size: var(--t-small); font-weight: 700; }
+.ds .blog-post h1 { font-size: clamp(1.75rem, 5vw, 2.9rem); line-height: 1.1; margin: 16px 0 24px; }
+.ds .blog-body { font-size: 1.0625rem; line-height: 1.65; }
+.ds .blog-body h2 { font-size: 1.5rem; margin-top: 40px; }
+.ds .blog-body h3 { margin-top: 28px; }
+.ds .blog-body a { color: var(--mafia); font-weight: 600; }
+.ds .blog-body strong { color: inherit; font-weight: 800; }
+.ds .blog-body th { font-size: var(--t-small); letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+.ds .blog-body :is(th, td) { border-bottom: 2px solid var(--border); }
+.ds .blog-body blockquote { border-left: 6px solid var(--g, var(--lilac)); color: var(--ink-2); }
+.ds .blog-body code { background: var(--lilac); }
+.ds .blog-cta { margin-top: 40px; padding: 20px 24px 22px; border-radius: var(--r-2); background: var(--g); color: var(--on, var(--ink)); box-shadow: var(--shadow); }
+.ds .blog-cta b { font: 400 1.25rem/1.2 var(--title); }
+.ds .blog-cta span { font-size: 1rem; font-weight: 600; opacity: 1; }
+.ds .blog-cta:hover { filter: brightness(1.04); }
+.ds .blog-related { width: min(100% - 32px, 800px); max-width: none; margin: 56px auto 72px; }
+.ds .blog-related h3 { font: 400 1.5rem/1.2 var(--title); margin: 0 0 16px; }
+.ds .blog-404 { position: relative; width: min(100% - 32px, 1080px); margin: calc(-1 * clamp(40px, 7vh, 72px)) auto 24px; font-size: 1.75rem; }
+.ds .blog-404 ~ :is(.blog-grid, .blog-empty) { margin-top: 0; }
+
+/* Terms, Privacy and the fair deal check: one sheet of paper */
+.ds .legal > section { width: min(100% - 32px, 800px); margin: clamp(16px, 4vh, 40px) auto 72px; padding: 36px clamp(20px, 6vw, 56px) 44px; background: var(--white); border-radius: var(--r-3); box-shadow: var(--shadow); }
+.ds .legal h1 { font-size: clamp(1.75rem, 5vw, 2.9rem); margin: 0 0 12px; }
+.ds .legal h2 { font: 700 1.1875rem/1.3 var(--text-font); letter-spacing: 0; margin: 28px 0 6px; }
+.ds .legal :is(p, li) { color: var(--ink); }
+.ds .legal p { margin: 0 0 12px; }
+.ds .legal .muted { color: var(--ink-2); }
+.ds .legal a { color: var(--mafia); font-weight: 600; }
+.ds .legal label { display: block; margin-top: 20px; font-weight: 700; }
+.ds .legal textarea { font: 500 .875rem/1.45 ui-monospace, Menlo, Consolas, monospace; margin: 8px 0 16px; }
+.ds .fair-hand { border-top: 2px solid var(--border); }
+.ds .fair-hand.bad { background: #ffdfd8; border-top: 0; border-radius: var(--r-1); padding: 12px 14px; margin-block: 8px; }
+.ds .fair-hand code { overflow-wrap: anywhere; }
+.ds .fair-card { background: var(--ivory); color: var(--ink); font-family: var(--text-font); }
+.ds .fair-card:is(.s-h, .s-d) { color: var(--danger); }
+
+@media (max-width: 1000px) { .ds .blog-games { display: none; } }
+@media (max-width: 760px) { .ds .blog-top { padding: 8px 14px; } .ds .blog-hero { padding-inline: 16px; } }
+@media (max-width: 480px) { .ds .blog-top { gap: 8px; } .ds .blog-lang a { padding: 8px 9px; } .ds .blog-play { padding-inline: 13px; } }
+@media (max-width: 360px) { .ds .blog-top .wordmark { width: 108px; } .ds .blog-top .spacer { display: none; } .ds .blog-lang { margin-left: auto; } .ds .blog-lang a { padding: 8px 6px; } .ds .blog-play { padding-inline: 9px; font-size: .875rem; } }
