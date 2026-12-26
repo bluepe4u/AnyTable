@@ -943,13 +943,13 @@ function renderCenter(hl, held) {
     box.dataset.lang = lang;
   }
   const banner = el.querySelector('.pk-banner');
-  const b = bannerHtml(paid);
+  const b = inPanel.matches && h ? { key: '', html: '' } : bannerHtml(paid);
   if (banner.dataset.k !== b.key) {
     banner.dataset.k = b.key;
     banner.innerHTML = b.html;
   }
   const top = el.querySelector('.pk-top');
-  const topKey = h && h.stage === 'runout' ? `allin:${h.n}:${lang}` : '';
+  const topKey = h && h.stage === 'runout' && !inPanel.matches ? `allin:${h.n}:${lang}` : '';
   if (top.dataset.k !== topKey) {
     top.dataset.k = topKey;
     top.innerHTML = topKey ? `<span class="pk-allin">${esc(t('pk.b.allin'))}</span>` : '';
@@ -966,12 +966,7 @@ function bannerHtml(paid) {
   }
   const r = h.result;
   if (h.stage !== 'done' || !r || !paid) return { key: '', html: '' };
-  // pots with the same winners make one line
-  const pots = [];
-  for (const p of r.pots) {
-    const same = pots.find(q => q.winners.join() === p.winners.join());
-    if (same) same.amount += p.amount; else pots.push({ ...p });
-  }
+  const pots = wonPots(r);
   const lines = pots.map((p, i) => {
     const who = p.winners.map(nameOf).join(', ');
     const best = !r.uncontested && r.best[p.winners[0]] ? ` — ${handName(r.best[p.winners[0]])}` : '';
@@ -981,6 +976,15 @@ function bannerHtml(paid) {
   const rab = h.rabbit ? rabbitLine(h) : '';
   const story = r.labels && r.labels.length ? `<div class="pk-labels">${r.labels.slice(0, L.w < 560 ? 1 : 3).map(l => `<span class="pk-label l-${l.key.split('.').pop()}">${esc(labelText(l))}</span>`).join('')}</div>` : '';
   return { key: `res:${h.n}:${!!h.rabbit}:${lang}:${prefs.inBB}`, html: `${story}${lines}${rab}` };
+}
+// pots with the same winners make one line
+function wonPots(r) {
+  const pots = [];
+  for (const p of r.pots) {
+    const same = pots.find(q => q.winners.join() === p.winners.join());
+    if (same) same.amount += p.amount; else pots.push({ ...p });
+  }
+  return pots;
 }
 function labelText(l) {
   const p = l.params || {};
@@ -996,6 +1000,24 @@ function rabbitLine(h) {
 const rabbitIco = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3c-1 3 0 7 2 9M15 3c1 3 0 7-2 9"/><ellipse cx="12" cy="16" rx="6" ry="5"/><circle cx="10" cy="15" r=".6" fill="currentColor"/><circle cx="14" cy="15" r=".6" fill="currentColor"/></svg>';
 
 // ---------- the dock: my hand, what I can do ----------
+// On an upright phone the dock is a panel that says everything about the hand: the news in the middle
+// (my cards, "All in!", who won), my buttons across the bottom. Nothing hangs over its edge but the clock.
+const inPanel = matchMedia('(max-width: 559px)'); // as in poker.css
+inPanel.addEventListener('change', () => { if (state) render(); });
+function outcomeHtml(h) {
+  const r = h.result;
+  const me = myId();
+  const lines = wonPots(r).map((p, i) => {
+    const text = t(p.winners.length > 1 ? 'pk.b.split' : 'pk.b.wins', { name: p.winners.map(nameOf).join(', '), n: fmt(p.amount) });
+    const hand = !r.uncontested && r.best[p.winners[0]] ? handName(r.best[p.winners[0]]) : '';
+    return i ? `<span class="pk-res side">${esc(text)}${hand ? ` — ${esc(hand)}` : ''}</span>` : `<b class="pk-res">${esc(text)}</b>${hand ? `<span>${esc(hand)}</span>` : ''}`;
+  }).join('');
+  const over = state.phase !== 'playing'; // the way back to the lobby needs the room
+  const label = !over && r.labels && r.labels[0];
+  const mine = !over && !r.uncontested && h.hole[me] && !r.pots.some(p => p.winners.includes(me)) && h.board.length >= 3 ? PH_best([...h.hole[me], ...h.board]) : null;
+  return `<div class="pk-outcome">${label ? `<span class="pk-label l-${label.key.split('.').pop()}">${esc(labelText(label))}</span>` : ''}${lines}
+    ${h.rabbit ? rabbitLine(h) : mine && !label ? `<span class="muted">${esc(t(h.folded[me] ? 'pk.d.folded' : 'pk.d.yourHand'))}: ${esc(handName(mine))}</span>` : ''}</div>`;
+}
 function renderDock() {
   const g = G();
   const h = g.hand;
@@ -1016,11 +1038,17 @@ function renderDock() {
   } else {
     info = `<div class="pk-mine"><span class="muted small-text">${esc(t('ui.watchingGame'))}</span></div>`;
   }
+  if (inPanel.matches && h && h.stage === 'runout') info = `<div class="pk-outcome"><span class="pk-allin">${esc(t('pk.b.allin'))}</span></div>${info}`;
+  if (inPanel.matches && h && h.stage === 'done' && h.result && resultShown(h)) info = outcomeHtml(h);
   // right: actions
   let right = '';
   if (myTurn()) right = actionsHtml();
   else if (playing && h && h.stage === 'betting' && inHand() && !h.allIn[me]) right = preHtml();
-  else right = extrasHtml();
+  else {
+    const x = extras();
+    if (x.note) info += `<span class="pk-dock-note">${esc(x.note)}</span>`;
+    right = x.html;
+  }
   const html = `<div class="pk-dock-left">${info}</div><div class="pk-dock-right">${right}</div>`;
   if (dock.dataset.html === html) return;
   if (dock.contains(document.activeElement) && document.activeElement.id === 'raiseRange' && myTurn()) return;
@@ -1091,28 +1119,29 @@ function preHtml() {
     <div class="pk-pre-row">${opts.map(([k, label]) => `<button class="pk-pre-btn ${pre && pre.type === k ? 'on' : ''}" data-pre="${k}" data-amt="${toCall}"><i></i>${esc(label)}</button>`).join('')}</div></div>`;
 }
 // between hands and out of hands: show my cards, the rabbit hunt, sit out / back, rebuy, take a seat
-function extrasHtml() {
+function extras() {
   const g = G();
   const h = g.hand;
   const me = myId();
   const seat = mySeat();
   const btns = [];
-  if (state.phase !== 'playing') return `<div class="pk-extras res-next">${Results.buttons()}</div>`;
+  let note = '';
+  if (state.phase !== 'playing') return { note, html: `<div class="pk-extras res-next">${Results.buttons()}</div>` };
   if (h && h.stage === 'done' && h.hole[me] && !h.shown[me]) btns.push(`<button data-x="show">${esc(t('pk.x.show'))}</button>`);
   if (h && h.stage === 'done' && state.settings.rabbit && h.board.length < 5 && !h.rabbit) btns.push(`<button data-x="rabbit">${rabbitIco} ${esc(t('pk.x.rabbit'))}</button>`);
   if (seat) {
     // all-in: wait for the cards; the rebuy comes only once the hand is lost
     const pending = h && h.seats.includes(me) && !h.folded[me] && (h.stage !== 'done' || (h.result && !resultShown(h)));
-    if (seat.stack === 0 && pending) btns.push(`<span class="muted small-text">${esc(t('pk.x.allInWait'))}</span>`);
+    if (seat.stack === 0 && pending) note = t('pk.x.allInWait');
     else if (seat.stack === 0 && state.settings.rebuy) btns.push(`<button class="primary" data-x="rebuy">${esc(t('pk.x.rebuy', { n: fmt(state.settings.startStack) }))}</button>`);
-    else if (seat.stack === 0) btns.push(`<span class="muted">${esc(t('pk.x.out'))}</span>`);
+    else if (seat.stack === 0) note = t('pk.x.out');
     else if (seat.sitOut) btns.push(`<button class="primary" data-x="back">${esc(t('pk.x.back'))}</button>`);
     else btns.push(`<button class="ghost small" data-x="sitout">${esc(t('pk.x.sitOut'))}</button>`);
   } else if (state.me.spectator && state.settings.lateJoin && g.order.length < state.maxPlayers) {
     btns.push(`<button class="primary" data-x="sit">${esc(t('pk.x.sit', { n: fmt(state.settings.startStack) }))}</button>`);
   }
-  if (h && h.stage === 'betting' && h.folded[me]) btns.unshift(`<span class="muted small-text">${esc(t('pk.x.waitNext'))}</span>`);
-  return `<div class="pk-extras">${btns.join('')}</div>`;
+  if (h && h.stage === 'betting' && h.folded[me]) note = t('pk.x.waitNext');
+  return { note, html: btns.length ? `<div class="pk-extras">${btns.join('')}</div>` : '' };
 }
 
 function bindDock() {

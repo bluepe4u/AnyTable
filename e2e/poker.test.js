@@ -142,6 +142,13 @@ for (const [width, height] of [[390, 844], [320, 568], [844, 390], [667, 375]]) 
     await press(g, p, 'fold');
     await press(g, await g.turn(), 'fold');
     await p.locator('.pk-res').first().waitFor();
+    if (width < 560) { // the result and the buttons fit the panel, which leaves my name in view
+      const panel = await p.evaluate(() => {
+        const box = document.querySelector('#pkDock').getBoundingClientRect();
+        return { grew: box.height > parseFloat(getComputedStyle(document.body).getPropertyValue('--dock')) + 1, coversMe: document.querySelector('.pk-seat.me .pk-id').getBoundingClientRect().bottom > box.top, inside: document.querySelector('.pk-res').getBoundingClientRect().top > box.top };
+      });
+      assert.deepEqual(panel, { grew: false, coversMe: false, inside: true });
+    }
     assert.deepEqual(await others(p), { told: 0, shown: 0 }, 'a hand won without a showdown stays closed');
     // that hand ended before any card was on the board; the next one is drawn and can be played
     await p.waitForFunction(() => state.game.hand.n === 2, null, { timeout: 30000 });
