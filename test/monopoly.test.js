@@ -34,6 +34,8 @@ test('board: 40 squares with their names, prices and rents', () => {
   assert.strictEqual(SQUARES[39].en, 'Applause Avenue');
   assert.strictEqual(SQUARES[39].price, 420);
   assert.deepStrictEqual(SQUARES[39].rent, [55, 210, 620, 1430, 1720, 2050]);
+  // cold colours are cheap, hot ones expensive
+  assert.deepStrictEqual(Object.keys(GROUPS), ['brown', 'darkblue', 'lightblue', 'green', 'yellow', 'orange', 'pink', 'red']);
   assert.deepStrictEqual(Object.values(GROUPS).map(g => g.length), [2, 3, 3, 3, 3, 3, 3, 2]);
   for (const sq of SQUARES) {
     for (const k of ['name', 'en', 'short', 'shortEn']) assert.ok(sq[k], `${sq.en}: ${k}`);
@@ -44,7 +46,7 @@ test('board: 40 squares with their names, prices and rents', () => {
 
 test('roll, move, buy, and pass the turn', () => {
   const { room, by, dice } = setup();
-  dice.push([1, 2]); // to 3: Frog Street, 70
+  dice.push([1, 2]); // to 3: Chocolate Square, 70
   room.roll(by.Ann);
   assert.strictEqual(gp(room, by.Ann).pos, 3);
   assert.strictEqual(room.g.turn.stage, 'buy');
@@ -66,7 +68,7 @@ test('rent: base, double for a colour set, houses; mortgaged pays nothing', () =
   assert.strictEqual(gp(room, by.Ann).cash, 1500 - 5);
   assert.strictEqual(room.rentFor(1), 5);
   own(room, 3, by.Bob);
-  assert.strictEqual(room.rentFor(1), 10, 'doubled with the full green set');
+  assert.strictEqual(room.rentFor(1), 10, 'doubled with the full brown set');
   room.g.props[1].houses = 3;
   assert.strictEqual(room.rentFor(1), 100);
   room.g.props[1].houses = 5;
@@ -92,7 +94,7 @@ test('passing GO pays 200; landing on it pays 400 with the house rule', () => {
   gp(room, by.Ann).pos = 38;
   dice.push([1, 2]); // 38 -> 1
   room.roll(by.Ann);
-  room.decline(by.Ann); // Cabbage Lane goes to auction
+  room.decline(by.Ann); // Gingerbread Street goes to auction
   room.closeAuction();
   assert.strictEqual(gp(room, by.Ann).cash, 1700);
   room.endTurn(by.Ann);
@@ -157,7 +159,7 @@ test('jail: pay bail or use a card before rolling', () => {
 
 test('auction: highest bid wins; bids must rise and be affordable (opening at half price)', () => {
   const { room, by, dice } = setup();
-  dice.push([3, 3]); // to 6: Fox Lane
+  dice.push([3, 3]); // to 6: Midnight Street
   room.roll(by.Ann);
   room.decline(by.Ann);
   assert.ok(room.g.auction);
@@ -325,7 +327,7 @@ test('mortgages expire: after N of the owner\'s turns the property goes back to 
 test('trades: clearly unfair deals are refused', () => {
   const { room, by } = setup();
   own(room, 39, by.Ann); // Applause Avenue 420
-  own(room, 1, by.Bob); // Cabbage Lane 50
+  own(room, 1, by.Bob); // Gingerbread Street 50
   assert.throws(() => room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [39] }, take: { props: [1] } }), /err\.mono\.unfairTrade/);
   assert.throws(() => room.proposeTrade(by.Ann, { to: by.Bob, give: { cash: 300 } }), /err\.mono\.unfairTrade/, 'no gifts');
   room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [39] }, take: { props: [1], cash: 250 } });
@@ -688,7 +690,7 @@ test('turbo speed die: numbers add, the tram picks a die, the estate agent goes 
   gp(room, by.Ann).pos = 0;
   own(room, 6, by.Bob); own(room, 8, by.Bob); own(room, 9, by.Bob);
   dice.push([1, 2]); speeds.push('mr');
-  room.roll(by.Ann); // to 3 (Frog Street, unowned)
+  room.roll(by.Ann); // to 3 (Chocolate Square, unowned)
   assert.strictEqual(room.g.turn.stage, 'buy');
   room.decline(by.Ann);
   room.closeAuction();

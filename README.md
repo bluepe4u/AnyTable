@@ -158,8 +158,8 @@ where the Mafia's night voices play) that you keep out of the stream capture.
 The site also hosts Tycoon, a property-trading board game, at `/tycoon/` (switch games from the menu on the logo). It shares
 accounts, photos and decency status with Mafia, and keeps its own stats and leaderboard.
 
-- For 2–8 players: a town of our own, 40 squares whose street names fit their colour, with our own
-  prices and rents in ₽ (`src/monopoly/board.js`), 15 Rumours and 15 Post cards, salary at Start,
+- For 2–8 players: a town of our own, 40 squares whose street names fit their colour, colours that run
+  from cold (cheap) to hot (expensive), our own prices and rents in ₽ (`src/monopoly/board.js`), 15 Rumours and 15 Post cards, salary at Start,
   doubles and three-doubles-to-the-Queue, the Queue (a fee, a pass, or doubles within three turns),
   buying or auctioning, colour sets with double rent, even building with the bank's 32 houses and 12
   towers, mortgages (+10% to lift), trades (10% interest on mortgaged property), debts and bankruptcy.

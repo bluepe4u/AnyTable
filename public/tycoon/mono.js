@@ -1129,7 +1129,7 @@ function renderPlayers() {
 }
 
 // ---------- who owns what ----------
-const SETS = () => [...GROUP_ORDER.map(grp => [grp, BOARD.groups[grp]]),
+const SETS = () => [...Object.entries(BOARD.groups),
   ...['railway', 'utility'].map(type => [type, BOARD.squares.map((x, i) => (x.type === type ? i : -1)).filter(i => i >= 0)])];
 const holds = (pid, sq) => !!state.game.props[sq] && state.game.props[sq].owner === pid;
 // a player's streets as coloured tabs, one per street; a complete set stands out
@@ -1236,13 +1236,12 @@ function manageHtml(i) {
 }
 
 // ---------- building: every complete set in one list, one click per building ----------
-const GROUP_ORDER = ['brown', 'lightblue', 'pink', 'orange', 'red', 'yellow', 'green', 'darkblue'];
 function renderBuild() {
   const box = $('#buildBox');
   const g = state.game;
   const me = state.me.id;
   const mine = state.phase === 'playing' && gp(me) && !gp(me).bankrupt;
-  const sets = mine ? GROUP_ORDER.filter(grp => BOARD.groups[grp].every(sq => g.props[sq] && g.props[sq].owner === me)) : [];
+  const sets = mine ? Object.keys(BOARD.groups).filter(grp => BOARD.groups[grp].every(sq => g.props[sq] && g.props[sq].owner === me)) : [];
   box.classList.toggle('hidden', !sets.length);
   if (!sets.length) { setHtml(box, ''); return; }
   const myTurn = g.turn && g.turn.pid === me && !g.debts.length && !g.auction;
