@@ -92,8 +92,10 @@ async function visitor({ phone = false, ...options } = {}) {
   });
   return { context, page: await context.newPage() };
 }
-async function player(name, instance, { query = '', ...options } = {}) {
+async function player(name, instance, { query = '', slow, ...options } = {}) {
   const { page } = await visitor(options);
+  // slow: { address, ms }, a request that takes its time
+  if (slow) await page.route(slow.address, async route => { await new Promise(r => setTimeout(r, slow.ms)); await route.continue().catch(() => {}); });
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
   await page.goto(`https://discord.com/channels/1/2?user=${ID.slice(0, 14)}${1000 + ++ids}&name=${encodeURIComponent(name)}&instance=${instance}${options.phone ? '&platform=mobile' : ''}${query}`);
@@ -176,6 +178,22 @@ test('friends open the Activity and play Mafia without a form', { timeout: 24000
   for (const p of all) assert.equal(await p.inGame(() => state.phase), 'ended');
   noErrors([...all, eve, late]);
   await close([...all, eve, late]);
+});
+
+test('a slow connection does not throw a player who got a seat back to the games', { timeout: 90000 }, async () => {
+  await Promise.all([
+    ['i-slow-page', { address: '**/ds/*.js', ms: 5000 }], // seated before the page has finished loading
+    ['i-slow-seat', { address: '**/api/me', ms: 12000 }], // seated after the page stopped waiting
+  ].map(async ([instance, slow]) => {
+    const ann = await player('Ann', instance, { slow });
+    await ann.shell.locator('[data-game="mafia"]').click();
+    await ann.game.locator('#lobby').waitFor({ timeout: 40000 });
+    await ann.inGame(() => new Promise(r => { if (document.readyState === 'complete') r(); else addEventListener('load', r); }));
+    await ann.waitForTimeout(11000); // longer than the page waits for a seat
+    assert.equal(await ann.shell.locator('#game').isVisible(), true, `${instance}: the game is on screen`);
+    noErrors([ann]);
+    await close([ann]);
+  }));
 });
 
 test('leaving goes back to the games, and the group follows to the next one', { timeout: 90000 }, async () => {

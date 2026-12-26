@@ -39,11 +39,13 @@
       }
       // out of the room (left, removed, or it couldn't be joined): back to the choice of games,
       // not to the page's own welcome screen
-      let timer = setTimeout(() => outer.pick(), 10000);
-      let last = document.body.dataset.phase;
+      let last = document.body.dataset.phase || 'home';
+      // the seat can come before the page has finished loading: then there's nothing to wait for
+      let timer = last === 'home' ? setTimeout(() => outer.pick(), 10000) : null;
       new MutationObserver(() => {
         const phase = document.body.dataset.phase;
         if (phase === last) return;
+        if (last === 'home') outer.seated(); // perhaps after we stopped waiting
         last = phase;
         clearTimeout(timer);
         if (phase === 'home') timer = setTimeout(() => outer.pick(), 600);
@@ -219,6 +221,7 @@
         picker();
         look().catch(() => {});
       },
+      seated() { chosen = false; showGame(); },
       async invite() {
         try { await sdk.commands.openInviteDialog(); } catch {
           // no invites here (a direct message, or no right to invite): share a link instead
