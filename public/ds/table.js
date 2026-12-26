@@ -2,11 +2,11 @@
 // middle, and friends sit down around them as they join. The players come from the lobby's own
 // list (#lobbyPlayers, drawn by the game's script) and from `state`, the room that script keeps.
 // Without 3D the still picture stays, and the list says the same in words.
-import { scene, light, floorC, mount, load, disc, piece, put, frame, onFail, onFrame, project, hold, warm, T, C, go, ease, touch, calm } from './stage.js';
-import { COLORS, PIECES, hero } from './games.js';
+import { scene, light, floorC, mount, load, disc, piece, put, frame, onFail, onFrame, project, hold, warm, settled, wait, T, C, go, ease, touch, calm } from './stage.js';
+import { PIECES, TOP, VIEWS, tabletop } from './games.js';
 
 const game = document.body.className.match(/\bon-(\w+)/)[1];
-const SEAT = 4.05, TOP = .5; // how far from the middle the friends sit, and the table's height
+const SEAT = 4.05; // how far from the middle the friends sit
 const stages = Object.fromEntries([...document.querySelectorAll('.table-stage')].map(el => [el.dataset.stage, el]));
 const list = document.getElementById('lobbyPlayers');
 
@@ -34,12 +34,10 @@ function paintList(room) {
 
 // ---------- the table ----------
 const table = new T.Group(), pawns = new Map(); // player id -> { at, el, obj, ready, ... }
-let ready3d = false, free = [], tags = null, view = null, middle = null;
+let ready3d = false, shown = false, free = [], tags = null, view = null; // shown: the picture has made way for the 3D
 
 function setUp() {
-  const top = disc(5, TOP, COLORS[game]), cloth = disc(3.1, .06, C.ivo, { roughness: .9 }); cloth.position.y = TOP - .03;
-  middle = hero(game); middle.scale.setScalar(1.22); middle.position.set(game === 'spy' ? -.2 : 0, TOP + .05, game === 'poker' ? -.1 : 0);
-  table.add(top, cloth, middle); scene.add(table);
+  table.add(tabletop(game)); scene.add(table);
   tags = document.createElement('div'); tags.className = 'seat-tags';
 }
 const angle = (i, n) => Math.PI / 2 + i / n * Math.PI * 2; // seat 0 is the nearest one: yours
@@ -95,14 +93,13 @@ function moveTo(name) {
   if (view) stages[view].classList.remove('has-3d');
   view = name;
   const el = stages[name]; el.prepend(canvas); el.append(tags); tags.hidden = name !== 'lobby';
-  el.classList.toggle('has-3d', ready3d); floorC.set(floor());
+  el.classList.toggle('has-3d', shown); floorC.set(floor());
   for (const { obj } of pawns.values()) obj.visible = name === 'lobby'; for (const o of free) o.visible = name === 'lobby';
   look();
 }
 function look() {
   if (!view) return;
-  const lobby = view === 'lobby'; light.ext = 8;
-  frame({ el: stages[view], box: lobby ? [[-5.1, 0, -4.9], [5.1, 2.5, 5]] : [[-5.1, 0, -4.4], [5.1, 1.6, 5]], dir: [0, lobby ? 1.05 : .92, 1] });
+  light.ext = 8; frame({ el: stages[view], cut: true, ...VIEWS[view] });
 }
 function update() {
   const now = ['home', 'lobby'].find(id => document.body.classList.contains('ds') && !document.getElementById(id).classList.contains('hidden')) || null;
@@ -116,7 +113,7 @@ function update() {
   }
   if (playing) { playing = false; own.hide(); table.visible = true; }
   if (now !== view) moveTo(now);
-  if (room) seatEveryone(room);
+  if (room && shown) seatEveryone(room);
 }
 // the lobby's list is redrawn whenever something changes in the room; the screens swap with it
 new MutationObserver(update).observe(list, { childList: true });
@@ -129,14 +126,15 @@ async function start() {
   try { mount(canvas); await load([...PIECES[game], 'pawn']); } catch (e) { console.warn('No 3D here, the pictures stay:', e.message); canvas.remove(); return; }
   setUp();
   let gone = false;
-  onFail(() => { gone = true; ready3d = false; if (playing) own.fail(); for (const el of Object.values(stages)) el.classList.remove('has-3d'); canvas.remove(); tags.remove(); });
+  onFail(() => { gone = true; ready3d = shown = false; if (playing) own.fail(); for (const el of Object.values(stages)) el.classList.remove('has-3d'); canvas.remove(); tags.remove(); });
   await warm().catch(() => {}); // without it the first frame just takes longer
   if (gone) return;
   addEventListener('scroll', () => hold(), { passive: true });
   onFrame.push(placeTags);
-  // the picture goes once a frame is on the screen
-  onFrame.push(function once() { onFrame.splice(onFrame.indexOf(once), 1); requestAnimationFrame(() => { ready3d = true; if (view) stages[view].classList.add('has-3d'); }); });
   ready3d = true; update();
+  // the picture goes once the same one is drawn behind it, and then the friends sit down
+  await Promise.race([settled(), wait(2500)]); if (gone) return;
+  shown = true; if (view) stages[view].classList.add('has-3d'); update();
 }
 update();
 start();

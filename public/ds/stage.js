@@ -118,19 +118,20 @@ let shot = null, first = true, fit = null, V3 = new T.Vector3();
 const grown = new ResizeObserver(() => aim());   // a taller panel leaves less room: fit again
 const box = () => [canvas.clientWidth||1, canvas.clientHeight||1];
 /** Show `box` (two corners, in scene units) from direction `dir`, filling the element `el`, or what `rect()` returns.
- *  `fov` is the lens in degrees: a small one sees a wide row straight on. `cut` goes there at once instead of gliding. */
+ *  `fov` is the lens in degrees: a small one sees a wide row straight on. `dist` fixes the camera's distance instead and
+ *  fits by the lens, so the view is the same picture at any size and a still one (stills/) lies exactly over it. `cut` goes there at once instead of gliding. */
 export function frame(s) { if (shot?.el != s.el) { grown.disconnect(); grown.observe(s.el); } shot = s; aim(); }
 function aim() {
   if (!shot || !canvas) return;
   const [W,H]=box(), q=canvas.getBoundingClientRect(), e=shot.rect?.() ?? shot.el.getBoundingClientRect(), r={left:e.left-q.left,right:e.right-q.left,top:e.top-q.top,bottom:e.bottom-q.top,width:e.right-e.left,height:e.bottom-e.top}, [lo,hi]=shot.box, dir=new T.Vector3(...shot.dir).normalize();
   const at=new T.Vector3((lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2), k=camera.clone(); k.clearViewOffset(); k.fov=camera.fov=shot.fov||24; k.aspect=W/H; k.updateProjectionMatrix();
-  let a=2, b=200, B;
+  const D=shot.dist, lens=x => { k.fov=camera.fov=x; k.updateProjectionMatrix(); }; let a=D?.2:2, b=D?120:200, B;
   for (let i=0;i<26;i++) {
-    const m=(a+b)/2; k.position.copy(at).addScaledVector(dir,m); k.lookAt(at); k.updateMatrixWorld(); B=[1e9,1e9,-1e9,-1e9];
+    const m=(a+b)/2; if (D) lens(m); k.position.copy(at).addScaledVector(dir,D||m); k.lookAt(at); k.updateMatrixWorld(); B=[1e9,1e9,-1e9,-1e9];
     for (let j=0;j<8;j++) { V3.set(j&1?hi[0]:lo[0], j&2?hi[1]:lo[1], j&4?hi[2]:lo[2]).project(k); const x=(V3.x+1)/2*W, y=(1-V3.y)/2*H; B=[Math.min(B[0],x),Math.min(B[1],y),Math.max(B[2],x),Math.max(B[3],y)]; if (V3.z>1) B=[-1e9,-1e9,1e9,1e9]; }
     (B[2]-B[0]>r.width || B[3]-B[1]>r.height) ? a=m : b=m;
   }
-  want.pos.copy(at).addScaledVector(dir,b); want.at.copy(at);
+  if (D) lens(b); want.pos.copy(at).addScaledVector(dir,D||b); want.at.copy(at);
   want.ox=(B[0]+B[2])/2-(r.left+r.right)/2; want.oy=(B[1]+B[3])/2-(r.top+r.bottom)/2;
   k.position.copy(want.pos); k.updateMatrixWorld(); fit=k;
   if (first || calm || shot.cut) { cam.pos.copy(want.pos); cam.at.copy(want.at); cam.ox=want.ox; cam.oy=want.oy; first=false; }
@@ -222,9 +223,18 @@ export const onFail = f => { failed = f; };
 function loop(now) {
   try { draw(now); } catch (e) { stop(e.message); }
 }
+// The graphics chip draws later than it is told to. Behind a still picture nothing holds the page back, so without
+// waiting for each soft frame all of them pile up and the page freezes until they are done.
+// After a slow one the page gets a turn before the next, so that taps and scrolling still come through.
+let fence = null, sent = 0;
+function drawing() {
+  const gl = renderer.getContext(); if (!fence || gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) return !!fence;
+  gl.deleteSync(fence); fence = null; return performance.now() - sent > 100;
+}
 function draw(now) {
   if (!seen) { ticking=false; return; }
   requestAnimationFrame(loop);
+  if (drawing()) return;
   const ms=now-last, dt=Math.min(ms,60), stuck=crawling(ms); last=now; drew=false;
   if (stuck) { // fewer pixels first; if that doesn't help, no 3D. The soft frames are only a finish: just leave them out
     if (moved && (dpr==1 || ms>300)) throw new Error('too slow here');
@@ -249,6 +259,7 @@ function draw(now) {
   renderer.setRenderTarget(one); renderer.clear(); renderer.render(scene,camera);
   quad.material=addM; renderer.setRenderTarget(sum); renderer.render(qs,qc); n++;
   outM.uniforms.k.value=1/n; const s=Math.max(0,Math.min(1,(n-10)/(N-24))); outM.uniforms.m.value=s*s*(3-2*s); show();
+  { const gl=renderer.getContext(); fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); gl.flush(); sent=performance.now(); }
 }
 function show() { quad.material=outM; renderer.setRenderTarget(null); renderer.render(qs,qc); }
 /** Prepares the shaders for what is in the scene, without freezing the page where the browser can do it on the side. */
@@ -257,6 +268,10 @@ export async function warm() {
   for (const soft of [true,false]) { lit(soft); await renderer.compileAsync(scene, camera); }
 }
 export const state = {get settled(){ return n>=N && !tweens.size; }};
+/** Resolves when the picture is finished: nothing moves and the soft light is in. */
+export const settled = () => new Promise(done => {
+  const look = () => stopped || (begun && !dirty && !tweens.size && !fence && (n>=N || !canAdd)) ? done() : requestAnimationFrame(look); look();
+});
 /** Start drawing on a canvas. Throws where the browser has no WebGL, or only a slow one without a graphics card. */
 export function mount(el) {
   const context = el.getContext('webgl2', {alpha:false, antialias:false, powerPreference:'high-performance', failIfMajorPerformanceCaveat:!always});

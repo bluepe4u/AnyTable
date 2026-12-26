@@ -133,7 +133,7 @@ duringGame({
     on = true; last = '';
     box.prepend(canvas); scene.add(table);
     floorC.set(getComputedStyle(document.body).getPropertyValue('--floor').trim());
-    frame({ el: box, box: [[-5.1, 0, -4.9], [5.1, 2.5, 5]], dir: [0, 1.05, 1] });
+    frame({ el: box, box: [[-5.1, 0, -4.9], [5.1, 2.5, 5]], dir: [0, 1.05, 1], dist: 30, cut: true });
     box.classList.add('has-3d'); onFrame.push(place); update();
   },
   hide() { this.fail(); scene.remove(table); for (const w of pawns.values()) table.remove(w.obj, w.chip); pawns.clear(); },

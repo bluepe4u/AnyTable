@@ -2,6 +2,7 @@
 import Page from '../layouts/Page.astro';
 import AuthCard from '../components/AuthCard.astro';
 import PlayCard from '../components/PlayCard.astro';
+import Mats from '../components/Mats.astro';
 import { GAMES, early } from '../games.js';
 
 const page = {
@@ -43,14 +44,7 @@ const page = {
         </div>
         <section id="games" aria-labelledby="gamesTitle">
           <h2 id="gamesTitle" class="sr-only" data-i18n="hub.games">Pick a game</h2>
-          <div class="mats">
-            {GAMES.map(g => <a class={`mat g-${g.id}`} href={`/${g.id}/`} data-game={g.id}>
-              <span class="mat-pic" aria-hidden="true"><img src={`/ds/stills/${g.id}.webp`} alt="" width="600" height="600"></span>
-              <span class="mat-label"><b class="mat-name" data-i18n={`site.${g.key}`}>{g.name}</b> <span class="mat-players" data-players={g.players}>{g.players} players</span></span>
-              <span class="mat-text" data-i18n={`hub.desc.${g.desc}`}>{g.text}</span>
-              <span class="btn mat-go" data-i18n="hub.open">Play</span>
-            </a>)}
-          </div>
+          <Mats />
         </section>
       </div>
 

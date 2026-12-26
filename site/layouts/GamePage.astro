@@ -26,7 +26,7 @@ const fonts = ['/ds/fonts/dela-gothic-one-latin-400-normal.woff2', '/ds/fonts/go
           <h1><span data-i18n={`${t}.heroA`}></span> <span data-i18n={`${t}.heroB`}></span></h1>
           <p class="gp-sub lead" data-i18n={`${t}.tagline`}></p>
         </div>
-        <div class="table-stage" data-stage="home" aria-hidden="true"><img src={`/ds/stills/${id}.webp`} alt="" width="600" height="600"></div>
+        <div class="table-stage" data-stage="home" aria-hidden="true"><img src={`/ds/stills/table-${id}-home.webp`} alt=""></div>
         <div class="gp-play">
           <AuthCard />
           <PlayCard create={`${t}.createRoom`}><slot name="play-top" slot="top" /><slot name="play" /></PlayCard>

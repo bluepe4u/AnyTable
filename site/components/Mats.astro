@@ -1,0 +1,14 @@
+---
+// The five games as mats to pick from. The mats themselves, with everything printed on them, are one
+// picture (public/ds/stills/mats-*.webp, chosen in ds.css by width and language) until ds/home.js
+// draws them live in the same place. The words are here for the links, screen readers and search.
+import { GAMES } from '../games.js';
+---
+<div class="mats"><span class="mats-still" aria-hidden="true"></span>
+  {GAMES.map(g => <a class={`mat g-${g.id}`} href={`/${g.id}/`} data-game={g.id}>
+    <span class="mat-room"></span>
+    <span class="mat-label"><b class="mat-name" data-i18n={`site.${g.key}`}>{g.name}</b> <span class="mat-players" data-players={g.players}>{g.players} players</span></span>
+    <span class="mat-text" data-i18n={`hub.desc.${g.desc}`}>{g.text}</span>
+    <span class="btn mat-go" data-i18n="hub.open">Play</span>
+  </a>)}
+</div>

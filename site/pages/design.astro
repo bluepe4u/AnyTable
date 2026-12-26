@@ -1,7 +1,7 @@
 ---
 // Every part of the design system on one page, for whoever builds the next screen. Not linked
 // from the site and hidden from search engines. The parts themselves are in public/ds/.
-import { GAMES } from '../games.js';
+import Mats from '../components/Mats.astro';
 const COLOURS = [
   ['--ink', '#1b1530', 'Text, outlines'], ['--ivory', '#fff3dc', 'The page'], ['--white', '#ffffff', 'Cards, windows'], ['--red', '#ff5a3c', 'The one main action'], ['--yellow', '#ffc21a', 'A second action, focus'], ['--lilac', '#ebe6f8', 'Quiet buttons, tabs'],
   ['--mafia', '#4744db', 'Mafia'], ['--poker', '#0f9f63', 'Poker'], ['--spy', '#ff8fc0', 'Find the spy'], ['--tycoon', '#ffc21a', 'Tycoon'], ['--kingdoms', '#5cc8ff', 'Kingdoms'], ['--floor', '#f7604f', 'Home page'],
@@ -22,7 +22,7 @@ const SIZES = [['--t-hero', 'Game night'], ['--t-1', 'How it works'], ['--t-2', 
     .ds main > section { margin-top: 64px; } .ds main > section > h2 { margin-bottom: 20px; }
     .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
     .swatches div { border-radius: 18px; padding: 70px 14px 12px; box-shadow: 0 6px 0 var(--edge-ink); font-weight: 700; } .swatches small { display: block; font-weight: 600; font-size: .8125rem; }
-    .try { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; } .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; align-items: start; }
+    .mats-demo { background: var(--floor); padding: 24px; border-radius: 26px; } .try { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; } .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; align-items: start; }
     .pieces { position: relative; border-radius: 26px; overflow: hidden; background: #ffc21a; } .pieces canvas { width: 100%; height: 100%; display: block; } .pieces .tag { position: absolute; left: 0; top: 0; margin: 0; background: #fff; }
     .seats { margin-top: 16px; } .seats .seat-tag { position: static; }
     .sizes p { overflow-wrap: anywhere; line-height: 1.2; margin-bottom: 14px; } .sizes small { display: block; font: 600 .8125rem var(--text-font); color: var(--ink-2); }
@@ -52,7 +52,7 @@ const SIZES = [['--t-hero', 'Game night'], ['--t-1', 'How it works'], ['--t-2', 
     <div class="try seats"><span class="seat-tag me">You</span><span class="seat-tag">Nino</span><span class="seat-tag ready">Max</span><span class="seat-tag away">Anna</span></div>
     <div class="card" style="max-width:520px;margin-top:20px"><div class="lobby-acts" style="margin:0"><button>Ready?</button><button class="primary" id="startBtn">Start the game</button></div></div></section>
 
-  <section><h2>Mats</h2><div class="mats">{GAMES.map(g => <a class={`mat g-${g.id}`} href={`/${g.id}/`}><span class="mat-pic"><img src={`/ds/stills/${g.id}.webp`} alt="" width="600" height="600" loading="lazy"></span><span class="mat-label"><b class="mat-name">{g.name}</b> <span class="mat-players">{g.players} players</span></span><span class="mat-text">{g.text}</span></a>)}</div></section>
+  <section class="mats-demo"><h2>Mats</h2><Mats /></section>
 </main>
 <script is:inline type="module" src="/ds/design.js"></script>
 </body>
