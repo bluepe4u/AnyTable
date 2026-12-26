@@ -55,6 +55,7 @@ test.before(async () => {
   const onward = req => ({ host: target.hostname, port: target.port, method: req.method, path: `/discord${req.url}`, headers: { ...req.headers, host: 'houseruled.com' } });
   discord = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, (req, res) => {
     if (req.headers.host === 'discord.com') return res.setHeader('Content-Type', 'text/html').end(req.url.startsWith('/channels') ? DISCORD_PAGE : '');
+    if (req.headers.host === 'stranger.example') return res.setHeader('Content-Type', 'text/html').end(`<!doctype html><iframe src="https://${ID}.discordsays.com/mafia/"></iframe>`);
     req.pipe(http.request(onward(req), r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }).on('error', () => res.destroy()));
   });
   discord.on('upgrade', (req, socket, head) => {
@@ -84,15 +85,18 @@ test.after(async () => {
 });
 
 let ids = 0;
-async function player(name, instance, { phone = false, query = '', ...options } = {}) {
+async function visitor({ phone = false, ...options } = {}) {
   const context = await browser.newContext({
     ignoreHTTPSErrors: true, proxy: { server: `http://127.0.0.1:${tunnel.address().port}` }, locale: 'en-US', reducedMotion: 'reduce',
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: phone, ...options,
   });
-  const page = await context.newPage();
+  return { context, page: await context.newPage() };
+}
+async function player(name, instance, { query = '', ...options } = {}) {
+  const { page } = await visitor(options);
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
-  await page.goto(`https://discord.com/channels/1/2?user=${ID.slice(0, 14)}${1000 + ++ids}&name=${encodeURIComponent(name)}&instance=${instance}${phone ? '&platform=mobile' : ''}${query}`);
+  await page.goto(`https://discord.com/channels/1/2?user=${ID.slice(0, 14)}${1000 + ++ids}&name=${encodeURIComponent(name)}&instance=${instance}${options.phone ? '&platform=mobile' : ''}${query}`);
   page.shell = page.frameLocator('#activity');
   page.game = page.shell.frameLocator('#game iframe');
   page.asked = cmd => page.evaluate(c => asked.filter(a => a.cmd === c), cmd);
@@ -206,15 +210,18 @@ test('saying no to Discord explains why, and trying again works', { timeout: 600
 });
 
 test('nobody but Discord can frame it, and the website sends its visitors home', { timeout: 60000 }, async () => {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto(`${server.url}/discord/`);
-  await page.locator('#games').waitFor();
-  assert.equal(new URL(page.url()).pathname, '/');
+  const web = await (await browser.newContext()).newPage();
+  await web.goto(`${server.url}/discord/`);
+  await web.locator('#games').waitFor();
+  assert.equal(new URL(web.url()).pathname, '/');
+  await web.context().close();
+
+  const { page, context } = await visitor();
   // a refused page never gets to ask for its script (the frame's address can't tell: Firefox keeps it)
   const asked = [];
-  page.on('request', r => asked.push(new URL(r.url()).pathname));
-  await page.setContent(`<iframe src="${server.url}/discord/mafia/"></iframe>`);
+  page.on('request', r => asked.push(new URL(r.url())));
+  await page.goto('https://stranger.example/');
   await page.waitForTimeout(1500);
-  assert.deepEqual(asked, ['/discord/mafia/'], 'the browser refuses the frame');
-  await page.context().close();
+  assert.deepEqual(asked.filter(u => u.host.endsWith('.discordsays.com')).map(u => u.pathname), ['/mafia/'], 'the browser refuses the frame');
+  await context.close();
 });
