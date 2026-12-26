@@ -190,6 +190,7 @@ test('poker: tables are for site chips only; an unpaid settlement from before sh
     // Bob pays and says so
     await bob.locator('#pledgeCount', { hasText: '1' }).waitFor();
     await bob.click('#homePledges');
+    await bob.locator('.pk-pl').first().waitFor();
     assert.equal(await bob.locator('.pk-pl').count(), 1, 'the settled one is not listed');
     assert.equal(await bob.textContent('.pk-addr code'), 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE');
     await bob.fill('.pk-tx', 'ab'.repeat(32));
