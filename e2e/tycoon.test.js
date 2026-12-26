@@ -301,7 +301,6 @@ test('a reload in the middle of a turn comes back to the same decision', async (
 // what's left of a phone's screen with the browser's own bars showing, a small phone, and sideways
 const phones = [[390, 664], [360, 640], [360, 600], [320, 568], [844, 390]];
 const cases = phones.flatMap(([width, height]) => ['en-US', 'ru-RU'].map(locale => ({ width, height, locale })));
-const debtIssue = 'https://github.com/bluepe4u/AnyTable/issues/21';
 for (const { width, height, locale } of cases) {
   test(`${locale} ${width}×${height}: every button of the turn and of a street's window can be pressed without hunting`, async ({ play, server }) => {
     const g = await play({ count: 4, size: 'phone', options: { viewport: { width, height }, locale } });
@@ -356,14 +355,9 @@ for (const { width, height, locale } of cases) {
       room.afterAction();
     });
     await visible(page, '#payDebtBtn');
-    await reachable('a debt', '#payDebtBtn');
-    const unreachableDebt = await unreachableOn(page, '#bankruptBtn');
-    if (unreachableDebt.length) {
-      assert.ok(await page.locator('#bankruptBtn').evaluate(el => {
-        const r = el.getBoundingClientRect();
-        return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.top < innerHeight && r.bottom > innerHeight;
-      }), 'only the bottom of the bankruptcy button may be clipped by #21');
-    }
+    await reachable('a debt', '#payDebtBtn', '#bankruptBtn');
+    const bankruptBottom = await page.locator('#bankruptBtn').evaluate(el => el.getBoundingClientRect().bottom);
+    assert.ok(bankruptBottom <= height, 'the bankruptcy button fits the screen (#21)');
     // a street's window: all of it on the screen, or it scrolls
     await page.click('#squares [data-sq="21"]');
     await visible(page, '#sqClose');
@@ -393,10 +387,6 @@ for (const { width, height, locale } of cases) {
     }));
     assert.ok(scrollWidth <= Math.min(width, innerWidth), 'no sideways scroll');
     await g.close();
-
-    // Only this final assertion can be an expected failure. A fix is an unexpected pass.
-    test.fail(width === 320 && height === 568 && locale === 'ru-RU', debtIssue);
-    assert.deepEqual(unreachableDebt, [], 'the bankruptcy button must be reachable');
   });
 }
 
