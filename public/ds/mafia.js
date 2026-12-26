@@ -53,11 +53,11 @@ function setMiddle(name) {
 
 // ---------- the players ----------
 const at = (a, r = SEAT) => [Math.cos(a) * r, Math.sin(a) * r];
-// someone who is out lies on the table, head towards the middle
+// someone who is out lies on their back, head slanting towards the middle
 function lay(w, t) {
-  const o = w.obj, [x, z] = at(w.angle);
-  o.rotation.set(-Math.PI / 2 * .93 * t, 0, 0, 'YXZ');
-  o.position.set(x, TOP + .42 * TALL * t, z + .75 * t);
+  const [x, z] = at(w.angle), turn = x < -.1 ? -.95 : .95;
+  w.obj.rotation.set(-Math.PI / 2 * .93 * t, turn * t, 0, 'YXZ');
+  w.obj.position.set(x + Math.sin(turn) * .85 * t, TOP + .42 * TALL * t, z + Math.cos(turn) * .85 * t);
 }
 function stand(w, p) {
   if (w.obj) group.remove(w.obj);
@@ -124,7 +124,7 @@ function look() {
   const wide = window.seatsAround(), room = wide ? window.seatRoom() : null, key = `${room}`; if (key === looked) return;
   looked = key; light.ext = 8;
   const inset = room || [14, 34, 14, 10]; // left, top, right, bottom: room for the labels
-  frame({ el, box: wide ? [[-4.75, 0, -4.4], [4.75, 2.1, 4.75]] : [[-4.9, 0, -4.7], [4.9, 2.3, 4.9]], dir: [0, wide ? 1 : 1.05, 1], rect: () => {
+  frame({ el, box: wide ? [[-4.75, 0, -4.4], [4.75, 2.1, 4.75]] : [[-4.9, 0, -4.7], [4.9, 2.3, 4.9]], dir: [0, wide ? .78 : 1.05, 1], rect: () => {
     const r = el.getBoundingClientRect(), bottom = wide ? r.bottom : r.top + parseFloat(getComputedStyle(el).paddingTop);
     return { left: r.left + inset[0], top: r.top + inset[1], right: r.right - inset[2], bottom: bottom - inset[3] };
   } });
@@ -136,6 +136,8 @@ function point(id) {
   const [x, z] = at(w.angle), foot = project(v.set(x, TOP, z + .5 * TALL)), head = project(v.set(x, TOP + 2 * TALL, z)), h = (foot[1] - head[1]) / 2;
   return { x: foot[0] - OFF[0], y: (foot[1] + head[1]) / 2 - OFF[1], w: h * .62, h };
 }
+/** Above `n` chips in the middle of the table. */
+function middleAt(n) { if (!shown) return null; const [x, y] = project(v.set(0, TOP + (n || 0) * .103 + .1, -.4)); return { x: x - OFF[0], y: y - OFF[1] }; }
 function placeTags() {
   if (!shown) return;
   if (window.seatsAround()) { tags.hidden = true; window.layoutSeats(); return; }
@@ -152,7 +154,7 @@ function end() {
   shown = false; mood = null; night = null; looked = ''; first = true;
   document.body.style.removeProperty('--floor'); el.classList.remove('has-3d'); tags?.remove(); window.layoutSeats?.();
 }
-window.MafiaTable = { draw, point };
+window.MafiaTable = { draw, point, middle: middleAt };
 duringGame({
   show(canvas) {
     build(); shown = true; first = true; el.prepend(canvas); el.append(tags); el.classList.add('has-3d'); scene.add(group);

@@ -491,7 +491,7 @@ function nightPrompt() {
 const clockHtml = (on, ico) => on
   ? '<div class="timer-wrap" id="timerWrap"><div class="timer-ring"></div><div class="timer" id="timer"></div></div>'
   : `<div class="phase-icon">${ico}</div>`;
-const narratorHtml = (clock, text, acts, below = '') => `${clock}<div class="pp-text">${text}</div>${acts.trim() ? `<div class="pp-acts">${acts}</div>` : ''}${below}`;
+const narratorHtml = (clock, text, acts, below = '') => `${clock}<div class="pp-text"><div class="pp-day">${esc(phaseTitle())}</div>${text}</div>${acts.trim() ? `<div class="pp-acts">${acts}</div>` : ''}${below}`;
 
 function renderPhasePanel() {
   const me = state.me;
@@ -559,7 +559,7 @@ function renderPhasePanel() {
 
 // ---------- the round table ----------
 // Everyone has the colour of their seat, the same on every screen ("the green one is lying!").
-const SEAT_PAINTS = ['#f2402b', '#0b9a5e', '#ff7db3', '#ffb80f', '#45bdff', '#8b3df0', '#ff8a1f', '#fff3dc', '#1b1530', '#0e8f8a', '#9a5b33', '#c9c4d6'];
+const SEAT_PAINTS = ['#f2402b', '#0b9a5e', '#ff7db3', '#ffb80f', '#45bdff', '#8b3df0', '#ff8a1f', '#fff3dc', '#1b1530', '#b4dc3c', '#9a5b33', '#7d1535'];
 const PAWN = '<svg viewBox="0 0 40 64" aria-hidden="true"><ellipse cx="20" cy="56" rx="17" ry="7" fill="#1b1530" opacity=".25"/><path d="M13 27h14l1 11c1 7 9 9 9 15 0 5-34 5-34 0 0-6 8-8 9-15z"/><path d="M3 53c0 5 34 5 34 0 0-1-.3-2-1-3-3 4-29 4-32 0-.7 1-1 2-1 3z" fill="#1b1530" opacity=".22"/><rect x="10" y="23" width="20" height="6" rx="3"/><circle cx="20" cy="13" r="11"/><circle cx="16" cy="9" r="3.4" fill="#fff" opacity=".5"/></svg>';
 const wideTable = matchMedia('(min-width: 1101px)');
 function seatsAround() { return wideTable.matches; } // seats stand around the table; on narrow screens they're a grid under it
@@ -601,6 +601,7 @@ function seatRoom() {
 
 // Puts each name next to its piece, on the side away from the middle, and draws the flat table
 // where there is no 3D. Runs after every change, and in 3D with every frame.
+// Two names that would lie on each other move apart the shorter way.
 function layoutSeats() {
   const table = $('#table'), W = table.clientWidth, H = table.clientHeight;
   if (!state || !state.me || !W || !seatsAround()) return;
@@ -623,16 +624,18 @@ function layoutSeats() {
   });
   const inside = s => { s.x = Math.max(0, Math.min(W - s.w, s.x)); s.y = Math.max(0, Math.min(H - s.h, s.y)); };
   spots.forEach(inside);
-  // two names that would lie on each other move apart, up at the back and down at the front
   for (let round = 0; round < 6; round++) {
     let clash = false;
     for (const a of spots) for (const b of spots) {
       if (a === b || a.y > b.y || a.x + a.w + 4 <= b.x || b.x + b.w + 4 <= a.x || a.y + a.h + 4 <= b.y) continue;
-      const over = a.y + a.h + 4 - b.y; clash = true;
-      a.y -= over / 2; b.y += over / 2; inside(a); inside(b);
+      const down = a.y + a.h + 4 - b.y, [l, r] = a.x + a.w / 2 < b.x + b.w / 2 ? [a, b] : [b, a], side = l.x + l.w + 4 - r.x; clash = true;
+      if (side < down) { l.x -= side / 2; r.x += side / 2; } else { a.y -= down / 2; b.y += down / 2; }
+      inside(a); inside(b);
     }
     if (!clash) break;
   }
+  const skip = $('#table .skip-tag'), mid = (window.MafiaTable && window.MafiaTable.middle(Number(skip && skip.dataset.n))) || { x: W / 2, y: cy };
+  if (skip) skip.style.transform = `translate(${mid.x}px, ${mid.y}px) translate(-50%, -130%)`;
   for (const s of spots) s.el.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px)`;
 }
 new ResizeObserver(() => layoutSeats()).observe($('#table'));
@@ -714,11 +717,12 @@ function renderSeats() {
       </div>
       ${(showRole && p.role) || meta.length || p.id === me.id || checked || markTag ? `<div class="meta">${p.id === me.id ? tagHtml('tag.you', 'you') : ''}${markTag}${showRole ? roleTag(p.role) : ''}${checked} ${esc(meta.join(' · '))}</div>` : ''}
       ${note ? `<div class="seat-note">${esc(note)}</div>` : ''}
-      ${extra ? `<div class="votes">${esc(extra)}</div>` : ''}
+      ${extra ? `<div class="votes" title="${esc(extra)}">${esc(extra)}</div>` : ''}
       ${btn}
     </div>`;
   }).join('');
-  $('#table').insertAdjacentHTML('beforeend', html + (skips ? `<span class="skip-tag">${esc(t('vote.skip'))} · ${skips}</span>` : ''));
+  $('#table').insertAdjacentHTML('beforeend', html + (skips ? `<span class="skip-tag" data-n="${skips}">${esc(t('vote.skip'))} · ${skips}</span>` : ''));
+  $('#table').classList.toggle('many', state.players.length > 8);
   layoutSeats();
   if (window.MafiaTable) window.MafiaTable.draw();
 
