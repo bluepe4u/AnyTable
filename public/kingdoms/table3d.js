@@ -1,23 +1,52 @@
-// The cities of Kingdoms in 3D: every player's panel is a mat on the table, their districts stand on
-// it as small buildings, and the crown lies with whoever holds it.
-// cit.js lays the page out the same way with and without 3D and says "cit:table" when it has drawn;
-// this file only puts a piece under each card it finds there. So the names, prices, clicks and the
-// keyboard stay the page's own, and without 3D the flat cards show in the same places.
+// The cities of Kingdoms in 3D: every player's panel is a mat on the table with a small walled town
+// on it, their districts are its buildings, and the crown lies with whoever holds it.
+// cit.js draws the page and says "cit:table". plan.js then gives every district a plot, this file
+// moves the district's card there and stands the building under it. So the names, prices, clicks and
+// the keyboard stay the page's own, and without 3D the flat cards lie in rows as cit.js laid them.
 import { T, scene, light, floorC, frame, lands, slab, piece, go, ease, touch, onFrame, calm } from '../ds/stage.js';
+import { GLTFLoader } from '../ds/three/loaders/GLTFLoader.js';
 import { duringGame } from '../ds/switch3d.js';
-import { shapeOf } from './buildings.js';
+import { plan } from './plan.js';
+import { drawTown, partsOf } from './town.js';
 
 const root = document.getElementById('cities');
-const MAT = .28; // how thick a mat is
+const MAT = .28, HILL = .2; // how thick a mat is, and the hill a town stands on
+const TURN = .35, LEAN = .28; // buildings show a side, and lean back to face the camera
 const DIR = [0, 1.5, 1], SIN = 1.5 / Math.hypot(1.5, 1);
 const all = new T.Group();
-const paint = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .42, clearcoat: .35, clearcoatRoughness: .25 });
-const faded = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .6, transparent: true, opacity: .22, depthWrite: false });
 
 let canvas = null, unit = 60, laid = '', settled = false;
 const mats = new Map();   // player id -> { mesh, key }
 const houses = new Map(); // card -> { obj, pid, to, scale }
 let crown = null, crownAt = null;
+
+// ---------- the models ----------
+// One file per district in models/, loaded when somebody builds the first one, and the town's own pieces.
+const YAW = { dragonGate: -Math.PI / 2 }; // this model faces sideways
+const loader = new GLTFLoader();
+loader.register(parser => { parser.textureLoader = new T.TextureLoader(parser.options.manager); return { name: 'pictures' }; }); // as in stage.js
+async function model(name) {
+  const { scene: g } = await loader.loadAsync(`/kingdoms/models/${name}.glb`);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.map.anisotropy = 8; o.material.envMapIntensity = .6; } });
+  return { g, size: new T.Box3().setFromObject(g).getSize(new T.Vector3()) };
+}
+const pieces = {};
+await Promise.all(['houses', 'wall', 'bridge', 'gate', 'fountain'].map(async name => {
+  const { g, size } = await model(name), one = new T.Group().add(g); one.scale.setScalar(1 / size.x);
+  pieces[name] = partsOf(one);
+}));
+const kinds = new Map(); // kind -> its building; null while it loads, false if it didn't
+async function fetchKind(kind) {
+  kinds.set(kind, null);
+  try {
+    const { g, size } = await model(kind), turn = TURN + (YAW[kind] || 0), cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
+    const wide = size.x * cos + size.z * sin, deep = size.x * sin + size.z * cos;
+    const k = Math.min(1.02 / wide, 1.1 / size.y, 1.5 / (.7 * size.y + .83 * deep)); // as big as its plot allows
+    g.rotation.set(-LEAN, turn, 0);
+    const faint = new Map(); g.traverse(o => { if (o.isMesh) faint.set(o.material, Object.assign(o.material.clone(), { transparent: true, opacity: .22, depthWrite: false })); });
+    kinds.set(kind, { g, k, deep: deep * k, faint });
+  } catch (e) { console.warn(`${kind}:`, e); kinds.set(kind, false); } // the card shows its picture instead
+}
 
 // ---------- from the page to the table ----------
 const at = new T.Vector3();
@@ -37,6 +66,28 @@ function layOut(w, h) {
   frame({ el: root, box: [[-W / 2, 0, -D / 2], [W / 2, 0, D / 2]], dir: DIR, fov, cut: true, rect: () => (canvas || root).getBoundingClientRect() });
 }
 
+// ---------- the town ----------
+const towns = new Map(); // player id -> { key, town, dispose }
+const roomy = matchMedia('(min-width: 1000px) and (min-height: 600px)'); // the table fills the screen; else a town is as tall as it needs
+// moves a city's cards to their plots
+function settle(pid, row) {
+  const cards = [...row.querySelectorAll('[data-city][data-card]')];
+  row.classList.add('town'); row.style.height = '';
+  const p = plan(cards.map(e => e.dataset.kind), row.clientWidth, roomy.matches ? row.clientHeight : 0, pid);
+  row.style.setProperty('--cw', `${p.w}px`); row.classList.toggle('tiny', !p.name);
+  if (!roomy.matches) row.style.height = `${p.H}px`;
+  cards.forEach((e, i) => { e.style.left = `${p.taken[i].x - p.w * .64}px`; e.style.top = `${p.taken[i].y - p.w * .92}px`; });
+  return p;
+}
+function layTown(pid, r, p) {
+  const old = towns.get(pid), key = [unit, ...[r.left, r.top, p.w, p.W, p.H].map(Math.round), ...p.taken.map(q => q.kind)].join();
+  if (old?.key === key) return;
+  if (old) removeTown(pid);
+  const t = drawTown(p, { at: (x, y, h) => under(r.left + x, r.top + y, h), y: MAT + HILL, s: p.w / unit, lean: LEAN, pieces, seed: pid });
+  towns.set(pid, { key, ...t }); all.add(t.town); touch();
+}
+function removeTown(pid) { const t = towns.get(pid); all.remove(t.town); t.dispose(); towns.delete(pid); touch(); }
+
 // ---------- the pieces ----------
 function layMat(pid, r, color) {
   const mid = (r.left + r.right) / 2, midY = (r.top + r.bottom) / 2;
@@ -54,12 +105,12 @@ function layMat(pid, r, color) {
 
 // a new building drops onto its mat, one that changes hands flies over
 function house(card, slot, r, first) {
-  const el = slot.dataset, to = under(r.left + r.width / 2, r.top + r.height - 2, MAT), scale = r.width / unit * .8;
-  to.z -= scale * .46;
+  const el = slot.dataset, kind = kinds.get(el.kind), scale = r.width / unit * kind.k, to = under(r.left + r.width / 2, r.top + r.height - 2, MAT + HILL);
+  to.z -= r.width / unit * kind.deep * .4; // the front of the building stands at the foot of its plot
   let h = houses.get(card);
   if (!h) {
-    const obj = new T.Mesh(shapeOf(el.kind, slot.dataset.type), paint); obj.castShadow = obj.receiveShadow = true;
-    h = { obj, pid: el.city, to, scale, moves: 0 }; houses.set(card, h); all.add(obj); obj.position.copy(to); obj.scale.setScalar(scale); touch();
+    const obj = new T.Group().add(kind.g.clone(true));
+    h = { obj, pid: el.city, to, scale, moves: 0, faint: false }; houses.set(card, h); all.add(obj); obj.position.copy(to); obj.scale.setScalar(scale); touch();
     if (!first && !calm) { obj.visible = false; go(620, t => { obj.visible = true; obj.position.y = h.to.y + (1 - t) * 4; }, ease.bounce); }
   } else if (h.to.distanceTo(to) > .004 || Math.abs(h.scale - scale) > .002) {
     const from = h.obj.position.clone(), s = h.scale, flies = h.pid !== el.city, id = ++h.moves;
@@ -69,7 +120,11 @@ function house(card, slot, r, first) {
     }
   }
   const faint = slot.classList.contains('no-target');
-  if (faint !== (h.obj.material === faded)) { h.obj.material = faint ? faded : paint; h.obj.castShadow = !faint; touch(); }
+  if (faint !== h.faint) {
+    h.faint = faint;
+    h.obj.traverse(o => { if (!o.isMesh) return; for (const [solid, thin] of kind.faint) if (o.material === (faint ? solid : thin)) { o.material = faint ? thin : solid; break; } o.castShadow = !faint; });
+    touch();
+  }
 }
 function raze(card, h) {
   houses.delete(card);
@@ -91,17 +146,30 @@ function passCrown(first) {
 // ---------- after every change on the page ----------
 function sync() {
   if (!canvas || !canvas.clientWidth || root.offsetParent === null) return;
+  const slots = [...root.querySelectorAll('[data-city][data-card]')];
+  const missing = [...new Set(slots.map(e => e.dataset.kind))].filter(k => !kinds.has(k));
+  if (missing.length) Promise.all(missing.map(fetchKind)).then(sync);
+  if (!settled && slots.some(e => kinds.get(e.dataset.kind) === null)) return; // the first picture has every building
+  // the plots first: a phone's page gets longer or shorter with them
+  const cities = [...root.querySelectorAll('[data-pid]')].filter(el => el.offsetParent !== null);
+  const plans = new Map(cities.map(el => { const row = el.querySelector('.city-row'); return [row, settle(el.dataset.pid, row)]; }));
   const c = canvas.getBoundingClientRect(), rel = el => { const r = el.getBoundingClientRect(); return { left: r.left - c.left, right: r.right - c.left, top: r.top - c.top, bottom: r.bottom - c.top, width: r.width, height: r.height }; };
   const size = `${canvas.clientWidth}x${canvas.clientHeight}`, first = laid !== size;
   if (first) { layOut(canvas.clientWidth, canvas.clientHeight); laid = size; }
   const seen = new Set(), here = new Set();
-  for (const el of root.querySelectorAll('[data-pid]')) {
-    if (el.offsetParent === null) continue;
-    here.add(el.dataset.pid);
-    layMat(el.dataset.pid, rel(el), getComputedStyle(el).getPropertyValue('--mat').trim());
+  for (const el of cities) {
+    const pid = el.dataset.pid, row = el.querySelector('.city-row');
+    here.add(pid);
+    layMat(pid, rel(el), getComputedStyle(el).getPropertyValue('--mat').trim());
+    layTown(pid, rel(row), plans.get(row));
   }
   for (const [pid, m] of mats) if (!here.has(pid)) { all.remove(m.mesh); m.mesh.geometry.dispose(); mats.delete(pid); touch(); }
-  for (const slot of root.querySelectorAll('[data-city][data-card]')) { seen.add(slot.dataset.card); house(slot.dataset.card, slot, rel(slot.querySelector('.dc-art')), first); }
+  for (const pid of [...towns.keys()]) if (!here.has(pid)) removeTown(pid);
+  for (const slot of slots) {
+    const kind = kinds.get(slot.dataset.kind); slot.classList.toggle('no-model', kind === false);
+    if (!kind) continue;
+    seen.add(slot.dataset.card); house(slot.dataset.card, slot, rel(slot.querySelector('.dc-art')), first);
+  }
   for (const [card, h] of [...houses]) if (!seen.has(card)) raze(card, h);
   passCrown(first);
   settled = true;
@@ -111,7 +179,9 @@ function sync() {
 const lift = (e, y) => { const card = e.target.closest?.('[data-city][data-card]')?.dataset.card, h = houses.get(card); if (!h || calm || !canvas) return; const from = h.obj.position.y, id = h.moves; go(140, t => { if (id === h.moves) h.obj.position.y = from + (h.to.y + y - from) * t; }, ease.out); };
 if (matchMedia('(hover: hover)').matches) { root.addEventListener('mouseover', e => lift(e, .14)); root.addEventListener('mouseout', e => lift(e, 0)); }
 
-const leave = () => { root.classList.remove('has-3d'); canvas?.classList.remove('cities-3d'); canvas?.remove(); canvas = null; };
+// the cards go back to their rows (fitTable is cit.js's)
+const flat = () => { for (const row of root.querySelectorAll('.city-row.town')) { row.classList.remove('town', 'tiny'); row.removeAttribute('style'); for (const e of row.querySelectorAll('[data-card]')) { e.style.left = e.style.top = ''; } } fitTable(); };
+const leave = () => { root.classList.remove('has-3d'); flat(); canvas?.classList.remove('cities-3d'); canvas?.remove(); canvas = null; };
 document.addEventListener('cit:table', sync);
 new ResizeObserver(sync).observe(root);
 duringGame({
@@ -126,6 +196,7 @@ duringGame({
     scene.remove(all); leave(); settled = false;
     for (const h of houses.values()) all.remove(h.obj);
     for (const m of mats.values()) { all.remove(m.mesh); m.mesh.geometry.dispose(); }
+    for (const pid of [...towns.keys()]) removeTown(pid);
     houses.clear(); mats.clear();
   },
   fail: leave,

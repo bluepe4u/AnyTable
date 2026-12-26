@@ -534,7 +534,7 @@ function fitTable() {
   // a young city leaves its room to the hand
   const built = $$('#myBoard .city-row .dcard').length, held = $$('#myBoard .hand .dcard').length;
   game.style.setProperty('--hand-share', `${Math.min(2, Math.max(1.15, held / Math.max(2, built))).toFixed(2)}fr`);
-  for (const row of $$('#opponents .city-row, #myBoard .city-row')) {
+  for (const row of $$(':is(#opponents, #myBoard) .city-row:not(.town)')) { // a town's cards are placed by table3d.js
     const cards = row.querySelectorAll('.dcard').length;
     const cw = fitRow(row, cards, { aspect: 1.12, extra: 20, min: 30, max: 100 });
     if (cw && cw < 48) { row.classList.add('tiny'); fitRow2(row, cards); }

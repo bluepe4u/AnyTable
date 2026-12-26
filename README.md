@@ -216,13 +216,18 @@ house rules sheet: Witch, Thief, Magician, King, Abbot, Merchant, Architect, Dip
   `test/citadels.test.js`, including random games played to the end) and its namespace; rooms are
   saved in the database.
 - `public/kingdoms/`: `cit.js` lays the table out as page elements, the same with 3D and without it.
-  Where there is a graphics card `table3d.js` stands a mat under each city and a building on each
-  card, on the page's one 3D stage; `buildings.js` makes the buildings in code, one simple shape per
-  district. The canvas lies inside `#cities`, so scrolling draws nothing. The pictures on
-  the cards are small 3D scenes with the same buildings, drawn beforehand into
-  `public/kingdoms/cards/`: after changing a building run `node tools/pieces/cards.js`, the scenes
-  and the characters are in `tools/pieces/kingdoms.mjs`. Without 3D the cities show them too. Add `?3d` to the address to see it on a computer without a
-  graphics card.
+  Where there is a graphics card every city becomes a small walled town on the page's one 3D stage:
+  `plan.js` gives each district a plot round a market square (only numbers, tested in
+  `test/kingdoms-cards.test.js`), `town.js` draws the ground, streets, wall, water and the small
+  houses, and `table3d.js` moves the cards to their plots and stands the buildings there. A new
+  district needs a kind of edge in `plan.js`: it decides the plot and what stands between neighbours.
+  The canvas lies inside `#cities`, so scrolling draws nothing. Add `?3d` to the address to see it
+  on a computer without a graphics card.
+- Each building is one file in `public/kingdoms/models/` (about 120 KB, loaded when somebody builds
+  the first one), made by Meshy from the same drawing as the picture on the card in
+  `public/kingdoms/cards/` (a tall one and a wide `-low` one). To replace a building save a `.glb`
+  there: standing on y = 0, facing +z, about 1 unit wide, with its own picture. Without 3D the
+  cities show the cards' pictures.
 
 ## Покер (Texas hold'em)
 
