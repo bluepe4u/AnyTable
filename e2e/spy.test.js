@@ -90,6 +90,24 @@ test('spy: a round of questions, a failed accusation, the spy names the location
   await g.close();
 });
 
+test('spy: when the player asking leaves, the next one asks', async () => {
+  const g = await play(4);
+  const asker = await g.pages[0].evaluate(() => state.game.round.asker);
+  const gone = g.at(asker), here = g.pages.filter(p => p !== gone), name = await gone.evaluate(() => state.me.name);
+  await gone.click('#leaveBtn');
+  await confirm(gone);
+  await gone.locator('#home').waitFor();
+  for (const p of here) await p.locator('#stagePanel').getByText(`${name} is away. In a moment`).waitFor();
+  await here[0].waitForFunction(id => state.game.round.asker !== id, asker, { timeout: 25000 });
+  const next = await here[0].evaluate(() => state.game.round.asker);
+  assert.ok(g.ids.includes(next));
+  for (const p of here) await p.locator('#stagePanel').getByText(`${name} is away, so`).waitFor();
+  const other = g.ids.find(id => id !== next && id !== asker);
+  await g.at(next).click(`#spySeats [data-pid="${other}"]`);
+  await here[0].locator(`#spySeats .asking[data-pid="${other}"]`).waitFor();
+  await g.close();
+});
+
 test("spy: until the end of the round nothing on a screen or in a request says who the spy is", async () => {
   const g = await play(4);
   const seen = async p => p.evaluate(() => ({

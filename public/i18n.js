@@ -554,6 +554,8 @@ const DICT = {
     'spy.asking': '{name} is asking',
     'spy.askedBy': '{name} asked {to} — now {to} asks someone',
     'spy.dealerStarts': 'The dealer asks first.',
+    'spy.askerAway': '{name} is away. In a moment someone else asks',
+    'spy.passedOn': '{name} is away, so {to} asks',
     'spy.asks': 'asking',
     'spy.dealer': 'dealer',
     'spy.accusedOnce': 'has used their accusation this round',
@@ -685,7 +687,7 @@ Texas hold'em, no limit, for chips (no money). Everyone gets two cards of their 
 Everyone except the spy gets the same location and a role there. The town wants to unmask the spy; the spy wants to work out the location — or simply not be caught.
 
 ## Questions
-The dealer asks someone any question about the location, out loud. Whoever was asked answers and asks the next question (not straight back). Answer so your own people believe you, without giving the place away to the spy.
+The dealer asks someone any question about the location, out loud. Whoever was asked answers and asks the next question (not straight back). Answer so your own people believe you, without giving the place away to the spy. If the player whose turn it is has been gone for 15 seconds, the next one at the table asks.
 
 ## Accusing
 Once per round, each player may accuse someone. Everyone else votes: if the table agrees (everyone by default, or a majority), the round ends — the town wins if it was the spy, the spy wins if it wasn't.
@@ -1972,6 +1974,8 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'spy.asking': 'Спрашивает {name}',
     'spy.askedBy': '{name} спросил(а) {to} — теперь спрашивает {to}',
     'spy.dealerStarts': 'Первым спрашивает раздающий.',
+    'spy.askerAway': '{name} не в игре. Скоро спросит кто-то другой',
+    'spy.passedOn': '{name} не в игре, поэтому спрашивает {to}',
     'spy.asks': 'спрашивает',
     'spy.dealer': 'раздающий',
     'spy.accusedOnce': 'уже обвинял(а) в этом раунде',
@@ -2103,7 +2107,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
 У всех, кроме шпиона, одна и та же локация и роль в ней. Мирные хотят разоблачить шпиона, шпион — догадаться, где все находятся, или просто не попасться.
 
 ## Вопросы
-Раздающий задаёт кому-нибудь вслух любой вопрос о локации. Тот отвечает и сам задаёт следующий вопрос (но не в ответ тому, кто спросил). Отвечайте так, чтобы свои вам поверили, а шпион не догадался о месте.
+Раздающий задаёт кому-нибудь вслух любой вопрос о локации. Тот отвечает и сам задаёт следующий вопрос (но не в ответ тому, кто спросил). Отвечайте так, чтобы свои вам поверили, а шпион не догадался о месте. Если тот, чья очередь спрашивать, пропал на 15 секунд, спрашивает следующий за столом.
 
 ## Обвинение
 Раз за раунд каждый может обвинить кого-то. Остальные голосуют: если стол согласен (по умолчанию — все, или большинство), раунд заканчивается: если это шпион — побеждают мирные, если нет — шпион.

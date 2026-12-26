@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { SpyRoom, POINTS } = require('../src/spyfall/game');
+const { SpyRoom, POINTS, ASKER_AWAY_MS } = require('../src/spyfall/game');
 const { LOCATIONS } = require('../src/spyfall/locations');
 
 // a room with manual timers; players in a fixed order, the spy chosen by the test
@@ -63,6 +63,59 @@ test('questions: the asker passes the turn; no asking straight back', () => {
   const third = room.g.order.find(p => p !== first && p !== other);
   room.ask(other, third);
   assert.strictEqual(room.round.asks, 2);
+});
+
+test('questions: the turn passes on when the asker has been away for 15 seconds', () => {
+  const { room, by, timers } = setup();
+  const away = () => timers.filter(x => x.ms === ASKER_AWAY_MS);
+  room.round.asker = by.Ann;
+  room.ask(by.Ann, by.Bob);
+  assert.strictEqual(away().length, 0, 'nobody is waited for while the asker is here');
+  room.setConnected(by.Cid, false);
+  assert.strictEqual(away().length, 0);
+
+  // back in time: Bob keeps the turn, even if the old timer still goes off
+  room.setConnected(by.Bob, false);
+  assert.strictEqual(away().length, 1);
+  room.setConnected(by.Bob, true);
+  away()[0].fn();
+  assert.strictEqual(room.round.asker, by.Bob);
+
+  // gone for good: other changes don't start the wait again, and Cid, who is away too, is skipped
+  room.leave(by.Bob);
+  room.touch();
+  assert.strictEqual(away().length, 2);
+  away()[1].fn();
+  assert.strictEqual(room.round.asker, by.Dan);
+  assert.strictEqual(room.viewFor(by.Ann).game.round.passedFrom, by.Bob);
+  room.ask(by.Dan, by.Ann);
+  assert.strictEqual(room.round.passedFrom, null);
+  assert.throws(() => room.ask(by.Ann, by.Dan), /err\.spy\.noAskBack/);
+});
+
+test('questions: an accusation stops the wait for the asker, and an empty table keeps the turn', () => {
+  const { room, by, timers } = setup();
+  const away = () => timers.filter(x => x.ms === ASKER_AWAY_MS);
+  room.round.asker = by.Ann;
+  room.setConnected(by.Ann, false);
+  room.accuse(by.Bob, by.Cid);
+  away()[0].fn();
+  assert.strictEqual(room.round.asker, by.Ann);
+  for (const p of [by.Ann, by.Dan]) room.voteAccusation(p, false);
+  assert.strictEqual(room.round.stage, 'talk');
+  assert.strictEqual(away().length, 2, 'the wait starts again after it');
+
+  for (const p of [by.Bob, by.Cid, by.Dan]) room.setConnected(p, false);
+  away()[1].fn();
+  assert.strictEqual(room.round.asker, by.Ann);
+  room.setConnected(by.Dan, true);
+  assert.strictEqual(away().length, 3);
+  away()[2].fn();
+  assert.strictEqual(room.round.asker, by.Dan);
+
+  // a room saved while someone was away loads and goes on
+  const saved = SpyRoom.restore(JSON.parse(JSON.stringify(room)), { setTimer: () => 0, clearTimer: () => {} });
+  assert.strictEqual(saved.viewFor(by.Ann).game.round.passedFrom, by.Ann);
 });
 
 test('accusation: unanimous yes on the spy — town wins, the accuser gets more', () => {
