@@ -1,0 +1,194 @@
+'use strict';
+
+// Discord itself is never asked here: `discordSays` stands in for its two answers, so these tests
+// cover our side only (who gets which account, what may frame the site, the shared room).
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const express = require('express');
+const { UserStore } = require('../src/users');
+const { MemoryKv } = require('../src/kv');
+const { GameError } = require('../src/game');
+const { createDiscord, cleanName } = require('../src/discord');
+
+const ID = '123456789012345678';
+const env = { DISCORD_CLIENT_ID: ID, DISCORD_CLIENT_SECRET: 'shh' };
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'discord-'));
+const json = (status, body) => ({ ok: status < 400, status, json: async () => body });
+
+// a code "code-<id>-<name>" belongs to that Discord account; every request is kept in `asked`
+function discordSays(asked = []) {
+  return async (url, options) => {
+    asked.push({ url, options });
+    if (url.endsWith('/oauth2/token')) {
+      const code = options.body.get('code');
+      return code.startsWith('code-') ? json(200, { access_token: `at.${code}` }) : json(400, { error: 'invalid_grant' });
+    }
+    const [, id, name] = options.headers.Authorization.split('-');
+    return json(200, { id, username: 'someone', global_name: name });
+  };
+}
+
+async function site(t, { fetch = discordSays(), env: e = env } = {}) {
+  const dir = tmp();
+  const pagesDir = path.join(dir, 'dist');
+  for (const p of ['mafia', 'poker']) {
+    fs.mkdirSync(path.join(pagesDir, p), { recursive: true });
+    fs.writeFileSync(path.join(pagesDir, p, 'index.html'), `<head></head><body>${p}</body>`);
+  }
+  const users = new UserStore(dir);
+  const kv = new MemoryKv();
+  const rooms = new Map();
+  const app = express();
+  const discord = createDiscord({ users, kv: () => kv, pagesDir, env: e, fetch });
+  app.use((_req, res, next) => {
+    res.set({ 'Content-Security-Policy': "default-src 'self'; connect-src 'self' wss://x; frame-ancestors 'none'; base-uri 'none'", 'X-Frame-Options': 'DENY' });
+    next();
+  });
+  app.use(discord.pages);
+  app.use(express.static(pagesDir));
+  app.use(express.json());
+  const bearer = req => (req.get('authorization') || '').replace(/^Bearer /, '');
+  discord.routes({
+    app, bearer,
+    api: fn => async (req, res) => {
+      try { res.json({ ok: true, ...(await fn(req)) }); } catch (err) {
+        if (!(err instanceof GameError)) throw err;
+        res.status(400).json({ ok: false, error: err.key });
+      }
+    },
+    currentUser: req => { const u = users.byToken(bearer(req)); if (!u) throw new GameError('err.loginRequired'); return u; },
+    throttle: async () => {},
+    gameInfo: (game, code) => rooms.get(`${game}:${code}`) || null,
+    createRoom: game => { const code = `R${rooms.size}`; rooms.set(`${game}:${code}`, { phase: 'lobby', players: [] }); return code; },
+  });
+  const server = http.createServer(app);
+  discord.listen(server);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const get = p => globalThis.fetch(url + p, { redirect: 'manual' });
+  const call = async (p, token, body) => (await globalThis.fetch(`${url}/discord/api/discord/${p}`, {
+    method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  })).json();
+  return { users, rooms, get, call };
+}
+
+test('without its keys Discord is off, and the site answers as before', async t => {
+  for (const e of [{}, { DISCORD_CLIENT_ID: ID }, { DISCORD_CLIENT_ID: 'x', DISCORD_CLIENT_SECRET: 'shh' }]) {
+    const { get } = await site(t, { env: e });
+    assert.strictEqual((await get('/discord/')).status, 404);
+    assert.strictEqual((await get('/mafia/')).headers.get('x-frame-options'), 'DENY');
+  }
+});
+
+test('only what comes through /discord may be framed, and only by Discord', async t => {
+  const { get } = await site(t);
+  const web = await get('/mafia/');
+  assert.strictEqual(web.headers.get('x-frame-options'), 'DENY');
+  assert.match(web.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.doesNotMatch(await web.text(), /discord/);
+
+  const page = await get('/discord/mafia/?room=ABCD');
+  assert.strictEqual(page.headers.get('x-frame-options'), null);
+  const csp = page.headers.get('content-security-policy');
+  const ancestors = /frame-ancestors ([^;]*)/.exec(csp)[1].split(' ');
+  assert.ok(ancestors.includes('https://discord.com') && ancestors.includes(`https://${ID}.discordsays.com`));
+  assert.ok(!ancestors.some(a => a.includes('*')), 'no other Activity can frame it');
+  assert.match(csp, /default-src 'self';/);
+  assert.match(csp, /base-uri 'none'/);
+  assert.match(await page.text(), /<script src="\/discord\.js"><\/script><\/head><body>mafia/);
+
+  for (const p of ['/discord', '/discord/', '/discord?instance_id=i-1']) {
+    const shell = await get(p);
+    assert.strictEqual(shell.status, 200);
+    assert.match(await shell.text(), new RegExp(`data-discord="${ID}"`));
+  }
+  assert.strictEqual((await get('/discord/poker/')).headers.get('location'), '/', 'no poker in Discord');
+  assert.strictEqual((await get('/discordant/')).status, 404);
+});
+
+test('a Discord account gets one account here, whatever it is called later', async t => {
+  const asked = [];
+  const { users, call } = await site(t, { fetch: discordSays(asked) });
+  users.createGuest('Dana');
+  const first = await call('login', null, { code: 'code-111111111111111111-Dana' });
+  assert.strictEqual(first.user.username, 'Dana 2');
+  assert.strictEqual(first.user.guest, false, 'kept, unlike a guest');
+  assert.ok(first.user.chips > 0);
+  assert.ok(!JSON.stringify(first.user).includes('111111111111111111'), 'the Discord id stays on the server');
+  assert.strictEqual(asked[0].options.body.get('client_secret'), 'shh');
+  assert.ok(!JSON.stringify(first).includes('shh'));
+
+  const again = await call('login', first.token, { code: 'code-111111111111111111-Renamed' });
+  assert.strictEqual(again.user.id, first.user.id);
+  assert.strictEqual(again.token, first.token, 'the same browser keeps its login');
+  const phone = await call('login', null, { code: 'code-111111111111111111-Dana' });
+  assert.strictEqual(phone.user.id, first.user.id);
+  assert.notStrictEqual(phone.token, first.token);
+  // someone else on the same computer
+  const other = await call('login', first.token, { code: 'code-222222222222222222-Eve' });
+  assert.notStrictEqual(other.user.id, first.user.id);
+  assert.notStrictEqual(other.token, first.token);
+  assert.throws(() => users.login('Dana 2', ''), /err\.badLogin/, 'no password opens it');
+});
+
+test('no account without a yes from Discord', async t => {
+  const asked = [];
+  const { users, call } = await site(t, { fetch: discordSays(asked) });
+  assert.strictEqual((await call('login', null, { code: 'made-up-code' })).error, 'err.discordLogin');
+  for (const code of [undefined, '', 'a b', { a: 1 }, 'x'.repeat(600)]) assert.strictEqual((await call('login', null, { code })).error, 'err.discordLogin');
+  assert.strictEqual(asked.length, 1, 'nonsense is not passed on');
+  t.mock.method(console, 'error', () => {});
+  const down = await site(t, { fetch: async () => { throw new Error('no network'); } });
+  assert.strictEqual((await down.call('login', null, { code: 'code-111111111111111111-Dana' })).error, 'err.discordDown');
+  const refused = await site(t, { fetch: async () => json(401, { error: 'invalid_client' }) });
+  assert.strictEqual((await refused.call('login', null, { code: 'code-111111111111111111-Dana' })).error, 'err.discordDown');
+  assert.deepStrictEqual([users, down.users, refused.users].map(u => Object.keys(u.users).length), [0, 0, 0]);
+});
+
+test('names: ours are letters and digits, up to 20 with a number added', () => {
+  assert.strictEqual(cleanName('🔥 Дана 🔥', 'dana'), 'Дана');
+  assert.strictEqual(cleanName('𝓓𝓪𝓷𝓪', 'dana'), 'Dana');
+  assert.strictEqual(cleanName('🔥🔥', 'dana.b'), 'dana.b');
+  assert.strictEqual(cleanName('<b>x</b>', 'dana'), 'bxb');
+  assert.strictEqual(cleanName(null, '🔥'), 'Player');
+  assert.ok(cleanName('a'.repeat(32)).length <= 17);
+});
+
+test('an Activity shares one room, also when two people pick at once', async t => {
+  const { rooms, call } = await site(t);
+  const { token } = await call('login', null, { code: 'code-111111111111111111-Dana' });
+  const { token: eve } = await call('login', null, { code: 'code-222222222222222222-Eve' });
+  const instance = 'i-1234-gc-5678-9012';
+  assert.strictEqual((await call(`room?instance=${instance}`)).error, 'err.loginRequired');
+  assert.strictEqual((await call(`room?instance=${instance}`, token)).room, null);
+  assert.strictEqual((await call('room', token, { instance, game: 'poker' })).error, 'err.invalidTarget');
+  assert.strictEqual((await call('room', token, { instance, game: 'constructor' })).error, 'err.invalidTarget');
+  assert.strictEqual((await call('room', token, { instance: '../x', game: 'mafia' })).error, 'err.invalidTarget');
+
+  const [a, b] = await Promise.all([call('room', token, { instance, game: 'mafia' }), call('room', eve, { instance, game: 'spy' })]);
+  assert.strictEqual(a.room.code, b.room.code);
+  assert.strictEqual(rooms.size, 1);
+  assert.strictEqual((await call(`room?instance=${instance}`, eve)).room.code, a.room.code);
+  assert.strictEqual((await call('room?instance=i-another', eve)).room, null);
+
+  // a game that's on can't be taken from under its players; one they all left can
+  const live = rooms.get(`${a.room.game}:${a.room.code}`);
+  live.phase = 'night';
+  live.players = [{ name: 'Dana', connected: true }, { name: 'Eve', connected: false }];
+  assert.deepStrictEqual((await call(`room?instance=${instance}`, eve)).room.players, ['Dana']);
+  const pick = { instance, game: 'mono', was: a.room.code };
+  assert.strictEqual((await call('room', eve, pick)).error, 'err.tableBusy');
+  live.players[0].connected = false;
+  const next = (await call('room', eve, pick)).room;
+  assert.strictEqual(next.path, '/tycoon/');
+  // Dana still had the old room on screen
+  assert.strictEqual((await call('room', token, { instance, game: 'cit', was: a.room.code })).room.code, next.code);
+  rooms.clear();
+  assert.strictEqual((await call(`room?instance=${instance}`, token)).room, null, 'a room that is gone is forgotten');
+});
