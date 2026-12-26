@@ -34,8 +34,10 @@ find "$BACKUP_DIR" -name 'mafia-*.tar.gz' -mtime +"$KEEP_DAYS" -delete
 echo "saved $file ($(du -h "$file" | cut -f1))"
 
 # Read the whole list before grep can exit early and give rclone SIGPIPE under pipefail.
-if command -v rclone >/dev/null && remotes="$(rclone listremotes)" &&
-    grep -Fxq -- "${REMOTE%%:*}:" <<< "$remotes"; then
+remotes=""
+if command -v rclone >/dev/null && ! remotes="$(rclone listremotes)"; then
+  echo "rclone couldn't list its remotes. The backup is kept on this server only." >&2
+elif grep -Fxq -- "${REMOTE%%:*}:" <<< "$remotes"; then
   rclone copy "$file" "$REMOTE"
   rclone delete "$REMOTE" --min-age "${KEEP_DAYS}d" --include 'mafia-*.tar.gz'
   echo "uploaded to $REMOTE"
