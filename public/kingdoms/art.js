@@ -113,7 +113,7 @@ const CIT_ART = (() => {
   const back = '<path class="bg" d="M0 58V46h7v-5h5v7h6V38h4v-4h3v4h4v10h6v-6h7v16zM70 58V44h5v-6h4v6h6v-9h5v9h6v4h4v10z"/><circle class="moon" cx="86" cy="12" r="5"/>';
 
   return {
-    district: kind => `<svg class="art" viewBox="0 0 100 64" aria-hidden="true">${back}${D[kind] || ''}${D[kind] && !kind.match(/docks|harbor|quarry|greatWall|park|necropolis/) ? gnd : ''}</svg>`,
+    district: kind => `<svg class="art" viewBox="0 0 100 64" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${back}${D[kind] || ''}${D[kind] && !kind.match(/docks|harbor|quarry|greatWall|park|necropolis/) ? gnd : ''}</svg>`,
     character: c => `<svg class="art" viewBox="0 0 64 64" aria-hidden="true">${C[c] || ''}</svg>`,
   };
 })();
