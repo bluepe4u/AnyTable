@@ -26,7 +26,7 @@ const Results = (() => {
     const { title, rows, more = '' } = page();
     $('#resultsTitle').textContent = title;
     $('#resultsFoot').innerHTML = next('resultsLobby');
-    const html = `<ol class="results">${rows.map(row).join('')}</ol>${more}`;
+    const html = `<ol class="results">${rows.map(row).join('')}</ol>${Bots.note()}${more}`;
     if (html === shown) return;
     shown = html;
     $('#resultsBody').innerHTML = html;

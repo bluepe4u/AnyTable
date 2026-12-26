@@ -1,11 +1,13 @@
 ---
 // Create or join a room. Slots: `top` goes above the Create button, the default one below it.
-const { create, watch = true } = Astro.props;
+// `bots`: a game against bots, started with one press (public/bots.js).
+const { create, watch = true, bots = false } = Astro.props;
 ---
 <div id="playCard" class="card home-card hidden">
         <button id="homeProfile" class="me-row" type="button"></button>
         <slot name="top" />
         <button id="createBtn" class="primary big-btn" data-i18n={create}></button>
+        {bots && <button id="botsBtn" class="primary yellow big-btn" type="button" data-i18n="bots.play"></button>}
         <slot />
         <div class="divider"><span data-i18n="ui.orJoin"></span></div>
         <div class="row join-row">

@@ -62,7 +62,7 @@ class SpyRoom {
     const defaults = room.settings;
     for (const k of SAVED_FIELDS) if (data[k] !== undefined) room[k] = data[k];
     room.settings = { ...defaults, ...room.settings };
-    for (const p of [...room.players, ...room.spectators]) p.connected = false;
+    for (const p of [...room.players, ...room.spectators]) p.connected = !!p.bot;
     // a fresh clock for whatever was running when the server went down
     const r = room.g && room.g.round;
     if (room.phase === 'playing' && r) {
@@ -100,8 +100,9 @@ class SpyRoom {
   byUser(userId) { return userId ? [...this.players, ...this.spectators].find(p => p.userId === userId) : null; }
   nameOf(pid) { return this.member(pid)?.name || '?'; }
   requireHost(pid) { this.assert(pid === this.hostId, 'err.hostOnly'); }
+  withBots() { return this.players.some(p => p.bot); } // such a game counts for nothing (src/bots)
 
-  join(name, { userId = null, spectate = false } = {}) {
+  join(name, { userId = null, spectate = false, bot = 0 } = {}) {
     name = String(name || '').trim().slice(0, 20);
     this.assert(name, 'err.nameRequired');
     this.assert(![...this.players, ...this.spectators].some(p => p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
@@ -113,7 +114,7 @@ class SpyRoom {
       this.touch();
       return sp;
     }
-    const p = { id: id(), token: id(16), userId, name, connected: true, ready: false };
+    const p = { id: id(), token: id(16), userId, name, connected: true, ready: false, ...(bot ? { bot, ready: true } : {}) };
     this.players.push(p);
     if (!this.hostId) this.hostId = p.id;
     this.touch();
@@ -127,7 +128,7 @@ class SpyRoom {
       else this.player(pid).connected = false; // stays in the game: votes wait for the clock
     }
     if (this.hostId === pid && (!this.member(pid) || this.phase === 'lobby')) {
-      this.hostId = (this.players.find(p => p.id !== pid) || this.spectators.find(p => p.id !== pid))?.id || null;
+      this.hostId = (this.players.find(p => p.id !== pid && !p.bot) || this.spectators.find(p => p.id !== pid))?.id || null;
     }
     this.touch();
   }
@@ -142,7 +143,7 @@ class SpyRoom {
         this.hostTimer = null;
         const host = this.member(pid);
         if (this.hostId !== pid || (host && host.connected) || this.phase !== 'lobby') return;
-        const next = [...this.players, ...this.spectators].find(x => x.connected);
+        const next = [...this.players, ...this.spectators].find(x => x.connected && !x.bot);
         if (next) { this.hostId = next.id; this.touch(); }
       }, HOST_GRACE_MS) };
     }
@@ -181,7 +182,7 @@ class SpyRoom {
     this.requireHost(pid);
     this.assert(this.phase === 'lobby', 'err.settingsLobbyOnly');
     const target = this.member(targetId);
-    this.assert(target, 'err.invalidTarget');
+    this.assert(target && !target.bot, 'err.invalidTarget');
     name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
     this.assert(name, 'err.nameRequired');
     this.assert(![...this.players, ...this.spectators].some(p => p.id !== targetId && p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
@@ -450,8 +451,10 @@ class SpyRoom {
     const g = this.g;
     const best = Math.max(...Object.values(g.scores));
     g.winners = g.order.filter(pid => g.scores[pid] === best);
-    this.onGameEnd(this.gameResults());
-    this.onArchive(this.archiveRecord());
+    if (!this.withBots()) {
+      this.onGameEnd(this.gameResults());
+      this.onArchive(this.archiveRecord());
+    }
     this.touch();
   }
 
@@ -460,7 +463,7 @@ class SpyRoom {
     this.assert(this.phase === 'ended', 'err.gameRunning');
     this.players = this.players.filter(p => p.connected);
     this.spectators = this.spectators.filter(p => p.connected);
-    if (!this.member(this.hostId)) this.hostId = (this.players[0] || this.spectators[0])?.id || null;
+    if (!this.member(this.hostId)) this.hostId = (this.players.find(p => !p.bot) || this.spectators[0])?.id || null;
     this.phase = 'lobby';
     this.g = null;
     this.dispose();
@@ -529,7 +532,7 @@ class SpyRoom {
       const profile = p.userId ? this.profileOf(p.userId) : null;
       return {
         id: p.id, userId: p.userId, name: p.name, connected: p.connected, ready: !!p.ready,
-        avatar: profile?.avatar || null, score: profile ? profile.score : null, cos: profile?.equipped || {}, title: profile?.title || null,
+        avatar: p.bot ? `/bots/${p.bot}.svg` : profile?.avatar || null, bot: !!p.bot, score: profile ? profile.score : null, cos: profile?.equipped || {}, title: profile?.title || null,
       };
     };
     const view = {

@@ -520,6 +520,7 @@ Site.gameOver = function gameOver(gameKey) {
   const over = Date.now();
   setTimeout(function offer() {
     if (document.body.dataset.phase !== 'ended') return; // back in the lobby already
+    if (Bots.withBots()) return; // nothing of this game was kept
     // the results come first: wait until they are closed, or long enough to read them
     if (document.querySelector('.overlay:not(.hidden)') && Date.now() - over < 15000) setTimeout(offer, 500);
     else openSaveAccount(gameKey);
@@ -1270,6 +1271,7 @@ async function renderAdminStats() {
     <section class="player-section"><h3>${esc(t('admin.stats.pages'))}</h3>${list(st.pages)}</section>
     <section class="player-section"><h3>${esc(t('admin.stats.refs'))}</h3>${list(st.refs)}</section>
     <section class="player-section"><h3>${esc(t('admin.stats.gamesBy'))}</h3>${list(st.games, g => esc(gameName(g)))}</section>
+    <section class="player-section"><h3>${esc(t('admin.stats.botGames'))}</h3>${list(st.bots, g => esc(gameName(g)))}</section>
     <section class="player-section"><h3>${esc(t('admin.stats.errors'))}</h3>
       ${st.errors.length ? `<ul class="admin-errors">${st.errors.map(e => `<li><b>${esc(e.msg)}</b>${e.count > 1 ? ` ×${e.count}` : ''}
         <span class="muted small-text">${esc(e.page)} · ${esc((e.src || '').replace(location.origin, ''))}:${e.line} · ${esc(ago(e.at))}</span></li>`).join('')}</ul>`
