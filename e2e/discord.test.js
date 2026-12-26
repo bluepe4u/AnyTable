@@ -273,11 +273,11 @@ test('another Discord account in the same browser does not get the seat of the o
     // listening from the moment the page makes its socket
     Object.defineProperty(window, 'io', { set(v) { io = v; }, get: () => io && ((...args) => io(...args).on('state', note)) });
   });
-  await ann.opens('Ben');
+  await ann.opens('Zoe');
   await ann.game.locator('#game').waitFor();
   await ann.waitForTimeout(1000);
-  assert.deepEqual(ann.held, ['Ben']);
-  assert.equal(await ann.inGame(() => state.spectators.find(s => s.id === state.me.id)?.name), 'Ben', 'Ben watches');
+  assert.deepEqual(ann.held, ['Zoe']);
+  assert.equal(await ann.inGame(() => state.spectators.find(s => s.id === state.me.id)?.name), 'Zoe', 'Zoe watches');
   assert.equal(await ann.inGame(() => state.me.role ?? null), null, "Ann's role stays hers");
   noErrors([ann, cat]);
   await close([ann, cat]);
