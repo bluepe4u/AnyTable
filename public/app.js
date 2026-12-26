@@ -129,7 +129,7 @@ document.addEventListener('keydown', e => {
   if (pending) closeModal();
   closeMarkMenu();
   closeRename();
-  for (const id of ['recap', 'board']) $('#' + id).classList.add('hidden');
+  for (const id of ['board']) $('#' + id).classList.add('hidden');
 });
 
 // ---------- socket ----------
@@ -553,8 +553,7 @@ function renderPhasePanel() {
       <div class="winner">${esc(t('end.' + state.winner))}</div>
       <div class="muted">${esc(t('end.revealed'))}</div>
       ${me.rateable ? `<div class="muted small-text rate-hint">${esc(t('end.rateHint'))}</div>` : ''}`,
-      `<button id="openRecap" class="primary">${esc(t('end.recap'))}</button>`);
-    $('#openRecap').onclick = openRecap;
+      `<div class="res-next">${Results.buttons()}</div>`);
   }
 }
 
@@ -770,7 +769,6 @@ function hostActions() {
       const missing = alive - Object.keys(state.votes).length;
       return [hostAction('closeVote', 'forceEndVote', { n: missing })];
     }
-    case 'ended': return [hostAction('lobby', 'restart')];
     default: return [];
   }
 }
@@ -1022,9 +1020,9 @@ $('#chatForm').addEventListener('submit', async e => {
 });
 
 // ---------- end-of-game recap ----------
-function openRecap() {
+Results.use(() => {
   const roleOf = id => (playerById(id) || {}).role;
-  const roles = state.players.map(p => `<span class="recap-player">${avatar(p.name, p.avatar, p.cos)}<b>${esc(p.name)}</b>${roleTag(p.role)}</span>`).join('');
+  const won = p => (p.role === 'mafia') === (state.winner === 'mafia');
   const sections = state.history.map(h => {
     if (h.type === 'night') {
       const lines = [];
@@ -1055,20 +1053,16 @@ function openRecap() {
       <p class="recap-result ${h.out ? 'bad' : ''}">${esc(h.out ? t('recap.out', { name: nameOf(h.out) }) : t('recap.noneOut'))}</p>
     </section>`;
   }).join('');
-  $('#recapBody').innerHTML = `
-    <div class="recap-winner">${esc(t('end.' + state.winner))}</div>
-    <h3>${esc(t('recap.roles'))}</h3>
-    <div class="recap-roles">${roles}</div>
+  return {
+    title: t('end.' + state.winner),
+    rows: [...state.players].sort((a, b) => won(b) - won(a)).map(p => ({ first: won(p), icon: avatar(p.name, p.avatar, p.cos), who: esc(p.name), value: roleTag(p.role) })),
+    more: `<h3>${esc(t('recap.title'))}</h3>
     <div class="recap-steps">${sections}</div>
     ${roundsHtml(state.roundNotes, state.insights)}
     ${state.insights ? insightsHtml(state.insights) : state.transcript && state.transcript.length >= 3 ? `<p class="muted small-text insights-wait">✨ ${esc(t('insights.wait'))}</p>` : ''}
-    ${transcriptHtml(state.transcript)}`;
-  recapInsights = !!state.insights;
-  $('#recap').classList.remove('hidden');
-}
-let recapInsights = false;
-$('#recapClose').onclick = () => $('#recap').classList.add('hidden');
-$('#recap').addEventListener('pointerdown', e => { if (e.target.id === 'recap') $('#recap').classList.add('hidden'); });
+    ${transcriptHtml(state.transcript)}`,
+  };
+});
 
 // ---------- streamer mode ----------
 // For playing on stream: the main window looks the same whatever your role — no role card, no
@@ -1239,12 +1233,12 @@ function render() {
   }
   fxOnState();
   renderTopbar();
-  // the AI's read arrives a little after the game: refresh an open recap
-  if (state && state.insights && !recapInsights && !$('#recap').classList.contains('hidden')) openRecap();
   updateAlerts();
   const inRoom = !!(state && state.me) && !homeView;
   document.body.dataset.phase = inRoom ? state.phase : 'home';
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false)); // after the phase: its button moves with it
+  Talk.update();
+  Results.sync(reducedMotion() ? 900 : 2300); // after the big card that says who won
   document.body.dataset.winner = (state && state.winner) || '';
   document.body.classList.toggle('streamer', streamerOn());
   document.body.classList.toggle('streamer-night', hideSecrets() && state.phase === 'night');
@@ -1255,10 +1249,8 @@ function render() {
     history.replaceState(null, '', streamerOn() ? '/mafia/' : `/mafia/?room=${state.code}`); // streamers: no room code in the address bar
   }
   if (!inRoom || state.phase === 'lobby' || state.phase === 'ended') $('#reveal').classList.add('hidden');
-  if (!inRoom || state.phase !== 'ended') $('#recap').classList.add('hidden');
-  if (!inRoom) { closeMarkMenu(); reactBar.classList.add('hidden'); return show('home'); }
+  if (!inRoom) { closeMarkMenu(); return show('home'); }
   placeChat();
-  renderReactBar();
   if (state.phase === 'lobby') { show('lobby'); renderLobby(); renderChat(); return; }
   show('game');
   if (state.phase === 'night') document.querySelector('meta[name="theme-color"]').content = '#242060'; // the phone's browser bar, dark as --floor in ds/mafia.css
@@ -1421,19 +1413,14 @@ function seatFx(p, i) {
 }
 
 // ---------- emoji reactions: float up from the sender's seat ----------
-const REACTIONS = ['👍', '👎', '😂', '🤔', '😱', '🤥', '🔥', '💀', '❤️', '👀'];
-const reactBar = $('#reactBar');
-// the base set plus any reaction items the player owns
+// in the lobby they stand on the page, in a game they open from the top bar (talk.js)
+const MY_REACTIONS = ['❤️', '👀'];
 function renderReactButtons() {
-  const list = [...REACTIONS, ...((account && account.reactions) || [])];
-  reactBar.innerHTML = list.map(e => `<button class="react-btn" data-react="${e}" aria-label="${e}">${e}</button>`).join('');
-  for (const b of reactBar.querySelectorAll('[data-react]')) b.onclick = () => send('react', { emoji: b.dataset.react });
+  const bar = $('#reactBar');
+  bar.innerHTML = Talk.emoji(MY_REACTIONS).map(({ id }) => `<button class="react-btn" type="button" data-react="${id}" aria-label="${id}">${id}</button>`).join('');
+  for (const b of bar.querySelectorAll('[data-react]')) b.onclick = () => send('react', { emoji: b.dataset.react });
 }
 renderReactButtons();
-const reactLayer = document.createElement('div');
-reactLayer.className = 'react-layer';
-reactLayer.setAttribute('aria-hidden', 'true');
-document.body.append(reactLayer);
 
 // the same rule as the server: everyone in the lobby and after the game; living players by day
 function canReact() {
@@ -1441,26 +1428,11 @@ function canReact() {
   if (state.phase === 'lobby' || state.phase === 'ended') return true;
   return (state.phase === 'speech' || state.phase === 'vote') && state.me.alive && !state.me.spectator;
 }
-
-function renderReactBar() {
-  const slot = state && state.phase === 'lobby' ? $('#lobbyReactSlot') : $('#gameReactSlot');
-  if (reactBar.parentElement !== slot) slot.append(reactBar);
-  reactBar.classList.toggle('hidden', !canReact());
-}
+Talk.use({ items: () => Talk.emoji(MY_REACTIONS), can: canReact, send: emoji => send('react', { emoji }) });
 
 socket.on('reaction', r => {
   const anchor = [...$$(`[data-pid="${r.from}"]`)].find(el => el.offsetParent);
-  const rect = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2, width: 0, top: innerHeight / 2 };
-  const el = document.createElement('span');
-  el.className = 'reaction';
-  el.textContent = r.emoji;
-  el.style.left = `${rect.left + rect.width / 2}px`;
-  el.style.top = `${rect.top + 8}px`;
-  el.style.setProperty('--dx', `${Math.round(Math.random() * 50 - 25)}px`);
-  el.style.setProperty('--rot', `${Math.round(Math.random() * 30 - 15)}deg`);
-  reactLayer.append(el);
-  el.addEventListener('animationend', () => el.remove());
-  setTimeout(() => el.remove(), 2500); // in case the animation never runs
+  Talk.float(r.emoji, anchor);
   if (anchor) { anchor.classList.remove('reacted'); void anchor.offsetWidth; anchor.classList.add('reacted'); }
 });
 

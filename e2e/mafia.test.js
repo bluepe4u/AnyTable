@@ -51,7 +51,6 @@ const nextPress = out => {
   if (state.phase === 'vote' && state.me.alive && !state.votes[state.me.id]) return on(`[data-vote="${out}"]`) || on('[data-vote]');
   return null;
 };
-const holdDown = async (page, sel) => { await page.locator(sel).hover(); await page.mouse.down(); await page.locator(sel).waitFor({ state: 'hidden' }); await page.mouse.up(); };
 
 // With all 15 pages sharing SwiftShader the 3D host went 24.8 s without a timer
 // callback, versus 7.6 s with five (#63). Use the same order here and in Playwright.
@@ -105,17 +104,17 @@ test('whole games', async t => {
       assert.ok(calm < 100, `the game got stuck: ${await host.evaluate(() => `${state.phase} ${state.day}`)}`);
       if (!pressed) await host.waitForTimeout(100);
     }
-    await host.locator('#openRecap').waitFor();
+    for (const p of pages) await p.locator('#results .results li').nth(4).waitFor(); // who won and everyone's role
     assert.deepEqual((await host.evaluate(() => tableView().players.map(x => x.role))).sort(), ['citizen', 'cop', 'doctor', 'hooker', 'mafia']);
     assert.equal(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nothing sticks out sideways');
+    await host.click('#resultsClose');
     await host.click('#saveClose'); // guests are offered an account a moment after a game
 
     // a reload brings the same table back, and the host can take everyone to the lobby again
     await host.goto(`${host.url()}${FIRST[look]}`); // the page takes ?3d out of its address
-    await host.locator('#openRecap').waitFor();
+    await host.locator('[data-results]').waitFor();
     if (look === '3d') await host.locator('#table.has-3d').waitFor({ timeout: 60000 });
-    await host.locator('[data-host]').click();
-    await holdDown(host, '#modalHold');
+    await host.click('#restartBtn');
     await Promise.all(pages.map(p => p.locator('#lobby').waitFor()));
     if (look === '3d') await host.locator('.table-stage.has-3d[data-stage="lobby"]').waitFor({ timeout: 60000 });
     assert.equal(await host.evaluate(() => document.body.style.getPropertyValue('--floor')), '');
