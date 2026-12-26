@@ -80,6 +80,18 @@ async function guest(browser, server, name, size = 'desktop', options = {}) {
     extraHTTPHeaders: visitor(),
     ...options,
   });
+  // Suites that request SwiftShader exercise both flat and 3D tables.
+  // WebKit reports even software rendering as "Apple GPU". Emulate a phone
+  // without WebGL for flat pages only. The ?3d host uses real WebGL.
+  if (process.env.TEST_SOFTWARE_WEBGL) {
+    await context.addInitScript(() => {
+      if (new URLSearchParams(location.search).has('3d')) return;
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+        return type === 'webgl2' ? null : getContext.call(this, type, ...args);
+      };
+    });
+  }
   const res = await (await context.request.post(`${server.url}/api/guest`, { data: { name } })).json();
   if (!res.ok) throw new Error(`Guest sign-in failed: ${JSON.stringify(res)}`);
   await context.addInitScript(token => { if (!localStorage.getItem('mafia.auth')) localStorage.setItem('mafia.auth', token); }, res.token);
