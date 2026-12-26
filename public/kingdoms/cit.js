@@ -185,6 +185,7 @@ function render() {
   updateTurnAlert(citNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
   Talk.update();
+  Bots.update();
   Results.sync();
   if (!inRoom) return show('home');
   if (state.phase === 'lobby') { show('lobby'); return renderLobby(); }

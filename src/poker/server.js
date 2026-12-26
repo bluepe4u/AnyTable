@@ -5,12 +5,13 @@
 
 const fs = require('fs');
 const path = require('path');
-const { PokerRoom } = require('./game');
+const { PokerRoom, MAX_PLAYERS } = require('./game');
 const fair = require('./fair');
 const { GameError } = require('../game');
 const { limitSocket } = require('../ratelimit');
 const { roomStore } = require('../db');
 const { createVoiceHub } = require('../voice');
+const { Bots, people, personHere } = require('../bots');
 
 const ROOM_IDLE_MS = 60 * 60 * 1000;
 const STICKERS = ['nh', 'gg', 'ship', 'fish', 'tilt', 'bluff', 'snap', 'cry', 'lucky', 'think', 'allin', 'cooler'];
@@ -20,6 +21,7 @@ function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, onA
   const nsp = io.of('/poker');
   const voice = createVoiceHub(nsp);
   const rooms = new Map(); // code -> PokerRoom
+  const bots = new Bots({ game: 'poker', max: MAX_PLAYERS, isOpen: room => rooms.get(room.code) === room });
   const saved = roomStore(dataDir, 'poker', 'poker-rooms.json');
   let saveTimer = null;
   let shuttingDown = false;
@@ -43,7 +45,7 @@ function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, onA
   }
 
   const roomOptions = () => ({
-    onChange: room => { broadcast(room); scheduleSave(); },
+    onChange: room => { broadcast(room); bots.update(room); scheduleSave(); },
     profileOf: userId => users.publicProfile(users.users[userId]),
     onGameEnd: results => users.recordPokerGame(results),
     onArchive,
@@ -106,11 +108,15 @@ function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, onA
       }
     });
 
-    on('create', () => {
+    // withBots: a game against bots starts at once
+    on('create', ({ withBots, lang }) => {
       const user = me();
       const room = new PokerRoom({ code: newCode(), ...roomOptions() });
       rooms.set(room.code, room);
-      attach(room, room.join(user.username, { userId: user.id }));
+      const host = room.join(user.username, { userId: user.id });
+      if (withBots) bots.fill(room, host.id, lang);
+      attach(room, host);
+      if (withBots) room.start(host.id);
     });
     on('join', ({ code, spectate }) => {
       const user = me();
@@ -132,7 +138,10 @@ function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, onA
       socket.leave(room.code);
       socket.data.playerId = null;
       room.leave(pid);
+      // nobody can miss a room where only bots are left
+      if (room.withBots() && !people(room).some(p => p.id !== pid)) { room.dispose(); rooms.delete(room.code); scheduleSave(); }
     });
+    on('addBot', ({ lang }) => { const { room, pid } = ctx(); bots.add(room, pid, lang); });
     on('kick', ({ playerId }) => {
       const { room, pid } = ctx();
       room.kick(pid, playerId);
@@ -185,8 +194,7 @@ function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, onA
   setInterval(() => {
     const now = Date.now();
     for (const [code, room] of rooms) {
-      const anyone = [...room.players, ...room.spectators].some(p => p.connected);
-      if (!anyone && now - room.lastActivity > ROOM_IDLE_MS) { room.abandon(); room.dispose(); rooms.delete(code); scheduleSave(); }
+      if (!personHere(room) && now - room.lastActivity > ROOM_IDLE_MS) { room.abandon(); room.dispose(); rooms.delete(code); scheduleSave(); }
     }
   }, 30 * 1000).unref();
 

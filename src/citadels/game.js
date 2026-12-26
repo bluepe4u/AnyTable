@@ -108,7 +108,7 @@ class CitRoom {
     const defaults = room.settings;
     for (const k of SAVED_FIELDS) if (data[k] !== undefined) room[k] = data[k];
     room.settings = { ...defaults, ...room.settings, chars: { ...defaults.chars, ...room.settings.chars } };
-    for (const p of [...room.players, ...room.spectators]) p.connected = false;
+    for (const p of [...room.players, ...room.spectators]) p.connected = !!p.bot;
     // whoever was acting gets a fresh clock after the downtime
     if (room.g && room.phase === 'playing') {
       if (room.g.sel) room.g.sel.endsAt = room.deadline(room.settings.pickSeconds);
@@ -141,8 +141,9 @@ class CitRoom {
   byUser(userId) { return userId ? [...this.players, ...this.spectators].find(p => p.userId === userId) : null; }
   nameOf(pid) { return this.member(pid)?.name || '?'; }
   requireHost(pid) { this.assert(pid === this.hostId, 'err.hostOnly'); }
+  withBots() { return this.players.some(p => p.bot); } // such a game counts for nothing (src/bots)
 
-  join(name, { userId = null, spectate = false } = {}) {
+  join(name, { userId = null, spectate = false, bot = 0 } = {}) {
     name = String(name || '').trim().slice(0, 20);
     this.assert(name, 'err.nameRequired');
     this.assert(![...this.players, ...this.spectators].some(p => p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
@@ -154,7 +155,7 @@ class CitRoom {
       this.touch();
       return sp;
     }
-    const p = { id: id(), token: id(16), userId, name, connected: true, ready: false, left: false };
+    const p = { id: id(), token: id(16), userId, name, connected: true, ready: false, left: false, ...(bot ? { bot, ready: true } : {}) };
     this.players.push(p);
     if (!this.hostId) this.hostId = p.id;
     this.touch();
@@ -176,7 +177,7 @@ class CitRoom {
       }
     }
     if (this.hostId === pid) {
-      const others = [...this.players, ...this.spectators].filter(p => p.id !== pid);
+      const others = [...this.players, ...this.spectators].filter(p => p.id !== pid && !p.bot);
       this.hostId = (others.find(p => p.connected && !p.left) || others.find(p => !p.left))?.id || null;
     }
     this.touch();
@@ -187,7 +188,7 @@ class CitRoom {
     if (!p) return;
     p.connected = connected;
     if (!connected && this.phase === 'lobby' && this.hostId === pid) {
-      const next = [...this.players, ...this.spectators].find(x => x.connected);
+      const next = [...this.players, ...this.spectators].find(x => x.connected && !x.bot);
       if (next) this.hostId = next.id;
     }
     this.touch();
@@ -225,7 +226,7 @@ class CitRoom {
     this.requireHost(pid);
     this.assert(this.phase === 'lobby', 'err.settingsLobbyOnly');
     const target = this.member(targetId);
-    this.assert(target, 'err.invalidTarget');
+    this.assert(target && !target.bot, 'err.invalidTarget');
     name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
     this.assert(name, 'err.nameRequired');
     this.assert(![...this.players, ...this.spectators].some(p => p.id !== targetId && p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
@@ -323,7 +324,7 @@ class CitRoom {
     this.assert(this.phase === 'ended', 'err.gameRunning');
     this.players = this.players.filter(p => p.connected && !p.left);
     this.spectators = this.spectators.filter(p => p.connected);
-    if (!this.member(this.hostId)) this.hostId = (this.players[0] || this.spectators[0])?.id || null;
+    if (!this.member(this.hostId)) this.hostId = (this.players.find(p => !p.bot) || this.spectators[0])?.id || null;
     this.phase = 'lobby';
     this.g = null;
     this.dispose();
@@ -989,8 +990,10 @@ class CitRoom {
     this.phase = 'ended';
     this.dispose();
     this.addLog('cit.log.winner', { name: this.nameOf(g.winner), points: scores[0].total });
-    this.onGameEnd(this.gameResults());
-    this.onArchive(this.archiveRecord());
+    if (!this.withBots()) {
+      this.onGameEnd(this.gameResults());
+      this.onArchive(this.archiveRecord());
+    }
     this.touch();
   }
 
@@ -1038,7 +1041,7 @@ class CitRoom {
       const profile = p.userId ? this.profileOf(p.userId) : null;
       return {
         id: p.id, userId: p.userId, name: p.name, connected: p.connected, ready: !!p.ready, left: !!p.left,
-        avatar: profile?.avatar || null, score: profile ? profile.score : null, cos: profile?.equipped || {}, title: profile?.title || null,
+        avatar: p.bot ? `/bots/${p.bot}.svg` : profile?.avatar || null, bot: !!p.bot, score: profile ? profile.score : null, cos: profile?.equipped || {}, title: profile?.title || null,
       };
     };
     const view = {

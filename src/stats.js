@@ -19,7 +19,7 @@ class Stats {
   constructor(dir, { now = () => Date.now() } = {}) {
     this.store = new Saved(dir, 'stats', { days: 'map', errors: 'value', today: 'value' });
     this.now = now;
-    this.days = {}; // YYYY-MM-DD -> { views: { path: n }, visitors, refs: { host: n }, games: { game: n } }
+    this.days = {}; // YYYY-MM-DD -> { views: { path: n }, visitors, refs: { host: n }, games: { game: n }, bots: { game: n } }
     this.errors = []; // { at, msg, src, line, page, ua }, the newest last
     this.today = { day: null, salt: null, seen: [] }; // today's salt and visitor hashes
     this.saveTimer = null;
@@ -69,8 +69,10 @@ class Stats {
     this.save();
   }
 
-  game(name) {
-    bump(this.day().games, name);
+  // games with bots are counted apart: they tell whether people use them, not how much is played
+  game(name, withBots = false) {
+    const day = this.day();
+    bump(withBots ? (day.bots ||= {}) : day.games, name);
     this.save();
   }
 
@@ -92,6 +94,7 @@ class Stats {
     const pages = {};
     const refs = {};
     const games = {};
+    const bots = {};
     for (let k = daysBack - 1; k >= 0; k--) {
       const d = dayOf(this.now() - k * 86400000);
       const x = this.days[d] || emptyDay();
@@ -99,9 +102,10 @@ class Stats {
       for (const [p, n] of Object.entries(x.views)) bump(pages, p, n);
       for (const [r, n] of Object.entries(x.refs)) bump(refs, r, n);
       for (const [g, n] of Object.entries(x.games)) bump(games, g, n);
+      for (const [g, n] of Object.entries(x.bots || {})) bump(bots, g, n);
     }
     const top = (obj, n) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n);
-    return { days, pages: top(pages, 12), refs: top(refs, 12), games: top(games, 10), errors: this.errors.slice(-30).reverse() };
+    return { days, pages: top(pages, 12), refs: top(refs, 12), games: top(games, 10), bots: top(bots, 10), errors: this.errors.slice(-30).reverse() };
   }
 }
 

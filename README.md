@@ -11,6 +11,11 @@ tables, the blog (`/blog/`) and the admin panel. Old addresses (`/?room=…` for
 and stats at once, aren't rated and aren't on the leaderboard; after a finished game they're offered
 to save an account, which keeps everything. Unsaved guests quiet for a month are removed.
 
+**Playing with bots:** "Play with bots" on a game's page starts a game at once, and the host can add bots in
+any lobby. A bot is marked by its name and robot picture. A game with bots counts for nothing: no statistics,
+no site chips (Poker deals chips just for that game), no archive, no ratings, and it doesn't hold back an update of the
+site. Bots move only while a person is in the room. The code is in `src/bots/` and `public/bots.js`.
+
 ## Run
 
 ```sh
