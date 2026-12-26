@@ -4,7 +4,7 @@
 import { T, mat } from '../ds/stage.js';
 import { edgeOf, between, dice } from './plan.js';
 
-const COLOR = { edge: '#5fae4e', grass: '#8bcd6d', pave: '#ecc995', street: '#fff1d8', rim: '#d9ad74', water: '#46aef0', foam: '#d9f3ff', garden: '#79c25c', earth: '#d29b68', square: '#fff6e6', stone: '#e6d6c2' };
+const COLOR = { edge: '#5fae4e', grass: '#8bcd6d', pave: '#ecc995', street: '#fff1d8', rim: '#d9ad74', water: '#46aef0', foam: '#d9f3ff', garden: '#79c25c', earth: '#d29b68', square: '#f6dfc2', joint: '#dcb98d', hedge: '#4f9f46', stone: '#e6d6c2' };
 const PLOT = { sacred: COLOR.garden, open: COLOR.garden, work: COLOR.earth, stone: COLOR.stone };
 const plain = c => mat(c, { roughness: .8, clearcoat: 0 });
 
@@ -13,6 +13,13 @@ const part = (geometry, color) => ({ geometry, material: plain(color), matrix: n
 const tower = [part(new T.CylinderGeometry(.085, .1, .34, 14).translate(0, .17, 0), '#f7ead0'), part(new T.ConeGeometry(.135, .2, 16).translate(0, .43, 0), '#e2743c')];
 // a town has some twenty trees, so they are much simpler than the site's own piece
 const leaves = new T.LatheGeometry([[0, 1.28], [.27, .86], [.17, .86], [.38, .54], [.25, .54], [.48, .2], [0, .2]].reverse().map(q => new T.Vector2(...q)), 14);
+const box = (w, h, d, x, y, z, color, tilt = 0) => part(new T.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z), color);
+// a market stall with a striped awning
+const stall = [
+  box(.62, .2, .24, 0, .1, .02, '#a9683a'), box(.5, .07, .16, 0, .23, .04, '#ffb80f'),
+  ...[-.29, .29].map(x => box(.04, .5, .04, x, .25, .14, '#1b1530')), ...[-.29, .29].map(x => box(.04, .6, .04, x, .3, -.12, '#1b1530')),
+  ...[-2, -1, 0, 1, 2].map(i => box(.15, .035, .46, i * .15, .58, .03, i % 2 ? '#fff3dc' : '#f2402b', .32)),
+];
 const tree = [part(leaves, '#0b9a5e'), part(new T.CylinderGeometry(.12, .12, .24, 8).translate(0, .1, 0), '#1b1530')];
 
 /** The meshes of a model, to draw many copies of it at once. */
@@ -84,8 +91,7 @@ export function drawTown(p, { at, y, s, lean, pieces, seed }) {
   c.fillStyle = COLOR.grass; c.fillRect(-m, -m, p.W + 2 * m, p.H + 2 * m);
   fill(outline(p, -w * .1, seed + 'i', .03), COLOR.pave);
   for (const q of p.taken) if (PLOT[edgeOf[q.kind]]) blob(q.x, q.y - w * .3, w * .68, w * .52, PLOT[edgeOf[q.kind]], q.x);
-  for (const q of p.free) blob(q.x, q.y - w * .25, w * .6, w * .46, COLOR.garden, q.x);
-  // a street along the feet of every row, lanes beside the square, and the road from the gate
+  // a street along the feet of every row, a lane on either side of the square, and the way out through the gate
   const sq = p.square, foot = p.name * .5 + w * .06, gate = { x: p.rows === 2 ? sq.x : sq.x + p.cell / 2, y: p.bottom - w * .02 };
   const rows = Array.from({ length: p.rows }, (_, k) => [...p.slots, { ...sq, y: sq.y + w * .3 }].filter(q => q.row === k).sort((a, b) => a.i - b.i));
   const street = r => () => {
@@ -98,12 +104,28 @@ export function drawTown(p, { at, y, s, lean, pieces, seed }) {
       c.moveTo(x, a + foot); c.bezierCurveTo(x + e * w * .12, a + (b - a) * .4, x - e * w * .12, a + (b - a) * .7, x, b + foot);
     }
   };
-  const road = () => { c.moveTo(sq.x, sq.y); c.bezierCurveTo(sq.x, sq.y + w * .6, gate.x, gate.y - w * .7, gate.x, gate.y + w * .6); };
+  const road = () => { c.moveTo(gate.x, rows.at(-1)[0].y + foot); c.lineTo(gate.x, gate.y + w * .6); }; // straight on from a lane or the square
   const ways = [...rows.map(street), lanes, road], wide = Math.max(w * .24, p.name + 5);
   for (const way of ways) line(way, wide + w * .07, COLOR.rim);
-  blob(sq.x, sq.y - w * .02, w * .55, w * .46, COLOR.rim, 'square');
   for (const way of ways) line(way, wide, COLOR.street);
-  blob(sq.x, sq.y - w * .02, w * .5, w * .41, COLOR.square, 'square');
+  // the ground between the streets round a plot
+  const block = q => {
+    const above = q.row ? rows[q.row - 1][q.i].y + foot + wide / 2 : q.y - w * .95, below = q.y + foot - wide / 2, half = (p.cell - wide) / 2 - w * .07;
+    return { x: q.x, y: (above + below) / 2 + (q.row ? 0 : w * .03), a: half, b: (below - above) / 2 - w * .07 };
+  };
+  const patch = ({ x, y: q, a, b }, grow, color) => { c.beginPath(); c.roundRect(x - a - grow, q - b - grow, 2 * (a + grow), 2 * (b + grow), w * .16 + grow); c.fillStyle = color; c.fill(); };
+  for (const q of p.free) { q.block = block(q); patch(q.block, w * .03, COLOR.hedge); patch(q.block, 0, COLOR.garden); }
+  // the market square: paving stones in rings round the fountain
+  const market = block({ ...rows[1].find(q => !p.slots.includes(q)), x: sq.x });
+  patch(market, w * .05, COLOR.rim); patch(market, 0, COLOR.square);
+  c.save(); c.beginPath(); c.roundRect(market.x - market.a, market.y - market.b, 2 * market.a, 2 * market.b, w * .16); c.clip();
+  c.strokeStyle = COLOR.joint; c.lineWidth = Math.max(.6, w * .014);
+  for (let k = 1; k < 6; k++) {
+    const r0 = w * (.12 + k * .13), n = 6 + k * 5;
+    c.beginPath(); c.ellipse(market.x, market.y, r0, r0 * .86, 0, 0, Math.PI * 2); c.stroke();
+    for (let i = 0; i < n; i++) { const t = (i + k % 2 / 2) / n * Math.PI * 2, r1 = r0 + w * .13; c.beginPath(); c.moveTo(market.x + Math.cos(t) * r0, market.y + Math.sin(t) * r0 * .86); c.lineTo(market.x + Math.cos(t) * r1, market.y + Math.sin(t) * r1 * .86); c.stroke(); }
+  }
+  c.restore();
   // a bay reaches in to each harbour
   for (const q of harbours) {
     const e = out(q), far = e < 0 ? p.left - w : p.right + w;
@@ -135,25 +157,33 @@ export function drawTown(p, { at, y, s, lean, pieces, seed }) {
   put('gate', gate.x, gate.y + w * .06, .46, .12);
 
   // ---------- what stands between the districts ----------
-  put('fountain', sq.x, sq.y + w * .24, .52);
+  put('fountain', market.x, market.y + w * .14, .56);
+  for (const e of [-1, 1]) {
+    put('houses', market.x + e * market.a * .52, market.y - market.b * .62, .4, e < 0 ? .25 : -.2);
+    stand(stall, market.x + e * market.a * .72, market.y + market.b * .84, .42, e * -.45);
+    stand(tree, market.x + e * market.a * .88, market.y - market.b * .1, .17);
+  }
+  const mid = (p.cols - 1) / 2;
   for (const r of rows) for (let i = 0; i + 1 < r.length; i++) {
     const a = r[i], b = r[i + 1], x = (a.x + b.x) / 2, q = (a.y + b.y) / 2 - w * .24, how = a.kind && b.kind ? between(a.kind, b.kind) : 'houses';
+    const lane = a.row > 0 && (i === mid || i + 1 === mid); // only a gateway or a bridge may stand on a lane
     if (how === 'bridge') put('bridge', x, q + w * .16, .36);
     else if (how === 'wall') put('wall', x, q - w * .06, .5);
+    else if (lane) continue;
     else if (how === 'trees') { stand(tree, x - w * .05, q, .3); stand(tree, x + w * .08, q + w * .1, .2); }
-    else if ((a.kind || b.kind) && a.row !== 1) put('houses', x, q, .36, i % 2 ? .3 : -.1); // the square's row stays open
+    else if (a.kind || b.kind) put('houses', x, q, .36, i % 2 ? .3 : -.1);
   }
-  // a free plot has small houses or a grove, so a young city is a town too
-  for (const q of p.free) {
-    if (rnd() < .62) {
-      put('houses', q.x - w * .1, q.y - w * .3, .62, rnd() * .4 - .1); put('houses', q.x - w * .2, q.y + w * .02, .5, rnd() * .4 - .1);
-      stand(tree, q.x + w * .36, q.y - w * .1, .3); stand(tree, q.x + w * .22, q.y - w * .42, .24);
-    } else { stand(tree, q.x - w * .28, q.y - w * .1, .32); stand(tree, q.x, q.y - w * .36, .38); stand(tree, q.x + w * .3, q.y - w * .12, .28); }
+  // a free plot is a garden with small houses or a grove, so a young city is a town too
+  for (const { block: { x, y: q, a, b } } of p.free) {
+    const spot = (dx, dy) => [x + dx * a, q + dy * b], flip = rnd() < .5 ? -1 : 1;
+    if (rnd() < .68) {
+      put('houses', ...spot(-.34 * flip, -.12), .56, flip * .15); put('houses', ...spot(.36 * flip, .62), .52, flip * -.12);
+      stand(tree, ...spot(.62 * flip, -.35), .27); stand(tree, ...spot(-.62 * flip, .66), .25); stand(tree, ...spot(-.22 * flip, .78), .15);
+    } else for (const [dx, dy, k] of [[-.55, -.3, .3], [.1, -.5, .36], [.62, -.1, .28], [-.2, .35, .3], [-.7, .6, .2], [.45, .65, .27]]) stand(tree, ...spot(dx * flip, dy), k);
   }
-  // small houses along the back wall and round the square, trees outside the wall
+  // small houses along the back wall, trees outside the wall
   const back = rows[0];
   for (let i = 0; i + 1 < back.length; i++) put('houses', (back[i].x + back[i + 1].x) / 2 + (rnd() - .5) * w * .1, Math.min(back[i].y, back[i + 1].y) - w * .62, .42, .1);
-  for (const e of [-1, 1]) { put('houses', sq.x + e * w * .3, sq.y - w * .5, .4, e < 0 ? .25 : -.2); stand(tree, sq.x + e * w * .5, sq.y + w * .1, .16); }
   for (const [x, q] of outline(p, w * .1, seed, .035)) {
     const wet = harbours.some(z => (x - z.x) * out(z) > 0 && Math.abs(q - z.y + w * .3) < w * .75);
     if (rnd() < .42 && Math.abs(x - gate.x) > w * .5 && !wet) stand(tree, x, q, .13 + rnd() * .1);
