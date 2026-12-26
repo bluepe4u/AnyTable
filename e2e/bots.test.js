@@ -64,6 +64,10 @@ test('one person plays each game with bots', { concurrency: true, timeout: 20000
       await p.play(ended);
       await p.send('restart');
       await until('the bots are ready for another game', () => p.view.phase === 'lobby' && p.view.players.filter(x => x.ready).length === 5);
+      // someone who only watches still counts as here
+      await p.send('watch', { on: true });
+      await new Promise(r => setTimeout(r, 3000));
+      assert.ok(bots.tables.has(`mafia:${p.view.code}`), 'the room is still open');
       p.socket.close();
     }),
     t.test('Spy to the end', async () => { const p = await open('spy', { rounds: 2 }); await p.play(ended); p.socket.close(); }),

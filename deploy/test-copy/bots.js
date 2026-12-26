@@ -101,7 +101,9 @@ class Bots {
         this.tables.set(key, table);
         await this.fill(room, table, back);
       }
-      if (person) table.seenAt = Date.now();
+      // the room list only counts the people who are watching; a bot's own view names them
+      const watching = [...table.seats.values()].some(seat => seat.view?.spectators.some(p => p.connected && !isBot(p.name)));
+      if (person || watching) table.seenAt = Date.now();
       else if (Date.now() - table.seenAt > this.awayMs) {
         this.log(`${key}: nobody is here any more, closing the room`);
         for (const seat of table.seats.values()) this.drop(seat);
