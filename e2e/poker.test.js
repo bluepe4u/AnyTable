@@ -1,0 +1,140 @@
+'use strict';
+
+// Poker in real browsers: hands played with the buttons on the page, and what other people's cards
+// look like until they are turned over.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { startServer, guest, clearDialogs } = require('./helpers');
+
+let browser, server, table = 0;
+before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
+after(async () => { await browser?.close(); await server?.stop(); });
+
+// guests at a table with cards dealt; pages[0] is the host
+async function play(count, { size = 'desktop', options } = {}) {
+  table += 1;
+  const pages = await Promise.all(Array.from({ length: count }, (_, i) => guest(browser, server, `K${table}${'abcdefgh'[i]}`, size, options)));
+  await Promise.all(pages.map(p => p.context().addInitScript(() => localStorage.setItem('pk.age18', '1'))));
+  const [host, ...others] = pages;
+  await host.goto(`${server.url}/poker/`);
+  await host.locator('#createBtn').waitFor();
+  await clearDialogs(host);
+  await host.click('#createBtn');
+  await host.locator('#lobby').waitFor();
+  const code = (await host.textContent('#topCode')).trim();
+  for (const p of others) {
+    await p.goto(`${server.url}/poker/?room=${code}&join=1`);
+    await p.locator('#lobby').waitFor();
+    await clearDialogs(p);
+  }
+  await clearDialogs(host);
+  await host.click('#startBtn');
+  for (const p of pages) await p.locator('.pk-seat.me .pk-hole [data-card]').first().waitFor();
+  const ids = await Promise.all(pages.map(p => p.evaluate(() => state.me.id)));
+  return {
+    pages,
+    // whoever is to act, once their buttons are there
+    async turn() {
+      const to = await host.waitForFunction(() => state.game.hand?.stage === 'betting' && state.game.hand.toAct).then(x => x.jsonValue());
+      const p = pages[ids.indexOf(to)];
+      await p.locator('#pkDock [data-act="fold"]').waitFor();
+      return p;
+    },
+    async close() {
+      const errors = pages.flatMap(p => p.errors);
+      await Promise.all(pages.map(p => p.context().close()));
+      assert.deepEqual(errors, [], 'script errors on the page');
+    },
+  };
+}
+const moves = p => p.evaluate(() => state.game.hand.actions.length);
+async function press(g, p, act) {
+  const before = await moves(p);
+  await p.click(`#pkDock [data-act="${act}"]`);
+  await Promise.all(g.pages.map(x => x.waitForFunction(n => state.game.hand.actions.length > n, before)));
+}
+// cards of other players that a page shows or was told
+const others = p => p.evaluate(() => ({
+  told: state.game.hand.seats.filter(id => id !== state.me.id && state.game.hand.hole[id]).length,
+  shown: document.querySelectorAll('.pk-seat:not(.me) .pk-hole [data-card]').length,
+}));
+
+test("poker: a hand to the showdown; nobody's cards show before it, and the session ends in the lobby", async () => {
+  const g = await play(2);
+  const [host] = g.pages;
+  await press(g, await g.turn(), 'call');
+  await press(g, await g.turn(), 'check');
+  await host.waitForFunction(() => state.game.hand.board.length === 3);
+  for (const p of g.pages) assert.deepEqual(await others(p), { told: 0, shown: 0 });
+  // a reload in the middle of a turn comes back to the same decision
+  const reloaded = await g.turn();
+  await reloaded.reload();
+  await reloaded.locator('#pkDock [data-act="check"]').waitFor();
+  // everything in, then a call
+  const p = await g.turn();
+  await p.locator('#pkDock [data-preset]').last().click();
+  await press(g, p, 'raise');
+  await host.click('#finishBtn'); // the session ends after this hand
+  await host.click('#askBox:not(.hidden) button.danger');
+  await press(g, await g.turn(), 'call');
+  await host.locator('.pk-res').first().waitFor({ timeout: 30000 });
+  assert.equal(await host.locator('.pk-seat:not(.me) .pk-hole [data-card]').count(), 2, 'both hands are open');
+  await host.waitForFunction(() => state.phase === 'ended');
+  assert.equal(await host.evaluate(() => state.game.final.reduce((sum, x) => sum + x.net, 0)), 0, 'no chips made or lost');
+  await host.waitForTimeout(3000); // the results and the offer to save the account come a moment later
+  await host.evaluate(() => { for (const el of document.querySelectorAll('.overlay')) el.classList.add('hidden'); });
+  await host.click('#pkDock [data-x="restart"]');
+  await host.locator('#lobby').waitFor();
+  await g.close();
+});
+
+test('poker: someone watching sees the hands turned over, also after a reload', async () => {
+  const g = await play(2);
+  const [host] = g.pages;
+  const code = (await host.textContent('#topCode')).trim();
+  const watcher = await guest(browser, server, 'Watcher', 'phone');
+  await watcher.context().addInitScript(() => localStorage.setItem('pk.age18', '1'));
+  g.pages.push(watcher);
+  await watcher.goto(`${server.url}/poker/?room=${code}&join=1`);
+  await watcher.locator('#game').waitFor();
+  assert.equal(await watcher.locator('.pk-seat.me').count(), 0);
+  assert.equal((await others(watcher)).shown, 0);
+  const p = await g.turn();
+  await p.locator('#pkDock [data-preset]').last().click();
+  await press(g, p, 'raise');
+  await host.click('#pauseBtn'); // the cards stay on the table
+  await press(g, await g.turn(), 'call');
+  const open = () => watcher.waitForFunction(() => document.querySelectorAll('.pk-hole [data-card]').length === 4);
+  await open();
+  await watcher.locator('.pk-res').first().waitFor({ timeout: 30000 });
+  await watcher.reload();
+  await open();
+  await g.close();
+});
+
+for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
+  test(`poker: my cards and buttons fit a ${width}×${height} phone in Russian`, async () => {
+    const g = await play(3, { size: 'phone', options: { locale: 'ru-RU', viewport: { width, height } } });
+    const p = await g.turn();
+    const bad = await p.evaluate(([w, h]) => {
+      const out = [];
+      if (document.documentElement.scrollWidth > w) out.push('the page scrolls sideways');
+      for (const el of document.querySelectorAll('.pk-seat.me .pc3, .pk-slot, #pkDock [data-act], #raiseRange, #raiseInput')) {
+        const r = el.getBoundingClientRect();
+        if (r.left < -1 || r.right > w + 1 || r.top < 0 || r.bottom > h + 1) out.push(`${el.className || el.id} is off the screen`);
+        if (el.dataset.act) {
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          if (!el.contains(hit)) out.push(`${el.dataset.act} is covered`);
+        }
+      }
+      return out;
+    }, [width, height]);
+    assert.deepEqual(bad, []);
+    await press(g, p, 'fold');
+    await press(g, await g.turn(), 'fold');
+    await p.locator('.pk-res').first().waitFor();
+    assert.deepEqual(await others(p), { told: 0, shown: 0 }, 'a hand won without a showdown stays closed');
+    await g.close();
+  });
+}
