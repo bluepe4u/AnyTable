@@ -113,19 +113,27 @@ test('poker: someone watching sees the hands turned over, also after a reload', 
   await g.close();
 });
 
-for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
-  test(`poker: my cards and buttons fit a ${width}×${height} phone in Russian`, async () => {
+for (const [width, height] of [[390, 844], [320, 568], [844, 390], [667, 375]]) {
+  test(`poker: my cards, buttons and everyone's names fit a ${width}×${height} phone in Russian`, async () => {
     const g = await play(3, { size: 'phone', options: { locale: 'ru-RU', viewport: { width, height } } });
     const p = await g.turn();
     const bad = await p.evaluate(([w, h]) => {
       const out = [];
       if (document.documentElement.scrollWidth > w) out.push('the page scrolls sideways');
-      for (const el of document.querySelectorAll('.pk-seat.me .pc3, .pk-slot, #pkDock [data-act], #raiseRange, #raiseInput')) {
+      for (const el of document.querySelectorAll('.pk-seat.me .pc3, .pk-slot, #pkDock [data-act], #pkDock [data-preset], #raiseRange, #raiseInput')) {
         const r = el.getBoundingClientRect();
-        if (r.left < -1 || r.right > w + 1 || r.top < 0 || r.bottom > h + 1) out.push(`${el.className || el.id} is off the screen`);
+        if (r.width && (r.left < -1 || r.right > w + 1 || r.top < 0 || r.bottom > h + 1)) out.push(`${el.className || el.id} is off the screen`);
         if (el.dataset.act) {
           const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           if (!el.contains(hit)) out.push(`${el.dataset.act} is covered`);
+        }
+      }
+      if (w < 700) for (const seat of document.querySelectorAll('.pk-seat:not(.me)')) { // a name leaves its cards in view
+        const name = seat.querySelector('.pk-id').getBoundingClientRect();
+        if (name.left < 0 || name.right > w) out.push('a name is off the screen');
+        for (const c of seat.querySelectorAll('.pc3')) {
+          const r = c.getBoundingClientRect();
+          if (Math.min(r.right, name.right) - Math.max(r.left, name.left) > 3 && Math.min(r.bottom, name.bottom) - Math.max(r.top, name.top) > 3) out.push('a name covers its cards');
         }
       }
       return out;
@@ -135,6 +143,9 @@ for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
     await press(g, await g.turn(), 'fold');
     await p.locator('.pk-res').first().waitFor();
     assert.deepEqual(await others(p), { told: 0, shown: 0 }, 'a hand won without a showdown stays closed');
+    // that hand ended before any card was on the board; the next one is drawn and can be played
+    await p.waitForFunction(() => state.game.hand.n === 2, null, { timeout: 30000 });
+    await press(g, await g.turn(), 'fold');
     await g.close();
   });
 }
