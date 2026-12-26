@@ -1892,12 +1892,34 @@ Site.setHome = function setHome(home) {
   Site.home = home;
   refreshHome();
 };
+
+// Only ask once per visible stretch of play, even if the browser refuses.
+let screenLock = null, keepAwake = false;
+let wakeChange = Promise.resolve();
+function updateWakeLock() {
+  const { phase } = document.body.dataset;
+  const wanted = !document.hidden && !!phase && !['home', 'lobby', 'ended'].includes(phase);
+  if (wanted === keepAwake || !navigator.wakeLock) return;
+  keepAwake = wanted;
+  // Queue changes behind any pending request so a late lock is released when play stops.
+  wakeChange = wakeChange.then(async () => {
+    if (keepAwake && (!screenLock || screenLock.released)) {
+      screenLock = await navigator.wakeLock.request('screen');
+    } else if (!keepAwake && screenLock) {
+      await screenLock.release();
+      screenLock = null;
+    }
+  }).catch(() => {}); // The browser can decline, for example on low battery.
+}
+
 // A game's page is on the design system (class ds) on its welcome screen and in the lobby. A running
 // game has its own look until it moves over (class ds-game on its page); the games set data-phase
 // just before they call setHome.
 const isGamePage = document.body.matches('.ds:not(.hub)');
+if (isGamePage) document.addEventListener('visibilitychange', updateWakeLock);
 Site.look = function look() {
   if (!isGamePage) return;
+  updateWakeLock();
   const on = document.body.classList.contains('ds-game') || ['home', 'lobby'].includes(document.body.dataset.phase);
   document.body.classList.toggle('ds', on);
   // the lobby opens at its table, however far down the button that led here was
