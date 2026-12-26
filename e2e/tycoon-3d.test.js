@@ -108,6 +108,16 @@ async function checkCard(host, square) {
   await dismiss(host, '#sqClose', '#sqInfo');
 }
 
+async function playTurn(player, next, square) {
+  await player.tap('#rollBtn');
+  await player.tap('#buyBtn');
+  await player.tap('#endBtn');
+  await next.locator('#rollBtn').waitFor();
+  assert.equal(await player.evaluate(i => state.game.props[i]?.owner === state.me.id, square), true,
+    `bought square ${square} and passed the turn`);
+  await checkWidth(player);
+}
+
 test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { timeout: 420000 }, async () => {
   const host = await guest(browser, server, 'Host', 'phone');
   const rival = await guest(browser, server, 'Rival', 'phone');
@@ -147,15 +157,6 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
     await checkWidth(host);
     await host.tap('#squares [data-sq="3"]');
     await checkCard(host, 3);
-  };
-  const playTurn = async (player, next, square) => {
-    await player.tap('#rollBtn');
-    await player.tap('#buyBtn');
-    await player.tap('#endBtn');
-    await next.locator('#rollBtn').waitFor();
-    assert.equal(await player.evaluate(i => state.game.props[i]?.owner === state.me.id, square), true,
-      `bought square ${square} and passed the turn`);
-    await checkWidth(player);
   };
   // The page rewrites the URL. Always allow software WebGL, even when expecting flat.
   const reload = () => openPage(host, url + '?room=' + code + '&3d');
@@ -225,7 +226,7 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
 
 test('Tycoon falls back only while a later frame stays stuck on screen', { timeout: 120000 }, async () => {
   const game = await playIn(browser, server, { size: 'phone', settings: { turnSeconds: 0 } });
-  const page = await game.turn();
+  const page = await game.turn(), rival = await game.other();
   await page.clock.install();
   await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype;
@@ -233,25 +234,40 @@ test('Tycoon falls back only while a later frame stays stuck on screen', { timeo
     for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced']) gl[name] = () => {};
     gl.getSyncParameter = function () {
       window.framePolled = true;
-      if (window.finishOne) { window.finishOne = false; return this.SIGNALED; }
-      return this.UNSIGNALED;
+      return window.framesFinished ? this.SIGNALED : this.UNSIGNALED;
     };
   });
   await openPage(page, server.url + '/tycoon/?room=' + game.code + '&3d');
   const canvas = page.locator('body.board-3d #board canvas');
   await canvas.waitFor({ timeout: 60000 });
   await page.waitForFunction(() => window.framePolled);
-  await page.clock.runFor(6000);
-  assert.ok(await canvas.isVisible(), 'the first frame can take a long time');
-
   await page.evaluate(async () => {
-    // Finish just the first frame, then leave the next one in flight.
-    window.finishOne = true;
-    (await import('/ds/stage.js')).touch();
+    const { onFrame } = await import('/ds/stage.js');
+    // Finish all queued work on request, then stall the next quick frame.
+    onFrame.push(() => { window.framesFinished = false; });
   });
-  await page.clock.runFor(2000);
+  const nextFrame = (newMaterial = false) => page.evaluate(async newMaterial => {
+    const { T, scene, touch } = await import('/ds/stage.js');
+    if (newMaterial) scene.add(new T.Mesh(new T.BoxGeometry(), new T.MeshNormalMaterial()));
+    window.framesFinished = true;
+    touch();
+  }, newMaterial);
+  // Give the page a tick every 250 ms, except during sleep.
+  const drawFor = async ms => {
+    for (let i = 0; i < ms; i += 250) await page.clock.fastForward(250);
+  };
+  await drawFor(6000);
+  assert.ok(await canvas.isVisible(), 'the first frame can take a long time');
+  await nextFrame(true);
+  await drawFor(6000);
+  assert.ok(await canvas.isVisible(), 'a new material needs time to compile');
+  await nextFrame();
+  await drawFor(3000);
+  await nextFrame();
+  await drawFor(3000);
+  assert.ok(await canvas.isVisible(), 'a frame that finished after three seconds cleared the wait');
   await page.clock.fastForward(10000);
-  await page.clock.runFor(2000);
+  await drawFor(2000);
   assert.ok(await canvas.isVisible(), 'the computer was asleep');
 
   const hide = hidden => page.evaluate(hidden => {
@@ -259,15 +275,15 @@ test('Tycoon falls back only while a later frame stays stuck on screen', { timeo
     document.dispatchEvent(new Event('visibilitychange'));
   }, hidden);
   await hide(true);
-  await page.clock.runFor(6000);
+  await drawFor(6000);
   await hide(false);
-  await page.clock.runFor(2000);
+  await drawFor(2000);
   assert.ok(await canvas.isVisible(), 'time in a hidden tab does not count');
 
-  await page.clock.runFor(4000);
+  await drawFor(4000);
   assert.equal(await page.locator('body.board-3d, #board canvas').count(), 0);
   assert.equal(await page.locator('#viewBtn').isVisible(), false);
-  await page.tap('#squares [data-sq="3"]');
-  await checkCard(page, 3);
+  await server.dice(game.code, [1, 2]);
+  await playTurn(page, rival, 3);
   await game.close();
 });
