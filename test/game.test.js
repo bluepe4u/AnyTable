@@ -42,7 +42,7 @@ test('start deals exactly the configured roles', () => {
   room.start(ps[0].id);
   const counts = {};
   for (const p of room.players) counts[p.role] = (counts[p.role] || 0) + 1;
-  assert.deepStrictEqual(counts, { mafia: 3, cop: 1, doctor: 1, hooker: 1, citizen: 4 });
+  assert.deepStrictEqual(counts, { mafia: 2, cop: 1, doctor: 1, hooker: 1, citizen: 5 });
   assert.strictEqual(room.phase, PHASES.NIGHT);
 });
 
@@ -206,6 +206,11 @@ test('views hide other roles but show mafia teammates', () => {
   const mafiaView = room.viewFor(by.A.id);
   assert.deepStrictEqual(mafiaView.players.filter(p => p.role).map(p => p.name), ['A', 'B']);
   assert.strictEqual(townView.night.mafiaVotes, undefined);
+});
+
+test('the lobby suggests one Mafia member for every four players', () => {
+  const mafia = [4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => defaultRoleCounts(n).mafia);
+  assert.deepStrictEqual(mafia, [1, 1, 1, 1, 2, 2, 2, 2, 3]);
 });
 
 test('hooker is only in the default setup above 8 players', () => {
