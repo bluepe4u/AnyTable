@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#08090d">
+  <meta name="theme-color" content="#f7604f">
   <title>Fair deal check · Poker</title>
   <meta name="description" content="Recompute every deck of a poker session from its revealed seeds, right in your browser: provably fair Texas hold'em.">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/poker/poker.css">
+  <link rel="stylesheet" href="/ds/ds.css">
+  <link rel="stylesheet" href="/ds/pages.css">
 </head>
-<body class="poker legal-page">
-  <div class="backdrop" aria-hidden="true"><div class="orb orb-a"></div><div class="orb orb-b"></div><div class="grain"></div></div>
+<body class="ds legal-page">
   <header class="topbar blog-top">
     <a class="brand site-brand" href="/" aria-label="Houseruled"><svg class="wordmark" viewBox="-3 20 681 108" aria-hidden="true"><use class="line" href="/logo.svg#line"/><use href="/logo.svg#name"/></svg></a>
     <nav class="blog-games" aria-label="Games"><a href="/mafia/">Mafia</a><a href="/poker/">Poker</a><a href="/spy/">Find the spy</a><a href="/tycoon/">Tycoon</a><a href="/kingdoms/">Kingdoms</a><a href="/blog/">Blog</a></nav>
@@ -21,6 +21,7 @@
     <a class="blog-play" href="/">Play</a>
   </header>
   <main class="legal">
+    <section>
     <h1 data-i18n="pk.fair.page.title"></h1>
     <p class="muted" data-i18n="pk.fair.how"></p>
     <label for="fairLog" data-i18n="pk.fair.page.paste"></label>
@@ -28,6 +29,7 @@
     <p><button id="fairRun" class="primary" data-i18n="pk.fair.page.run"></button></p>
     <div id="fairOut"></div>
     <p class="muted small-text">Code: <a href="/poker/fair.js">/poker/fair.js</a> · <a href="https://github.com/bluepe4u/MafiaGame/blob/main/src/poker/fair.js">src/poker/fair.js</a></p>
+    </section>
   </main>
   <script src="/i18n.js"></script>
   <script src="/poker/poker-i18n.js"></script>
