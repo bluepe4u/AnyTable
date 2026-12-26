@@ -10,7 +10,13 @@ const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visib
 // a browser signed in to a full account (a guest who saved it)
 async function member(browser, server, name, size) {
   const page = await guest(browser, server, name, size);
-  await page.goto(server.url);
+  // The home page fetches active rooms after load. Reloading mid-request
+  // surfaces a network error in WebKit, so finish guest startup first.
+  const [active] = await Promise.all([
+    page.waitForResponse(`${server.url}/api/active`),
+    page.goto(server.url),
+  ]);
+  assert.ok((await active.json()).ok, 'guest active rooms loaded');
   const saved = await page.evaluate(n => api('guest/save', { username: n, email: `${n}@example.com`, password: 'old-password' }), name);
   assert.ok(saved.ok, JSON.stringify(saved));
   await page.reload();

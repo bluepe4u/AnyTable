@@ -3,7 +3,7 @@
 // Tycoon in a real browser: two or three guests on their own "devices" play on the real server.
 // Run with `npm run test:browser`.
 const assert = require('node:assert/strict');
-const { test, SIZES, visitor, clearDialogs } = require('./helpers');
+const { test, SIZES, visitor, openPage, clearDialogs } = require('./helpers');
 
 const PATIENCE = 20000; // only a failing test waits this long, so slow machines get the time they need
 const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visible', timeout: PATIENCE });
@@ -16,7 +16,7 @@ for (const path of ['/tycoon/', '/mafia/']) {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(server.url + path);
+    await openPage(page, server.url + path);
     await visible(page, '#authCard');
     await page.fill('#authUser', `Guest${path.length}`);
     await page.click('#authSubmit');
@@ -35,7 +35,7 @@ test('the home page and the other games open without script errors when signed o
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(server.url + path);
+    await openPage(page, server.url + path);
     await visible(page, '#authCard');
     assert.deepEqual(errors, [], path);
   }
@@ -223,7 +223,7 @@ test('lobby: the host picks a quick game and the build limit, and the others see
     const context = await browser.newContext({ locale: 'en-US', viewport: SIZES.phone, extraHTTPHeaders: visitor() });
     contexts.push(context);
     const page = await context.newPage();
-    await page.goto(server.url + '/tycoon/');
+    await openPage(page, server.url + '/tycoon/');
     await page.fill('#authUser', name);
     await page.click('#authSubmit');
     await visible(page, '#createBtn');
