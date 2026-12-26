@@ -56,12 +56,15 @@ function fuzz(mesh, k, layers=14, len=.034) {
   for (let i=0; i<layers; i++) s.setMatrixAt(i, I);
   s.receiveShadow = true; s.raycast = () => {}; return s;
 }
-// Each piece is one file, /ds/pieces/<name>.glb: about 2 units wide, standing on y = 0, facing +z.
+// Each piece is one file, /ds/pieces/<name>.glb: about 2 units wide (figures: 2 units tall),
+// standing on y = 0, facing +z.
 // Replace a file to replace the piece. Materials named as in C or NAMED get the site's colours;
 // any other material (a model with its own textures) is left as it is.
 const lib = {}; // name -> loaded model
 export async function load(names) {
   const from = new GLTFLoader();
+  // read a piece's own pictures as <img>: three.js would fetch() them, which the site's policy blocks
+  from.register(parser => { parser.textureLoader = new T.TextureLoader(parser.options.manager); return { name: 'pictures' }; });
   await Promise.all(names.map(async n => { lib[n] ??= (await from.loadAsync(new URL(`./pieces/${n}.glb`, import.meta.url).href)).scene; }));
 }
 /** A fresh copy of a piece. `paint` swaps named colours, e.g. {red:C.grn}. */

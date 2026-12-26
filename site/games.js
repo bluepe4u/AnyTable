@@ -3,7 +3,7 @@
 // the English here is what search engines and visitors without scripts see.
 export const GAMES = [
   { id: 'mafia', key: 'mafia', name: 'Mafia', players: '4–12', desc: 'mafia', text: 'Find the mafia hiding among you. The site narrates the nights.' },
-  { id: 'poker', key: 'poker', name: 'Poker', players: '2–9', desc: 'poker', text: "Texas hold'em for your group, for free chips. Every deck can be checked." },
+  { id: 'poker', key: 'poker', name: 'Poker', players: '2–9', desc: 'poker', text: "Texas hold'em for free chips. Every deck can be checked." },
   { id: 'spy', key: 'spyfall', name: 'Find the spy', players: '3–12', desc: 'spy', text: 'Everyone knows the place except the spy. Ask, bluff and vote.' },
   { id: 'tycoon', key: 'monopoly', name: 'Tycoon', players: '2–8', desc: 'mono', text: 'Buy streets, build and trade until one of you owns the town.' },
   { id: 'kingdoms', key: 'citadels', name: 'Kingdoms', players: '3–8', desc: 'cit', text: 'Pick a secret character each round and build the finest city.' },
