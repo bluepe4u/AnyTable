@@ -8,6 +8,11 @@
   lang = lang === 'ru' ? 'ru' : 'en';
   document.body.dataset.lang = lang;
   document.documentElement.lang = lang;
+  if (lang === 'ru') {
+    const ru = { '/mafia/': 'Мафия', '/poker/': 'Покер', '/spy/': 'Шпион', '/tycoon/': 'Магнат', '/kingdoms/': 'Королевства', '/blog/': 'Блог', '/': 'Играть' };
+    for (const a of document.querySelectorAll('.blog-games a, .blog-play')) a.textContent = ru[a.getAttribute('href')];
+    for (const a of document.querySelectorAll('.blog-games a[href="/blog/"]')) a.href = '/blog/ru/';
+  }
   for (const a of document.querySelectorAll('[data-set-lang]')) {
     a.classList.toggle('on', a.dataset.setLang === lang);
     a.onclick = e => {
