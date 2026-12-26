@@ -174,10 +174,13 @@ function crawling(ms) { // `ms` since the frame before
   if (!counts || ms<=100) { crawl=0; moved=false; return false; }
   crawl+=Math.min(ms,400)/100; moved||=n==0; return crawl>=12 && !always;
 }
+// Changing the buffers can block on an unfinished frame. Apply the latest size
+// in draw(), where the quick frame will fill the canvas in the same turn.
+let resize = false;
 function size() {
+  resize = false;
   const [W,H]=box(); scale=Math.min(dpr, Math.sqrt(MOST/(W*H))); PW=Math.round(W*scale); PH=Math.round(H*scale); renderer.setSize(PW,PH,false);
   for (const t of [live,one,sum]) t.setSize(PW,PH); aim(); touch();
-  if (begun) quick(); // a resized canvas is empty: fill it before the browser shows it
 }
 function place(jx=0, jy=0) {
   camera.aspect=PW/PH; camera.position.copy(cam.pos); camera.lookAt(cam.at);
@@ -225,20 +228,27 @@ export const onFail = f => { failed = f; };
 function loop(now) {
   try { draw(now); } catch (e) { stop(e.message); }
 }
-// The graphics chip draws later than it is told to. Behind a still picture nothing holds the page back, so without
-// waiting for each soft frame all of them pile up and the page freezes until they are done.
-// After a slow one the page gets a turn before the next, so that taps and scrolling still come through.
-let fence = null, sent = 0;
+// Quick frames may overlap so the animation keeps pace with the screen. Check
+// the oldest outstanding frame, or a new one every tick could hide a backlog.
+// A resize or a soft frame always waits for the previous work to finish.
+const pending = [];
 function drawing() {
-  const gl = renderer.getContext(); if (!fence || gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) return !!fence;
-  gl.deleteSync(fence); fence = null; return performance.now() - sent > 100;
+  const gl = renderer.getContext();
+  while (pending.length) {
+    const { fence, sent } = pending[0], late = performance.now() - sent > 100;
+    if (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) return resize || n>0 || late;
+    gl.deleteSync(fence); pending.shift();
+    if (n>0 && late) return true; // give input a turn after a slow soft frame
+  }
+  return false;
 }
 function draw(now) {
   if (!seen) { ticking=false; return; }
   requestAnimationFrame(loop);
   if (drawing()) return;
+  if (resize) size();
   const ms=now-last, dt=Math.min(ms,60), unseen=away; away=document.hidden; if (unseen || away) { crawl=0; moved=false; }
-  const stuck=!unseen && !away && crawling(ms); last=now; drew=false;
+  const stuck=!unseen && !away && !pending.length && crawling(ms); last=now; drew=false;
   if (stuck) { // fewer pixels first; if that doesn't help, no 3D. The soft frames are only a finish: just leave them out
     if (moved && (dpr==1 || ms>300)) throw new Error('too slow here');
     if (moved) { dpr=1; size(); } else { canAdd=false; touch(); }
@@ -250,10 +260,10 @@ function draw(now) {
   if (!shot) return; // nothing to show yet
   if (dirty) {
     dirty=false; drew=true; quick();
-    slow = unseen || away ? 0 : dt>34 ? slow+1 : Math.max(0,slow-2); if (slow>45 && dpr>1) { dpr=Math.max(1,dpr*.75); slow=0; size(); }
+    slow = unseen || away ? 0 : dt>34 ? slow+1 : Math.max(0,slow-2); if (slow>45 && dpr>1) { dpr=Math.max(1,dpr*.75); slow=0; resize=true; }
     return;
   }
-  if (!canAdd || n>=N || now<quiet) return;
+  if (pending.length || !canAdd || n>=N || now<quiet) return;
   drew=true;
   if (!n) { renderer.setRenderTarget(sum); renderer.setClearColor(0,1); renderer.clear(); }
   lit(true); const K=light.dir.clone().normalize();
@@ -262,9 +272,13 @@ function draw(now) {
   renderer.setRenderTarget(one); renderer.clear(); renderer.render(scene,camera);
   quad.material=addM; renderer.setRenderTarget(sum); renderer.render(qs,qc); n++;
   outM.uniforms.k.value=1/n; const s=Math.max(0,Math.min(1,(n-10)/(N-24))); outM.uniforms.m.value=s*s*(3-2*s); show();
-  { const gl=renderer.getContext(); fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); gl.flush(); sent=performance.now(); }
 }
-function show() { quad.material=outM; renderer.setRenderTarget(null); renderer.render(qs,qc); }
+function show() {
+  quad.material=outM; renderer.setRenderTarget(null); renderer.render(qs,qc);
+  const gl = renderer.getContext();
+  pending.push({ fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0), sent: performance.now() });
+  gl.flush();
+}
 /** Prepares the shaders for what is in the scene, without freezing the page where the browser can do it on the side. */
 export async function warm() {
   renderer.setRenderTarget(live);
@@ -273,7 +287,7 @@ export async function warm() {
 export const state = {get settled(){ return n>=N && !tweens.size; }};
 /** Resolves when the picture is finished: nothing moves and the soft light is in. */
 export const settled = () => new Promise(done => {
-  const look = () => stopped || (begun && !dirty && !tweens.size && !fence && (n>=N || !canAdd)) ? done() : requestAnimationFrame(look); look();
+  const look = () => stopped || (begun && !dirty && !tweens.size && !pending.length && (n>=N || !canAdd)) ? done() : requestAnimationFrame(look); look();
 });
 /** Start drawing on a canvas. Throws where the browser has no WebGL, or only a slow one without a graphics card. */
 export function mount(el) {
@@ -286,6 +300,6 @@ export function mount(el) {
   scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
   const gl = renderer.getContext(); gl.getExtension('EXT_color_buffer_float'); canAdd = !!gl.getExtension('EXT_float_blend');
   el.addEventListener('webglcontextlost', () => stop('the graphics driver dropped the page'));
-  new ResizeObserver(() => canvas && size()).observe(el); size();
+  new ResizeObserver(() => { resize=true; touch(); }).observe(el); size();
   new IntersectionObserver(([e]) => { if (canvas) { seen = e.isIntersecting; wake(); } }).observe(el); wake();
 }
