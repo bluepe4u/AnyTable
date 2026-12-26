@@ -148,8 +148,9 @@ socket.on('connect', () => {
 socket.on('disconnect', () => { if (everConnected) $('#offline').classList.remove('hidden'); });
 socket.on('session', s => { saveSession(s); homeView = false; });
 socket.on('state', s => {
-  if (s.phase === 'ended') Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
+  if (s.phase === 'ended' && s.me && !s.me.spectator) Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
   clockOffset = s.serverNow - Date.now();
+  if (s.phase === 'night') s.night ??= { hasAction: false, validTargets: [] }; // someone watching has no night of their own
   state = s;
   render();
 });
@@ -514,7 +515,7 @@ function renderPhasePanel() {
       : [];
     panel.innerHTML = narratorHtml(clockHtml(state.nightEndsAt, ICONS.night), `
       <div class="big">${esc(t('night.sleeps'))}</div>
-      <div class="prompt">${esc(me.alive ? nightPrompt() : t('night.dead'))}</div>
+      <div class="prompt">${esc(me.spectator ? t('ui.watchingGame') : me.alive ? nightPrompt() : t('night.dead'))}</div>
       ${picked ? `<div class="choice"><b>${esc(picked === 'none' ? t('night.choseNobody') : t('night.yourChoice', { name: nameOf(picked) }))}</b> <span class="muted small-text">${esc(t('night.canChange'))}</span></div>` : ''}
       ${nobodyPickers.length ? `<div class="muted small-text">${esc(t('night.mafiaNobody', { names: nobodyPickers.join(', ') }))}</div>` : ''}`,
       canPickNobody ? `<button id="nightNobody" ${picked === 'none' ? 'disabled' : ''}>${esc(t('night.nobody.' + me.role))}</button>` : '');
@@ -543,7 +544,7 @@ function renderPhasePanel() {
       ${progress(voted, alive.length)}
       <div class="muted small-text">${esc(t('vote.status', { voted, total: alive.length }))}</div>
       ${missing.length ? `<div class="waiting-for">${esc(t('vote.waitingFor', { names: missing.join(', ') }))}</div>` : ''}
-      ${me.alive ? `<div class="choice"><b>${esc(t('vote.yours', { choice: myVote ? (myVote === 'skip' ? t('vote.skip') : nameOf(myVote)) : '—' }))}</b></div>` : `<div class="muted">${esc(t('vote.dead'))}</div>`}`,
+      ${me.alive ? `<div class="choice"><b>${esc(t('vote.yours', { choice: myVote ? (myVote === 'skip' ? t('vote.skip') : nameOf(myVote)) : '—' }))}</b></div>` : `<div class="muted">${esc(t(me.spectator ? 'ui.watchingGame' : 'vote.dead'))}</div>`}`,
       me.alive ? `<button id="skipVote" ${myVote === 'skip' ? 'disabled' : ''}>${esc(t('vote.skipBtn'))}</button>` : '');
     if (me.alive) $('#skipVote').onclick = () => send('vote', { targetId: 'skip' });
     tickTimer();
@@ -911,7 +912,7 @@ function chatClosedReason() {
   if (chatChannel === 'dead') return t('chat.closedGraveyard');
   if (chatChannel === 'mafia') return t('chat.closedMafiaDay');
   if (state.phase === 'night') return t('chat.closedNight');
-  if (!me.alive) return t('chat.closedDead');
+  if (!me.alive) return t(me.spectator ? 'chat.closedWatching' : 'chat.closedDead');
   return '';
 }
 
@@ -967,7 +968,7 @@ function renderChat() {
   $('#chatClosed').textContent = canPost ? '' : chatClosedReason();
   $('#chat').classList.toggle('mafia', chatChannel === 'mafia');
   $('#chat').classList.toggle('dead', chatChannel === 'dead');
-  $('#revealBtn').classList.toggle('hidden', !(chatChannel === 'dead' && state.chat.canPost.dead && !me.revealed) || hideSecrets());
+  $('#revealBtn').classList.toggle('hidden', me.spectator || !(chatChannel === 'dead' && state.chat.canPost.dead && !me.revealed) || hideSecrets());
 
   // re-render the list only when something changed, so scrolling isn't disturbed
   const key = `${chatChannel}:${list.length}:${list.at(-1)?.id}:${lang}`;

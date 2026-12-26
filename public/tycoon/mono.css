@@ -69,7 +69,7 @@
 .mono .turn-panel.mine { box-shadow: 0 0 0 4px var(--ink), 0 10px 0 var(--ink); }
 .turn-info { display: flex; align-items: center; gap: 11px; }
 .turn-info .pc-ring { width: 40px; height: 40px; } .mono .turn-info .avatar { font-size: .8rem; }
-.turn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; } .turn-text b { font: 400 1.2rem/1.15 var(--title); overflow-wrap: anywhere; } .turn-text small { font-size: var(--t-small); font-weight: 500; line-height: 1.3; color: var(--ink-2); }
+.turn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; } .turn-text b { font: 400 1.1rem/1.15 var(--title); overflow-wrap: anywhere; } .turn-text small { font-size: var(--t-small); font-weight: 500; line-height: 1.3; color: var(--ink-2); }
 .winner-line { font: 400 1.5rem/1.15 var(--title); overflow-wrap: anywhere; }
 .mini-timer { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 1rem; padding: 5px 11px; border-radius: 99px; background: var(--lilac); white-space: nowrap; }
 .mini-timer:empty { display: none; }
