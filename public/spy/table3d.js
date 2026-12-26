@@ -85,11 +85,12 @@ function update() {
 
 // the location, on a card that stands up at the end of a round
 function showCard(text) {
+  if (card && card.name === text) return;
   if (card) { table.remove(card); card.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); } }); card = null; }
   if (!text) return;
   const W = 3.9, H = 2.2, mine = card = new T.Group(), flat = new T.Group();
   flat.add(slab(W, H, .16, .3, C.yel));
-  mine.add(flat); mine.position.set(1.05, TOP + .05, -.3); table.add(mine);
+  mine.name = text; mine.add(flat); mine.position.set(1.05, TOP + .05, -.3); table.add(mine);
   const font = "'Dela Gothic One'";
   document.fonts.load(`40px ${font}`, text).catch(() => {}).then(() => {
     if (card !== mine) return;
