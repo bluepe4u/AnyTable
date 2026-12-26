@@ -28,24 +28,29 @@ function setup(n = 3, settings = {}) {
 const gp = (room, pid) => room.g.players[pid];
 const own = (room, sq, pid, houses = 0, mortgaged = false) => { room.g.props[sq] = { owner: pid, houses, mortgaged }; };
 
-test('board: 40 squares in official order with the Russian street names', () => {
+test('board: 40 squares with their names, prices and rents', () => {
   assert.strictEqual(SQUARES.length, 40);
-  assert.strictEqual(SQUARES[39].name, 'Улица Арбат');
-  assert.strictEqual(SQUARES[39].price, 400);
-  assert.deepStrictEqual(SQUARES[39].rent, [50, 200, 600, 1400, 1700, 2000]);
+  assert.strictEqual(SQUARES[39].name, 'Проспект Аплодисментов');
+  assert.strictEqual(SQUARES[39].en, 'Applause Avenue');
+  assert.strictEqual(SQUARES[39].price, 420);
+  assert.deepStrictEqual(SQUARES[39].rent, [55, 210, 620, 1430, 1720, 2050]);
   assert.deepStrictEqual(Object.values(GROUPS).map(g => g.length), [2, 3, 3, 3, 3, 3, 3, 2]);
+  for (const sq of SQUARES) {
+    for (const k of ['name', 'en', 'short', 'shortEn']) assert.ok(sq[k], `${sq.en}: ${k}`);
+    if (sq.rent) assert.ok(sq.rent.length === 6 && sq.rent.every((v, i) => !i || v > sq.rent[i - 1]), `${sq.en}: every building raises the rent`);
+  }
   assert.deepStrictEqual([5, 15, 25, 35].map(i => SQUARES[i].type), ['railway', 'railway', 'railway', 'railway']);
 });
 
 test('roll, move, buy, and pass the turn', () => {
   const { room, by, dice } = setup();
-  dice.push([1, 2]); // to 3: Nagatinskaya, 60
+  dice.push([1, 2]); // to 3: Frog Street, 70
   room.roll(by.Ann);
   assert.strictEqual(gp(room, by.Ann).pos, 3);
   assert.strictEqual(room.g.turn.stage, 'buy');
   room.buy(by.Ann);
   assert.strictEqual(room.g.props[3].owner, by.Ann);
-  assert.strictEqual(gp(room, by.Ann).cash, 1440);
+  assert.strictEqual(gp(room, by.Ann).cash, 1430);
   assert.strictEqual(room.g.turn.stage, 'end');
   room.endTurn(by.Ann);
   assert.strictEqual(room.current(), by.Bob);
@@ -58,26 +63,26 @@ test('rent: base, double for a colour set, houses; mortgaged pays nothing', () =
   dice.push([1, 0]);
   room.rollDice = () => [0, 1];
   room.roll(by.Ann); // to 1
-  assert.strictEqual(gp(room, by.Ann).cash, 1500 - 2);
-  assert.strictEqual(room.rentFor(1), 2);
+  assert.strictEqual(gp(room, by.Ann).cash, 1500 - 5);
+  assert.strictEqual(room.rentFor(1), 5);
   own(room, 3, by.Bob);
-  assert.strictEqual(room.rentFor(1), 4, 'doubled with the full brown set');
+  assert.strictEqual(room.rentFor(1), 10, 'doubled with the full green set');
   room.g.props[1].houses = 3;
-  assert.strictEqual(room.rentFor(1), 90);
+  assert.strictEqual(room.rentFor(1), 100);
   room.g.props[1].houses = 5;
-  assert.strictEqual(room.rentFor(1), 250);
+  assert.strictEqual(room.rentFor(1), 240);
 });
 
 test('railways and utilities', () => {
   const { room, by } = setup();
   own(room, 5, by.Bob);
-  assert.strictEqual(room.rentFor(5), 25);
+  assert.strictEqual(room.rentFor(5), 30);
   own(room, 15, by.Bob);
   own(room, 25, by.Bob);
-  assert.strictEqual(room.rentFor(5), 100);
+  assert.strictEqual(room.rentFor(5), 110);
   own(room, 12, by.Bob);
   room.g.turn.dice = [3, 4];
-  assert.strictEqual(room.rentFor(12), 28, '4× the dice');
+  assert.strictEqual(room.rentFor(12), 35, '5× the dice');
   own(room, 28, by.Bob);
   assert.strictEqual(room.rentFor(12), 70, '10× with both');
 });
@@ -87,7 +92,7 @@ test('passing GO pays 200; landing on it pays 400 with the house rule', () => {
   gp(room, by.Ann).pos = 38;
   dice.push([1, 2]); // 38 -> 1
   room.roll(by.Ann);
-  room.decline(by.Ann); // Zhitnaya goes to auction
+  room.decline(by.Ann); // Cabbage Lane goes to auction
   room.closeAuction();
   assert.strictEqual(gp(room, by.Ann).cash, 1700);
   room.endTurn(by.Ann);
@@ -102,7 +107,7 @@ test('doubles roll again; three doubles go to jail', () => {
   dice.push([1, 1], [1, 1], [1, 1]);
   room.roll(by.Ann); // to 2 (chest)
   assert.strictEqual(room.g.turn.stage, 'roll');
-  room.roll(by.Ann); // to 4: income tax
+  room.roll(by.Ann); // to 4: a tax
   room.roll(by.Ann);
   assert.strictEqual(gp(room, by.Ann).inJail, true);
   assert.strictEqual(gp(room, by.Ann).pos, 10);
@@ -143,21 +148,21 @@ test('jail: pay bail or use a card before rolling', () => {
   assert.strictEqual(gp(room, by.Ann).inJail, false);
   assert.strictEqual(gp(room, by.Ann).cash, 1450);
   room.sendToJail(by.Ann);
-  gp(room, by.Ann).jailCards.push('c.jailfree');
-  room.g.decks.chance = room.g.decks.chance.filter(c => c !== 'c.jailfree');
+  gp(room, by.Ann).jailCards.push('r.pass');
+  room.g.decks.chance = room.g.decks.chance.filter(c => c !== 'r.pass');
   room.useJailCard(by.Ann);
   assert.strictEqual(gp(room, by.Ann).inJail, false);
-  assert.strictEqual(room.g.decks.chance.at(-1), 'c.jailfree', 'the card goes back under the deck');
+  assert.strictEqual(room.g.decks.chance.at(-1), 'r.pass', 'the card goes back under the deck');
 });
 
 test('auction: highest bid wins; bids must rise and be affordable (opening at half price)', () => {
   const { room, by, dice } = setup();
-  dice.push([3, 3]); // to 6: Varshavskoye
+  dice.push([3, 3]); // to 6: Fox Lane
   room.roll(by.Ann);
   room.decline(by.Ann);
   assert.ok(room.g.auction);
   assert.throws(() => room.roll(by.Ann), /err\.mono\.waitForOthers/);
-  assert.strictEqual(room.g.auction.min, 50, 'opens at half the 100 price');
+  assert.strictEqual(room.g.auction.min, 45, 'opens at half the 90 price');
   assert.throws(() => room.bid(by.Bob, 10), /err\.mono\.bidTooLow/, 'no snapping it up for pennies');
   room.bid(by.Bob, 50);
   assert.throws(() => room.bid(by.Cid, 50), /err\.mono\.bidTooLow/);
@@ -210,44 +215,44 @@ test('mortgages: half price, +10% to lift, no rent while mortgaged, no building 
   own(room, 37, by.Ann);
   own(room, 39, by.Ann);
   room.mortgage(by.Ann, 39);
-  assert.strictEqual(gp(room, by.Ann).cash, 1700);
+  assert.strictEqual(gp(room, by.Ann).cash, 1710);
   assert.throws(() => room.buildHouse(by.Ann, 37), /err\.mono\.groupMortgaged/);
   room.unmortgage(by.Ann, 39);
-  assert.strictEqual(gp(room, by.Ann).cash, 1700 - 220);
+  assert.strictEqual(gp(room, by.Ann).cash, 1710 - 231);
 });
 
-test('cards: advance (salary when passing GO), nearest railway at double rent, repairs, birthday', () => {
+test('cards: advance (salary when passing GO), nearest station at double rent, repairs, a gift from everyone', () => {
   const { room, by } = setup();
   gp(room, by.Ann).pos = 36;
-  room.g.decks.chance = ['c.polyanka', ...room.g.decks.chance.filter(c => c !== 'c.polyanka')];
+  room.g.decks.chance = ['r.lighthouse', ...room.g.decks.chance.filter(c => c !== 'r.lighthouse')];
   room.drawCard(by.Ann, 'chance');
-  assert.strictEqual(gp(room, by.Ann).pos, 11);
+  assert.strictEqual(gp(room, by.Ann).pos, 14);
   assert.strictEqual(gp(room, by.Ann).cash, 1700);
   room.g.turn.stage = 'resolved';
 
   own(room, 15, by.Bob);
   gp(room, by.Ann).pos = 7;
-  room.g.decks.chance = ['c.railway1', ...room.g.decks.chance.filter(c => c !== 'c.railway1')];
+  room.g.decks.chance = ['r.train', ...room.g.decks.chance.filter(c => c !== 'r.train')];
   room.drawCard(by.Ann, 'chance');
   assert.strictEqual(gp(room, by.Ann).pos, 15);
-  assert.strictEqual(gp(room, by.Ann).cash, 1700 - 50, 'twice the 25 rent');
+  assert.strictEqual(gp(room, by.Ann).cash, 1700 - 60, 'twice the 30 rent');
 
   own(room, 1, by.Ann, 5);
   own(room, 3, by.Ann, 2);
-  room.g.decks.chest = ['k.streetrepairs', ...room.g.decks.chest.filter(c => c !== 'k.streetrepairs')];
+  room.g.decks.chest = ['p.flowers', ...room.g.decks.chest.filter(c => c !== 'p.flowers')];
   const before = gp(room, by.Ann).cash;
   room.drawCard(by.Ann, 'chest');
-  assert.strictEqual(gp(room, by.Ann).cash, before - (115 + 2 * 40));
+  assert.strictEqual(gp(room, by.Ann).cash, before - (100 + 2 * 35));
 
-  room.g.decks.chest = ['k.birthday', ...room.g.decks.chest.filter(c => c !== 'k.birthday')];
+  room.g.decks.chest = ['p.housewarming', ...room.g.decks.chest.filter(c => c !== 'p.housewarming')];
   room.drawCard(by.Ann, 'chest');
-  assert.strictEqual(gp(room, by.Bob).cash, 1500 + 50 - 10);
-  assert.strictEqual(gp(room, by.Ann).cash, before - 195 + 20);
+  assert.strictEqual(gp(room, by.Bob).cash, 1500 + 60 - 15);
+  assert.strictEqual(gp(room, by.Ann).cash, before - 170 + 30);
 });
 
 test('debt: raise money and pay, or go bankrupt to the creditor', () => {
   const { room, by, dice, results } = setup(2);
-  own(room, 39, by.Bob, 5); // Arbat with a hotel: 2000
+  own(room, 39, by.Bob, 5); // Applause Avenue with a tower: 2050
   own(room, 37, by.Bob, 5);
   own(room, 6, by.Ann);
   gp(room, by.Ann).pos = 36;
@@ -267,8 +272,8 @@ test('debt: raise money and pay, or go bankrupt to the creditor', () => {
 
 test('debt can be paid after selling and mortgaging', () => {
   const { room, by, dice } = setup(2);
-  own(room, 39, by.Bob, 4); // 1700
-  gp(room, by.Ann).cash = 1300; // + 460 from mortgages covers the 1700
+  own(room, 39, by.Bob, 4); // 1720
+  gp(room, by.Ann).cash = 1300; // + 470 from mortgages covers the 1720
   own(room, 31, by.Ann);
   own(room, 32, by.Ann);
   own(room, 34, by.Ann);
@@ -278,7 +283,7 @@ test('debt can be paid after selling and mortgaging', () => {
   for (const sq of [31, 32, 34]) room.mortgage(by.Ann, sq);
   room.payDebt(by.Ann);
   assert.strictEqual(room.g.debts.length, 0);
-  assert.strictEqual(gp(room, by.Bob).cash, 1500 + 1700);
+  assert.strictEqual(gp(room, by.Bob).cash, 1500 + 1720);
   assert.strictEqual(room.g.turn.stage, 'end');
 });
 
@@ -286,7 +291,7 @@ test('trades: properties and cash change hands; mortgaged ones cost 10% interest
   const { room, by } = setup();
   own(room, 6, by.Ann);
   own(room, 8, by.Bob, 0, true);
-  const tr = room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [6] }, take: { props: [8] } }); // 100 for a mortgaged 100 (worth 50): just within 2×
+  const tr = room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [6] }, take: { props: [8] } }); // 90 for a mortgaged 100 (worth 50): just within 2×
   assert.throws(() => room.respondTrade(by.Cid, tr.id, true), /err\.invalidTarget/);
   room.respondTrade(by.Bob, tr.id, true);
   assert.strictEqual(room.g.props[6].owner, by.Bob);
@@ -319,16 +324,16 @@ test('mortgages expire: after N of the owner\'s turns the property goes back to 
 
 test('trades: clearly unfair deals are refused', () => {
   const { room, by } = setup();
-  own(room, 39, by.Ann); // Arbat 400
-  own(room, 1, by.Bob); // Zhitnaya 60
+  own(room, 39, by.Ann); // Applause Avenue 420
+  own(room, 1, by.Bob); // Cabbage Lane 50
   assert.throws(() => room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [39] }, take: { props: [1] } }), /err\.mono\.unfairTrade/);
   assert.throws(() => room.proposeTrade(by.Ann, { to: by.Bob, give: { cash: 300 } }), /err\.mono\.unfairTrade/, 'no gifts');
   room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [39] }, take: { props: [1], cash: 250 } });
-  // Bob has Malaya Bronnaya: the Arbat completes his set, so it can't go for less than 400
+  // Bob has Red Carpet Street: Applause Avenue completes his set, so it can't go for less than 420
   own(room, 37, by.Bob);
   room.beginTurn(by.Ann); // a fresh turn: one offer to each player per turn
-  assert.throws(() => room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [39] }, take: { cash: 200 } }), /err\.mono\.cheapMonopoly/);
-  room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [39] }, take: { cash: 400 } });
+  assert.throws(() => room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [39] }, take: { cash: 210 } }), /err\.mono\.cheapMonopoly/);
+  room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [39] }, take: { cash: 420 } });
   // a swap where both sides complete a set is fine even if values differ
   const r2 = setup().room;
   const [x, y] = r2.g.order;
@@ -354,10 +359,10 @@ test('turn timer: idle turns play themselves (roll, decline to auction, end turn
 
 test('turn timer on a debt raises money automatically, or declares bankruptcy', () => {
   const a = setup(2, { turnSeconds: 30 });
-  own(a.room, 39, a.by.Bob, 2); // rent 600
-  gp(a.room, a.by.Ann).cash = 300;
+  own(a.room, 39, a.by.Bob, 2); // rent 620
+  gp(a.room, a.by.Ann).cash = 315;
   own(a.room, 31, a.by.Ann);
-  own(a.room, 32, a.by.Ann); // mortgages: 150 + 150
+  own(a.room, 32, a.by.Ann); // mortgages: 150 + 155
   gp(a.room, a.by.Ann).pos = 36;
   a.dice.push([1, 2]);
   a.room.roll(a.by.Ann);
@@ -368,7 +373,7 @@ test('turn timer on a debt raises money automatically, or declares bankruptcy', 
   assert.strictEqual(gp(a.room, a.by.Ann).cash, 0);
 
   const b = setup(2, { turnSeconds: 30 });
-  own(b.room, 39, b.by.Bob, 5); // rent 2000
+  own(b.room, 39, b.by.Bob, 5); // rent 2050
   gp(b.room, b.by.Ann).pos = 36;
   b.dice.push([1, 2]);
   b.room.roll(b.by.Ann);
@@ -522,7 +527,7 @@ test('random play: 60 games never get stuck and keep the bank and cash consisten
       for (const tr of room.g.trades) assert.strictEqual(tr.from, room.current(), 'open offers belong to the player whose turn it is');
     }
     // a game that hasn't ended must still be moving (random players rarely complete colour sets,
-    // so many games stall the way real Monopoly does without trading)
+    // so many games stall without trading)
     if (room.phase !== 'ended') assert.ok(room.g.round > 100, `game ${game} keeps advancing (round ${room.g.round})`);
     if (room.phase === 'ended') {
       finished++;
@@ -538,20 +543,20 @@ test('summary: net worth snapshot each round, biggest rent and deal, the round y
   assert.strictEqual(room.g.worth.length, 1);
   assert.deepStrictEqual(room.g.worth[0], { round: 1, w: { [by.Ann]: 1500, [by.Bob]: 1500 } });
   own(room, 3, by.Bob);
-  dice.push([1, 2]); // Ann to 3, pays Bob 4
+  dice.push([1, 2]); // Ann to 3, pays Bob 5
   room.roll(by.Ann);
-  assert.deepStrictEqual(room.g.highlights.rent, { from: by.Ann, to: by.Bob, amount: 4, square: 3 });
+  assert.deepStrictEqual(room.g.highlights.rent, { from: by.Ann, to: by.Bob, amount: 5, square: 3 });
   room.endTurn(by.Ann);
   dice.push([1, 3]);
-  room.roll(by.Bob); // to 4: income tax
+  room.roll(by.Bob); // to 4: a tax
   room.endTurn(by.Bob);
   assert.strictEqual(room.g.round, 2);
   assert.strictEqual(room.g.worth.length, 2);
-  assert.strictEqual(room.g.worth[1].w[by.Ann], 1496);
+  assert.strictEqual(room.g.worth[1].w[by.Ann], 1495);
   own(room, 1, by.Ann);
   room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [1], cash: 0, cards: 0 }, take: { props: [], cash: 60, cards: 0 } });
   room.respondTrade(by.Bob, room.g.trades[0].id, true);
-  assert.strictEqual(room.g.highlights.deal.value, 120);
+  assert.strictEqual(room.g.highlights.deal.value, 110);
   room.resign(by.Bob);
   assert.strictEqual(room.phase, 'ended');
   assert.strictEqual(room.g.players[by.Bob].outRound, 2);
@@ -592,7 +597,7 @@ test('trades: only on your own turn before rolling, three offers per opponent pe
   }
   assert.throws(() => room.proposeTrade(by.Ann, { to: by.Bob, give: { props: [6] }, take: { props: [8] } }), /err\.mono\.tradeLimit/, 'three offers to Bob per turn');
   room.proposeTrade(by.Ann, { to: by.Cid, give: { props: [6] }, take: { props: [9] } }); // a different opponent is fine
-  dice.push([1, 3]); // to the income tax
+  dice.push([1, 3]); // to a tax
   room.roll(by.Ann);
   assert.throws(() => room.proposeTrade(by.Ann, { to: by.Bob, give: { cash: 10 }, take: { cash: 10 } }), /err\.mono\.tradeOwnTurn/, 'not after rolling');
   // Cid can still answer while it is Ann's turn...
@@ -653,14 +658,14 @@ test('building: with the limit on, one building per colour set per turn; turbo l
   const t = setup(2, { turbo: true, buildLimit: true });
   own(t.room, 37, t.by.Ann); own(t.room, 39, t.by.Ann);
   for (let i = 0; i < 5; i++) { t.room.beginTurn(t.by.Ann); t.room.buildHouse(t.by.Ann, 39); }
-  assert.strictEqual(t.room.g.props[39].houses, 5, 'a hotel on Arbat while Malaya Bronnaya is empty');
+  assert.strictEqual(t.room.g.props[39].houses, 5, 'a tower on Applause Avenue while Red Carpet Street is empty');
   assert.strictEqual(t.room.g.props[37].houses, 0);
   assert.throws(() => t.room.buildHouse(t.by.Ann, 37), /err\.mono\.buildLimit/, 'still one per set per turn');
   t.room.sellHouse(t.by.Ann, 39); // and it can be sold down without evening out
   assert.strictEqual(t.room.g.props[39].houses, 4);
 });
 
-test('turbo speed die: numbers add, bus picks a die, Mr. Monopoly goes to the next unowned property, triples go anywhere', () => {
+test('turbo speed die: numbers add, the tram picks a die, the estate agent goes to the next unowned property, triples go anywhere', () => {
   const t = setup(2, { turbo: true });
   const { room, by, dice } = t;
   const speeds = [];
@@ -670,24 +675,24 @@ test('turbo speed die: numbers add, bus picks a die, Mr. Monopoly goes to the ne
   room.roll(by.Ann);
   assert.strictEqual(gp(room, by.Ann).pos, 6);
   assert.strictEqual(room.g.lastDice.speed, 3);
-  // the bus: choose one die
+  // the tram: choose one die
   room.beginTurn(by.Bob);
   dice.push([2, 5]); speeds.push('bus');
   room.roll(by.Bob);
   assert.strictEqual(room.g.turn.stage, 'bus');
   assert.throws(() => room.endTurn(by.Bob), /err\.mono\.wrongStage/);
-  room.busMove(by.Bob, 1); // the 5 only: the Riga railway
+  room.busMove(by.Bob, 1); // the 5 only: Port Station
   assert.strictEqual(gp(room, by.Bob).pos, 5);
-  // Mr. Monopoly: move, deal with the square, then on to the next property nobody owns
+  // the estate agent: move, deal with the square, then on to the next property nobody owns
   room.beginTurn(by.Ann);
   gp(room, by.Ann).pos = 0;
   own(room, 6, by.Bob); own(room, 8, by.Bob); own(room, 9, by.Bob);
   dice.push([1, 2]); speeds.push('mr');
-  room.roll(by.Ann); // to 3 (Nagatinskaya, unowned)
+  room.roll(by.Ann); // to 3 (Frog Street, unowned)
   assert.strictEqual(room.g.turn.stage, 'buy');
   room.decline(by.Ann);
   room.closeAuction();
-  assert.strictEqual(gp(room, by.Ann).pos, 5, 'on to the Riga railway, skipping owned streets');
+  assert.strictEqual(gp(room, by.Ann).pos, 5, 'on to Port Station, skipping owned streets');
   assert.strictEqual(room.g.turn.stage, 'buy');
   const mrMove = room.g.lastMove.segs.at(-1);
   assert.deepStrictEqual([mrMove.kind, mrMove.from, mrMove.to], ['mr', 3, 5]);
@@ -709,11 +714,11 @@ test('turbo speed die: numbers add, bus picks a die, Mr. Monopoly goes to the ne
 
 test('move path: the walk, the card drawn, and where the card sent you, in order', () => {
   const { room, by, dice } = setup(2);
-  room.g.decks.chance = ['c.arbat', ...room.g.decks.chance.filter(c => c !== 'c.arbat')];
-  dice.push([3, 4]); // GO -> 7 (Chance) -> Arbat
+  room.g.decks.chance = ['r.film', ...room.g.decks.chance.filter(c => c !== 'r.film')];
+  dice.push([3, 4]); // Start -> 7 (Rumours) -> Red Carpet Street
   room.roll(by.Ann);
   const segs = room.g.lastMove.segs.map(sg => [sg.kind, sg.from ?? sg.at, sg.to ?? sg.card]);
-  assert.deepStrictEqual(segs, [['walk', 0, 7], ['draw', 7, 'c.arbat'], ['card', 7, 39]]);
+  assert.deepStrictEqual(segs, [['walk', 0, 7], ['draw', 7, 'r.film'], ['card', 7, 37]]);
   // "Go to jail": the walk there, then the trip to jail
   room.beginTurn(by.Bob);
   gp(room, by.Bob).pos = 25;
@@ -769,6 +774,34 @@ test('restore: a game saved by the previous version (no offer clocks, no per-tur
   own(back, 1, by.Ann); own(back, 3, by.Ann);
   back.buildHouse(by.Ann, 1);
   assert.throws(() => back.buildHouse(by.Ann, 3), /err\.mono\.buildLimit/);
+});
+
+test('restore: a game saved with the old card decks carries on with the new ones', () => {
+  const { room, by } = setup(2);
+  own(room, 37, by.Ann, 3);
+  const data = JSON.parse(JSON.stringify(room.toJSON()));
+  data.g.decks = { chance: ['c.arbat', 'c.chairman', 'c.go'], chest: ['k.birthday', 'k.go'] };
+  data.g.players[by.Ann].jailCards = ['c.jailfree'];
+  data.g.players[by.Bob].jailCards = ['k.jailfree'];
+  data.g.lastCard = { id: 'c.arbat', pid: by.Ann };
+  data.g.lastMove = { pid: by.Ann, segs: [{ kind: 'walk', from: 0, to: 7 }, { kind: 'draw', at: 7, deck: 'chance', card: 'c.arbat' }, { kind: 'card', from: 7, to: 39 }] };
+  data.g.log.push({ key: 'mono.log.card', params: { name: 'Ann', card: 'c.arbat' } });
+  const back = MonoRoom.restore(data, { rng: () => 0.999, setTimer: () => 1, clearTimer: () => {} });
+  assert.deepStrictEqual(gp(back, by.Ann).jailCards, ['r.pass']);
+  assert.deepStrictEqual(gp(back, by.Bob).jailCards, ['p.pass']);
+  assert.strictEqual(back.g.decks.chance.length, 14, 'the pass Ann holds is not in the deck');
+  assert.strictEqual(back.g.decks.chest.length, 14);
+  assert.doesNotMatch(JSON.stringify(back.g), /"[ck]\.[a-z]/, 'no old card is left anywhere');
+  assert.strictEqual(back.g.lastMove.segs.length, 2, 'the move itself stays');
+  assert.deepStrictEqual(back.g.props[37], { owner: by.Ann, houses: 3, mortgaged: false });
+  back.drawCard(by.Ann, 'chance');
+  back.sendToJail(by.Ann);
+  back.g.turn.stage = 'roll';
+  back.useJailCard(by.Ann);
+  assert.strictEqual(back.g.decks.chance.at(-1), 'r.pass');
+  // saved again with the new decks, it comes back exactly as it was
+  const again = MonoRoom.restore(JSON.parse(JSON.stringify(back.toJSON())), { setTimer: () => 1, clearTimer: () => {} });
+  assert.deepStrictEqual(again.g.decks, back.g.decks);
 });
 
 test('a player who dropped out: a grace period, then quick steps; coming back restores their clock', t => {
@@ -852,7 +885,7 @@ test('auction: whoever leads can\'t raise their own bid', () => {
   const { room, by } = setup();
   room.roll(by.Ann);
   room.decline(by.Ann);
-  room.bid(by.Bob, 30);
+  room.bid(by.Bob, 35);
   assert.throws(() => room.bid(by.Bob, 40), /err\.mono\.leadingBid/);
   room.bid(by.Cid, 40);
   room.bid(by.Bob, 50);

@@ -1,148 +1,106 @@
 'use strict';
 
-// The Monopoly board: official order, prices and rents, with the street names of the classic
-// Russian edition (Moscow streets). Amounts are in ₽ at the official values.
+// Tycoon's town: the 40 squares with their names, prices and rents, and the two card decks.
+// A colour's street names fit the colour, so a set is easy to remember. Amounts are in ₽.
 //
-// rent: [base, 1 house, 2, 3, 4, hotel]; mortgage is half the price; unmortgaging costs +10%.
-// Money is at the official amounts (SCALE stays here in case the group wants bigger numbers).
-const SCALE = 1;
+// rent: [base, 1 house, 2, 3, 4, tower]; mortgage is half the price; unmortgaging costs +10%.
+// Running games save squares by their number and cards by their id: change those only together
+// with MonoRoom.upgradeCards in game.js.
 
-const street = (name, en, group, price, rent, house) => ({ type: 'street', name, en, group, price: price * SCALE, rent: rent.map(r => r * SCALE), house: house * SCALE });
-const railway = (name, en) => ({ type: 'railway', name, en, price: 200 * SCALE });
-const utility = (name, en) => ({ type: 'utility', name, en, price: 150 * SCALE });
+const street = (group, price, house, rent, en, name, shortEn, short) => ({ type: 'street', name, en, group, price, rent, house, short, shortEn });
+const station = (en, name, shortEn, short) => ({ type: 'railway', name, en, price: 210, short, shortEn });
+const utility = (en, name, shortEn = en, short = name) => ({ type: 'utility', name, en, price: 160, short, shortEn });
+const special = (type, en, name, more = {}) => ({ type, name, en, short: name, shortEn: en, ...more });
+const rumours = () => special('chance', 'Rumours', 'Слухи');
+const post = () => special('chest', 'Post', 'Почта');
 
+// The last two names are the short ones drawn on the board; \u00ad marks where a long word may break.
 const SQUARES = [
-  { type: 'go', name: 'Вперёд', en: 'GO' },
-  street('Житная улица', 'Zhitnaya St', 'brown', 60, [2, 10, 30, 90, 160, 250], 50),
-  { type: 'chest', name: 'Общественная казна', en: 'Community Chest' },
-  street('Нагатинская улица', 'Nagatinskaya St', 'brown', 60, [4, 20, 60, 180, 320, 450], 50),
-  { type: 'tax', name: 'Подоходный налог', en: 'Income Tax', amount: 200 * SCALE },
-  railway('Рижская железная дорога', 'Riga Railway'),
-  street('Варшавское шоссе', 'Varshavskoye Hwy', 'lightblue', 100, [6, 30, 90, 270, 400, 550], 50),
-  { type: 'chance', name: 'Шанс', en: 'Chance' },
-  street('Улица Огарёва', 'Ogaryova St', 'lightblue', 100, [6, 30, 90, 270, 400, 550], 50),
-  street('1-я Парковая улица', '1st Parkovaya St', 'lightblue', 120, [8, 40, 100, 300, 450, 600], 50),
-  { type: 'jail', name: 'Тюрьма', en: 'Jail' },
-  street('Улица Полянка', 'Polyanka St', 'pink', 140, [10, 50, 150, 450, 625, 750], 100),
-  utility('Электростанция', 'Electric Company'),
-  street('Улица Сретенка', 'Sretenka St', 'pink', 140, [10, 50, 150, 450, 625, 750], 100),
-  street('Ростовская набережная', 'Rostovskaya Emb', 'pink', 160, [12, 60, 180, 500, 700, 900], 100),
-  railway('Курская железная дорога', 'Kursk Railway'),
-  street('Рязанский проспект', 'Ryazansky Ave', 'orange', 180, [14, 70, 200, 550, 750, 950], 100),
-  { type: 'chest', name: 'Общественная казна', en: 'Community Chest' },
-  street('Улица Вавилова', 'Vavilova St', 'orange', 180, [14, 70, 200, 550, 750, 950], 100),
-  street('Рублёвское шоссе', 'Rublyovskoye Hwy', 'orange', 200, [16, 80, 220, 600, 800, 1000], 100),
-  { type: 'parking', name: 'Бесплатная стоянка', en: 'Free Parking' },
-  street('Улица Тверская', 'Tverskaya St', 'red', 220, [18, 90, 250, 700, 875, 1050], 150),
-  { type: 'chance', name: 'Шанс', en: 'Chance' },
-  street('Пушкинская улица', 'Pushkinskaya St', 'red', 220, [18, 90, 250, 700, 875, 1050], 150),
-  street('Площадь Маяковского', 'Mayakovsky Sq', 'red', 240, [20, 100, 300, 750, 925, 1100], 150),
-  railway('Казанская железная дорога', 'Kazan Railway'),
-  street('Улица Грузинский Вал', 'Gruzinsky Val St', 'yellow', 260, [22, 110, 330, 800, 975, 1150], 150),
-  street('Новинский бульвар', 'Novinsky Blvd', 'yellow', 260, [22, 110, 330, 800, 975, 1150], 150),
-  utility('Водопровод', 'Water Works'),
-  street('Смоленская площадь', 'Smolenskaya Sq', 'yellow', 280, [24, 120, 360, 850, 1025, 1200], 150),
-  { type: 'gotojail', name: 'Отправляйтесь в тюрьму', en: 'Go to Jail' },
-  street('Улица Щусева', 'Shchuseva St', 'green', 300, [26, 130, 390, 900, 1100, 1275], 200),
-  street('Гоголевский бульвар', 'Gogolevsky Blvd', 'green', 300, [26, 130, 390, 900, 1100, 1275], 200),
-  { type: 'chest', name: 'Общественная казна', en: 'Community Chest' },
-  street('Кутузовский проспект', 'Kutuzovsky Ave', 'green', 320, [28, 150, 450, 1000, 1200, 1400], 200),
-  railway('Ленинградская железная дорога', 'Leningrad Railway'),
-  { type: 'chance', name: 'Шанс', en: 'Chance' },
-  street('Улица Малая Бронная', 'Malaya Bronnaya St', 'darkblue', 350, [35, 175, 500, 1100, 1300, 1500], 200),
-  { type: 'tax', name: 'Сверхналог', en: 'Luxury Tax', amount: 100 * SCALE },
-  street('Улица Арбат', 'Arbat St', 'darkblue', 400, [50, 200, 600, 1400, 1700, 2000], 200),
+  special('go', 'Start', 'Старт'),
+  street('green', 50, 50, [5, 15, 40, 100, 170, 240], 'Cabbage Lane', 'Капустный переулок', 'Cabbage Ln', 'Капустный'),
+  post(),
+  street('green', 70, 50, [5, 20, 60, 160, 290, 420], 'Frog Street', 'Лягушачья улица', 'Frog St', 'Лягушачья'),
+  special('tax', 'Street Cleaning', 'Уборка улиц', { amount: 150 }),
+  station('Port Station', 'Портовый вокзал', 'Port', 'Портовый'),
+  street('orange', 90, 60, [5, 30, 85, 250, 380, 520], 'Fox Lane', 'Лисий переулок', 'Fox Ln', 'Лисий'),
+  rumours(),
+  street('orange', 100, 60, [5, 35, 95, 270, 410, 560], 'Pumpkin Row', 'Тыквенный ряд', 'Pumpkin Row', 'Тыквенный'),
+  street('orange', 130, 60, [10, 45, 110, 310, 470, 620], 'Copper Kettle Street', 'Улица Медного Чайника', 'Copper Kettle', 'Медный Чайник'),
+  special('jail', 'The Queue', 'Очередь', { shortEn: 'Queue' }),
+  street('lightblue', 140, 90, [10, 50, 145, 430, 600, 730], 'Herring Street', 'Селёдочная улица', 'Herring St', 'Селёдочная'),
+  utility('Wind Farm', 'Ветропарк'),
+  street('lightblue', 150, 90, [10, 55, 155, 460, 640, 770], 'Seagull Pier', 'Чаячий причал', 'Seagull Pier', 'Чаячий причал'),
+  street('lightblue', 170, 90, [15, 65, 190, 510, 710, 910], 'Lighthouse Road', 'Маячная улица', 'Lighthouse Rd', 'Маячная'),
+  station('Lake Station', 'Озёрный вокзал', 'Lake', 'Озёрный'),
+  street('brown', 180, 110, [15, 70, 195, 540, 740, 930], 'Cinnamon Lane', 'Коричный переулок', 'Cinnamon Ln', 'Коричный'),
+  post(),
+  street('brown', 190, 110, [15, 75, 210, 570, 770, 960], 'Gingerbread Street', 'Пряничная улица', 'Gingerbread', 'Пряничная'),
+  street('brown', 210, 110, [20, 85, 230, 620, 820, 1020], 'Chocolate Square', 'Шоколадная площадь', 'Chocolate Sq', 'Шоколадная'),
+  special('parking', 'Town Fair', 'Ярмарка'),
+  street('yellow', 220, 140, [20, 90, 245, 690, 860, 1040], 'Lemonade Street', 'Лимонадная улица', 'Lemonade St', 'Лимонадная'),
+  rumours(),
+  street('yellow', 230, 140, [20, 95, 260, 720, 890, 1070], 'Sunflower Boulevard', 'Подсолнечный бульвар', 'Sunflower Blvd', 'Подсолнечный'),
+  street('yellow', 250, 140, [25, 105, 310, 770, 950, 1120], 'Noon Square', 'Полуденная площадь', 'Noon Sq', 'Полуденная'),
+  station('Forest Station', 'Лесной вокзал', 'Forest', 'Лесной'),
+  street('pink', 260, 160, [25, 110, 325, 790, 960, 1140], 'Peony Street', 'Пионовая улица', 'Peony St', 'Пионовая'),
+  street('pink', 270, 160, [25, 115, 340, 810, 990, 1170], 'Flamingo Boulevard', 'Бульвар Фламинго', 'Flamingo Blvd', 'Фламинго'),
+  utility('Water Tower', 'Водонапорная башня', 'Water Tower', 'Водо\u00adнапорная башня'),
+  street('pink', 290, 160, [30, 125, 370, 870, 1050, 1220], 'Candyfloss Square', 'Площадь Сладкой Ваты', 'Candyfloss Sq', 'Сладкая Вата'),
+  special('gotojail', 'Wrong Form!', 'Не та справка!'),
+  street('darkblue', 300, 190, [30, 130, 385, 890, 1090, 1260], 'Midnight Street', 'Полуночная улица', 'Midnight St', 'Полуночная'),
+  street('darkblue', 310, 190, [30, 135, 400, 920, 1120, 1290], 'Moonlight Embankment', 'Лунная набережная', 'Moonlight Emb', 'Лунная наб.'),
+  post(),
+  street('darkblue', 330, 190, [35, 155, 460, 1010, 1220, 1420], 'Stargazer Hill', 'Холм Звездочёта', 'Stargazer Hill', 'Холм Звездочёта'),
+  station('Mountain Station', 'Горный вокзал', 'Mountain', 'Горный'),
+  rumours(),
+  street('red', 360, 210, [40, 180, 510, 1110, 1310, 1520], 'Red Carpet Street', 'Улица Красной Дорожки', 'Red Carpet', 'Красная Дорожка'),
+  special('tax', 'New Fountain', 'Новый фонтан', { amount: 120 }),
+  street('red', 420, 210, [55, 210, 620, 1430, 1720, 2050], 'Applause Avenue', 'Проспект Аплодисментов', 'Applause Ave', 'Апло\u00adдисментов'),
 ];
 
-const JAIL = 10;
-const GO_TO_JAIL = 30;
-const RAILWAY_RENT = [25, 50, 100, 200].map(r => r * SCALE);
+const JAIL = 10; // the Queue
+const GO_TO_JAIL = 30; // Wrong Form!
+const RAILWAY_RENT = [30, 60, 110, 210]; // by how many stations the owner has
+const UTILITY_RENT = [5, 10]; // times the dice, by how many of the two the owner has
 const GROUPS = {};
 SQUARES.forEach((sq, i) => { if (sq.group) (GROUPS[sq.group] ||= []).push(i); });
 const isProperty = i => ['street', 'railway', 'utility'].includes(SQUARES[i].type);
 
 // Card texts are translation keys (mono.card.<id>) on the client. Moves name square indexes.
-const CHANCE = [
-  { id: 'c.arbat', advance: 39 },
-  { id: 'c.go', advance: 0 },
-  { id: 'c.mayakovsky', advance: 24 },
-  { id: 'c.polyanka', advance: 11 },
-  { id: 'c.railway1', nearest: 'railway' },
-  { id: 'c.railway2', nearest: 'railway' },
-  { id: 'c.utility', nearest: 'utility' },
-  { id: 'c.dividend', money: 50 },
-  { id: 'c.jailfree', jailFree: true },
-  { id: 'c.back3', back: 3 },
-  { id: 'c.jail', jail: true },
-  { id: 'c.repairs', repairs: [25, 100] },
-  { id: 'c.speeding', money: -15 },
-  { id: 'c.riga', advance: 5 },
-  { id: 'c.chairman', eachPlayer: -50 },
-  { id: 'c.loan', money: 150 },
+const CHANCE = [ // Rumours
+  { id: 'r.start', advance: 0 },
+  { id: 'r.film', advance: 37 },
+  { id: 'r.candyfloss', advance: 29 },
+  { id: 'r.lighthouse', advance: 14 },
+  { id: 'r.mushrooms', advance: 25 },
+  { id: 'r.train', nearest: 'railway' },
+  { id: 'r.lights', nearest: 'utility' },
+  { id: 'r.address', back: 2 },
+  { id: 'r.papers', jail: true },
+  { id: 'r.pass', jailFree: true },
+  { id: 'r.treasure', money: 120 },
+  { id: 'r.cat', money: 60 },
+  { id: 'r.tea', eachPlayer: -30 },
+  { id: 'r.pigeons', repairs: [30, 110] },
+  { id: 'r.umbrellas', money: -40 },
 ];
 
-const CHEST = [
-  { id: 'k.go', advance: 0 },
-  { id: 'k.bankerror', money: 200 },
-  { id: 'k.doctor', money: -50 },
-  { id: 'k.stock', money: 50 },
-  { id: 'k.jailfree', jailFree: true },
-  { id: 'k.jail', jail: true },
-  { id: 'k.holiday', money: 100 },
-  { id: 'k.taxrefund', money: 20 },
-  { id: 'k.birthday', eachPlayer: 10 },
-  { id: 'k.insurance', money: 100 },
-  { id: 'k.hospital', money: -100 },
-  { id: 'k.school', money: -50 },
-  { id: 'k.consultancy', money: 25 },
-  { id: 'k.streetrepairs', repairs: [40, 115] },
-  { id: 'k.beauty', money: 10 },
-  { id: 'k.inherit', money: 100 },
+const CHEST = [ // Post
+  { id: 'p.aunt', money: 180 },
+  { id: 'p.deposit', money: 120 },
+  { id: 'p.balcony', money: 100 },
+  { id: 'p.recipe', money: 40 },
+  { id: 'p.heating', money: 30 },
+  { id: 'p.friend', money: 20 },
+  { id: 'p.housewarming', eachPlayer: 15 },
+  { id: 'p.fair', advance: 20 },
+  { id: 'p.pass', jailFree: true },
+  { id: 'p.box', jail: true },
+  { id: 'p.parcel', money: -30 },
+  { id: 'p.football', money: -60 },
+  { id: 'p.band', money: -70 },
+  { id: 'p.statue', money: -90 },
+  { id: 'p.flowers', repairs: [35, 100] },
 ];
 
-
-// Short names for drawing on the board (full names are on the title-deed cards).
-const SHORT = {
-  'Общественная казна': ['Казна', 'Chest'],
-  'Бесплатная стоянка': ['Стоянка', 'Parking'],
-  'Отправляйтесь в тюрьму': ['В тюрьму!', 'Go to jail'],
-  'Житная улица': ['Житная', 'Zhitnaya'],
-  'Нагатинская улица': ['Нагатинская', 'Nagatinskaya'],
-  'Подоходный налог': ['Подоходный налог', 'Income Tax'],
-  'Рижская железная дорога': ['Рижская', 'Riga'],
-  'Варшавское шоссе': ['Варшавское ш.', 'Varshavskoye'],
-  'Улица Огарёва': ['Огарёва', 'Ogaryova'],
-  '1-я Парковая улица': ['1-я Парковая', '1st Parkovaya'],
-  'Улица Полянка': ['Полянка', 'Polyanka'],
-  'Электростанция': ['Электро­станция', 'Electric Co'],
-  'Улица Сретенка': ['Сретенка', 'Sretenka'],
-  'Ростовская набережная': ['Ростовская наб.', 'Rostovskaya Emb'],
-  'Курская железная дорога': ['Курская', 'Kursk'],
-  'Рязанский проспект': ['Рязанский пр.', 'Ryazansky Ave'],
-  'Улица Вавилова': ['Вавилова', 'Vavilova'],
-  'Рублёвское шоссе': ['Рублёвское ш.', 'Rublyovka'],
-  'Улица Тверская': ['Тверская', 'Tverskaya'],
-  'Пушкинская улица': ['Пушкинская', 'Pushkinskaya'],
-  'Площадь Маяковского': ['Пл. Маяковского', 'Mayakovsky Sq'],
-  'Казанская железная дорога': ['Казанская', 'Kazan'],
-  'Улица Грузинский Вал': ['Грузинский Вал', 'Gruzinsky Val'],
-  'Новинский бульвар': ['Новинский б-р', 'Novinsky Blvd'],
-  'Водопровод': ['Водопровод', 'Water Works'],
-  'Смоленская площадь': ['Смоленская пл.', 'Smolenskaya Sq'],
-  'Улица Щусева': ['Щусева', 'Shchuseva'],
-  'Гоголевский бульвар': ['Гоголевский б-р', 'Gogolevsky Blvd'],
-  'Кутузовский проспект': ['Кутузовский пр.', 'Kutuzovsky Ave'],
-  'Ленинградская железная дорога': ['Ленинградская', 'Leningrad'],
-  'Улица Малая Бронная': ['Малая Бронная', 'Malaya Bronnaya'],
-  'Сверхналог': ['Сверхналог', 'Luxury Tax'],
-  'Улица Арбат': ['Арбат', 'Arbat'],
-};
-SQUARES.forEach(sq => { const sh = SHORT[sq.name]; sq.short = sh ? sh[0] : sq.name; sq.shortEn = sh ? sh[1] : sq.en; });
-
-for (const c of [...CHANCE, ...CHEST]) {
-  if (c.money) c.money *= SCALE;
-  if (c.eachPlayer) c.eachPlayer *= SCALE;
-  if (c.repairs) c.repairs = c.repairs.map(x => x * SCALE);
-}
-
-module.exports = { SCALE, SQUARES, JAIL, GO_TO_JAIL, RAILWAY_RENT, GROUPS, CHANCE, CHEST, isProperty };
+module.exports = { SQUARES, JAIL, GO_TO_JAIL, RAILWAY_RENT, UTILITY_RENT, GROUPS, CHANCE, CHEST, isProperty };
