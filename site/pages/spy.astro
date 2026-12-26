@@ -1,6 +1,7 @@
 ---
 import GamePage from '../layouts/GamePage.astro';
 import Lobby from '../components/Lobby.astro';
+import Results from '../components/Results.astro';
 
 const game = {
   id: 'spy',
@@ -13,7 +14,7 @@ const game = {
   bodyClass: 'spyfall ds-game',
   modules: ['/ds/table.js', '/spy/table3d.js'],
   css: ['/spy/spy.css'],
-  scripts: ['/common.js', '/voice.js', '/spy/spy.js'],
+  scripts: ['/common.js', '/voice.js', '/talk.js', '/results.js', '/spy/spy.js'],
   facts: [
     ['players', 'Players', '3–12'],
     ['round', 'A round', 'About 8 min'],
@@ -77,7 +78,6 @@ const game = {
             <div id="spySeats" class="sp-seats"></div>
           </div>
           <div id="stageActs" class="card sp-acts"></div>
-          <div id="gameVoiceSlot"></div>
         </div>
         <div class="sp-right">
           <div class="card spy-card-box">
@@ -104,6 +104,8 @@ const game = {
     </section>
 
   <Fragment slot="dialogs">
+  <Results />
+
   <!-- the spy names the location -->
   <div id="guessSheet" class="overlay hidden" role="dialog" aria-modal="true">
     <div class="sheet">

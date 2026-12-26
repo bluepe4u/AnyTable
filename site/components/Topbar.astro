@@ -17,6 +17,7 @@ const links = [...GAMES.map(g => ({ id: g.id, href: `/${g.id}/`, i18n: `site.${g
     {mafia && <div id="topWatchers" class="watchers-chip hidden"></div>}
     <div class="spacer"></div>
     {mafia && <div id="topMe" class="muted top-me"></div>}
+    {current && <button id="talkBtn" class="talk-btn hidden" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="talkPop"></button>}
     {rules && <button id="topRules" class="icon-btn" type="button"></button>}
     <button id="boardBtn" class="icon-btn hidden" type="button">{!mafia && <span class="trophy"></span>}</button>
     {mafia && <button id="spookyBtn" class="icon-btn spooky-btn" type="button" aria-pressed="false"></button>}
@@ -25,3 +26,4 @@ const links = [...GAMES.map(g => ({ id: g.id, href: `/${g.id}/`, i18n: `site.${g
     <button id="leaveBtn" class="ghost small hidden" data-i18n="ui.leaveRoom"></button>
     <button id="profileBtn" class="profile-btn hidden" type="button"></button>
   </header>
+  {current && <div id="talkPop" class="talk-pop hidden" role="dialog" data-i18n-aria="talk.title"><div id="gameVoiceSlot"></div><div id="talkReact" class="talk-react"></div></div>}

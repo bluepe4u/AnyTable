@@ -84,7 +84,7 @@ test("poker: a hand to the showdown; nobody's cards show before it, and the sess
   assert.equal(await host.evaluate(() => state.game.final.reduce((sum, x) => sum + x.net, 0)), 0, 'no chips made or lost');
   await host.waitForTimeout(3000); // the results and the offer to save the account come a moment later
   await host.evaluate(() => { for (const el of document.querySelectorAll('.overlay')) el.classList.add('hidden'); });
-  await host.click('#pkDock [data-x="restart"]');
+  await host.click('#pkDock #restartBtn');
   await host.locator('#lobby').waitFor();
   await g.close();
 });

@@ -34,8 +34,10 @@ const Voice = (() => {
   const dock = document.getElementById('voiceDock');
 
   let shownKey = '';
+  const changed = () => document.dispatchEvent(new Event('voice:change')); // for the button in the top bar (talk.js)
   function render() {
     if (!cfg) return;
+    changed();
     const inVoice = present.length;
     // rebuild only when something shown changed: replacing the button mid-press would cut the speaker off
     const key = [joined, joining, inVoice, cfg.channel(), cfg.transcripts(), mode, openMuted, lang].join('|');
@@ -216,6 +218,7 @@ const Voice = (() => {
     dock.querySelector('.voice-talk')?.classList.toggle('live', talking && !(cfg.glow && !cfg.glow()));
     const transcribe = talking && cfg.transcripts();
     if (serverStt) { if (transcribe) resumeClip(); else pauseClip(); } else if (transcribe) startRecognition(); else stopRecognition();
+    changed();
   }
 
   // ---------- transcripts, preferred way: record my own speech, the server transcribes it ----------
@@ -332,7 +335,7 @@ const Voice = (() => {
     update(inRoom) {
       if (!cfg) return;
       dock.classList.toggle('hidden', !inRoom);
-      // in the lobby it has a place on the card with the room code; in a game it floats in the corner
+      // in the lobby it has a place on the card with the room code; in a game it opens from the top bar (talk.js)
       const place = document.getElementById(document.body.dataset.phase === 'lobby' ? 'voiceSlot' : 'gameVoiceSlot') || document.body; // a page may keep a place for it
       if (dock.parentElement !== place) place.append(dock);
       if (!inRoom) { if (joined) leave(); present = []; return; }
@@ -343,6 +346,10 @@ const Voice = (() => {
     },
     resetRoom() { this.asked = false; present = []; },
     get joined() { return joined; },
+    get pushToTalk() { return mode === 'ptt'; },
+    get count() { return present.length; },
+    get live() { return talking && !(cfg.glow && !cfg.glow()); }, // streamer night: no 'on air' look
+    press(on) { pttHeld = !!on && joined && mode === 'ptt'; applyMic(); },
     // for troubleshooting from the console: Voice.status()
     status: () => [...peers].map(([pid, p]) => ({ pid, state: p.pc.connectionState, sending: !!(p.sender && p.sender.track), muted: p.audio.muted, talking })),
   };
