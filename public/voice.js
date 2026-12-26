@@ -333,7 +333,7 @@ const Voice = (() => {
       if (!cfg) return;
       dock.classList.toggle('hidden', !inRoom);
       // in the lobby it has a place on the card with the room code; in a game it floats in the corner
-      const place = (document.body.dataset.phase === 'lobby' && document.getElementById('voiceSlot')) || document.body;
+      const place = document.getElementById(document.body.dataset.phase === 'lobby' ? 'voiceSlot' : 'gameVoiceSlot') || document.body; // a page may keep a place for it
       if (dock.parentElement !== place) place.append(dock);
       if (!inRoom) { if (joined) leave(); present = []; return; }
       if (!present.length && !this.asked) { this.asked = true; cfg.socket.emit('voice:peers', {}, r => r && r.ok && onPeers(r)); }
