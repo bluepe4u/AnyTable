@@ -19,7 +19,7 @@ const RETRY_MS = 4000; // after a move the server refused
 const NEW_GUEST_CHIPS = 600; // what the site gives a guest on the first day
 
 class Bots {
-  constructor({ url, dataDir, stateDir, count = 5, maxRooms = 3, delay = [900, 2600], awayMs = 10 * 60 * 1000, pollMs = 1500, log = console.log }) {
+  constructor({ url, dataDir, stateDir, count = 5, maxRooms = 5, delay = [900, 2600], awayMs = 10 * 60 * 1000, pollMs = 1500, log = console.log }) {
     Object.assign(this, { url, dataDir, count: Math.min(count, NAMES.length), maxRooms, delay, awayMs, pollMs, log });
     this.stateFile = path.join(stateDir, 'bots.json');
     this.tables = new Map(); // "game:code" -> { seats: Set, seenAt }
@@ -120,15 +120,17 @@ class Bots {
   async look() {
     const { rooms } = await this.api('admin/live', { token: this.state.admin });
     const open = new Set(rooms.map(r => `${r.game}:${r.code}`));
+    this.closed = new Set(); // rooms closed during this look are still in `rooms`
     for (const [key, table] of this.tables) if (!open.has(key)) this.forget(key, table);
     for (const room of rooms) {
       const key = `${room.game}:${room.code}`;
+      if (this.closed.has(key)) continue;
       let table = this.tables.get(key);
       if (!table) {
         // a room from before the bots were restarted: they take their seats again
         const back = this.earlier.get(key);
-        const wanted = room.phase === 'lobby' && room.players.some(p => p.connected) && this.tables.size < this.maxRooms;
-        if (!back && !wanted) continue;
+        const wanted = room.phase === 'lobby' && room.players.some(p => p.connected);
+        if (!back && !(wanted && await this.makeSpace(key, rooms))) continue;
         if (!back) {
           await this.checkPlayers();
           this.log(`${key}: joining`);
@@ -140,9 +142,7 @@ class Bots {
       }
       if (this.attended(room, table)) table.seenAt = Date.now();
       else if (Date.now() - table.seenAt > this.awayMs) {
-        this.log(`${key}: nobody is here any more, closing the room`);
-        this.forget(key, table);
-        await this.api('admin/endRoom', { token: this.state.admin, body: { game: room.game, code: room.code } });
+        await this.close(key, table);
         continue;
       }
       if (room.game === 'poker') for (const seat of [...table.seats]) {
@@ -153,6 +153,28 @@ class Bots {
         }
       }
     }
+  }
+
+  // Someone who tries one game after another leaves rooms behind that still wait for them. When the
+  // bots have no room to spare, the one that has been empty longest closes for the new one.
+  async makeSpace(key, rooms) {
+    if (this.tables.size < this.maxRooms) return true;
+    // someone may have come back since the last look, which seenAt doesn't show yet
+    const isEmpty = ([k, table]) => Date.now() - table.seenAt > this.pollMs * 3
+      && !this.attended(rooms.find(r => `${r.game}:${r.code}` === k), table);
+    const empty = [...this.tables].filter(isEmpty).sort((a, b) => a[1].seenAt - b[1].seenAt)[0];
+    if (empty) await this.close(...empty);
+    else if (this.waiting !== key) this.log(`${key}: has to wait, there are people in all ${this.maxRooms} rooms the bots play in`);
+    this.waiting = empty ? null : key;
+    return !!empty;
+  }
+
+  async close(key, table) {
+    this.log(`${key}: nobody is here any more, closing the room`);
+    this.forget(key, table);
+    this.closed.add(key);
+    const [game, code] = key.split(':');
+    await this.api('admin/endRoom', { token: this.state.admin, body: { game, code } });
   }
 
   // rooms the bots already sit in: key -> [[bot number, account], ...]
