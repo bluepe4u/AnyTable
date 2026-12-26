@@ -21,6 +21,8 @@ const page = {
 };
 ---
 <Page {...page}>
+  {/* the 3D's scripts in one go, not one after another as each names the next */}
+  {['stage', 'games', 'three/three.module.min', 'three/loaders/GLTFLoader', 'three/utils/BufferGeometryUtils', 'three/environments/RoomEnvironment'].map(f => <link slot="head" rel="modulepreload" href={`/ds/${f}.js`}>)}
   <script is:inline slot="head" type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Anytable","url":"https://bluepeau.club/","inLanguage":["en","ru"],"description":"Free game nights in the browser: Mafia, poker and party games with friends."}</script>
 
     <section id="home" class="screen">
