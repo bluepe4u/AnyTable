@@ -165,7 +165,9 @@ if (phone && devicePixelRatio>1.5) live.samples = 2;
 let dpr = Math.min(devicePixelRatio||1, 2), scale = dpr, PW, PH, n = 0, slow = 0, crawl = 0, drew = false; const N = 72;
 // How badly drawing crawls: very slow frames in a row add up, the slower the more, and one good frame
 // clears it. Frames that prepare new shaders don't count, as those take long on any computer.
-let programs = 0, moved = false;
+// Nor do frames drawn while nobody sees the page, or the first one after: some browsers hold those back on purpose.
+let programs = 0, moved = false, away = document.hidden;
+document.addEventListener('visibilitychange', () => { away = true; });
 function crawling(ms) { // `ms` since the frame before
   const p=renderer.info.programs.length, counts=drew && p==programs; programs=p;
   if (drew && !counts) return false;
@@ -235,7 +237,8 @@ function draw(now) {
   if (!seen) { ticking=false; return; }
   requestAnimationFrame(loop);
   if (drawing()) return;
-  const ms=now-last, dt=Math.min(ms,60), stuck=crawling(ms); last=now; drew=false;
+  const ms=now-last, dt=Math.min(ms,60), unseen=away; away=document.hidden; if (unseen || away) { crawl=0; moved=false; }
+  const stuck=!unseen && !away && crawling(ms); last=now; drew=false;
   if (stuck) { // fewer pixels first; if that doesn't help, no 3D. The soft frames are only a finish: just leave them out
     if (moved && (dpr==1 || ms>300)) throw new Error('too slow here');
     if (moved) { dpr=1; size(); } else { canAdd=false; touch(); }
@@ -247,7 +250,7 @@ function draw(now) {
   if (!shot) return; // nothing to show yet
   if (dirty) {
     dirty=false; drew=true; quick();
-    slow = dt>34 ? slow+1 : Math.max(0,slow-2); if (slow>45 && dpr>1) { dpr=Math.max(1,dpr*.75); slow=0; size(); }
+    slow = unseen || away ? 0 : dt>34 ? slow+1 : Math.max(0,slow-2); if (slow>45 && dpr>1) { dpr=Math.max(1,dpr*.75); slow=0; size(); }
     return;
   }
   if (!canAdd || n>=N || now<quiet) return;
