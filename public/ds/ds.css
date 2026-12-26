@@ -220,7 +220,7 @@ body.ds {
 .ds.signed-in .site-footer { color: var(--on-floor); }
 
 /* the round table (table.js); its picture until the 3D is there */
-.ds #lobby, .ds .gp-hero { isolation: isolate; }
+.ds #lobby, .ds .gp-hero { isolation: isolate; overflow-x: clip; } /* the canvas is wider than its place; it mustn't widen the page */
 .table-stage { position: relative; min-width: 0; display: grid; place-items: center; }
 .table-stage > img { width: min(62%, 340px); height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 50%; box-shadow: 0 10px 0 var(--edge-ink); }
 .table-3d { position: absolute; inset: -36px -30px; width: calc(100% + 60px); height: calc(100% + 72px); display: block; opacity: 0; pointer-events: none; z-index: -1; }
@@ -266,7 +266,7 @@ body.ds {
 .ds .lobby-head { position: relative; z-index: 1; display: flex; align-items: center; gap: var(--s-4); margin-bottom: var(--s-3); color: var(--on-floor); }
 .ds .lobby-head h1 { font-size: var(--t-1); }
 .ds .back-home { margin: 0; align-self: center; background: rgba(255, 255, 255, .3); color: inherit; } .ds .back-home:hover:not(:disabled) { background: rgba(255, 255, 255, .42); } .ds.on-mafia .back-home { background: rgba(27, 21, 48, .32); }
-.ds .lobby-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: var(--s-5) clamp(24px, 3vw, 48px); }
+.ds .lobby-grid { grid-template-columns: minmax(0, 1fr) minmax(0, clamp(420px, 42vw, 520px)); gap: var(--s-5) clamp(24px, 3vw, 48px); }
 .ds .lobby-col { gap: var(--s-5); }
 .ds .lobby-left .table-stage { height: clamp(340px, 56vh, 560px); margin-top: var(--s-4); }
 .ds #lobby .card { padding: var(--s-5); }
@@ -281,7 +281,7 @@ body.ds {
 .ds .qr { width: 124px; height: 124px; padding: 0; border-radius: 6px; }
 .ds .lobby-acts { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-5); }
 .ds .lobby-acts button { flex: 1 1 0; min-height: 56px; border-radius: var(--r-2); }
-.ds .lobby-acts #startBtn { flex-grow: 1.7; padding-inline: 12px; text-wrap: balance; }
+.ds .lobby-acts #startBtn { flex-grow: 1.7; padding-inline: 12px; text-wrap: wrap; }
 .ds .ready-btn { --c: var(--lilac); --e: var(--lilac-edge); justify-content: center; background: var(--c); font: 400 1.0625rem/1.15 var(--title); padding: 8px 14px 10px; margin-bottom: var(--edge); box-shadow: 0 var(--edge) 0 var(--e); }
 .ds .ready-btn:hover:not(:disabled) { background: var(--c); }
 .ds .ready-btn.on, .ds .ready-btn.on:hover:not(:disabled) { --c: #35c98a; --e: #0b7a4b; background: var(--c); color: var(--ink); box-shadow: 0 var(--edge) 0 var(--e); }
@@ -355,10 +355,12 @@ body.ds {
   .ds #voiceSlot .voice-dock:not(:has(.voice-join)) { position: fixed; right: 14px; bottom: 104px; width: 200px; }
   .ds[data-phase="lobby"] .toast { bottom: 112px; }
   .ds .lobby-acts .wait { font-size: var(--t-small); }
+  .ds .lobby-acts button { font-size: clamp(.875rem, 4vw, 1.05rem); line-height: 1.25; }
   .seat-tag { font-size: var(--t-min); padding: 3px 9px 4px; max-width: 108px; } .many .seat-tag { max-width: 76px; }
 }
 @media (max-width: 560px) { .ds .invite { flex-direction: row; align-items: center; } .ds .qr { width: 96px; height: 96px; } .ds .list { grid-template-columns: minmax(0, 1fr); } .ds .invite .row button { padding-inline: 12px; font-size: var(--t-small); } }
 @media (max-width: 480px) {
+  .ds .lobby-head .back-home { width: 44px; padding: 0; flex: none; font-size: 0; } .ds .lobby-head .back-home::after { content: '←'; font-size: 1.15rem; } /* the title needs the room */
   .ds .topbar #leaveBtn { width: 44px; padding: 0; flex: none; font-size: 0; } .ds .topbar #leaveBtn::after { content: '✕'; font-size: 1.05rem; }
 }
 @media (max-width: 380px) { .ds:not(.at-home)[class*="on-"] .topbar .brand { display: none; } } /* the menu has the way home */
@@ -366,7 +368,10 @@ body.ds {
 /* ---------- 11. small windows and labels ---------- */
 .ds .status { font-size: .78rem; font-weight: 700; padding: 2px 10px; }
 .ds .avatar-edit { font-size: .75rem; }
+.ds .pass-eye, .ds .pass-eye:hover:not(:disabled) { min-height: 0; height: 36px; width: 36px; padding: 7px; background: none; box-shadow: none; color: var(--ink-2); }
 .ds .mark-menu { background: var(--white); border: 0; border-radius: var(--r-2); box-shadow: 0 var(--edge) 0 var(--edge-ink), 0 0 0 2px var(--border); max-width: calc(100vw - 20px); }
 .ds .board-tabs, .ds #rules .tabs, .ds #admin .tabs { flex-wrap: wrap; } .ds :is(.board-tabs, #rules .tabs, #admin .tabs) button { flex: 1 0 auto; }
 @media (max-width: 420px) { .ds #playCard .join-row { flex-wrap: wrap; } .ds #playCard .join-row input { flex: 1 1 100%; } .ds #playCard .join-row button { flex: 1; } }
 .ds .pk-ach { opacity: 1; background: var(--surface-2); border: 0; } .ds .pk-ach.got { background: #ffedc2; } .ds .pk-shop-bal { margin-left: 8px; }
+/* Halloween keeps its bats and fog; the main button stays the main button */
+.ds.halloween button.primary, .ds.halloween button.primary:hover:not(:disabled) { background: var(--c); box-shadow: 0 var(--edge) 0 var(--e); } .ds.halloween button.primary:disabled { background: #e4e1ea; }

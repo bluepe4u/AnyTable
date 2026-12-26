@@ -1892,6 +1892,9 @@ Site.look = function look() {
   if (!isGamePage) return;
   const on = ['home', 'lobby'].includes(document.body.dataset.phase);
   document.body.classList.toggle('ds', on);
+  // the lobby opens at its table, however far down the button that led here was
+  if (document.body.dataset.phase === 'lobby' && Site.lastPhase !== 'lobby') scrollTo(0, 0);
+  Site.lastPhase = document.body.dataset.phase;
   const bar = document.querySelector('meta[name="theme-color"]');
   bar.dataset.floor ??= bar.content;
   bar.content = on ? bar.dataset.floor : bar.dataset.game;

@@ -73,10 +73,13 @@ function hop(o) { if (!calm) go(520, t => { o.position.y = TOP + Math.sin(Math.P
 const at = new T.Vector3();
 function placeTags() {
   if (view !== 'lobby') return;
-  for (const { obj, el } of pawns.values()) {
+  const all = [...pawns.values()].map(({ obj, el }) => {
     el.hidden = !obj.visible; at.copy(obj.position); at.y += 1.95;
-    const [x, y] = project(at); el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-  }
+    const [x, y] = project(at); return { el, x, y, w: el.offsetWidth / 2, h: el.offsetHeight + 2 };
+  }).sort((a, b) => b.y - a.y);
+  // at a full table a name moves up when it would lie on its neighbour's
+  all.forEach((a, i) => { for (const b of all.slice(0, i)) if (Math.abs(a.x - b.x) < a.w + b.w + 2 && Math.abs(a.y - b.y) < a.h) a.y = b.y - a.h; });
+  for (const { el, x, y } of all) el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
 }
 
 // ---------- one table, two places: the welcome screen and the lobby ----------
