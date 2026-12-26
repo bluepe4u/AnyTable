@@ -2,7 +2,7 @@
 import Page from '../layouts/Page.astro';
 import AuthCard from '../components/AuthCard.astro';
 import PlayCard from '../components/PlayCard.astro';
-import { GAMES } from '../games.js';
+import { GAMES, early } from '../games.js';
 
 const page = {
   path: '/',
@@ -21,9 +21,10 @@ const page = {
 };
 ---
 <Page {...page}>
-  {/* the 3D's scripts in one go, not one after another as each names the next */}
-  {['stage', 'games', 'three/three.module.min', 'three/loaders/GLTFLoader', 'three/utils/BufferGeometryUtils', 'three/environments/RoomEnvironment'].map(f => <link slot="head" rel="modulepreload" href={`/ds/${f}.js`}>)}
-  <script is:inline slot="head" type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Anytable","url":"https://bluepeau.club/","inLanguage":["en","ru"],"description":"Free game nights in the browser: Mafia, poker and party games with friends."}</script>
+  {/* the 3D's files in one go, not one after another as each names the next */}
+  {early('mafia').modules.map(href => <link slot="head" rel="modulepreload" href={href}>)}
+  {GAMES.flatMap(g => early(g.id).pieces).filter(p => !p.includes('/pawn.')).map(href => <link slot="head" rel="preload" href={href} as="fetch" crossorigin>)}
+  <script is:inline slot="head" type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Anytable","url":"https://houseruled.com/","inLanguage":["en","ru"],"description":"Free game nights in the browser: Mafia, poker and party games with friends."}</script>
 
     <section id="home" class="screen">
       <div class="home-hero">

@@ -1,0 +1,58 @@
+---
+// The lobby every game shares: a table where friends sit down (public/ds/table.js draws it), the
+// invite with the Ready and Start buttons, the list of players, and the game's settings.
+// `t` holds the translation keys that differ between games: players, setup, start.
+// Slots: pieces (under the players), chat, setup-head (next to the settings' title), the default
+// one (the settings). `share`: the game's script drives a Share button too.
+import { GAMES } from '../games.js';
+const { id, t, listClass, share = false } = Astro.props;
+const game = GAMES.find(g => g.id === id);
+---
+<section id="lobby" class="screen hidden">
+  <div class="lobby-head">
+    <button id="homeBtn" class="back-home" type="button" data-i18n="ui.toHome"></button>
+    <h1 data-i18n={`site.${game.key}`}>{game.name}</h1>
+  </div>
+  <div class="lobby-grid">
+    <div class="lobby-col lobby-left">
+      <div class="table-stage" data-stage="lobby" aria-hidden="true"><img src={`/ds/stills/${id}.webp`} alt="" width="600" height="600"></div>
+      <div class="card lobby-players">
+        <div class="card-head"><h2 data-i18n={t.players}></h2><span id="lobbyCount" class="count-pill"></span></div>
+        <ul id="lobbyPlayers" class:list={['list', listClass]}></ul>
+        <button id="watchToggle" class="ghost small"></button>
+        <slot name="pieces" />
+        <div id="spectatorBox" class="spectator-box hidden">
+          <h3 data-i18n="ui.spectators"></h3>
+          <div id="spectatorList" class="spectator-list"></div>
+        </div>
+      </div>
+      <slot name="chat" />
+    </div>
+    <div class="lobby-col lobby-right">
+      <div class="card lobby-go">
+        <div class="invite">
+          <div class="invite-body">
+            <span class="invite-label" data-i18n="ui.roomCode" aria-hidden="true"></span>
+            <p id="shareCode" class="share"></p>
+            <div class="row">
+              <button id="copyLink" data-i18n="ui.copyLink"></button>
+              {share && <button id="shareLink" class="ghost hidden" data-i18n="ui.share"></button>}
+            </div>
+          </div>
+          <img id="inviteQr" class="qr" alt="" width="124" height="124">
+        </div>
+        <div class="lobby-acts">
+          <button id="readyBtn" class="ready-btn"></button>
+          <button id="startBtn" class="primary hidden" data-i18n={t.start}></button>
+          <p id="waitHost" class="wait hidden"><span id="readyCount"></span> <span data-i18n="ui.waitHost"></span></p>
+        </div>
+        <p id="roleError" class="error"></p>
+        <div id="voiceSlot"></div>
+      </div>
+      <div class="card lobby-setup">
+        <div class="card-head"><h2 data-i18n={t.setup}></h2><slot name="setup-head" /></div>
+        <slot />
+      </div>
+    </div>
+  </div>
+</section>

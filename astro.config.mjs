@@ -4,7 +4,7 @@ import { defineConfig } from 'astro/config';
 // serves those next to public/, which stays outside the build: the games' scripts, styles and
 // pictures are used as they are.
 export default defineConfig({
-  site: 'https://bluepeau.club',
+  site: 'https://houseruled.com',
   srcDir: './site',
   outDir: './dist',
   publicDir: './site/no-public', // doesn't exist on purpose: public/ is served by server.js

@@ -1,5 +1,6 @@
 ---
 import GamePage from '../layouts/GamePage.astro';
+import Lobby from '../components/Lobby.astro';
 
 const game = {
   id: 'kingdoms',
@@ -50,40 +51,10 @@ const game = {
   </Fragment>
 
     <!-- lobby -->
-    <section id="lobby" class="screen hidden">
-      <button id="homeBtn" class="ghost small back-home" type="button" data-i18n="ui.toHome"></button>
-      <div class="lobby-grid">
-        <div class="lobby-col">
-          <div class="card">
-            <div class="card-head"><h2 data-i18n="cit.players"></h2><span id="lobbyCount" class="count-pill"></span></div>
-            <ul id="lobbyPlayers" class="list"></ul>
-            <div class="row lobby-me">
-              <button id="readyBtn" class="ready-btn"></button>
-              <button id="watchToggle" class="ghost small"></button>
-              <span id="readyCount" class="count-pill"></span>
-            </div>
-            <div id="spectatorBox" class="spectator-box hidden">
-              <h3 data-i18n="ui.spectators"></h3>
-              <div id="spectatorList" class="spectator-list"></div>
-            </div>
-            <div class="invite">
-              <img id="inviteQr" class="qr" alt="" width="104" height="104">
-              <div class="invite-body">
-                <p id="shareCode" class="share muted"></p>
-                <p class="muted small-text" data-i18n="ui.scanToJoin"></p>
-                <div class="row"><button id="copyLink" class="small" data-i18n="ui.copyLink"></button></div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h2 data-i18n="cit.setup"></h2><button id="resetRules" class="ghost small hidden" data-i18n="cit.set.reset"></button></div>
-          <div id="settingsBox" class="settings-box"></div>
-          <button id="startBtn" class="primary big-btn hidden" data-i18n="cit.start"></button>
-          <p id="waitHost" class="wait muted hidden"><span class="dots"><i></i><i></i><i></i></span> <span data-i18n="ui.waitHost"></span></p>
-        </div>
-      </div>
-    </section>
+    <Lobby id="kingdoms" t={{ players: 'cit.players', setup: 'cit.setup', start: 'cit.start' }}>
+      <button id="resetRules" class="ghost small hidden" data-i18n="cit.set.reset" slot="setup-head"></button>
+      <div id="settingsBox" class="settings-box"></div>
+    </Lobby>
 
     <!-- game -->
     <section id="game" class="screen hidden">
