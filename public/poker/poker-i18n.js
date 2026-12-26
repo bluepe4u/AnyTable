@@ -294,7 +294,7 @@
     'pk.street.preflop': 'Префлоп', 'pk.street.flop': 'Флоп', 'pk.street.turn': 'Тёрн', 'pk.street.river': 'Ривер',
     'pk.a.sb': 'Малый блайнд {n}', 'pk.a.bb': 'Большой блайнд {n}', 'pk.a.ante': 'Анте {n}', 'pk.a.fold': 'Фолд', 'pk.a.check': 'Чек',
     'pk.a.call': 'Колл {n}', 'pk.a.bet': 'Бет {n}', 'pk.a.raise': 'Рейз до {n}', 'pk.a.allin': 'Олл-ин {n}', 'pk.a.return': 'возврат {n}',
-    'pk.s.left': 'Вне стола', 'pk.s.busted': 'Без фишек', 'pk.s.sitOut': 'Пропускает',
+    'pk.s.left': 'Вне стола', 'pk.s.busted': 'Без фишек', 'pk.s.sitOut': 'Пауза',
     'pk.w.ended': 'Сессия закончена',
     'pk.w.paused': 'Пауза — хост раздаст следующую',
     'pk.w.players': 'Ждём двух игроков с фишками',

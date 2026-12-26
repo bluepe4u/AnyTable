@@ -517,7 +517,13 @@ let saveOfferedFor = null;
 Site.gameOver = function gameOver(gameKey) {
   if (!account || !account.guest || saveOfferedFor === gameKey || store.get('site.saveDismissed') === gameKey) return;
   saveOfferedFor = gameKey;
-  setTimeout(() => openSaveAccount(gameKey), 2500);
+  const over = Date.now();
+  setTimeout(function offer() {
+    if (document.body.dataset.phase !== 'ended') return; // back in the lobby already
+    // the results come first: wait until they are closed, or long enough to read them
+    if (document.querySelector('.overlay:not(.hidden)') && Date.now() - over < 15000) setTimeout(offer, 500);
+    else openSaveAccount(gameKey);
+  }, 2500);
 };
 function openSaveAccount(gameKey = null) {
   let sheet = document.getElementById('saveSheet');
@@ -526,7 +532,8 @@ function openSaveAccount(gameKey = null) {
       <div class="sheet save-sheet"><div class="sheet-head"><h2 id="saveTitle"></h2><button id="saveClose" class="ghost small" type="button"></button></div>
       <form id="saveForm" class="sheet-body save-body" autocomplete="on"></form></div></div>`);
     sheet = document.getElementById('saveSheet');
-    sheet.addEventListener('pointerdown', e => { if (e.target === sheet) closeSave(); });
+    sheet.addEventListener('pointerdown', e => { if (e.target === sheet) $('#saveClose').click(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.classList.contains('hidden')) $('#saveClose').click(); });
   }
   const closeSave = () => { sheet.classList.add('hidden'); if (gameKey) store.set('site.saveDismissed', gameKey); };
   $('#saveTitle').textContent = t('save.title');
