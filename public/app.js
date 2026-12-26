@@ -129,7 +129,7 @@ document.addEventListener('keydown', e => {
   if (pending) closeModal();
   closeMarkMenu();
   closeRename();
-  for (const id of ['recap', 'board']) $('#' + id).classList.add('hidden');
+  for (const id of ['board']) $('#' + id).classList.add('hidden');
 });
 
 // ---------- socket ----------
@@ -553,8 +553,7 @@ function renderPhasePanel() {
       <div class="winner">${esc(t('end.' + state.winner))}</div>
       <div class="muted">${esc(t('end.revealed'))}</div>
       ${me.rateable ? `<div class="muted small-text rate-hint">${esc(t('end.rateHint'))}</div>` : ''}`,
-      `<button id="openRecap" class="primary">${esc(t('end.recap'))}</button>`);
-    $('#openRecap').onclick = openRecap;
+      `<div class="res-next">${Results.buttons()}</div>`);
   }
 }
 
@@ -770,7 +769,6 @@ function hostActions() {
       const missing = alive - Object.keys(state.votes).length;
       return [hostAction('closeVote', 'forceEndVote', { n: missing })];
     }
-    case 'ended': return [hostAction('lobby', 'restart')];
     default: return [];
   }
 }
@@ -1022,9 +1020,9 @@ $('#chatForm').addEventListener('submit', async e => {
 });
 
 // ---------- end-of-game recap ----------
-function openRecap() {
+Results.use(() => {
   const roleOf = id => (playerById(id) || {}).role;
-  const roles = state.players.map(p => `<span class="recap-player">${avatar(p.name, p.avatar, p.cos)}<b>${esc(p.name)}</b>${roleTag(p.role)}</span>`).join('');
+  const won = p => (p.role === 'mafia') === (state.winner === 'mafia');
   const sections = state.history.map(h => {
     if (h.type === 'night') {
       const lines = [];
@@ -1055,20 +1053,16 @@ function openRecap() {
       <p class="recap-result ${h.out ? 'bad' : ''}">${esc(h.out ? t('recap.out', { name: nameOf(h.out) }) : t('recap.noneOut'))}</p>
     </section>`;
   }).join('');
-  $('#recapBody').innerHTML = `
-    <div class="recap-winner">${esc(t('end.' + state.winner))}</div>
-    <h3>${esc(t('recap.roles'))}</h3>
-    <div class="recap-roles">${roles}</div>
+  return {
+    title: t('end.' + state.winner),
+    rows: [...state.players].sort((a, b) => won(b) - won(a)).map(p => ({ first: won(p), icon: avatar(p.name, p.avatar, p.cos), who: esc(p.name), value: roleTag(p.role) })),
+    more: `<h3>${esc(t('recap.title'))}</h3>
     <div class="recap-steps">${sections}</div>
     ${roundsHtml(state.roundNotes, state.insights)}
     ${state.insights ? insightsHtml(state.insights) : state.transcript && state.transcript.length >= 3 ? `<p class="muted small-text insights-wait">✨ ${esc(t('insights.wait'))}</p>` : ''}
-    ${transcriptHtml(state.transcript)}`;
-  recapInsights = !!state.insights;
-  $('#recap').classList.remove('hidden');
-}
-let recapInsights = false;
-$('#recapClose').onclick = () => $('#recap').classList.add('hidden');
-$('#recap').addEventListener('pointerdown', e => { if (e.target.id === 'recap') $('#recap').classList.add('hidden'); });
+    ${transcriptHtml(state.transcript)}`,
+  };
+});
 
 // ---------- streamer mode ----------
 // For playing on stream: the main window looks the same whatever your role — no role card, no
@@ -1239,12 +1233,11 @@ function render() {
   }
   fxOnState();
   renderTopbar();
-  // the AI's read arrives a little after the game: refresh an open recap
-  if (state && state.insights && !recapInsights && !$('#recap').classList.contains('hidden')) openRecap();
   updateAlerts();
   const inRoom = !!(state && state.me) && !homeView;
   document.body.dataset.phase = inRoom ? state.phase : 'home';
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false)); // after the phase: its button moves with it
+  Results.sync(reducedMotion() ? 900 : 2300); // after the big card that says who won
   document.body.dataset.winner = (state && state.winner) || '';
   document.body.classList.toggle('streamer', streamerOn());
   document.body.classList.toggle('streamer-night', hideSecrets() && state.phase === 'night');
@@ -1255,7 +1248,6 @@ function render() {
     history.replaceState(null, '', streamerOn() ? '/mafia/' : `/mafia/?room=${state.code}`); // streamers: no room code in the address bar
   }
   if (!inRoom || state.phase === 'lobby' || state.phase === 'ended') $('#reveal').classList.add('hidden');
-  if (!inRoom || state.phase !== 'ended') $('#recap').classList.add('hidden');
   if (!inRoom) { closeMarkMenu(); reactBar.classList.add('hidden'); return show('home'); }
   placeChat();
   renderReactBar();

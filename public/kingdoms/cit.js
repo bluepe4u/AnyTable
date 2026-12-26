@@ -169,6 +169,7 @@ function render() {
   renderReactBar();
   updateTurnAlert(citNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
+  Results.sync();
   if (!inRoom) return show('home');
   if (state.phase === 'lobby') { show('lobby'); return renderLobby(); }
   if (!CARDS) return;
@@ -304,7 +305,6 @@ function renderGame() {
   document.dispatchEvent(new Event('cit:table')); // table3d.js puts its pieces where the cards are
   renderPop();
   $('#log').innerHTML = g.log.slice().reverse().map(e => `<li>${esc(logText(e))}</li>`).join('');
-  $('#restartBtn').classList.toggle('hidden', !(isHost() && state.phase === 'ended'));
   syncPickModal();
 }
 
@@ -606,10 +606,10 @@ function drawAction() {
   const timer = endsAt => (endsAt ? `<span class="turn-timer" data-ends="${endsAt}">${ICONS.clock}<b>${secondsLeft(endsAt)}</b></span>` : '');
   if (state.phase === 'ended') {
     const top = g.scores[0];
-    panel.innerHTML = `<p class="eyebrow">${esc(t('cit.gameOver'))}</p>
-      <div class="big">${esc(t('cit.winnerIs', { name: nameOf(g.winner) }))}</div>
+    panel.innerHTML = `<p class="eyebrow">${esc(t('end.over'))}</p>
+      <div class="big">${esc(Results.names([nameOf(g.winner)]))}</div>
       <p class="muted">${esc(t('cit.points', { n: top.total }))}</p>
-      <div class="row"><button class="primary" data-act="results">${esc(t('cit.showResults'))}</button></div>`;
+      <div class="row res-next">${Results.buttons()}</div>`;
     return bindActions();
   }
   if (g.stage === 'select') {
@@ -702,7 +702,6 @@ function doAction(act) {
     onPick: then,
   });
   switch (act) {
-    case 'results': return openResults();
     case 'openPick': pickDismissed = false; return syncPickModal(true);
     case 'gold': return send('gather', { choice: 'gold' });
     case 'cards': return send('gather', { choice: 'cards' });
@@ -897,35 +896,29 @@ function syncPickModal(force) {
 $('#pickClose').onclick = () => { pickDismissed = true; closeOverlay('pickModal'); };
 
 // ---------- results ----------
-function openResults() {
+Results.use(() => {
   const g = state.game;
-  if (!g || !g.scores) return;
   const extraLine = ex => Object.entries(ex).map(([k, v]) => `${esc(t('d.' + k))} +${v}`).join(', ');
-  $('#resultsBody').innerHTML = `
-    <ol class="results-list">${g.scores.map(s => {
+  return {
+    title: Results.names([nameOf(g.winner)]),
+    rows: g.scores.map(s => {
       const m = member(s.pid) || { name: '?' };
       const p = gp(s.pid);
-      return `<li class="result ${s.pid === g.winner ? 'top' : ''}">
-        <span class="place">${['🥇', '🥈', '🥉'][s.place - 1] || s.place}</span>
-        ${avatar(m.name, m.avatar, m.cos)}
-        <span class="result-id"><b>${esc(m.name)}</b>
-          <span class="muted small-text">${p.chars.map(c => esc(cName(c))).join(', ')}</span>
+      return {
+        n: s.place, first: s.pid === g.winner, icon: avatar(m.name, m.avatar, m.cos), who: esc(m.name), value: s.total,
+        note: `<span class="muted small-text">${p.chars.map(c => esc(cName(c))).join(', ')}</span>
           <span class="breakdown small-text">
             <span>${esc(t('cit.score.districts', { n: s.districts }))}</span>
             ${s.colors ? `<span>${esc(t('cit.score.colors', { n: s.colors }))}</span>` : ''}
             ${s.complete ? `<span>${esc(t(g.firstComplete === s.pid ? 'cit.score.first' : 'cit.score.complete', { n: s.complete }))}</span>` : ''}
             ${Object.keys(s.extras).length ? `<span>${extraLine(s.extras)}</span>` : ''}
           </span>
-          <span class="result-city">${p.city.map(c => districtHtml(c)).join('')}</span>
-        </span>
-        <span class="result-total">${s.total}</span>
-      </li>`;
-    }).join('')}</ol>
-    <p class="muted small-text">${esc(t('cit.tieRule'))}</p>`;
-  $('#results').classList.remove('hidden');
-}
-$('#resultsClose').onclick = () => closeOverlay('results');
-$('#restartBtn').onclick = () => send('restart');
+          <span class="result-city">${p.city.map(c => districtHtml(c)).join('')}</span>`,
+      };
+    }),
+    more: `<p class="muted small-text">${esc(t('cit.tieRule'))}</p>`,
+  };
+});
 
 // ---------- rules: the shared rules window, on the Citadels tab ----------
 $('#topRules').onclick = () => openRules('cit');
@@ -949,7 +942,7 @@ function fxOnState(prev, s) {
   const mine = g.players[me], before = prev.game.players[me];
   if (mine && before && mine.gold > before.gold) SFX.coin();
   if (mine && before && mine.gold < before.gold && !freshCards.size) SFX.bad();
-  if (s.phase === 'ended' && prev.phase !== 'ended') { SFX.win(); setTimeout(openResults, 900); }
+  if (s.phase === 'ended' && prev.phase !== 'ended') SFX.win();
   if (freshCards.size) setTimeout(() => { freshCards.clear(); }, 1600);
 }
 
@@ -1058,7 +1051,7 @@ $('#boardBtn').onclick = openBoard;
 $('#homeBoard').onclick = openBoard;
 $('#boardClose').onclick = () => closeOverlay('boardSheet');
 
-const OVERLAYS = ['boardSheet', 'results', 'chooser', 'cardModal'];
+const OVERLAYS = ['boardSheet', 'chooser', 'cardModal'];
 function closeAll() { for (const id of [...OVERLAYS, 'pickModal']) closeOverlay(id); }
 for (const id of [...OVERLAYS, 'pickModal']) $('#' + id).addEventListener('pointerdown', e => { if (e.target.id === id) { if (id === 'pickModal') pickDismissed = true; closeOverlay(id); } });
 document.addEventListener('keydown', e => {

@@ -14,7 +14,6 @@ let urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCa
 let homeView = false;
 let pre = null; // a pre-selected action for when it's my turn: { type, amt, n, street }
 let raise = { key: '', to: 0 }; // the bet slider
-let resultsShownFor = null;
 let prefs = { fourColor: true, inBB: false, tab: null, flat: false };
 try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch {}
 const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} };
@@ -127,6 +126,7 @@ function render() {
   if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/poker/?room=${state.code}`); }
   updateTurnAlert(myTurn() ? { key: `act:${H().n}:${H().actions.length}`, text: t('pk.alert.turn') } : null);
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
+  Results.sync();
   document.documentElement.style.setProperty('--topbar-h', `${$('.topbar').offsetHeight}px`);
   document.body.classList.toggle('four-color', !!prefs.fourColor);
   if (!inRoom) { renderHomeWallet(); return show('home'); }
@@ -1063,7 +1063,7 @@ function extrasHtml() {
   const me = myId();
   const seat = mySeat();
   const btns = [];
-  if (state.phase !== 'playing') return `<div class="pk-extras"><button${isHost() ? '' : ' class="primary"'} data-x="results">${esc(t('mono.results'))}</button>${isHost() ? `<button class="primary" data-x="restart">${esc(t('pk.backToLobby'))}</button>` : ''}</div>`;
+  if (state.phase !== 'playing') return `<div class="pk-extras res-next">${Results.buttons()}</div>`;
   if (h && h.stage === 'done' && h.hole[me] && !h.shown[me]) btns.push(`<button data-x="show">${esc(t('pk.x.show'))}</button>`);
   if (h && h.stage === 'done' && state.settings.rabbit && h.board.length < 5 && !h.rabbit) btns.push(`<button data-x="rabbit">${rabbitIco} ${esc(t('pk.x.rabbit'))}</button>`);
   if (seat) {
@@ -1108,8 +1108,6 @@ function bindDock() {
       else if (x === 'sit') send('sit');
       else if (x === 'back') send('sitOut', { on: false });
       else if (x === 'sitout') send('sitOut', { on: true });
-      else if (x === 'results') openResults();
-      else if (x === 'restart') send('restart');
     };
   }
 }
@@ -1396,27 +1394,33 @@ function renderHost() {
 }
 
 // ---------- results ----------
-function openResults() {
+Results.use(() => {
   const g = G();
   const st = g.final || [];
-  $('#resultsBody').innerHTML = `<ol class="results pk-final">${st.map((x, i) => `<li class="${g.winners.includes(x.pid) ? 'first' : ''}">
-    <span class="board-rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${(() => { const p = member(x.pid) || { name: '?' }; return avatar(p.name, p.avatar, p.cos); })()}
-    <b>${esc(nameOf(x.pid))}</b><span class="spacer"></span>
-    <span class="muted small-text">${esc(t('pk.res.stack', { n: fmtRaw(x.stack), b: x.buyins }))}</span>
-    <b class="${x.net > 0 ? 'pos' : x.net < 0 ? 'neg' : ''}">${x.net > 0 ? '+' : ''}${fmtRaw(x.net)}${g.usdt ? ` · ${g.usdt[x.pid] > 0 ? '+' : ''}${usd(g.usdt[x.pid])}` : ''}</b></li>`).join('')}</ol>
-    ${g.biggest ? `<p class="muted">${esc(t('pk.biggest', { n: fmtRaw(g.biggest.amount), name: nameOf(g.biggest.pid), hand: g.biggest.n }))} · ${esc(t('pk.handsN', { n: g.handN }))}</p>` : ''}
+  return {
+    title: Results.names(g.winners.map(nameOf)),
+    rows: st.map(x => {
+      const p = member(x.pid) || { name: '?' };
+      return {
+        n: 1 + st.filter(y => y.net > x.net).length, // the same money, the same place
+        first: g.winners.includes(x.pid), icon: avatar(p.name, p.avatar, p.cos), who: esc(nameOf(x.pid)),
+        note: `<span class="muted small-text">${esc(t('pk.res.stack', { n: fmtRaw(x.stack), b: x.buyins }))}</span>`,
+        value: `<span class="${x.net > 0 ? 'pos' : x.net < 0 ? 'neg' : ''}">${x.net > 0 ? '+' : ''}${fmtRaw(x.net)}${g.usdt ? ` · ${g.usdt[x.pid] > 0 ? '+' : ''}${usd(g.usdt[x.pid])}` : ''}</span>`,
+      };
+    }),
+    more: `${g.biggest ? `<p class="muted">${esc(t('pk.biggest', { n: fmtRaw(g.biggest.amount), name: nameOf(g.biggest.pid), hand: g.biggest.n }))} · ${esc(t('pk.handsN', { n: g.handN }))}</p>` : ''}
     ${state.settings.bank === 'usdt' && g.settlement ? `<h4>${esc(t('pk.usdt.results'))}</h4>
       <ul class="pk-transfers">${g.settlement.map(x => `<li><b>${esc(nameOf(x.from))}</b> → <b>${esc(nameOf(x.to))}</b>: <span class="pk-usd">${usd(x.cents)}</span></li>`).join('') || `<li>${esc(t('pk.usdt.even'))}</li>`}</ul>
       <p class="muted small-text">${esc(t('pk.usdt.resultsHint'))}</p><button id="resPledges" class="ghost">${esc(t('pk.pl.title'))}</button>` : ''}
     ${g.history.some(x => x.fair) ? `<button id="resFair" class="ghost">🔒 ${esc(t('pk.fair.check'))}</button>` : ''}
-    ${state.settings.bank === 'chips' ? `<p class="muted small-text">${esc(t('pk.chips.back'))}</p>` : ''}
-    ${isHost() ? `<button id="toLobby" class="primary">${esc(t('pk.backToLobby'))}</button>` : ''}`;
-  if (isHost()) $('#toLobby').onclick = () => { closeOverlay('results'); send('restart'); };
-  if ($('#resPledges')) $('#resPledges').onclick = () => { closeOverlay('results'); openPledges(); };
-  if ($('#resFair')) $('#resFair').onclick = () => { closeOverlay('results'); openFair(); };
-  $('#results').classList.remove('hidden');
-}
-$('#resultsClose').onclick = () => closeOverlay('results');
+    ${state.settings.bank === 'chips' ? `<p class="muted small-text">${esc(t('pk.chips.back'))}</p>` : ''}`,
+  };
+}, body => {
+  for (const [id, go] of [['resPledges', openPledges], ['resFair', openFair]]) {
+    const b = body.querySelector(`#${id}`);
+    if (b) b.onclick = () => { closeOverlay('results'); go(); };
+  }
+});
 
 function renderGame() {
   renderTable();
@@ -1424,7 +1428,6 @@ function renderGame() {
   renderSide();
   renderHost();
   renderStickerBtn();
-  if (state.phase === 'ended' && resultsShownFor !== state.gameId) { resultsShownFor = state.gameId; openResults(); }
 }
 
 // ---------- the clock, the countdowns ----------
@@ -1526,7 +1529,7 @@ $('#boardBtn').onclick = openBoard;
 $('#homeBoard').onclick = openBoard;
 $('#boardClose').onclick = () => closeOverlay('boardSheet');
 
-const OVERLAYS = ['fairSheet', 'boardSheet', 'results', 'handSheet', 'cheatSheet', 'pledgeSheet', 'walletSheet'];
+const OVERLAYS = ['fairSheet', 'boardSheet', 'handSheet', 'cheatSheet', 'pledgeSheet', 'walletSheet'];
 for (const id of OVERLAYS) $('#' + id).addEventListener('pointerdown', e => { if (e.target.id === id) closeOverlay(id); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { for (const id of OVERLAYS) closeOverlay(id); toggleStickers(false); } });
 new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${$('.topbar').offsetHeight}px`)).observe($('.topbar'));

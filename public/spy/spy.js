@@ -101,6 +101,7 @@ function render() {
   if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/spy/?room=${state.code}`); }
   updateTurnAlert(spyNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
+  Results.sync();
   if (!inRoom) return show('home');
   if (state.phase === 'lobby') { show('lobby'); return renderLobby(); }
   show('game');
@@ -272,7 +273,7 @@ function renderStage(stage) {
       vote(state.players.filter(p => p.id !== r.accusation.target && r.accusation.votes[p.id] !== undefined).length), t('spy.toVote')],
     final: () => [t('spy.finalTitle'), vote(r.final.voted.length), t('spy.toVote')],
     reveal: () => [t(r.result.winner === 'spy' ? 'spy.spyWins' : 'spy.townWins'), t('spy.reason.' + r.result.reason)],
-    ended: () => [t('spy.winners', { names: g.winners.map(nameOf).join(', ') }), t('spy.gameOver')],
+    ended: () => [Results.names(g.winners.map(nameOf)), t('end.over')],
   }[stage]();
   fill($('#stagePanel'), `<div class="sp-say">${stage === 'ended' ? '' : `<span class="sp-round">${esc(t('spy.roundOf', { n: g.roundN, of: g.rounds }))}</span>`}<h1 class="stage-title">${esc(title)}</h1><p>${esc(text)}</p></div>
     ${until ? `<div class="sp-clock"><b id="spyTimer" role="timer" aria-live="off"></b><span>${esc(until)}</span></div>` : ''}`);
@@ -305,15 +306,25 @@ function renderActs(stage) {
     reveal: () => `<dl class="sp-facts"><div><dt>${esc(t('spy.spy'))}</dt><dd>${esc(nameOf(r.spy))}</dd></div><div><dt>${esc(t('spy.location'))}</dt><dd>${esc(locName(r.location))}</dd></div></dl>
       ${r.result.reason === 'spyMissed' ? note(t('spy.spyGuessed', { place: locName(r.result.guess) })) : ''}
       ${isHost() ? `<button id="nextBtn" class="primary">${esc(t(g.roundN >= g.rounds ? 'spy.toResults' : 'spy.nextRound'))}</button>` : note(t('spy.waitHostNext'))}`,
-    ended: () => `<ol class="results">${g.order.slice().sort((a, b) => g.scores[b] - g.scores[a]).map(pid => {
-      const place = 1 + g.order.filter(x => g.scores[x] > g.scores[pid]).length; // equal points, equal place
-      return `<li class="${place === 1 ? 'first' : ''}"><span class="sp-place">${place}</span><b>${esc(nameOf(pid))}</b><span>${esc(t('spy.points', { n: g.scores[pid] }))}</span></li>`;
-    }).join('')}</ol>${isHost() ? `<button id="restartBtn" class="primary">${esc(t('mono.backToLobby'))}</button>` : ''}`,
+    ended: () => `<div class="res-next">${Results.buttons()}</div>`,
   }[stage]();
   const acts = $('#stageActs');
   acts.classList.toggle('hidden', !html);
   fill(acts, html);
 }
+Results.use(() => {
+  const g = state.game;
+  return {
+    title: Results.names(g.winners.map(nameOf)),
+    rows: g.order.slice().sort((a, b) => g.scores[b] - g.scores[a]).map(pid => {
+      const p = member(pid) || { name: '?' };
+      return {
+        n: 1 + g.order.filter(x => g.scores[x] > g.scores[pid]).length, // equal points, equal place
+        first: g.winners.includes(pid), icon: avatar(p.name, p.avatar, p.cos), who: esc(p.name), value: esc(t('spy.points', { n: g.scores[pid] })),
+      };
+    }),
+  };
+});
 async function accuse(id) {
   if (await askConfirm({ title: t('spy.accuse'), text: t('spy.accuseConfirm', { name: nameOf(id) }), danger: true })) send('accuse', { target: id });
 }
@@ -327,7 +338,6 @@ $('#stageActs').onclick = e => {
   else if (b.id === 'accuseBtn' || b.id === 'accuseCancel') { accusing = b.id === 'accuseBtn'; renderGame(); }
   else if (b.id === 'voteYes' || b.id === 'voteNo') send('voteAccusation', { yes: b.id === 'voteYes' });
   else if (b.id === 'nextBtn') send('next');
-  else if (b.id === 'restartBtn') send('restart');
 };
 
 // ---------- the seats round the table: you are always the nearest one ----------

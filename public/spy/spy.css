@@ -66,9 +66,6 @@ body.spyfall .spy-mark circle, body.spyfall .spy-mark path { fill: none; stroke:
 .sp-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .sp-facts div { padding: 10px 12px 12px; border-radius: var(--r-2); background: var(--surface-2); }
 .sp-facts dt { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); } .sp-facts dt::first-letter { text-transform: uppercase; } .sp-facts dd { margin: 0; font: 400 clamp(1rem, 4.3vw, 1.25rem)/1.2 var(--title); overflow-wrap: anywhere; }
-.results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
-.results li { display: flex; align-items: center; gap: var(--s-3); padding: 10px 16px; border-radius: var(--r-1); background: var(--surface-2); } .results li b { flex: 1; min-width: 0; overflow-wrap: anywhere; } .results li > :last-child { font-weight: 700; }
-.results li.first { background: var(--yellow); } .sp-place { font: 400 1.25rem/1 var(--title); min-width: 1.4ch; }
 
 #gameVoiceSlot { display: flex; justify-content: center; } #gameVoiceSlot .voice-dock { position: static; z-index: auto; } #gameVoiceSlot:not(:has(> :not(.hidden))) { display: none; }
 

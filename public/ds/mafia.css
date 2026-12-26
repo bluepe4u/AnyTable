@@ -129,7 +129,6 @@
 @keyframes card-bg { 0% { background: rgba(27, 21, 48, 0); } 15%, 70% { background: rgba(27, 21, 48, .78); } 100% { background: rgba(27, 21, 48, 0); } }
 .ds.on-mafia .hold { background: #ffdfd8; } .ds.on-mafia .hold-fill { background: var(--red); }
 /* the story of the game */
-.ds.on-mafia .recap-winner { font: 400 var(--t-1)/1.1 var(--title); } .ds.on-mafia .recap-player { background: var(--surface-2); border: 0; font-size: var(--t-small); }
 .ds.on-mafia .recap-step { background: var(--surface-2); border: 0; border-radius: var(--r-2); } .ds.on-mafia .recap-step.night { background: #e2e0ff; } .ds.on-mafia .recap-step h4 { font-size: 1rem; } .ds.on-mafia .recap-step h4 svg { color: var(--ink); }
 .ds.on-mafia .recap-step ul { color: var(--ink); font-size: .9375rem; } .ds.on-mafia .recap-step li.r-cop::before { background: #2b6bff; } .ds.on-mafia .recap-step li.r-hooker::before { background: #d6408a; } .ds.on-mafia .recap-step li.r-mafia::before { background: var(--red); }
 .ds.on-mafia .recap-result { font-size: .9375rem; font-weight: 700; } .ds.on-mafia .recap-result.bad { color: #a3200c; } .ds.on-mafia .recap-result.good { color: #0d5c31; }

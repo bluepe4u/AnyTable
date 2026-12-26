@@ -45,7 +45,6 @@
 .cit-main, .cit-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .cit .cit-side .card { padding: 16px; border-radius: var(--r-2); box-shadow: 0 5px 0 var(--edge-ink); }
 .cit .muted { color: var(--ink-2); }
-.cit .col-actions:not(:has(> :not(.hidden))) { display: none; } .cit .col-actions button { flex: 1; }
 
 /* ---------- character cards ---------- */
 .char-track { display: grid; grid-template-columns: repeat(var(--chars, 9), minmax(0, 1fr)); gap: 8px; }
@@ -255,21 +254,15 @@
 .card-zoom { display: flex; gap: 24px; align-items: center; max-width: 100%; }
 .card-actions { display: flex; flex-direction: column; gap: 10px; width: 290px; max-width: 100%; padding: 18px; border-radius: var(--r-3); background: #fff; box-shadow: 0 10px 0 rgba(27, 21, 48, .5); }
 .build-gold { display: flex; align-items: center; gap: 7px; padding: 9px 13px; border-radius: var(--r-1); background: #ffedc2; font-weight: 600; } .build-gold .ic { font-size: 20px; } .build-gold b { margin-left: auto; font-weight: 800; }
-.results-sheet { width: min(940px, 100%); }
-.results-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.result { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: var(--r-2); background: var(--surface-2); } .result.top { background: #ffd669; }
-.result .place { font: 400 1.5rem/1.3 var(--title); min-width: 34px; text-align: center; }
-.result-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .result-id > b { font-size: 1.125rem; }
 .breakdown { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 600; }
-.result-city { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .result-city .dcard.sm { --w: 62px; }
-.result-total { font: 400 2.25rem/1 var(--title); }
+.results li:has(.result-city) { align-items: flex-start; } .result-city { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .result-city .dcard.sm { --w: 62px; }
 
 /* ---------- one column ---------- */
 @media (max-width: 999px), (max-height: 599px) {
   /* the characters, your turn, your city and hand, then everybody else */
   .cit-layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
   .cit-main, .cit-side { display: contents; }
-  .char-track { order: 1; } .action-panel { order: 2; } .cities { order: 3; } #gameVoiceSlot { order: 4; } .cit-react { order: 4; } .log-card { order: 5; } .col-actions { order: 2; }
+  .char-track { order: 1; } .action-panel { order: 2; } .cities { order: 3; } #gameVoiceSlot { order: 4; } .cit-react { order: 4; } .log-card { order: 5; }
   .opponents { order: 2; } .my-board { order: 1; }
   .targeting-bar { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 6; } /* what to choose, and the way out, while the cities scroll */
   .cit.targeting #game { padding-bottom: 90px; }
@@ -292,7 +285,6 @@
   .city-pop { width: min(300px, calc(100vw - 16px)); }
   .card-zoom { flex-direction: column; gap: 18px; } .dcard.lg { width: 210px; min-height: 0; } .dcard.lg .dc-name { font-size: 1.25rem; padding-top: 12px; } .dcard.lg .dc-text { font-size: var(--t-small); padding-bottom: 14px; }
   .pick-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; } .pick-grid .ccard.full { min-height: 0; } .chooser-body .ccard.full { width: min(100%, 320px); }
-  .result { position: relative; } .result-total { position: absolute; right: 14px; top: 14px; font-size: 1.75rem; } .result-id > b { padding-right: 56px; }
 }
 @media (prefers-reduced-motion: reduce) { .dcard.fresh, .city-row .dcard.can-target { animation: none; } }
 

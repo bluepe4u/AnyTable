@@ -1,6 +1,7 @@
 ---
 import GamePage from '../layouts/GamePage.astro';
 import Lobby from '../components/Lobby.astro';
+import Results from '../components/Results.astro';
 
 const game = {
   id: 'poker',
@@ -13,7 +14,7 @@ const game = {
   bodyClass: 'poker ds-game', // a running game keeps the design system's look too
   rules: true,
   css: ['/poker/poker.css'],
-  scripts: ['/poker/poker-i18n.js', '/common.js', '/voice.js', '/poker/hand.js', '/poker/fair.js', '/poker/stickers.js', '/poker/poker.js'],
+  scripts: ['/poker/poker-i18n.js', '/common.js', '/voice.js', '/results.js', '/poker/hand.js', '/poker/fair.js', '/poker/stickers.js', '/poker/poker.js'],
   modules: ['/ds/table.js', '/poker/table3d.js'],
   facts: [
     ['players', 'Players', '2–9'],
@@ -127,12 +128,7 @@ const game = {
   </div>
 
   <!-- results -->
-  <div id="results" class="overlay hidden" role="dialog" aria-modal="true">
-    <div class="sheet results-sheet">
-      <div class="sheet-head"><h2 data-i18n="pk.results"></h2><button id="resultsClose" class="ghost small" data-i18n="ui.close"></button></div>
-      <div id="resultsBody" class="sheet-body"></div>
-    </div>
-  </div>
+  <Results />
 
   <!-- the fair deal check, after the session -->
   <div id="fairSheet" class="overlay hidden" role="dialog" aria-modal="true">

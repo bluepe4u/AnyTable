@@ -181,8 +181,6 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
 .pk-hand-sheet .pk-board { display: flex; justify-content: center; margin-bottom: 14px; gap: 7px; } .pk-hand-sheet .pk-labels { margin-bottom: 12px; }
 .pk-hand-players li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 9px 12px; border-radius: var(--r-1); background: var(--surface-2); } .pk-hand-players li.won { background: var(--warn-soft); box-shadow: inset 0 0 0 2px var(--yellow); }
 .pk-hand-pots { margin-top: 12px; font-size: var(--t-small); display: flex; flex-direction: column; gap: 3px; } .pk-cheat-sheet { width: min(560px, 100%); }
-.pk-final { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-direction: column; gap: 8px; } .poker .pk-final li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 10px 14px; border: 0; border-radius: var(--r-1); background: var(--surface-2); } .poker .pk-final li.first { background: var(--yellow); } .poker .pk-final li.first :is(.pos, .muted) { color: var(--ink); }
-.pk-final li .board-rank { width: 28px; text-align: center; font-size: 1.2rem; font-weight: 800; } .pk-final li .avatar { width: 36px; height: 36px; }
 .poker #resultsBody > button { margin: 8px 10px 10px 0; }
 .pk-usd { font-weight: 800; color: var(--green); }
 .pk-addr { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; } .pk-addr code { font: 600 .8125rem ui-monospace, monospace; padding: 4px 8px; border-radius: 8px; background: var(--lilac); word-break: break-all; }

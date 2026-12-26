@@ -458,12 +458,6 @@ select option, select optgroup { background: #1b1b24; color: #f1f1f4; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid var(--border); }
 .sheet-head h2 { font-size: 1.15rem; }
 .sheet-body { padding: 20px 22px 24px; overflow: auto; min-height: 0; flex: 1 1 auto; }
-.recap-winner { font-family: var(--serif); font-size: 2.4rem; line-height: 1.1; margin-bottom: 18px; }
-.recap-roles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
-.recap-player { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); font-size: .85rem; }
-.recap-player .avatar { width: 26px; height: 26px; font-size: .66rem; }
-.recap-player b { font-weight: 600; }
-.recap-player .tag { margin: 0; }
 .recap-steps { display: flex; flex-direction: column; gap: 12px; }
 .recap-step { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); }
 .recap-step.night { background: linear-gradient(180deg, rgba(59, 76, 255, .08), rgba(255, 255, 255, .02)); border-color: rgba(130, 140, 255, .18); }
@@ -657,7 +651,7 @@ body.halloween[data-phase="ended"] { --glow-a: #39ff88; --glow-b: #ff7518; }
 body.halloween .orb-a { opacity: .28; }
 body.halloween .wordmark .line { color: #ff7518; }
 /* the spooky display font only on big headlines: names, numbers and buttons stay readable */
-body.halloween .hero h1, body.halloween .winner, body.halloween .recap-winner, body.halloween .phase-card-title {
+body.halloween .hero h1, body.halloween .winner, body.halloween .phase-card-title {
   font-family: var(--display); letter-spacing: .02em; font-weight: 400;
 }
 body.halloween .hero h1 em { background: linear-gradient(100deg, #ffb35c, #ff7518 55%, #c2410c); -webkit-background-clip: text; background-clip: text; }
