@@ -21,7 +21,7 @@ const data = [
         <h2 class="gp-h2" data-i18n={`${seo}.h`}>{about.title}</h2>
         <p class="gp-intro" data-i18n={`${seo}.intro`}>{about.intro}</p>
         <h3 class="gp-h3" data-i18n="gp.how">How a game goes</h3>
-        <ol class="gp-grid gp-steps">{about.steps.map((s, i) => <li class="gp-card"><span class="gp-n">0{i + 1}</span><span data-i18n={`${seo}.s${i}`}>{s}</span></li>)}</ol>
+        <ol class="gp-grid gp-steps">{about.steps.map((s, i) => <li class="gp-card"><span class="gp-n">{i + 1}</span><span data-i18n={`${seo}.s${i}`}>{s}</span></li>)}</ol>
       </section>
       <section class="gp-section gp-about">
         <h2 class="gp-h2" data-i18n={`${gp}.made`}>{about.made}</h2>
@@ -29,6 +29,6 @@ const data = [
       </section>
       <section class="gp-section gp-about gp-two">
         <div class="gp-faq"><h2 class="gp-h2" data-i18n="gp.faq">Questions</h2>{about.faq.map(([q, a], i) => <details><summary data-i18n={`${seo}.q${i}`}>{q}</summary><p data-i18n={`${seo}.a${i}`}>{a}</p></details>)}</div>
-        <div class="gp-others"><h2 class="gp-h2" data-i18n="gp.other">Other games</h2>{GAMES.filter(g => g.id !== id).map(g => <a class={`gp-other g-${g.id}`} href={`/${g.id}/`}><i></i><b data-i18n={`site.${g.key}`}>{g.name}</b><span data-players={g.players}>{g.players}</span></a>)}</div>
+        <div class="gp-others"><h2 class="gp-h2" data-i18n="gp.other">Other games</h2>{GAMES.filter(g => g.id !== id).map(g => <a class={`gp-other g-${g.id}`} href={`/${g.id}/`}><img src={`/ds/stills/${g.id}.webp`} alt="" width="600" height="600" loading="lazy"><b data-i18n={`site.${g.key}`}>{g.name}</b><span data-players={g.players}>{g.players}</span></a>)}</div>
       </section>
       <script is:inline type="application/ld+json" set:html={JSON.stringify(data).replaceAll('<', '\\u003c')}></script>

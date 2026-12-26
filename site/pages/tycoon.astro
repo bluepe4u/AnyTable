@@ -1,5 +1,6 @@
 ---
 import GamePage from '../layouts/GamePage.astro';
+import Lobby from '../components/Lobby.astro';
 
 const game = {
   id: 'tycoon',
@@ -46,66 +47,35 @@ const game = {
   </Fragment>
 
     <!-- lobby -->
-    <section id="lobby" class="screen hidden">
-      <button id="homeBtn" class="ghost small back-home" type="button" data-i18n="ui.toHome"></button>
-      <div class="lobby-grid">
-        <div class="lobby-col">
-          <div class="card">
-            <div class="card-head"><h2 data-i18n="mono.players"></h2><span id="lobbyCount" class="count-pill"></span></div>
-            <ul id="lobbyPlayers" class="list mono-list"></ul>
-            <div class="row lobby-me">
-              <button id="readyBtn" class="ready-btn"></button>
-              <button id="watchToggle" class="ghost small"></button>
-              <span id="readyCount" class="count-pill"></span>
-            </div>
-            <div id="pieceBox" class="piece-box">
-              <h3 data-i18n="mono.pickPiece"></h3>
-              <div id="pieces" class="pieces"></div>
-            </div>
-            <div id="spectatorBox" class="spectator-box hidden">
-              <h3 data-i18n="ui.spectators"></h3>
-              <div id="spectatorList" class="spectator-list"></div>
-            </div>
-            <div class="invite">
-              <img id="inviteQr" class="qr" alt="" width="104" height="104">
-              <div class="invite-body">
-                <p id="shareCode" class="share muted"></p>
-                <p class="muted small-text" data-i18n="ui.scanToJoin"></p>
-                <div class="row"><button id="copyLink" class="small" data-i18n="ui.copyLink"></button></div>
-              </div>
-            </div>
-          </div>
+    <Lobby id="tycoon" t={{ players: 'mono.players', setup: 'mono.setup', start: 'mono.start' }} listClass="mono-list">
+      <div id="pieceBox" class="piece-box" slot="pieces">
+        <h3 data-i18n="mono.pickPiece"></h3>
+        <div id="pieces" class="pieces"></div>
+      </div>
+      <div id="hostSettings" class="hidden">
+        <div id="gameLength" class="length-pick">
+          <button type="button" data-rounds="0" data-i18n="mono.length.full"></button>
+          <button type="button" data-rounds="20" data-i18n="mono.length.quick"></button>
         </div>
-        <div class="card">
-          <div class="card-head"><h2 data-i18n="mono.setup"></h2></div>
-          <div id="hostSettings" class="hidden">
-            <div id="gameLength" class="length-pick">
-              <button type="button" data-rounds="0" data-i18n="mono.length.full"></button>
-              <button type="button" data-rounds="20" data-i18n="mono.length.quick"></button>
-            </div>
-            <div class="grid2">
-              <label class="field"><span data-i18n="mono.startingCash"></span> <input type="number" min="500" max="5000" step="100" id="startingCash"></label>
-              <label class="field"><span data-i18n="mono.turnTime"></span> <input type="number" min="0" max="600" step="10" id="turnSeconds"></label>
-              <label class="field"><span data-i18n="mono.mortgageTurns"></span> <input type="number" min="0" max="50" id="mortgageTurns"></label>
-              <label class="field"><span data-i18n="mono.roundLimit"></span> <input type="number" min="0" max="200" step="5" id="roundLimit"></label>
-            </div>
-            <div class="checks settings-rest">
-              <label class="check"><input type="checkbox" class="switch" data-rule="turbo"> <span data-i18n="mono.rule.turbo"></span></label>
-              <label class="check"><input type="checkbox" class="switch" data-rule="buildLimit"> <span data-i18n="mono.rule.buildLimit"></span></label>
-              <label class="check"><input type="checkbox" class="switch" data-rule="doubleGo"> <span data-i18n="mono.rule.doubleGo"></span></label>
-              <label class="check"><input type="checkbox" class="switch" data-rule="auctions"> <span data-i18n="mono.rule.auctions"></span></label>
-              <label class="check"><input type="checkbox" class="switch" data-rule="freeParking"> <span data-i18n="mono.rule.freeParking"></span></label>
-              <label class="check"><input type="checkbox" class="switch" data-rule="noRentInJail"> <span data-i18n="mono.rule.noRentInJail"></span></label>
-              <label class="check"><input type="checkbox" class="switch" data-rule="voice"> <span data-i18n="ui.voice"></span></label>
-              <label class="check"><input type="checkbox" class="switch" data-rule="family"> <span data-i18n="ui.family"></span></label>
-            </div>
-          </div>
-          <ul id="setupSummary" class="summary"></ul>
-          <button id="startBtn" class="primary big-btn hidden" data-i18n="mono.start"></button>
-          <p id="waitHost" class="wait muted hidden"><span class="dots"><i></i><i></i><i></i></span> <span data-i18n="ui.waitHost"></span></p>
+        <div class="grid2">
+          <label class="field"><span data-i18n="mono.startingCash"></span> <input type="number" min="500" max="5000" step="100" id="startingCash"></label>
+          <label class="field"><span data-i18n="mono.turnTime"></span> <input type="number" min="0" max="600" step="10" id="turnSeconds"></label>
+          <label class="field"><span data-i18n="mono.mortgageTurns"></span> <input type="number" min="0" max="50" id="mortgageTurns"></label>
+          <label class="field"><span data-i18n="mono.roundLimit"></span> <input type="number" min="0" max="200" step="5" id="roundLimit"></label>
+        </div>
+        <div class="checks settings-rest">
+          <label class="check"><input type="checkbox" class="switch" data-rule="turbo"> <span data-i18n="mono.rule.turbo"></span></label>
+          <label class="check"><input type="checkbox" class="switch" data-rule="buildLimit"> <span data-i18n="mono.rule.buildLimit"></span></label>
+          <label class="check"><input type="checkbox" class="switch" data-rule="doubleGo"> <span data-i18n="mono.rule.doubleGo"></span></label>
+          <label class="check"><input type="checkbox" class="switch" data-rule="auctions"> <span data-i18n="mono.rule.auctions"></span></label>
+          <label class="check"><input type="checkbox" class="switch" data-rule="freeParking"> <span data-i18n="mono.rule.freeParking"></span></label>
+          <label class="check"><input type="checkbox" class="switch" data-rule="noRentInJail"> <span data-i18n="mono.rule.noRentInJail"></span></label>
+          <label class="check"><input type="checkbox" class="switch" data-rule="voice"> <span data-i18n="ui.voice"></span></label>
+          <label class="check"><input type="checkbox" class="switch" data-rule="family"> <span data-i18n="ui.family"></span></label>
         </div>
       </div>
-    </section>
+      <ul id="setupSummary" class="summary"></ul>
+    </Lobby>
 
     <!-- game -->
     <section id="game" class="screen hidden">

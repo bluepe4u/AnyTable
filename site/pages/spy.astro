@@ -1,5 +1,6 @@
 ---
 import GamePage from '../layouts/GamePage.astro';
+import Lobby from '../components/Lobby.astro';
 
 const game = {
   id: 'spy',
@@ -41,60 +42,27 @@ const game = {
 };
 ---
 <GamePage {...game}>
-  <Fragment slot="art"><div class="gp-art gp-art-spy" aria-hidden="true"><div class="art-card"><span class="art-card-k">Location</span><b>Airport</b><span>Pilot</span></div>
-          <div class="art-card spy"><span class="art-card-k">Location</span><b>?</b><span>Spy</span></div></div></Fragment>
   <Fragment slot="play">
         <button id="homeBoard" class="ghost home-board"><span class="trophy"></span> <span data-i18n="spy.board.title"></span></button>
   </Fragment>
 
     <!-- lobby -->
-    <section id="lobby" class="screen hidden">
-      <button id="homeBtn" class="ghost small back-home" type="button" data-i18n="ui.toHome"></button>
-      <div class="lobby-grid">
-        <div class="lobby-col">
-          <div class="card">
-            <div class="card-head"><h2 data-i18n="ui.players"></h2><span id="lobbyCount" class="count-pill"></span></div>
-            <ul id="lobbyPlayers" class="list mono-list"></ul>
-            <div class="row lobby-me">
-              <button id="readyBtn" class="ready-btn"></button>
-              <button id="watchToggle" class="ghost small"></button>
-              <span id="readyCount" class="count-pill"></span>
-            </div>
-            <div id="spectatorBox" class="spectator-box hidden">
-              <h3 data-i18n="ui.spectators"></h3>
-              <div id="spectatorList" class="spectator-list"></div>
-            </div>
-            <div class="invite">
-              <img id="inviteQr" class="qr" alt="" width="104" height="104">
-              <div class="invite-body">
-                <p id="shareCode" class="share muted"></p>
-                <p class="muted small-text" data-i18n="ui.scanToJoin"></p>
-                <div class="row"><button id="copyLink" class="small" data-i18n="ui.copyLink"></button></div>
-              </div>
-            </div>
-          </div>
+    <Lobby id="spy" t={{ players: 'ui.players', setup: 'ui.gameSetup', start: 'spy.start' }} listClass="mono-list">
+      <div id="hostSettings" class="hidden">
+        <div class="grid2">
+          <label class="field"><span data-i18n="spy.rounds"></span> <input type="number" min="1" max="10" id="roundsInput"></label>
+          <label class="field"><span data-i18n="spy.minutes"></span> <input type="number" min="3" max="15" id="minutesInput"></label>
+          <label class="field"><span data-i18n="spy.locationCount"></span> <input type="number" min="10" max="60" step="5" id="locationsInput"></label>
         </div>
-        <div class="card">
-          <div class="card-head"><h2 data-i18n="ui.gameSetup"></h2></div>
-          <div id="hostSettings" class="hidden">
-            <div class="grid2">
-              <label class="field"><span data-i18n="spy.rounds"></span> <input type="number" min="1" max="10" id="roundsInput"></label>
-              <label class="field"><span data-i18n="spy.minutes"></span> <input type="number" min="3" max="15" id="minutesInput"></label>
-              <label class="field"><span data-i18n="spy.locationCount"></span> <input type="number" min="10" max="60" step="5" id="locationsInput"></label>
-            </div>
-            <div class="field packs-field"><span data-i18n="spy.packs"></span><div id="packList" class="pack-list"></div></div>
-            <div class="checks settings-rest">
-              <label class="field"><span data-i18n="spy.verdict"></span>
-                <select id="verdictSelect"><option value="unanimous" data-i18n="spy.verdict.unanimous"></option><option value="majority" data-i18n="spy.verdict.majority"></option></select></label>
-              <label class="check"><input type="checkbox" class="switch" id="voiceOn"> <span data-i18n="ui.voice"></span></label>
-            </div>
-          </div>
-          <ul id="setupSummary" class="summary"></ul>
-          <button id="startBtn" class="primary big-btn hidden" data-i18n="spy.start"></button>
-          <p id="waitHost" class="wait muted hidden"><span class="dots"><i></i><i></i><i></i></span> <span data-i18n="ui.waitHost"></span></p>
+        <div class="field packs-field"><span data-i18n="spy.packs"></span><div id="packList" class="pack-list"></div></div>
+        <div class="checks settings-rest">
+          <label class="field"><span data-i18n="spy.verdict"></span>
+            <select id="verdictSelect"><option value="unanimous" data-i18n="spy.verdict.unanimous"></option><option value="majority" data-i18n="spy.verdict.majority"></option></select></label>
+          <label class="check"><input type="checkbox" class="switch" id="voiceOn"> <span data-i18n="ui.voice"></span></label>
         </div>
       </div>
-    </section>
+      <ul id="setupSummary" class="summary"></ul>
+    </Lobby>
 
     <!-- game -->
     <section id="game" class="screen hidden">

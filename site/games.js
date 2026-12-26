@@ -8,3 +8,13 @@ export const GAMES = [
   { id: 'tycoon', key: 'monopoly', name: 'Tycoon', players: '2–8', desc: 'mono', text: 'Buy streets, build and trade until one of you owns the town.' },
   { id: 'kingdoms', key: 'citadels', name: 'Kingdoms', players: '3–8', desc: 'cit', text: 'Pick a secret character each round and build the finest city.' },
 ];
+
+// What a game's welcome screen and lobby stand on; the same colours are --floor in public/ds/ds.css.
+export const FLOORS = { mafia: '#5f5cf0', poker: '#1fb877', spy: '#f79ec5', tycoon: '#f7c43a', kingdoms: '#6fc9f7' };
+// What a game's page asks for early, so its 3D doesn't wait for one file after another. The pieces
+// are those of PIECES in public/ds/games.js, plus the players' pawn.
+const PIECES = { mafia: ['hat'], poker: ['chip', 'card'], spy: ['magnifier'], tycoon: ['house', 'tree'], kingdoms: ['crown'] };
+export const early = id => ({
+  modules: ['stage.js', 'games.js', 'three/three.module.min.js', 'three/loaders/GLTFLoader.js', 'three/utils/BufferGeometryUtils.js', 'three/environments/RoomEnvironment.js'].map(f => `/ds/${f}`),
+  pieces: [...PIECES[id], 'pawn'].map(p => `/ds/pieces/${p}.glb`),
+});

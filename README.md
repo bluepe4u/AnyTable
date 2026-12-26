@@ -292,7 +292,9 @@ Default counts by player count (host can override in the lobby):
 - `public/ds/` — the design system, "Set the table": `ds.css` (colours, type, buttons, windows), the 3D
   table (`stage.js`, `games.js`) and one `.glb` file per piece in `pieces/`, so a piece is changed by
   replacing its file. A page joins with `class="ds"` on its body and `/ds/ds.css` after `style.css`;
-  the home page has, the games haven't yet. `/design/` shows every part. The pieces are made with
+  the home page has, and so have the games' welcome screens and lobbies (`layouts/GamePage.astro`,
+  `components/Lobby.astro`, `table.js`): `Site.look()` takes the class off while a game runs, until
+  that game has moved too. `/design/` shows every part. The pieces are made with
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
 - `public/` — the games' scripts, styles and pictures, served as they are (vanilla JS, no build
   step); `public/common.js` holds what all the games

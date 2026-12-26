@@ -1,27 +1,37 @@
 ---
 // A game's page: the welcome screen every game shares, then the game's own lobby and table.
 // `t` is the prefix of the game's translations (mono.eyebrow, mono.heroA...).
-// Slots: art, play-top and play (extra buttons on the play card), the default one (lobby and
-// table), backdrop, dialogs.
+// Slots: play-top and play (extra buttons on the play card), the default one (lobby and table),
+// backdrop, dialogs.
+// The welcome screen and the lobby are on the design system; a running game keeps its own look
+// until it moves too (Site.look in public/common.js switches between them).
 import Page from './Page.astro';
 import AuthCard from '../components/AuthCard.astro';
 import PlayCard from '../components/PlayCard.astro';
 import GameAbout from '../components/GameAbout.astro';
-const { id, t, ico, facts, about, ...page } = Astro.props;
+import { FLOORS, early } from '../games.js';
+const { id, t, ico, facts, about, color, bodyClass = '', css = [], ...page } = Astro.props;
+const fonts = ['/ds/fonts/dela-gothic-one-latin-400-normal.woff2', '/ds/fonts/golos-text-latin-wght-normal.woff2'];
 ---
-<Page path={`/${id}/`} image={id} current={id} {...page}>
+<Page path={`/${id}/`} image={id} current={id} color={FLOORS[id]} gameColor={color} bodyClass={`ds on-${id} ${bodyClass}`.trim()} css={[...css, '/ds/ds.css']} fonts={fonts} modules={['/ds/table.js']} {...page}>
+  <Fragment slot="head">
+    {early(id).modules.map(href => <link rel="modulepreload" href={href}>)}
+    {early(id).pieces.map(href => <link rel="preload" href={href} as="fetch" crossorigin>)}
+  </Fragment>
   <slot name="backdrop" slot="backdrop" />
     <section id="home" class="screen hidden">
-      <div class={`gp-hero g-${id}`}>
+      <div class="gp-hero">
         <div class="gp-copy">
           <p class="gp-tag"><span class="gp-tag-ico" data-ico={ico}></span><span data-i18n={`${t}.eyebrow`}></span></p>
-          <h1><span data-i18n={`${t}.heroA`}></span> <em data-i18n={`${t}.heroB`}></em></h1>
-          <p class="gp-sub" data-i18n={`${t}.tagline`}></p>
-          <dl class="gp-facts">{facts.map(([key, label, value]) => <div class="gp-fact"><dt data-i18n={`gp.fact.${key}`}>{label}</dt><dd data-i18n={`gp.${id}.fact.${key}`}>{value}</dd></div>)}</dl>
-          <AuthCard />
-      <PlayCard create={`${t}.createRoom`}><slot name="play-top" slot="top" /><slot name="play" /></PlayCard>
+          <h1><span data-i18n={`${t}.heroA`}></span> <span data-i18n={`${t}.heroB`}></span></h1>
+          <p class="gp-sub lead" data-i18n={`${t}.tagline`}></p>
         </div>
-        <slot name="art"><div class={`gp-art gp-art-img gp-art-${id}`} aria-hidden="true"><img src={`/art/${id}.svg`} alt="" width="640" height="520"></div></slot>
+        <div class="table-stage" data-stage="home" aria-hidden="true"><img src={`/ds/stills/${id}.webp`} alt="" width="600" height="600"></div>
+        <div class="gp-play">
+          <AuthCard />
+          <PlayCard create={`${t}.createRoom`}><slot name="play-top" slot="top" /><slot name="play" /></PlayCard>
+          <dl class="gp-facts">{facts.map(([key, label, value]) => <div class="gp-fact"><dt data-i18n={`gp.fact.${key}`}>{label}</dt><dd data-i18n={`gp.${id}.fact.${key}`}>{value}</dd></div>)}</dl>
+        </div>
       </div>
       <GameAbout id={id} about={about} />
     </section>
