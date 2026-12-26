@@ -63,7 +63,11 @@ const Talk = (() => {
     held = false;
     if (!Voice.joined || !Voice.pushToTalk || e.button) return;
     btn.setPointerCapture?.(e.pointerId);
-    timer = setTimeout(() => { held = true; Voice.press(true); }, HOLD_MS);
+    timer = setTimeout(() => {
+      held = true;
+      if (Voice.blocked) toast(Voice.blocked, 'info'); // it would be odd to talk to nobody without knowing
+      Voice.press(true);
+    }, HOLD_MS);
   });
   const release = () => { clearTimeout(timer); if (held) Voice.press(false); };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, release);

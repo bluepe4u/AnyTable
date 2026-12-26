@@ -149,6 +149,21 @@ test('speaker can end own speech; others cannot', () => {
   void by;
 });
 
+test('the floor belongs to the speaker during speeches, and to nobody otherwise or with the setting off', () => {
+  const { room, host } = setup(SIX, SIX_ROLES);
+  assert.strictEqual(room.viewFor(host.id).floor, null);
+  room.forceEndNight(host.id);
+  const [first, second] = room.speech.order;
+  assert.deepStrictEqual(room.viewFor(host.id).floor, { ids: [first], strict: false });
+  room.endSpeech(first);
+  assert.deepStrictEqual(room.viewFor(host.id).floor, { ids: [second], strict: false });
+  room.settings.oneSpeaker = false;
+  assert.strictEqual(room.viewFor(host.id).floor, null);
+  room.settings.oneSpeaker = true;
+  room.skipToVote(host.id);
+  assert.strictEqual(room.viewFor(host.id).floor, null);
+});
+
 test('speech timer advances speaker', () => {
   const timers = [];
   const room = new Room({ code: 'T', setTimer: fn => timers.push(fn), clearTimer: () => {}, rng: () => 0 });

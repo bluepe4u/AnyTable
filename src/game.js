@@ -146,6 +146,7 @@ class Room {
       transcripts: false, // speech-to-text of the voice chat (everyone is told), shown after the game
       voice: true, // voice chat in this room (when the admin has it on for the site)
       club: false, // the competitive ten-player game (mafia-club.js), which ignores the clocks and roles above
+      oneSpeaker: true, // during a speech only the speaker is heard (see floor())
     };
     this.resetGameState();
     this.lastActivity = Date.now();
@@ -447,6 +448,7 @@ class Room {
     const f = this.features();
     if (s.family !== undefined) { this.assert(!s.family || f.family, 'err.featureOff'); this.settings.family = !!s.family; }
     if (s.voice !== undefined) { this.assert(!s.voice || f.voice, 'err.featureOff'); this.settings.voice = !!s.voice; }
+    if (s.oneSpeaker !== undefined) this.settings.oneSpeaker = !!s.oneSpeaker;
     if (s.transcripts !== undefined) { this.assert(!s.transcripts || (f.voice && f.transcripts), 'err.featureOff'); this.settings.transcripts = !!s.transcripts; }
     if (s.roleCounts !== undefined) {
       if (s.roleCounts === null) {
@@ -790,6 +792,19 @@ class Room {
     this.nextSpeaker();
   }
 
+  // Who may be heard in the voice chat right now. The only place that decides it: every browser
+  // follows (voiceRoute in public/app.js), the one that talks and the ones that listen.
+  //   null             the usual rules: everyone by day, the Mafia among themselves at night
+  //   { ids, strict }  only these players, and everybody hears them (someone voted out may have a last
+  //                    word). No ids: nobody is heard, at night neither.
+  //                    strict false: while none of them is in the voice chat with a microphone,
+  //                    everyone may talk, for a table where some sit in the same room.
+  // The whole room gets the same answer, so it must never depend on a hidden role.
+  floor() {
+    const speaker = this.phase === PHASES.SPEECH && this.speech ? this.speech.order[this.speech.index] : null;
+    return this.settings.oneSpeaker && speaker ? { ids: [speaker], strict: false } : null;
+  }
+
   // ---------- day: vote ----------
   beginVote() {
     this.phase = PHASES.VOTE;
@@ -1122,6 +1137,7 @@ class Room {
         return { id: p.id, userId: p.userId, name: p.name, connected: p.connected, avatar: profile?.avatar || null, score: profile ? profile.score : null, cos: profile?.equipped || {}, title: profile?.title || null };
       }),
       countdownEndsAt: this.countdownEndsAt,
+      floor: this.floor(),
       nightEndsAt: this.phase === PHASES.NIGHT ? this.nightEndsAt : null,
       me: me ? {
         id: me.id, name: me.name, role: watching ? null : me.role, alive: watching ? false : me.alive, spectator: watching,
