@@ -146,7 +146,10 @@ async function loadActiveRooms(page, server, action) {
     page.waitForResponse(`${server.url}/api/active`),
     action(),
   ]);
-  const result = await response.json();
+  // An unchanged list comes back as 304, and Firefox won't give a test its body: ask once more, past the cache.
+  const result = response.status() === 304
+    ? await page.evaluate(() => fetch('/api/active', { cache: 'no-store', headers: { Authorization: `Bearer ${localStorage.getItem('mafia.auth')}` } }).then(r => r.json()))
+    : await response.json();
   assert.ok(result.ok, 'guest active rooms loaded');
   return result.rooms;
 }
