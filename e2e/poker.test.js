@@ -89,6 +89,30 @@ test("poker: a hand to the showdown; nobody's cards show before it, and the sess
   await g.close();
 });
 
+test('poker: someone watching sees the hands turned over, also after a reload', async () => {
+  const g = await play(2);
+  const [host] = g.pages;
+  const code = (await host.textContent('#topCode')).trim();
+  const watcher = await guest(browser, server, 'Watcher', 'phone');
+  await watcher.context().addInitScript(() => localStorage.setItem('pk.age18', '1'));
+  g.pages.push(watcher);
+  await watcher.goto(`${server.url}/poker/?room=${code}&join=1`);
+  await watcher.locator('#game').waitFor();
+  assert.equal(await watcher.locator('.pk-seat.me').count(), 0);
+  assert.equal((await others(watcher)).shown, 0);
+  const p = await g.turn();
+  await p.locator('#pkDock [data-preset]').last().click();
+  await press(g, p, 'raise');
+  await host.click('#pauseBtn'); // the cards stay on the table
+  await press(g, await g.turn(), 'call');
+  const open = () => watcher.waitForFunction(() => document.querySelectorAll('.pk-hole [data-card]').length === 4);
+  await open();
+  await watcher.locator('.pk-res').first().waitFor({ timeout: 30000 });
+  await watcher.reload();
+  await open();
+  await g.close();
+});
+
 for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
   test(`poker: my cards and buttons fit a ${width}×${height} phone in Russian`, async () => {
     const g = await play(3, { size: 'phone', options: { locale: 'ru-RU', viewport: { width, height } } });

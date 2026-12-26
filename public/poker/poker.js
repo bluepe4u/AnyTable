@@ -387,7 +387,10 @@ function placeTable() {
   const boardZ = potZ - 1.42;
   const low = !tall && B < 3.8; // a phone on its side
   const seats = Array.from({ length: n }, (_, i) => {
-    if (!i) return { plate: [0, B + 0.1], cards: [0, B - (view3d ? 1.2 : 1.45)], size: 1.3, bet: tall ? (B < 5.3 ? [-2, B - 1.6] : [0, B - 3.4]) : low ? [-1.9, B - 0.8] : [-2.35, B - 1.55], dealer: [1.8, B - 0.65] };
+    if (!i) { // me, or the first player for someone watching
+      const cards = [0, B - (view3d ? 1.2 : 1.45)];
+      return { plate: [0, B + 0.1], cards, size: 1.3, open: cards, openSize: 1.3, bet: tall ? (B < 5.3 ? [-2, B - 1.6] : [0, B - 3.4]) : low ? [-1.9, B - 0.8] : [-2.35, B - 1.55], dealer: [1.8, B - 0.65] };
+    }
     let [x, z] = rimAt(A, B, i / n);
     if (tall && Math.abs(x) > A * 0.8 && Math.abs(z - boardZ) < 1.4) z = boardZ + (n > 5 && z - boardZ >= -0.35 ? 1.4 : -1.4); // not next to the board: there's no room
     const [ix, iz] = wayIn(A, B, x, z);
