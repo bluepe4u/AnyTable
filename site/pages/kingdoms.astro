@@ -10,10 +10,11 @@ const game = {
   title: 'Kingdoms — card game with secret roles · Houseruled',
   description: 'Pick a secret character each round and build the finest city, 3–8 players. Королевства — карточная игра с тайными ролями онлайн.',
   icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2338bdf8'/%3E%3Cpath d='M7 25V13l3 2V9l3 2V6l3-2 3 2v5l3-2v6l3-2v12z' fill='%23111827'/%3E%3C/svg%3E",
-  bodyClass: 'cit',
+  bodyClass: 'cit ds-game',
   rules: true,
   css: ['/kingdoms/cit.css'],
   scripts: ['/kingdoms/cit-i18n.js', '/common.js', '/voice.js', '/kingdoms/art.js', '/kingdoms/cit.js'],
+  modules: ['/ds/table.js', '/kingdoms/table3d.js'],
   facts: [
     ['players', 'Players', '3–8'],
     ['length', 'A game', '30–60 min'],
@@ -61,8 +62,11 @@ const game = {
       <div class="cit-layout">
         <div class="cit-main">
           <div id="charTrack" class="char-track"></div>
-          <div id="opponents" class="opponents"></div>
-          <div id="myBoard" class="card my-board"></div>
+          <!-- the cities; in 3D (table3d.js) the canvas lies under them -->
+          <div id="cities" class="cities">
+            <div id="opponents" class="opponents"></div>
+            <div id="myBoard" class="my-board"></div>
+          </div>
         </div>
         <aside class="cit-side">
           <div id="actionPanel" class="card action-panel"></div>
@@ -70,6 +74,7 @@ const game = {
             <h3 data-i18n="cit.log.title"></h3>
             <ul id="log" class="log"></ul>
           </div>
+          <div id="gameVoiceSlot"></div>
           <div id="reactBar" class="react-bar cit-react hidden"></div>
           <div class="row col-actions">
             <button id="restartBtn" class="danger small hidden" data-i18n="cit.backToLobby"></button>
