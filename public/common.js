@@ -1886,11 +1886,12 @@ Site.setHome = function setHome(home) {
   refreshHome();
 };
 // A game's page is on the design system (class ds) on its welcome screen and in the lobby. A running
-// game has its own look until it moves over; the games set data-phase just before they call setHome.
+// game has its own look until it moves over (class ds-game on its page); the games set data-phase
+// just before they call setHome.
 const isGamePage = document.body.matches('.ds:not(.hub)');
 Site.look = function look() {
   if (!isGamePage) return;
-  const on = ['home', 'lobby'].includes(document.body.dataset.phase);
+  const on = document.body.classList.contains('ds-game') || ['home', 'lobby'].includes(document.body.dataset.phase);
   document.body.classList.toggle('ds', on);
   // the lobby opens at its table, however far down the button that led here was
   if (document.body.dataset.phase === 'lobby' && Site.lastPhase !== 'lobby') scrollTo(0, 0);
