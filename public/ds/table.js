@@ -121,8 +121,6 @@ async function start() {
   // the picture goes once a frame is on the screen
   onFrame.push(function once() { onFrame.splice(onFrame.indexOf(once), 1); requestAnimationFrame(() => { ready3d = true; if (view) stages[view].classList.add('has-3d'); }); });
   ready3d = true; update();
-  const y = middle.position.y; go(700, t => { middle.position.y = y + (1 - t) * 6; }, ease.bounce);
-  addEventListener('resize', look);
 }
 update();
 start();

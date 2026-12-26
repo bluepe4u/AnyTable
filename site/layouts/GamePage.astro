@@ -9,11 +9,15 @@ import Page from './Page.astro';
 import AuthCard from '../components/AuthCard.astro';
 import PlayCard from '../components/PlayCard.astro';
 import GameAbout from '../components/GameAbout.astro';
-import { FLOORS } from '../games.js';
+import { FLOORS, early } from '../games.js';
 const { id, t, ico, facts, about, color, bodyClass = '', css = [], ...page } = Astro.props;
 const fonts = ['/ds/fonts/dela-gothic-one-latin-400-normal.woff2', '/ds/fonts/golos-text-latin-wght-normal.woff2'];
 ---
 <Page path={`/${id}/`} image={id} current={id} color={FLOORS[id]} gameColor={color} bodyClass={`ds on-${id} ${bodyClass}`.trim()} css={[...css, '/ds/ds.css']} fonts={fonts} modules={['/ds/table.js']} {...page}>
+  <Fragment slot="head">
+    {early(id).modules.map(href => <link rel="modulepreload" href={href}>)}
+    {early(id).pieces.map(href => <link rel="preload" href={href} as="fetch" crossorigin>)}
+  </Fragment>
   <slot name="backdrop" slot="backdrop" />
     <section id="home" class="screen hidden">
       <div class="gp-hero">
