@@ -331,16 +331,17 @@ function renderLobby() {
     <li class="${p.connected ? '' : 'offline'} ${p.ready ? 'is-ready' : ''}" data-pid="${p.id}">
       <span class="avatar-wrap ${p.userId ? 'clickable' : ''}" data-open-player="${p.userId || ''}">${avatar(p.name, p.avatar, p.cos)}${p.ready ? `<span class="voted ready-mark">${ICONS.check}</span>` : ''}</span>
       <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${statusPill(p.score)}${p.id === state.hostId ? tagHtml('tag.host', 'host') : ''}${p.id === state.me.id ? tagHtml('tag.you', 'you') : ''}${p.connected ? '' : tagHtml('tag.offline')}</span>
-      ${isHost() ? `<button class="ghost small icon-only" data-rename="${p.id}" title="${esc(t('rename.btn'))}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}
+      ${isHost() && !p.bot ? `<button class="ghost small icon-only" data-rename="${p.id}" title="${esc(t('rename.btn'))}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}
       ${isHost() && p.id !== state.me.id ? `<button class="ghost small" data-kick="${p.id}">${esc(t('ui.remove'))}</button>` : ''}
     </li>`).join('') + `<li class="empty">${esc(t('ui.emptySeat'))}</li>`.repeat(empty);
   for (const b of $$('[data-kick]')) {
-    b.onclick = () => confirmHost({
+    const bot = state.players.some(p => p.id === b.dataset.kick && p.bot);
+    b.onclick = () => (bot ? send('kick', { playerId: b.dataset.kick }) : confirmHost({
       title: t('host.kick.title', { name: nameOf(b.dataset.kick) }),
       text: t('host.kick.text'),
       event: 'kick',
       payload: { playerId: b.dataset.kick },
-    });
+    }));
   }
 
   const rc = state.roleCounts;
@@ -1238,6 +1239,7 @@ function render() {
   document.body.dataset.phase = inRoom ? state.phase : 'home';
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false)); // after the phase: its button moves with it
   Talk.update();
+  Bots.update();
   Results.sync(reducedMotion() ? 900 : 2300); // after the big card that says who won
   document.body.dataset.winner = (state && state.winner) || '';
   document.body.classList.toggle('streamer', streamerOn());

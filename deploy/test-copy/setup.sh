@@ -50,7 +50,7 @@ fi
 NODE_BIN="$(command -v node)"
 
 install -d -m 755 "$BOTS_DIR"
-install -m 644 "$HERE"/{bots,moves,socket}.js "$BOTS_DIR/"
+install -m 644 "$HERE"/{bots,socket}.js "$HERE/../../src/bots/moves.js" "$BOTS_DIR/"
 
 # No EnvironmentFile: the copy gets none of the site's secrets, sends no mail and shares no Redis.
 cat > "/etc/systemd/system/$NAME.service" <<UNIT

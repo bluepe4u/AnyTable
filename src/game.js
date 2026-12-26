@@ -193,7 +193,7 @@ class Room {
     for (const k of SAVED_FIELDS) if (data[k] !== undefined) room[k] = data[k];
     room.settings = { ...defaults, ...room.settings }; // settings added since the room was saved
     room.chat = { town: [], mafia: [], dead: [], ...room.chat };
-    for (const p of [...room.players, ...room.spectators]) p.connected = false;
+    for (const p of [...room.players, ...room.spectators]) p.connected = !!p.bot;
     // the server was down for a while: give the current speaker / the vote at least a few seconds back
     const atLeast = Date.now() + 15 * 1000;
     if (room.phase === PHASES.SPEECH && room.speech?.endsAt) {
@@ -259,7 +259,7 @@ class Room {
 
   // ---------- lobby ----------
   // Join to play, or to watch: anyone arriving while a game is running (or a full room) watches.
-  join(name, { userId = null, spectate = false } = {}) {
+  join(name, { userId = null, spectate = false, bot = 0 } = {}) {
     name = String(name || '').trim().slice(0, 20);
     this.assert(name, 'err.nameRequired');
     this.assert(![...this.players, ...this.spectators].some(p => p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
@@ -272,7 +272,7 @@ class Room {
       this.touch();
       return sp;
     }
-    const p = { id: id(), token: id(16), userId, name, seat: this.players.length, connected: true, alive: true, role: null, ready: false };
+    const p = { id: id(), token: id(16), userId, name, seat: this.players.length, connected: true, alive: true, role: null, ready: false, ...(bot ? { bot, ready: true } : {}) };
     this.players.push(p);
     if (!this.hostId) this.hostId = p.id;
     this.cancelCountdown();
@@ -360,7 +360,7 @@ class Room {
         p.connected = false;
       }
     }
-    if (this.hostId === pid && !this.member(pid)) this.hostId = (this.players[0] || this.spectators[0])?.id || null;
+    if (this.hostId === pid && !this.member(pid)) this.hostId = (this.players.find(p => !p.bot) || this.spectators[0])?.id || null;
     this.touch();
   }
 
@@ -375,12 +375,14 @@ class Room {
         this.hostTimer = null;
         const host = this.member(pid);
         if (this.hostId !== pid || (host && host.connected) || this.phase !== PHASES.LOBBY) return;
-        const next = [...this.players, ...this.spectators].find(x => x.connected);
+        const next = [...this.players, ...this.spectators].find(x => x.connected && !x.bot);
         if (next) { this.hostId = next.id; this.touch(); }
       }, HOST_GRACE_MS) };
     }
     this.touch();
   }
+
+  withBots() { return this.players.some(p => p.bot); } // such a game counts for nothing (src/bots)
 
   requireHost(pid) {
     this.assert(pid === this.hostId, 'err.hostOnly');
@@ -465,7 +467,7 @@ class Room {
     this.players = this.players.filter(p => p.connected);
     this.spectators = this.spectators.filter(p => p.connected);
     this.players.forEach((p, i) => { p.seat = i; p.alive = true; p.role = null; p.ready = false; });
-    if (!this.member(this.hostId)) this.hostId = (this.players[0] || this.spectators[0])?.id || null;
+    if (!this.member(this.hostId)) this.hostId = (this.players.find(p => !p.bot) || this.spectators[0])?.id || null;
     this.resetGameState();
     this.touch();
   }
@@ -803,7 +805,7 @@ class Room {
     const p = this.player(pid);
     const target = this.player(targetId);
     this.assert(p && target && pid !== targetId && p.role && target.role, 'err.invalidTarget');
-    this.assert(p.userId && target.userId, 'err.rateAccounts');
+    this.assert(p.userId && target.userId && !this.withBots(), 'err.rateAccounts'); // with bots two friends could rate each other all day
     this.assert([1, -1, 0].includes(value), 'err.invalidTarget');
     const mine = (this.ratings[pid] ||= {});
     const old = mine[targetId] || 0;
@@ -845,8 +847,10 @@ class Room {
     this.phase = PHASES.ENDED;
     this.speech = null;
     this.addPublic(winner === 'town' ? 'log.townWins' : 'log.mafiaWins');
-    this.onGameEnd(this.gameResults(winner));
-    this.onArchive(this.archiveRecord(winner));
+    if (!this.withBots()) {
+      this.onGameEnd(this.gameResults(winner));
+      this.onArchive(this.archiveRecord(winner));
+    }
     this.touch();
     return true;
   }
@@ -972,7 +976,7 @@ class Room {
     this.requireHost(pid);
     this.assert(this.phase === PHASES.LOBBY, 'err.settingsLobbyOnly');
     const target = this.member(targetId);
-    this.assert(target, 'err.invalidTarget');
+    this.assert(target && !target.bot, 'err.invalidTarget');
     name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
     this.assert(name, 'err.nameRequired');
     this.assert(![...this.players, ...this.spectators].some(p => p.id !== targetId && p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
@@ -1009,11 +1013,12 @@ class Room {
         return {
           id: p.id, userId: p.userId, name: p.name, seat: p.seat, alive: p.alive, connected: p.connected,
           role: roleVisible(p) ? p.role : null,
-          avatar: profile?.avatar || null,
+          avatar: p.bot ? `/bots/${p.bot}.svg` : profile?.avatar || null,
+          bot: !!p.bot,
           score: profile ? profile.score : null,
           cos: profile?.equipped || {},
           title: profile?.title || null,
-          rateable: !!p.userId,
+          rateable: !!p.userId && !this.withBots(),
           ready: !!p.ready,
         };
       }),
@@ -1025,7 +1030,7 @@ class Room {
       nightEndsAt: this.phase === PHASES.NIGHT ? this.nightEndsAt : null,
       me: me ? {
         id: me.id, name: me.name, role: watching ? null : me.role, alive: watching ? false : me.alive, spectator: watching,
-        revealed: !!this.revealedRoles[pid], rateable: !watching && !!me.userId,
+        revealed: !!this.revealedRoles[pid], rateable: !watching && !!me.userId && !this.withBots(),
       } : null,
       myRatings: (me && this.ratings[pid]) || {},
       roleInfo: ROLE_INFO,
