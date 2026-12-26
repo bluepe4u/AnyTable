@@ -36,19 +36,25 @@ const SIGN = 18; // the height of a name's sign
 
 // the biggest buildings that fit, on an odd number of columns so that the square has a middle
 function measure(n, W, H) {
-  let best = null;
+  const grids = [];
   for (const cols of [3, 5, 7, 9]) for (let rows = 2; rows < 12; rows++) {
-    if (cols * rows - 1 < n || (rows > 2 && cols * (rows - 1) - 1 >= n)) continue; // the square takes one plot
-    for (let w = BIGGEST; w >= SMALLEST; w--) {
-      const name = w < NAMED ? 0 : SIGN, pitch = w * 1.16 + name, h = w * 1.42 + name + (rows - 1) * pitch + w * .34;
-      if (cols * w * 1.24 + w * .5 > W || (H && h > H)) continue;
-      if (!best || w > best.w + 3) best = { w, cols, rows, name, pitch, h };
-      break;
-    }
+    if (cols * rows - 1 >= n && (rows === 2 || cols * (rows - 1) - 1 < n)) grids.push({ cols, rows }); // the square takes one plot
+  }
+  const size = ({ cols, rows }, w) => {
+    const name = w < NAMED ? 0 : SIGN, pitch = w * 1.16 + name;
+    return { w, cols, rows, name, pitch, wide: cols * w * 1.24 + w * .5, h: w * 1.76 + name + (rows - 1) * pitch };
+  };
+  let best = null;
+  for (const grid of grids) for (let w = BIGGEST; w >= SMALLEST; w--) {
+    const s = size(grid, w);
+    if (s.wide > W || (H && s.h > H)) continue;
+    if (!best || w > best.w + 3) best = s;
+    break;
   }
   if (best) return best;
-  const cols = 7, rows = Math.max(2, Math.ceil((n + 1) / cols)), w = SMALLEST;
-  return { w, cols, rows, name: 0, pitch: w * 1.16, h: w * 1.76 + (rows - 1) * w * 1.16 };
+  // a very small box: whatever fits it, however small
+  const fits = grid => { const one = size(grid, 1); return Math.max(4, Math.min(SMALLEST, W / one.wide, H ? H / one.h : SMALLEST)); };
+  return grids.map(grid => size(grid, fits(grid))).reduce((a, b) => (b.w > a.w ? b : a));
 }
 
 /**

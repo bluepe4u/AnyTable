@@ -74,7 +74,7 @@ function settle(pid, row) {
   const cards = [...row.querySelectorAll('[data-city][data-card]')];
   row.classList.add('town'); row.style.height = '';
   const p = plan(cards.map(e => e.dataset.kind), row.clientWidth, roomy.matches ? row.clientHeight : 0, pid);
-  row.style.setProperty('--cw', `${p.w}px`); row.classList.toggle('tiny', !p.name);
+  row.style.setProperty('--cw', `${p.w}px`); row.classList.toggle('tiny', !p.name); row.classList.toggle('mini', p.w < 20); // too small for names, then for prices
   if (!roomy.matches) row.style.height = `${p.H}px`;
   cards.forEach((e, i) => { e.style.left = `${p.taken[i].x - p.w * .64}px`; e.style.top = `${p.taken[i].y - p.w * .92}px`; });
   return p;
@@ -180,7 +180,7 @@ const lift = (e, y) => { const card = e.target.closest?.('[data-city][data-card]
 if (matchMedia('(hover: hover)').matches) { root.addEventListener('mouseover', e => lift(e, .14)); root.addEventListener('mouseout', e => lift(e, 0)); }
 
 // the cards go back to their rows (fitTable is cit.js's)
-const flat = () => { for (const row of root.querySelectorAll('.city-row.town')) { row.classList.remove('town', 'tiny'); row.removeAttribute('style'); for (const e of row.querySelectorAll('[data-card]')) { e.style.left = e.style.top = ''; } } fitTable(); };
+const flat = () => { for (const row of root.querySelectorAll('.city-row.town')) { row.classList.remove('town', 'tiny', 'mini'); row.removeAttribute('style'); for (const e of row.querySelectorAll('[data-card]')) { e.style.left = e.style.top = ''; } } fitTable(); };
 const leave = () => { root.classList.remove('has-3d'); flat(); canvas?.classList.remove('cities-3d'); canvas?.remove(); canvas = null; };
 document.addEventListener('cit:table', sync);
 new ResizeObserver(sync).observe(root);

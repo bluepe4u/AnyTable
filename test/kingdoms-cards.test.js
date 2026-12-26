@@ -29,11 +29,12 @@ test('every district has its 3D building, its kind of edge and a join to every o
 
 test('a town has a plot for every district, inside its box and apart from the others', async () => {
   const { plan } = await planner;
-  for (const W of [270, 304, 374, 480, 700, 1300]) for (const H of [0, 130, 220, 420]) for (let n = 0; n <= 16; n++) {
+  for (const W of [140, 180, 270, 304, 374, 480, 700, 1300]) for (const H of [0, 70, 130, 220, 420]) for (let n = 0; n <= 20; n++) {
     const city = Array.from({ length: n }, (_, i) => kinds[(i * 7 + W) % kinds.length]), p = plan(city, W, H, 'player'), where = `${n} districts in ${W}x${H}`;
     assert.deepEqual(p.taken.map(q => q.kind), city, where);
     assert.deepEqual(plan(city, W, H, 'player'), p, `${where}: not the same twice`);
     assert.ok(p.left >= -1 && p.right <= W + 1, `${where}: ${p.left} to ${p.right}`);
+    if (H) assert.ok(p.top >= -1 && p.bottom <= H + 1, `${where}: ${p.top} to ${p.bottom} high`);
     for (const [i, a] of p.taken.entries()) for (const b of p.taken.slice(i + 1)) assert.ok(Math.abs(a.x - b.x) > p.w || Math.abs(a.y - b.y) > p.w * .8, `${where}: ${a.kind} and ${b.kind} stand in one place`);
   }
 });
