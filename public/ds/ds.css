@@ -61,7 +61,7 @@ body.ds {
 }
 .ds button.primary:hover:not(:disabled), .ds .btn:hover { background: var(--c); filter: brightness(1.05); }
 .ds button.primary:active:not(:disabled), .ds .btn:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--e); }
-.ds .btn.yellow { --c: var(--yellow); --e: var(--yellow-edge); }
+.ds .btn.yellow, .ds button.primary.yellow { --c: var(--yellow); --e: var(--yellow-edge); }
 .ds .btn.soft { --c: var(--lilac); --e: var(--lilac-edge); }
 .ds .big-btn { width: 100%; }
 .ds button.small { min-height: 40px; padding: 7px 14px; font-size: var(--t-small); border-radius: var(--r-1); }
@@ -308,6 +308,7 @@ body.ds {
 .ds .list li .avatar-wrap { margin-right: 4px; }
 .ds .list li.is-ready { background: #dcf5e7; }
 .ds .list li.offline { opacity: 1; } .ds .list li.offline .avatar-wrap { opacity: .5; }
+.ds .lobby-seats + .small-text { margin: var(--s-3) 0 0; }
 .ds .list li.empty { background: none; border: 2px dashed var(--border-strong); color: var(--ink-2); font-size: var(--t-small); font-weight: 600; }
 .ds .list .pname { font-weight: 700; } .ds .list .pname > b { font-weight: 700; }
 .ds .list li button { opacity: 1; min-height: 40px; background: var(--white); box-shadow: none; } .ds .list li .icon-only { width: 40px; padding: 0; }

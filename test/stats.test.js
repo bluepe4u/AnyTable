@@ -18,7 +18,9 @@ test('stats: views, distinct visitors per day, sources, bots skipped', () => {
   st.view({ page: '/', ip: '2.2.2.2', ua: UA });
   st.view({ page: '/', ip: '3.3.3.3', ua: 'Googlebot/2.1' });
   st.game('poker');
+  st.game('spy', true); // with bots: counted apart
   let s = st.summary(1);
+  assert.deepStrictEqual(s.bots, [['spy', 1]]);
   assert.deepStrictEqual(s.days[0], { day: '2026-10-21', views: 3, visitors: 2, games: 1 });
   assert.deepStrictEqual(s.refs, [['reddit.com', 1]]);
   assert.deepStrictEqual(s.pages[0], ['/', 2]);

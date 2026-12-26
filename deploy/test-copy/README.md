@@ -18,5 +18,5 @@ accounts, chips, ranking or statistics, and its games don't hold up the site's a
   The bots are a copy in `/opt/mafia-test-bots`; after changing them, run `setup.sh` again.
 - **Differences from the live site:** no emails, no voice relay, no AI notes.
 
-The bots (`bots.js`, their choices in `moves.js`) can only sign in to a site without accounts, so they
+The bots (`bots.js`, their choices in `src/bots/moves.js`, shared with the live site's bots) can only sign in to a site without accounts, so they
 can't be pointed at the live one. `e2e/bots.test.js` plays all five games with them.

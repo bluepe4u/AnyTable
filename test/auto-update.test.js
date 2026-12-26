@@ -102,8 +102,10 @@ test('auto-update: a version that does not start is replaced by the previous one
   assert.match(s.read('mail'), /previous version was put back/);
 });
 
-test('auto-update: waits while a game is played, but not for ever', t => {
+test('auto-update: waits while a game is played, but not for ever, and not for games with bots', t => {
   const s = setup(t);
+  s.put('rooms.spy.rooms', 'BOTS', { code: 'BOTS', phase: 'playing', lastActivity: Date.now(), players: [{ id: 'a' }, { id: 'b', bot: 1 }] });
+  assert.equal(gamesRunning(s.at('data')), 0);
   s.put('rooms.mono.rooms', 'ABCD', { code: 'ABCD', phase: 'playing', lastActivity: Date.now() });
   const sha = s.commit('good 2');
   assert.match(s.run().stdout, /waiting for the games/);
