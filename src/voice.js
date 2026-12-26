@@ -66,7 +66,8 @@ function createVoiceHub(nsp) {
     socket.on('voice:peers', (_p, ack) => {
       if (typeof ack === 'function') ack({ ok: true, peers: socket.data.voiceRoom ? peersOf(socket.data.voiceRoom) : [] });
     });
-    socket.on('voice:signal', ({ to, data } = {}) => {
+    socket.on('voice:signal', payload => {
+      const { to, data } = payload || {};
       const code = socket.data.voiceRoom;
       if (!code || !to) return;
       if (Date.now() - window.start > 10000) window = { start: Date.now(), n: 0 };
@@ -76,8 +77,9 @@ function createVoiceHub(nsp) {
       if (target) target.emit('voice:signal', { from: socket.data.voicePid, data });
     });
     if (onTranscript) {
-      socket.on('voice:transcript', ({ text } = {}, ack) => {
+      socket.on('voice:transcript', (payload, ack) => {
         try {
+          const { text } = payload || {};
           const { room, pid } = ctx();
           onTranscript(room, pid, text);
           quietAck(ack);
