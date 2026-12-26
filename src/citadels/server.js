@@ -5,12 +5,13 @@
 
 const fs = require('fs');
 const path = require('path');
-const { CitRoom } = require('./game');
+const { CitRoom, MAX_PLAYERS } = require('./game');
 const { CHARACTERS, RANK_CHOICES, DISTRICTS } = require('./cards');
 const { GameError } = require('../game');
 const { limitSocket } = require('../ratelimit');
 const { roomStore } = require('../db');
 const { createVoiceHub } = require('../voice');
+const { Bots, people, personHere } = require('../bots');
 
 const ROOM_IDLE_MS = 60 * 60 * 1000;
 
@@ -19,6 +20,7 @@ function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, 
   const nsp = io.of('/citadels');
   const voice = createVoiceHub(nsp);
   const rooms = new Map(); // code -> CitRoom
+  const bots = new Bots({ game: 'cit', max: MAX_PLAYERS, isOpen: room => rooms.get(room.code) === room });
   const saved = roomStore(dataDir, 'cit', 'citadels-rooms.json');
   let saveTimer = null;
   let shuttingDown = false;
@@ -42,7 +44,7 @@ function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, 
   }
 
   const roomOptions = () => ({
-    onChange: room => { broadcast(room); scheduleSave(); },
+    onChange: room => { broadcast(room); bots.update(room); scheduleSave(); },
     profileOf: userId => users.publicProfile(users.users[userId]),
     onGameEnd: results => users.recordCitGame(results),
     onArchive,
@@ -102,11 +104,15 @@ function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, 
       }
     });
 
-    on('create', () => {
+    // withBots: a game against bots starts at once
+    on('create', ({ withBots, lang }) => {
       const user = me();
       const room = new CitRoom({ code: newCode(), ...roomOptions() });
       rooms.set(room.code, room);
-      attach(room, room.join(user.username, { userId: user.id }));
+      const host = room.join(user.username, { userId: user.id });
+      if (withBots) bots.fill(room, host.id, lang);
+      attach(room, host);
+      if (withBots) room.start(host.id);
     });
     on('join', ({ code, spectate }) => {
       const user = me();
@@ -128,7 +134,10 @@ function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, 
       socket.leave(room.code);
       socket.data.playerId = null;
       room.leave(pid);
+      // nobody can miss a room where only bots are left
+      if (room.withBots() && !people(room).some(p => p.id !== pid)) { room.dispose(); rooms.delete(room.code); scheduleSave(); }
     });
+    on('addBot', ({ lang }) => { const { room, pid } = ctx(); bots.add(room, pid, lang); });
     on('kick', ({ playerId }) => {
       const { room, pid } = ctx();
       room.kick(pid, playerId);
@@ -180,15 +189,14 @@ function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, 
   setInterval(() => {
     const now = Date.now();
     for (const [code, room] of rooms) {
-      const anyone = [...room.players, ...room.spectators].some(p => p.connected);
-      if (!anyone && now - room.lastActivity > ROOM_IDLE_MS) { room.dispose(); rooms.delete(code); scheduleSave(); }
+      if (!personHere(room) && now - room.lastActivity > ROOM_IDLE_MS) { room.dispose(); rooms.delete(code); scheduleSave(); }
     }
   }, 30 * 1000).unref();
 
   // a room as the admin and the "back to my game" button see it
   const summary = room => ({
     game: 'cit', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
-    players: room.players.map(p => ({ name: p.name, connected: p.connected })), spectators: room.spectators.length,
+    players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot })), spectators: room.spectators.length,
   });
 
   return {

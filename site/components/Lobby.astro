@@ -19,7 +19,11 @@ const game = GAMES.find(g => g.id === id);
       <div class="card lobby-players">
         <div class="card-head"><h2 data-i18n={t.players}></h2><span id="lobbyCount" class="count-pill"></span></div>
         <ul id="lobbyPlayers" class:list={['list', listClass]}></ul>
-        <button id="watchToggle" class="ghost small"></button>
+        <div class="row lobby-seats">
+          <button id="addBot" class="ghost small hidden" type="button" data-i18n="bots.add"></button>
+          <button id="watchToggle" class="ghost small"></button>
+        </div>
+        <p id="botsNote" class="muted small-text hidden" data-i18n="bots.note"></p>
         <slot name="pieces" />
         <div id="spectatorBox" class="spectator-box hidden">
           <h3 data-i18n="ui.spectators"></h3>

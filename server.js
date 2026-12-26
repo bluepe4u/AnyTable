@@ -7,13 +7,14 @@ const http = require('http');
 const express = require('express');
 const QRCode = require('qrcode');
 const { Server } = require('socket.io');
-const { Room, GameError } = require('./src/game');
+const { Room, GameError, MAX_PLAYERS } = require('./src/game');
 const { UserStore } = require('./src/users');
 const { ITEMS } = require('./src/items');
 const { attachMonopoly } = require('./src/monopoly/server');
 const { attachSpyfall } = require('./src/spyfall/server');
 const { attachCitadels } = require('./src/citadels/server');
 const { attachPoker } = require('./src/poker/server');
+const { Bots, people, personHere } = require('./src/bots');
 const { limitSocket } = require('./src/ratelimit');
 const { TableStore } = require('./src/tables');
 const { Archive } = require('./src/archive');
@@ -25,6 +26,7 @@ const { Stats } = require('./src/stats');
 const { roomStore } = require('./src/db');
 const { createKv, MemoryKv, limit } = require('./src/kv');
 const { createMailer } = require('./src/mail');
+const { createDiscord } = require('./src/discord');
 const blogLib = require('./src/blog');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -51,6 +53,7 @@ blog.seedFrom(path.join(__dirname, 'content', 'blog'));
 // rate limits and one-time email links: Redis when REDIS_URL is set (connected at start), else memory
 let kv = new MemoryKv();
 const mailer = createMailer();
+const discord = createDiscord({ users, kv: () => kv, pagesDir: PAGES_DIR }); // off without its keys
 const RESET_TTL = 30 * 60; // seconds
 const VERIFY_TTL = 3 * 24 * 60 * 60;
 // a fresh site: the first account is created with a one-time admin invite left in the data dir
@@ -96,6 +99,7 @@ app.use((req, res, next) => {
   }
   next();
 });
+app.use(discord.pages);
 app.get('/favicon.ico', (_req, res) => res.type('image/png').set('Cache-Control', 'public, max-age=604800').sendFile(path.join(__dirname, 'public', 'icon-48.png')));
 // Mafia used to be the home page: its old room links (/?room=CODE) go to its new address
 app.get('/', (req, res, next) => (req.query.room ? res.redirect(302, `/mafia/${req.originalUrl.slice(1)}`) : next()));
@@ -253,6 +257,17 @@ app.post('/api/login', api(async req => {
   const { user, token } = users.login(req.body.username, req.body.password);
   return { token, user: users.selfProfile(user) };
 }));
+discord.routes({
+  app, api, currentUser, bearer, throttle, gameInfo: (game, code) => gameInfo(game, code),
+  hasSeat: (game, code, userId) => (otherGame(game) ? otherGame(game).userRooms(userId).some(r => r.code === code) : !!rooms.get(code)?.byUser(userId)),
+  // voice off: Discord has its own, and blocks ours
+  createRoom: game => {
+    if (otherGame(game)) return otherGame(game).create(null, { voice: false });
+    const room = createRoom();
+    room.settings.voice = false;
+    return room.code;
+  },
+});
 app.post('/api/logout', api(req => { users.logout(bearer(req)); return {}; }));
 app.get('/api/me', api(req => {
   const user = currentUser(req);
@@ -720,13 +735,15 @@ app.get('/qr.svg', async (req, res) => {
 
 const server = http.createServer(app);
 const io = new Server(server);
+discord.listen(server); // after socket.io, which puts its own listeners first
 
 const rooms = new Map(); // code -> Room
+const bots = new Bots({ game: 'mafia', max: MAX_PLAYERS, isOpen: room => rooms.get(room.code) === room });
 // Monopoly: its own namespace and rooms, same accounts; room codes are unique across both games
 const mono = attachMonopoly({
   io, app, users, api, currentUser, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || spy.has(code) || cit.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
-  onStart: room => { stats.game('mono'); if (room.tableId) tables.saveSettings(room.tableId, 'mono', room.settings); },
+  onStart: room => { stats.game('mono', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mono', room.settings); },
 });
 
 const voiceHub = createVoiceHub(io.of('/'));
@@ -735,12 +752,12 @@ const voiceAllowed = room => users.features.voice && room.settings.voice !== fal
 const spy = attachSpyfall({
   io, app, users, api, currentUser, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || cit.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
-  onStart: room => { stats.game('spy'); if (room.tableId) tables.saveSettings(room.tableId, 'spy', room.settings); },
+  onStart: room => { stats.game('spy', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'spy', room.settings); },
 });
 const cit = attachCitadels({
   io, app, users, api, currentUser, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || spy.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
-  onStart: room => { stats.game('cit'); if (room.tableId) tables.saveSettings(room.tableId, 'cit', room.settings); },
+  onStart: room => { stats.game('cit', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'cit', room.settings); },
 });
 // Poker (Texas hold'em): chips only
 const poker = attachPoker({
@@ -756,12 +773,12 @@ const poker = attachPoker({
     take: (uid, n, reason, extra) => { const u = users.users[uid]; const ok = !!u && users.takeChips(u, n, reason, extra); if (ok) setImmediate(() => refreshUser(uid)); return ok; },
     give: (uid, n, reason, extra) => { const u = users.users[uid]; if (u) { users.addChips(u, n, reason, extra); setImmediate(() => refreshUser(uid)); } },
   },
-  onStart: room => { stats.game('poker'); if (room.tableId) tables.saveSettings(room.tableId, 'poker', room.settings); },
+  onStart: room => { stats.game('poker', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'poker', room.settings); },
 });
 const allSockets = () => [...io.sockets.sockets.values(), ...mono.sockets(), ...spy.sockets(), ...cit.sockets(), ...poker.sockets()];
 const roomSummary = room => ({
   game: 'mafia', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
-  players: room.players.map(p => ({ name: p.name, connected: p.connected })), spectators: room.spectators.length,
+  players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot })), spectators: room.spectators.length,
 });
 
 function newCode() {
@@ -791,7 +808,7 @@ const roomOptions = () => ({
     if (game) finishMafiaGame(game, record).catch(e => console.error('Insights failed:', e.message));
   },
   onRound: (room, day) => noteRound(room, day),
-  onStart: room => { stats.game('mafia'); if (room.tableId) tables.saveSettings(room.tableId, 'mafia', room.settings); },
+  onStart: room => { stats.game('mafia', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mafia', room.settings); },
   features: () => users.features,
   onRate: (targetUserId, oldValue, newValue, fromUserId) => {
     users.applyRating(targetUserId, oldValue, newValue, fromUserId);
@@ -827,6 +844,7 @@ function scheduleSave() {
 
 function onRoomChange(room) {
   broadcast(room);
+  bots.update(room);
   scheduleSave();
 }
 
@@ -894,11 +912,15 @@ io.on('connection', socket => {
     }
   });
 
-  on('create', () => {
+  // withBots: a game against bots starts at once
+  on('create', ({ withBots, lang }) => {
     const user = me();
     const room = createRoom();
     try {
-      attach(room, room.join(user.username, { userId: user.id }));
+      const host = room.join(user.username, { userId: user.id });
+      if (withBots) bots.fill(room, host.id, lang);
+      attach(room, host);
+      if (withBots) room.start(host.id);
     } catch (e) {
       rooms.delete(room.code);
       throw e;
@@ -928,7 +950,10 @@ io.on('connection', socket => {
     socket.leave(room.code);
     socket.data.playerId = null;
     room.leave(pid);
+    // nobody can miss a room where only bots are left
+    if (room.withBots() && !people(room).some(p => p.id !== pid)) { room.dispose(); rooms.delete(room.code); scheduleSave(); }
   });
+  on('addBot', ({ lang }) => { const { room, pid } = ctx(); bots.add(room, pid, lang); });
 
   on('kick', ({ playerId }) => {
     const { room, pid } = ctx();
@@ -987,8 +1012,7 @@ io.on('connection', socket => {
 setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
-    const anyone = room.players.some(p => p.connected);
-    if (!anyone && now - room.lastActivity > ROOM_IDLE_MS) {
+    if (!personHere(room) && now - room.lastActivity > ROOM_IDLE_MS) {
       room.dispose();
       rooms.delete(code);
       scheduleSave();

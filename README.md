@@ -11,6 +11,11 @@ tables, the blog (`/blog/`) and the admin panel. Old addresses (`/?room=…` for
 and stats at once, aren't rated and aren't on the leaderboard; after a finished game they're offered
 to save an account, which keeps everything. Unsaved guests quiet for a month are removed.
 
+**Playing with bots:** "Play with bots" on a game's page starts a game at once, and the host can add bots in
+any lobby. A bot is marked by its name and robot picture. A game with bots counts for nothing: no statistics,
+no site chips (Poker deals chips just for that game), no archive, no ratings, and it doesn't hold back an update of the
+site. Bots move only while a person is in the room. The code is in `src/bots/` and `public/bots.js`.
+
 ## Run
 
 ```sh
@@ -117,6 +122,19 @@ Without `SMTP_URL` the messages are printed to the log instead (`journalctl -u m
 work once, for 30 minutes; `PUBLIC_URL` (set by the installer) is the address the links point to.
 Signing up, logging in and reset requests are rate-limited per address. Old recovery codes keep working.
 
+**Discord** (optional): the games also open inside Discord as an Activity. Players sign in with their
+Discord account, and everyone in the same Activity shares a room. In Discord's developer portal the app
+needs any OAuth2 redirect (`https://127.0.0.1` will do; it's never used), Activities switched on, and the
+root URL mapping `/` pointing at `<your domain>/discord`. Then in `/etc/mafia.env`, followed by
+`systemctl restart mafia`:
+
+```
+DISCORD_CLIENT_ID=...
+DISCORD_CLIENT_SECRET=...
+```
+
+Without both, `/discord/` doesn't exist. How it works is at the top of `src/discord.js`.
+
 **Storage:** everything lives in one SQLite database, `/var/lib/mafia/site.db` (Node's built-in
 `node:sqlite`, `src/db.js`): each record is one row, and saving writes only what changed. On the
 first start after the update the old JSON files are imported once and renamed to `*.json.migrated`.
@@ -162,13 +180,16 @@ where the Mafia's night voices play) that you keep out of the stream capture.
 The site also hosts Tycoon, a property-trading board game, at `/tycoon/` (switch games from the menu on the logo). It shares
 accounts, photos and decency status with Mafia, and keeps its own stats and leaderboard.
 
-- Official rules for 2–8 players: the 40 squares in order with official prices and rents (street
-  names from the Russian edition, amounts in ₽), 16 Chance and 16 Community Chest cards, salary on GO,
-  doubles and three-doubles-to-jail, jail (bail, card, or doubles within three turns), buying or
-  auctioning, colour sets with double rent, even building with the bank's 32 houses and 12 hotels,
-  mortgages (+10% to lift), trades (10% interest on mortgaged property), debts and bankruptcy.
-- Lobby settings: starting cash, turn timer (idle turns play themselves), double salary on GO,
-  auctions, Free Parking jackpot, no rent in jail, turbo, a quick game of 20 rounds (or any other
+- For 2–8 players: a town of our own, 40 squares whose street names fit their colour, colours that run
+  from cold (cheap) to hot (expensive), our own prices and rents in ₽ (`src/monopoly/board.js`), 15 Rumours and 15 Post cards, salary at Start,
+  doubles and three-doubles-to-the-Queue, the Queue (a fee, a pass, or doubles within three turns),
+  buying or auctioning, colour sets with double rent, even building with the bank's 32 houses and 12
+  towers, mortgages (+10% to lift), trades (10% interest on mortgaged property), debts and bankruptcy.
+- The code and saved games keep plain words for these: jail is the Queue, a hotel is a tower, a
+  railway is a station, chance and chest are Rumours and Post. Saved games hold squares by number and
+  cards by id; `upgradeCards` in `game.js` moves games saved with older decks to the current ones.
+- Lobby settings: starting cash, turn timer (idle turns play themselves), double salary at Start,
+  auctions, Town Fair jackpot, no rent in the Queue, turbo, a quick game of 20 rounds (or any other
   length), and two limits that are off by default: one building per colour set per turn, and mortgaged
   property going back to the bank after a number of its owner's turns.
 - `src/monopoly/` holds the board, the rules engine (no I/O, tested in `test/monopoly.test.js`,
@@ -282,19 +303,19 @@ house rules sheet: Witch, Thief, Magician, King, Abbot, Merchant, Architect, Dip
 
 ## Rules as implemented
 
-**Roles:** Citizen, Mafia, Cop, Doctor, Hooker (Cop/Doctor/Hooker are on the town side).
+**Roles:** Citizen, Mafia, Cop, Doctor, Singer (Cop/Doctor/Singer are on the town side; the Singer is `hooker` in the code).
 Default counts by player count (host can override in the lobby):
 
-| Players | Mafia | Cop | Doctor | Hooker |
+| Players | Mafia | Cop | Doctor | Singer |
 |---|---|---|---|---|
 | 4 | 1 | 1 | – | – |
-| 5 | 1 | 1 | 1 | – |
-| 6–8 | 2 | 1 | 1 | – |
-| 9–11 | 3 | 1 | 1 | 1 |
-| 12 | 4 | 1 | 1 | 1 |
+| 5–7 | 1 | 1 | 1 | – |
+| 8 | 2 | 1 | 1 | – |
+| 9–11 | 2 | 1 | 1 | 1 |
+| 12 | 3 | 1 | 1 | 1 |
 
 **Night** (game starts with Night 1; the host can turn off the Mafia kill on Night 1 so the Mafia only meet — other roles still act). All night roles pick a target at the same time; the night resolves once all have picked (or the host forces it):
-1. **Hooker** visits a player — that player's night action is cancelled. Visiting any Mafia member cancels the Mafia kill for that night, even when several Mafia are alive.
+1. **Singer** visits a player — that player's night action is cancelled. Visiting any Mafia member cancels the Mafia kill for that night, even when several Mafia are alive.
 2. **Mafia** each pick a target or "nobody" (they see each other's picks). Most votes wins; a tie or a "nobody" majority means no kill.
 3. **Doctor** protects a player or nobody: never the same player two nights in a row, and themself only once per game (a blocked attempt still counts).
 4. **Cop** learns whether their target is Mafia (private note).

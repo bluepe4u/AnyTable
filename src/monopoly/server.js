@@ -5,11 +5,14 @@
 
 const fs = require('fs');
 const path = require('path');
-const { MonoRoom } = require('./game');
+const { MonoRoom, MAX_PLAYERS } = require('./game');
 const { GameError } = require('../game');
 const { limitSocket } = require('../ratelimit');
 const { roomStore } = require('../db');
 const { createVoiceHub } = require('../voice');
+const { Bots, people, personHere } = require('../bots');
+
+const { SQUARES, GROUPS, RAILWAY_RENT } = require('./board');
 
 const ROOM_IDLE_MS = 60 * 60 * 1000;
 
@@ -18,6 +21,7 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
   const nsp = io.of('/monopoly');
   const voice = createVoiceHub(nsp);
   const rooms = new Map(); // code -> MonoRoom
+  const bots = new Bots({ game: 'mono', max: MAX_PLAYERS, isOpen: room => rooms.get(room.code) === room, board: { squares: SQUARES, groups: GROUPS } });
   const saved = roomStore(dataDir, 'mono', 'monopoly-rooms.json');
   let saveTimer = null;
   let shuttingDown = false;
@@ -41,7 +45,7 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
   }
 
   const roomOptions = () => ({
-    onChange: room => { broadcast(room); scheduleSave(); },
+    onChange: room => { broadcast(room); bots.update(room); scheduleSave(); },
     profileOf: userId => users.publicProfile(users.users[userId]),
     onGameEnd: results => users.recordMonoGame(results),
     onArchive,
@@ -101,11 +105,15 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
       }
     });
 
-    on('create', () => {
+    // withBots: a game against bots starts at once
+    on('create', ({ withBots, lang }) => {
       const user = me();
       const room = new MonoRoom({ code: newCode(), ...roomOptions() });
       rooms.set(room.code, room);
-      attach(room, room.join(user.username, { userId: user.id }));
+      const host = room.join(user.username, { userId: user.id });
+      if (withBots) bots.fill(room, host.id, lang);
+      attach(room, host);
+      if (withBots) room.start(host.id);
     });
     on('join', ({ code, spectate }) => {
       const user = me();
@@ -127,7 +135,10 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
       socket.leave(room.code);
       socket.data.playerId = null;
       room.leave(pid);
+      // nobody can miss a room where only bots are left
+      if (room.withBots() && !people(room).some(p => p.id !== pid)) { room.dispose(); rooms.delete(room.code); scheduleSave(); }
     });
+    on('addBot', ({ lang }) => { const { room, pid } = ctx(); bots.add(room, pid, lang); });
     on('kick', ({ playerId }) => {
       const { room, pid } = ctx();
       room.kick(pid, playerId);
@@ -185,7 +196,6 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
   });
 
   // the board itself, for the client to draw
-  const { SQUARES, GROUPS, RAILWAY_RENT } = require('./board');
   app.get('/api/mono/board', (_req, res) => res.json({ ok: true, squares: SQUARES, groups: GROUPS, railwayRent: RAILWAY_RENT }));
 
   // stats pages
@@ -198,15 +208,14 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
     const now = Date.now();
     for (const [code, room] of rooms) {
       room.expireTrades();
-      const anyone = [...room.players, ...room.spectators].some(p => p.connected);
-      if (!anyone && now - room.lastActivity > ROOM_IDLE_MS) { room.dispose(); rooms.delete(code); scheduleSave(); }
+      if (!personHere(room) && now - room.lastActivity > ROOM_IDLE_MS) { room.dispose(); rooms.delete(code); scheduleSave(); }
     }
   }, 30 * 1000).unref();
 
   // a room as the admin and the "back to my game" button see it
   const summary = room => ({
     game: 'mono', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
-    players: room.players.map(p => ({ name: p.name, connected: p.connected })), spectators: room.spectators.length,
+    players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot })), spectators: room.spectators.length,
   });
 
   return {
