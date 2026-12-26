@@ -251,10 +251,13 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
   .pk-dock:has(.pk-actions) { justify-content: flex-end; } .pk-dock-left { flex: none; } .pk-dock-right { flex: none; justify-content: stretch; }
   .pk-mine { flex-direction: row; align-items: baseline; gap: 8px; } .pk-hand-name { font-size: 1.05rem; } .pk-mine .muted { white-space: nowrap; }
   .pk-actions { width: 100%; gap: 9px; } .pk-dock-right > * { width: 100%; }
-  .pk-sizing { gap: 6px; } .pk-presets { gap: 4px; } .poker .pk-presets button { padding: 4px 8px; font-size: var(--t-min); } .poker .pk-slider button { display: none; } .poker .pk-slider input[type="number"] { width: 68px; font-size: 1rem; padding: 4px 6px; }
+  .pk-sizing { gap: 6px; } .pk-presets { gap: 4px; } .poker .pk-presets button { padding: 4px 6px; font-size: var(--t-min); } .poker .pk-slider button { display: none; } .poker .pk-slider input[type="number"] { width: 68px; font-size: 1rem; padding: 4px 6px; }
   .pk-buttons { gap: 8px; } .poker .pk-b { padding-inline: 6px; flex-direction: column; flex-wrap: nowrap; gap: 1px; } .pk-b b { font-size: .95rem; } .pk-b span { font-size: .95rem; }
   .pk-pre, .pk-extras { align-items: stretch; justify-content: center; text-align: center; } .pk-pre-row { flex-wrap: nowrap; justify-content: stretch; gap: 6px; } .poker .pk-pre-btn { flex: 1 1 0; padding: 6px; font-size: var(--t-small); gap: 6px; }
 }
+/* no room for all the sizes and the slider: the number and the sizes further apart stay */
+@media (max-width: 559px) { .pk-sizing:has(.pk-presets button:nth-child(5)) { justify-content: space-between; } .pk-sizing:has(.pk-presets button:nth-child(5)) .pk-slider { flex: none; } .pk-sizing:has(.pk-presets button:nth-child(5)) input[type="range"], .pk-presets:has(button:nth-child(5)) button:nth-child(2) { display: none; } }
+@media (max-width: 379px) { .pk-sizing:has(.pk-presets button:nth-child(4)) .pk-slider { flex: none; } .pk-sizing:has(.pk-presets button:nth-child(4)) input[type="range"], .pk-presets:has(button:nth-child(5)) button:nth-child(3) { display: none; } .poker .pk-slider input[type="number"] { width: 58px; } }
 /* the table itself is narrow: smaller names and numbers */
 @media (max-width: 559px) {
   .pk-id { gap: 5px; padding: 3px 9px 4px 4px; } .pk-ava { width: 28px; height: 28px; } .poker .pk-ava .avatar { font-size: .66rem; box-shadow: inset 0 0 0 2.5px var(--seat), 0 0 0 1px var(--ink); } .pk-ring { inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); }

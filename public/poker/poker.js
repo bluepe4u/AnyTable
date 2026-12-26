@@ -387,14 +387,14 @@ function placeTable() {
   const boardZ = potZ - 1.42;
   const low = !tall && B < 3.8; // a phone on its side
   const seats = Array.from({ length: n }, (_, i) => {
-    if (!i) return { plate: [0, B + 0.1], cards: [0, B - (view3d ? 1.2 : 1.45)], size: 1.3, bet: tall ? [0, B - 3] : low ? [-1.9, B - 0.8] : [-2.35, B - 1.55], dealer: [1.8, B - 0.65] };
+    if (!i) return { plate: [0, B + 0.1], cards: [0, B - (view3d ? 1.2 : 1.45)], size: 1.3, bet: tall ? (B < 5.3 ? [-2, B - 1.6] : [0, B - 3.4]) : low ? [-1.9, B - 0.8] : [-2.35, B - 1.55], dealer: [1.8, B - 0.65] };
     let [x, z] = rimAt(A, B, i / n);
     if (tall && Math.abs(x) > A * 0.8 && Math.abs(z - boardZ) < 1.4) z = boardZ + (n > 5 && z - boardZ >= -0.35 ? 1.4 : -1.4); // not next to the board: there's no room
     const [ix, iz] = wayIn(A, B, x, z);
     const go = (d, side = 0) => [x + ix * d - iz * side, z + iz * d + ix * side];
     const back = z < 0 && Math.abs(x) < A - 1.6; // sits across the table: the bet goes beside the cards
     const across = view3d ? Math.max(0, iz) : 0; // a pawn stands behind the name there
-    const s = tall ? { cards: go(1.15 + across * 0.4), size: 0.66, bet: back ? [x * 0.8, z + 2.55] : z < boardZ ? [x + ix * 1.25, z + iz * 1.15 + 1] : z > B - 3 ? [x + ix * 0.95, z + iz * 1.15 - 1] : [x + ix * 2.05, z + 0.95], dealer: go(back ? 0.75 : 0.55, back ? (x > 0.5 ? -0.95 : 0.95) : -1) }
+    const s = tall ? { cards: go(1.15 + across * 0.4), size: 0.66, bet: back ? (B < 5.3 ? [x + 1.5, z + 1.3] : [x * 0.8, Math.min(z + 2.55, boardZ - 1.4)]) : z < boardZ ? [x + ix * 2.25, Math.max(z + 0.1, Math.min(z + 0.8, boardZ - 1.35))] : z > B - 3 ? [Math.sign(x) * 1.6, B - 3] /* clear of my cards */ : z > potZ + 0.6 ? [x + ix * 2.25, z] : [x + ix * 2.05, z + 0.95], dealer: go(back ? 0.75 : 0.55, back ? (x > 0.5 ? -0.95 : 0.95) : -1) }
       : { cards: go(1.62 + across * 0.35), size: 0.82, bet: back ? go(1.55, -1.6) : go(2.95), dealer: go(1.45, 1.4) };
     if (low && back) Object.assign(s, { cards: go(0.5, -1.8), size: 0.7, bet: [x * 0.8 + 1.8, boardZ - 1.05] });
     else if (low) Object.assign(s, { bet: z < 0 ? [Math.sign(x) * 3, 0.25] : [Math.sign(x) * 2.2, B - 2] });
