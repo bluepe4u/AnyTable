@@ -3,15 +3,13 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { startServer, guest, openPage, clearDialogs } = require('./helpers');
+const { startServer, guest, openPage, clearDialogs, playIn } = require('./helpers');
 
 let browser, server;
 before(async () => {
-  // Keep compositing asynchronous as in mafia.test.js (#63).
-  const args = [
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-rasterization',
-    '--disable-gpu-vsync', '--disable-frame-rate-limit',
-  ];
+  // Keep ordinary page content off SwiftShader (#63), but keep the display's frame rate.
+  // Uncapped, Chromium queued 17 Tycoon frames in 100 ms and took over 10 s to finish them.
+  const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-rasterization'];
   browser = await chromium.launch({ args });
   server = await startServer();
 });
@@ -108,6 +106,16 @@ async function checkCard(host, square) {
   await dismiss(host, '#sqClose', '#sqInfo');
 }
 
+async function playTurn(player, next, square) {
+  await player.tap('#rollBtn');
+  await player.tap('#buyBtn');
+  await player.tap('#endBtn');
+  await next.locator('#rollBtn').waitFor();
+  assert.equal(await player.evaluate(i => state.game.props[i]?.owner === state.me.id, square), true,
+    `bought square ${square} and passed the turn`);
+  await checkWidth(player);
+}
+
 test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { timeout: 420000 }, async () => {
   const host = await guest(browser, server, 'Host', 'phone');
   const rival = await guest(browser, server, 'Rival', 'phone');
@@ -147,15 +155,6 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
     await checkWidth(host);
     await host.tap('#squares [data-sq="3"]');
     await checkCard(host, 3);
-  };
-  const playTurn = async (player, next, square) => {
-    await player.tap('#rollBtn');
-    await player.tap('#buyBtn');
-    await player.tap('#endBtn');
-    await next.locator('#rollBtn').waitFor();
-    assert.equal(await player.evaluate(i => state.game.props[i]?.owner === state.me.id, square), true,
-      `bought square ${square} and passed the turn`);
-    await checkWidth(player);
   };
   // The page rewrites the URL. Always allow software WebGL, even when expecting flat.
   const reload = () => openPage(host, url + '?room=' + code + '&3d');
@@ -221,4 +220,74 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   assert.equal(await view.isVisible(), false);
 
   assert.deepEqual([...host.errors, ...rival.errors], [], 'script errors on the page');
+});
+
+test('Tycoon falls back only while a later frame stays stuck on screen', { timeout: 120000 }, async () => {
+  const game = await playIn(browser, server, { size: 'phone', settings: { turnSeconds: 0 } });
+  const page = await game.turn(), rival = await game.other();
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    // Like background-tab.test.js, skip the cost of software drawing. Only the fences matter here.
+    for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced']) gl[name] = () => {};
+    gl.getSyncParameter = function () {
+      window.framePolled = true;
+      return window.framesFinished ? this.SIGNALED : this.UNSIGNALED;
+    };
+  });
+  await openPage(page, server.url + '/tycoon/?room=' + game.code + '&3d');
+  const canvas = page.locator('body.board-3d #board canvas');
+  await canvas.waitFor({ timeout: 60000 });
+  await page.waitForFunction(() => window.framePolled);
+  await page.evaluate(async () => {
+    const { onFrame } = await import('/ds/stage.js');
+    // Finish all queued work on request, then stall the next quick frame.
+    onFrame.push(() => { window.framesFinished = false; });
+
+    // Advance only animation time. Moving all the page's timers also expires the socket heartbeat.
+    const frame = window.requestAnimationFrame.bind(window), now = performance.now.bind(performance);
+    let extra = 0;
+    window.requestAnimationFrame = f => frame(t => f(t + extra));
+    performance.now = () => now() + extra;
+    window.advance = async ms => { extra += ms; await new Promise(frame); };
+  });
+  const nextFrame = (newMaterial = false) => page.evaluate(async newMaterial => {
+    const { T, scene, touch } = await import('/ds/stage.js');
+    if (newMaterial) scene.add(new T.Mesh(new T.BoxGeometry(), new T.MeshNormalMaterial()));
+    window.framesFinished = true;
+    touch();
+  }, newMaterial);
+  // Give the page a tick every 250 ms, except during sleep.
+  const drawFor = ms => page.evaluate(async ms => {
+    for (let i = 0; i < ms; i += 250) await window.advance(250);
+  }, ms);
+  await drawFor(6000);
+  assert.ok(await canvas.isVisible(), 'the first frame can take a long time');
+  await nextFrame(true);
+  await drawFor(6000);
+  assert.ok(await canvas.isVisible(), 'a new material needs time to compile');
+  await nextFrame();
+  await drawFor(3000);
+  await nextFrame();
+  await drawFor(3000);
+  assert.ok(await canvas.isVisible(), 'a frame that finished after three seconds cleared the wait');
+  await page.evaluate(() => window.advance(10000));
+  await drawFor(2000);
+  assert.ok(await canvas.isVisible(), 'the computer was asleep');
+
+  const hide = hidden => page.evaluate(hidden => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await hide(true);
+  await drawFor(6000);
+  await hide(false);
+  await drawFor(2000);
+  assert.ok(await canvas.isVisible(), 'time in a hidden tab does not count');
+
+  await drawFor(4000);
+  assert.equal(await page.locator('body.board-3d, #board canvas').count(), 0);
+  assert.equal(await page.locator('#viewBtn').isVisible(), false);
+  await server.dice(game.code, [1, 2]);
+  await playTurn(page, rival, 3);
+  await game.close();
 });

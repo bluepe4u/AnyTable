@@ -167,7 +167,7 @@ let dpr = Math.min(devicePixelRatio||1, 2), scale = dpr, PW, PH, n = 0, slow = 0
 // clears it. Frames that prepare new shaders don't count, as those take long on any computer.
 // Nor do frames drawn while nobody sees the page, or the first one after: some browsers hold those back on purpose.
 let programs = 0, moved = false, away = document.hidden;
-document.addEventListener('visibilitychange', () => { away = true; });
+document.addEventListener('visibilitychange', () => { away = true; lastPoll = 0; });
 function crawling(ms) { // `ms` since the frame before
   const p=renderer.info.programs.length, counts=drew && p==programs; programs=p;
   if (drew && !counts) return false;
@@ -211,9 +211,9 @@ function lit(soft) {
   { const f=under(floorC), g=sheen(soft); floor.material.color.setRGB(f.r/g.r, f.g/g.g, f.b/g.b, T.LinearSRGBColorSpace); } renderer.setClearColor(under(floorC),1);
 }
 export const onFrame = [];
-let begun = false, quiet = 0;
+let quiet = 0;
 function quick() {
-  begun=true; n=0; lit(false); sun(key,light.dir); place(); for (const q of [...onFrame]) q();
+  n=0; lit(false); sun(key,light.dir); place(); for (const q of [...onFrame]) q();
   renderer.setRenderTarget(live); renderer.clear(); renderer.render(scene,camera);
   outM.uniforms.m.value=0; show();
 }
@@ -232,20 +232,31 @@ function loop(now) {
 // the oldest outstanding frame, or a new one every tick could hide a backlog.
 // A resize or a soft frame always waits for the previous work to finish.
 const pending = [];
-function drawing() {
+let sentPrograms = null, lastPoll = 0, waitingSince = 0;
+function drawing(now) {
   const gl = renderer.getContext();
   while (pending.length) {
-    const { fence, sent } = pending[0], late = performance.now() - sent > 100;
-    if (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) return resize || n>0 || late;
+    const { fence, sent, limit } = pending[0], late = performance.now() - sent > 100;
+    if (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) {
+      // Count only continuous visible polling of the same late fence.
+      // A gap in animation ticks can be sleep.
+      if (late) {
+        if (!lastPoll || now-lastPoll>1000 || document.hidden) waitingSince=now;
+        lastPoll=now;
+        if (now-waitingSince>=limit) throw new Error('frame never finished');
+      }
+      return resize || n>0 || late;
+    }
+    lastPoll=0;
     gl.deleteSync(fence); pending.shift();
     if (n>0 && late) return true; // give input a turn after a slow soft frame
   }
   return false;
 }
 function draw(now) {
-  if (!seen) { ticking=false; return; }
+  if (!seen) { ticking=false; lastPoll=0; return; }
   requestAnimationFrame(loop);
-  if (drawing()) return;
+  if (drawing(now)) return;
   if (resize) size();
   const ms=now-last, dt=Math.min(ms,60), unseen=away; away=document.hidden; if (unseen || away) { crawl=0; moved=false; }
   const stuck=!unseen && !away && !pending.length && crawling(ms); last=now; drew=false;
@@ -276,7 +287,12 @@ function draw(now) {
 function show() {
   quad.material=outM; renderer.setRenderTarget(null); renderer.render(qs,qc);
   const gl = renderer.getContext();
-  pending.push({ fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0), sent: performance.now() });
+  // A new material or the first soft light can compile shaders even after warm().
+  // Compare consecutive submissions here: quick frames can overlap before crawling() runs.
+  const count = renderer.info.programs.length;
+  const limit = sentPrograms === null ? Infinity : count !== sentPrograms ? 20000 : 5000;
+  sentPrograms = count;
+  pending.push({ fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0), sent: performance.now(), limit });
   gl.flush();
 }
 /** Prepares the shaders for what is in the scene, without freezing the page where the browser can do it on the side. */
@@ -287,7 +303,7 @@ export async function warm() {
 export const state = {get settled(){ return n>=N && !tweens.size; }};
 /** Resolves when the picture is finished: nothing moves and the soft light is in. */
 export const settled = () => new Promise(done => {
-  const look = () => stopped || (begun && !dirty && !tweens.size && !pending.length && (n>=N || !canAdd)) ? done() : requestAnimationFrame(look); look();
+  const look = () => stopped || (sentPrograms !== null && !dirty && !tweens.size && !pending.length && (n>=N || !canAdd)) ? done() : requestAnimationFrame(look); look();
 });
 /** Start drawing on a canvas. Throws where the browser has no WebGL, or only a slow one without a graphics card. */
 export function mount(el) {
