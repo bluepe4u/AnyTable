@@ -215,7 +215,7 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
   // a room as the admin and the "back to my game" button see it
   const summary = room => ({
     game: 'mono', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
-    players: room.players.map(p => ({ name: p.name, connected: p.connected })), spectators: room.spectators.length,
+    players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot })), spectators: room.spectators.length,
   });
 
   return {
