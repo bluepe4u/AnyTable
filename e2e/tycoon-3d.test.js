@@ -3,7 +3,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { startServer, guest, openPage, clearDialogs } = require('./helpers');
+const { startServer, guest, openPage, clearDialogs, playIn } = require('./helpers');
 
 let browser, server;
 before(async () => {
@@ -221,4 +221,53 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   assert.equal(await view.isVisible(), false);
 
   assert.deepEqual([...host.errors, ...rival.errors], [], 'script errors on the page');
+});
+
+test('Tycoon falls back only while a later frame stays stuck on screen', { timeout: 120000 }, async () => {
+  const game = await playIn(browser, server, { size: 'phone', settings: { turnSeconds: 0 } });
+  const page = await game.turn();
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    // Like background-tab.test.js, skip the cost of software drawing. Only the fences matter here.
+    for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced']) gl[name] = () => {};
+    gl.getSyncParameter = function () {
+      window.framePolled = true;
+      if (window.finishOne) { window.finishOne = false; return this.SIGNALED; }
+      return this.UNSIGNALED;
+    };
+  });
+  await openPage(page, server.url + '/tycoon/?room=' + game.code + '&3d');
+  const canvas = page.locator('body.board-3d #board canvas');
+  await canvas.waitFor({ timeout: 60000 });
+  await page.waitForFunction(() => window.framePolled);
+  await page.clock.runFor(6000);
+  assert.ok(await canvas.isVisible(), 'the first frame can take a long time');
+
+  await page.evaluate(async () => {
+    // Finish just the first frame, then leave the next one in flight.
+    window.finishOne = true;
+    (await import('/ds/stage.js')).touch();
+  });
+  await page.clock.runFor(2000);
+  await page.clock.fastForward(10000);
+  await page.clock.runFor(2000);
+  assert.ok(await canvas.isVisible(), 'the computer was asleep');
+
+  const hide = hidden => page.evaluate(hidden => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await hide(true);
+  await page.clock.runFor(6000);
+  await hide(false);
+  await page.clock.runFor(2000);
+  assert.ok(await canvas.isVisible(), 'time in a hidden tab does not count');
+
+  await page.clock.runFor(4000);
+  assert.equal(await page.locator('body.board-3d, #board canvas').count(), 0);
+  assert.equal(await page.locator('#viewBtn').isVisible(), false);
+  await page.tap('#squares [data-sq="3"]');
+  await checkCard(page, 3);
+  await game.close();
 });
