@@ -7,10 +7,14 @@ import {GLTFLoader} from './three/loaders/GLTFLoader.js';
 import {RoomEnvironment} from './three/environments/RoomEnvironment.js';
 
 export {T};
+// Without a graphics card a browser draws 3D on the processor, and the whole page stutters. mount()
+// refuses there, and draw() gives up where frames turn out very slow; the pages then show pictures.
+// ?3d in the address draws anyway, for screenshots on machines without a graphics card.
+const always = new URLSearchParams(location.search).has('3d');
 export const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 export const C = {ink:'#1b1530', red:'#f2402b', yel:'#ffb80f', blu:'#3d39d6', grn:'#0b9a5e', pnk:'#ff7db3', sky:'#45bdff', ivo:'#fff3dc', vio:'#8b3df0', ora:'#ff8a1f'};
 
-let canvas, renderer, canAdd = false, seen = true;
+let canvas, renderer, canAdd = false, seen = true, stopped = false;
 export const scene = new T.Scene();
 
 const camera = new T.PerspectiveCamera(24, 1, .5, 300);
@@ -66,6 +70,7 @@ export async function load(names) {
   // read a piece's own pictures as <img>: three.js would fetch() them, which the site's policy blocks
   from.register(parser => { parser.textureLoader = new T.TextureLoader(parser.options.manager); return { name: 'pictures' }; });
   await Promise.all(names.map(async n => { lib[n] ??= (await from.loadAsync(new URL(`./pieces/${n}.glb`, import.meta.url).href)).scene; }));
+  if (stopped) throw new Error('drawing stopped while the pieces were loading');
 }
 /** A fresh copy of a piece. `paint` swaps named colours, e.g. {red:C.grn}. */
 export function piece(name, paint={}, s=1) {
@@ -148,7 +153,16 @@ const outM = new T.ShaderMaterial({uniforms:{a:{value:live.texture}, b:{value:su
   c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c+(h(gl_FragCoord.xy)-.5)*.006,1.);}`});
 const quad = new T.Mesh(new T.PlaneGeometry(2,2), outM); qs.add(quad);
 const hal = (i,b) => { let f=1,r=0; while (i) { f/=b; r+=f*(i%b); i=Math.floor(i/b); } return r; };
-let dpr = Math.min(devicePixelRatio||1, 2), PW, PH, n = 0, slow = 0; const N = 72;
+let dpr = Math.min(devicePixelRatio||1, 2), PW, PH, n = 0, slow = 0, crawl = 0, drew = false; const N = 72;
+// How badly drawing crawls: very slow frames in a row add up, the slower the more, and one good frame
+// clears it. Frames that prepare new shaders don't count, as those take long on any computer.
+let programs = 0, moved = false;
+function crawling(ms) { // `ms` since the frame before
+  const p=renderer.info.programs.length, counts=drew && p==programs; programs=p;
+  if (drew && !counts) return false;
+  if (!counts || ms<=100) { crawl=0; moved=false; return false; }
+  crawl+=Math.min(ms,400)/100; moved||=n==0; return crawl>=12 && !always;
+}
 function size() {
   const [W,H]=box(); PW=Math.round(W*dpr); PH=Math.round(H*dpr); renderer.setSize(PW,PH,false);
   for (const t of [live,one,sum]) t.setSize(PW,PH); aim(); touch();
@@ -185,26 +199,33 @@ export const onFrame = [];
 let last = 0, ticking = false;
 const wake = () => { if (seen && canvas && !ticking) { ticking=true; last=performance.now(); requestAnimationFrame(loop); } };
 let failed = null;
+function stop(why) { seen=false; ticking=false; canvas=null; stopped=true; console.warn('3D stopped:', why); failed?.(); }
 /** Called once if drawing breaks (a lost or broken graphics driver), so the page can go back to pictures. */
 export const onFail = f => { failed = f; };
 function loop(now) {
-  try { draw(now); } catch (e) { seen=false; ticking=false; canvas=null; console.warn('3D stopped:', e.message); failed?.(); }
+  try { draw(now); } catch (e) { stop(e.message); }
 }
 function draw(now) {
   if (!seen) { ticking=false; return; }
   requestAnimationFrame(loop);
-  const dt=Math.min(now-last,60); last=now;
+  const ms=now-last, dt=Math.min(ms,60), stuck=crawling(ms); last=now; drew=false;
+  if (stuck) { // fewer pixels first; if that doesn't help, no 3D. The soft frames are only a finish: just leave them out
+    if (moved && (dpr==1 || ms>300)) throw new Error('too slow here');
+    if (moved) { dpr=1; size(); } else { canAdd=false; touch(); }
+    crawl=0; moved=false;
+  }
   for (const t of [...tweens]) { if (now<t.t0) continue; const p=Math.min(1,(now-t.t0)/t.ms); t.fn(t.e(p)); dirty=true; if (p==1) { tweens.delete(t); t.done(); } }
   const f=1-Math.exp(-dt/170), far=cam.pos.distanceTo(want.pos)+cam.at.distanceTo(want.at)+Math.abs(cam.ox-want.ox)/60+Math.abs(cam.oy-want.oy)/60;
   if (far>.004) { cam.pos.lerp(want.pos,f); cam.at.lerp(want.at,f); cam.ox+=(want.ox-cam.ox)*f; cam.oy+=(want.oy-cam.oy)*f; dirty=true; }
   if (dirty) {
-    dirty=false; n=0; lit(false); sun(key,light.dir); place(); for (const q of [...onFrame]) q();
+    dirty=false; drew=true; n=0; lit(false); sun(key,light.dir); place(); for (const q of [...onFrame]) q();
     renderer.setRenderTarget(live); renderer.clear(); renderer.render(scene,camera);
     outM.uniforms.m.value=0; show();
     slow = dt>34 ? slow+1 : Math.max(0,slow-2); if (slow>45 && dpr>1) { dpr=Math.max(1,dpr*.75); slow=0; size(); }
     return;
   }
   if (!canAdd || n>=N) return;
+  drew=true;
   if (!n) { renderer.setRenderTarget(sum); renderer.setClearColor(0,1); renderer.clear(); }
   lit(true); const K=light.dir.clone().normalize();
   const [x,z,P,R,jx,jy]=sample(n);
@@ -215,13 +236,17 @@ function draw(now) {
 }
 function show() { quad.material=outM; renderer.setRenderTarget(null); renderer.render(qs,qc); }
 export const state = {get settled(){ return n>=N && !tweens.size; }};
-/** Start drawing on a canvas. Throws where the browser has no WebGL. */
+/** Start drawing on a canvas. Throws where the browser has no WebGL, or only a slow one without a graphics card. */
 export function mount(el) {
-  renderer = new T.WebGLRenderer({canvas:el, antialias:false, powerPreference:'high-performance'}); canvas = el;
+  const context = el.getContext('webgl2', {alpha:false, antialias:false, powerPreference:'high-performance', failIfMajorPerformanceCaveat:!always});
+  // some browsers don't admit it, so ask for the renderer's name too
+  const name = context && String(context.getParameter(context.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER));
+  if (!context || !always && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name)) throw new Error('no WebGL with a graphics card');
+  renderer = new T.WebGLRenderer({canvas:el, context}); canvas = el;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.autoClear = false;
   scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
   const gl = renderer.getContext(); gl.getExtension('EXT_color_buffer_float'); canAdd = !!gl.getExtension('EXT_float_blend');
-  el.addEventListener('webglcontextlost', () => { seen=false; canvas=null; failed?.(); });
+  el.addEventListener('webglcontextlost', () => stop('the graphics driver dropped the page'));
   new ResizeObserver(() => canvas && size()).observe(el); size();
   new IntersectionObserver(([e]) => { if (canvas) { seen = e.isIntersecting; wake(); } }).observe(el); wake();
 }
