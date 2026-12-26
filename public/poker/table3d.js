@@ -158,7 +158,7 @@ function makeRest() {
   onTop.add(button, turnMark);
 }
 function drawPawns({ h, order, winners }) {
-  for (const [id, w] of pawns) if (!order.includes(id) || id === myId()) { onTop.remove(w.o); pawns.delete(id); }
+  for (const [id, w] of pawns) if (!order.includes(id) || id === myId() || !seatOf(id).pawn) /* no room on an upright phone */ { onTop.remove(w.o); pawns.delete(id); }
   const s = L.tall ? .62 : .8;
   let acting = null;
   for (const pid of order) {
@@ -222,7 +222,7 @@ function drawCards({ h, newHand, fresh, hl, paid }) {
   for (const [id, c] of cards) if (!want.has(id)) dropCard(id, c, h && id.startsWith(`${h.n}:`) ? deck : null);
 }
 function drawChips({ h, newHand, fresh, paid, winners, pot }) {
-  const potAt = [L.pot[0] - (L.tall ? 1.3 : 1.75), L.pot[1]], potChips = n => chipList(n, L.tall ? 6 : 15);
+  const potAt = [L.pot[0] - 1.75, L.pot[1]], potChips = n => chipList(n, L.tall ? 6 : 15);
   const setPot = n => { if (n > 0 && !(L.tall && h.stage !== 'betting')) /* open hands need the room on a phone */ piles.set('pot', { x: potAt[0], y: 0, z: potAt[1], colors: potChips(n), wide: !L.tall }); else piles.delete('pot'); };
   const bets = h ? h.bets : {}, moving = fresh || newHand;
   if (newHand) { for (const k of [...piles.keys()]) piles.delete(k); was.pot = 0; was.bets = {}; }
