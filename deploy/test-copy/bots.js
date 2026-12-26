@@ -60,6 +60,8 @@ class Bots {
 
   async newPlayer(i) {
     const { token, user } = await this.api('guest', { body: { name: NAMES[i] } });
+    // the account it replaces may still be playing in another room
+    if (this.state.players[i]) (this.state.replaced ||= []).push({ ...this.state.players[i], i });
     this.state.players[i] = { token, name: user.username };
     this.remember(user.id);
   }
@@ -113,7 +115,7 @@ class Bots {
         table = { seats: new Set(), seenAt: Date.now() };
         this.tables.set(key, table);
         this.earlier.delete(key);
-        for (const i of back || this.state.players.keys()) this.seat(table, room, i);
+        for (const [i, player] of back || this.state.players.entries()) this.seat(table, room, i, player);
       }
       if (this.attended(room, table)) table.seenAt = Date.now();
       else if (Date.now() - table.seenAt > this.awayMs) {
@@ -132,19 +134,26 @@ class Bots {
     }
   }
 
-  // rooms the bots already sit in, by seat number
+  // rooms the bots already sit in: key -> [[bot number, account], ...]
   async findEarlier() {
     this.earlier = new Map();
-    for (const [i, player] of this.state.players.entries()) {
-      for (const r of (await this.api('active', { token: player.token })).rooms) {
+    const find = async (i, player) => {
+      const { rooms } = await this.api('active', { token: player.token });
+      for (const r of rooms) {
         const key = `${r.game}:${r.code}`;
-        this.earlier.set(key, [...(this.earlier.get(key) || []), i]);
+        this.earlier.set(key, [...(this.earlier.get(key) || []), [i, player]]);
       }
-    }
+      return rooms.length;
+    };
+    for (const [i, player] of this.state.players.entries()) await find(i, player);
+    const playing = [];
+    for (const old of this.state.replaced || []) if (await find(old.i, old)) playing.push(old);
+    this.state.replaced = playing;
+    this.saveState();
   }
 
-  seat(table, room, i) {
-    const seat = { game: room.game, code: room.code, i, player: this.state.players[i] };
+  seat(table, room, i, player = this.state.players[i]) {
+    const seat = { game: room.game, code: room.code, i, player };
     table.seats.add(seat);
     this.connect(seat);
   }

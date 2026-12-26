@@ -104,6 +104,7 @@ test('after a restart the bots take their seats again, also under another name',
     await p.send('rename', { playerId: p.view.players[1].id, name: 'Vova' });
   });
   await p.play(v => v.game.round >= 2);
+  await bots.newPlayer(1); // as when this bot ran out of chips in a poker room meanwhile
   bots.stop();
   bots = newBots();
   await bots.start();
