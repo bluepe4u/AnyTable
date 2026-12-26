@@ -8,6 +8,8 @@ Run from here, with Python and `pip install bpy` (Blender as a package, no windo
     node shrink.mjs /tmp/raw ../../public/ds/pieces
     node stills.js mafia              # the still pictures again (from the repository's root it's
                                       # tools/pieces/stills.js; needs `npm ci`)
+    node stills.js mats-phone         # the home page's mats and the round tables (mats, table-poker) lie exactly
+    node stills.js table-poker        # over the live 3D; after new words on the mats draw `mats` again (a test checks)
 
 `shrink.mjs` needs `@gltf-transform/core`, `/extensions` and `/functions`, which aren't in
 `package.json` because nothing else uses them: `npm install --no-save` them first.

@@ -223,9 +223,18 @@ export const onFail = f => { failed = f; };
 function loop(now) {
   try { draw(now); } catch (e) { stop(e.message); }
 }
+// The graphics chip draws later than it is told to. Behind a still picture nothing holds the page back, so without
+// waiting for each soft frame all of them pile up and the page freezes until they are done.
+// After a slow one the page gets a turn before the next, so that taps and scrolling still come through.
+let fence = null, sent = 0;
+function drawing() {
+  const gl = renderer.getContext(); if (!fence || gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) return !!fence;
+  gl.deleteSync(fence); fence = null; return performance.now() - sent > 100;
+}
 function draw(now) {
   if (!seen) { ticking=false; return; }
   requestAnimationFrame(loop);
+  if (drawing()) return;
   const ms=now-last, dt=Math.min(ms,60), stuck=crawling(ms); last=now; drew=false;
   if (stuck) { // fewer pixels first; if that doesn't help, no 3D. The soft frames are only a finish: just leave them out
     if (moved && (dpr==1 || ms>300)) throw new Error('too slow here');
@@ -250,6 +259,7 @@ function draw(now) {
   renderer.setRenderTarget(one); renderer.clear(); renderer.render(scene,camera);
   quad.material=addM; renderer.setRenderTarget(sum); renderer.render(qs,qc); n++;
   outM.uniforms.k.value=1/n; const s=Math.max(0,Math.min(1,(n-10)/(N-24))); outM.uniforms.m.value=s*s*(3-2*s); show();
+  { const gl=renderer.getContext(); fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); gl.flush(); sent=performance.now(); }
 }
 function show() { quad.material=outM; renderer.setRenderTarget(null); renderer.render(qs,qc); }
 /** Prepares the shaders for what is in the scene, without freezing the page where the browser can do it on the side. */
@@ -260,7 +270,7 @@ export async function warm() {
 export const state = {get settled(){ return n>=N && !tweens.size; }};
 /** Resolves when the picture is finished: nothing moves and the soft light is in. */
 export const settled = () => new Promise(done => {
-  const look = () => stopped || (begun && !dirty && !tweens.size && (n>=N || !canAdd)) ? done() : requestAnimationFrame(look); look();
+  const look = () => stopped || (begun && !dirty && !tweens.size && !fence && (n>=N || !canAdd)) ? done() : requestAnimationFrame(look); look();
 });
 /** Start drawing on a canvas. Throws where the browser has no WebGL, or only a slow one without a graphics card. */
 export function mount(el) {
