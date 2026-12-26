@@ -595,7 +595,7 @@ function tableView() {
   return {
     phase: state.phase, night: state.phase === 'night', winner: state.winner, votes: state.phase === 'vote' ? state.votes : {},
     players: state.players.map((p, i) => ({
-      id: p.id, name: state.club ? Club.label(p) : p.name, me: p.id === state.me.id, alive: p.alive, connected: p.connected, paint: SEAT_PAINTS[p.seat % SEAT_PAINTS.length], angle: seatAngle(i),
+      id: p.id, name: p.name, me: p.id === state.me.id, alive: p.alive, connected: p.connected, paint: SEAT_PAINTS[p.seat % SEAT_PAINTS.length], angle: seatAngle(i),
       role: publicRole(p) ? Club.piece(p.role) : null, speaking: !!state.speech && state.speech.current === p.id, selected: target === p.id,
     })),
   };
@@ -698,9 +698,8 @@ function renderSeats() {
       if (pickers.length) extra = t('seat.mafiaPick', { names: pickers.join(', ') });
     }
     if (state.phase === 'vote') {
-      const voters = Object.entries(state.votes).filter(([, t]) => t === p.id).map(([v]) => (club ? playerById(v).seat + 1 : nameOf(v)));
-      if (club) voters.sort((a, b) => a - b);
-      if (voters.length) extra = t('seat.votes', { n: voters.length, names: voters.join(', ') });
+      const voters = Object.entries(state.votes).filter(([, t]) => t === p.id).map(([v]) => (club ? v : nameOf(v)));
+      if (voters.length) extra = t('seat.votes', { n: voters.length, names: club ? Club.seats(voters) : voters.join(', ') });
     }
 
     let btn = '';
@@ -716,7 +715,7 @@ function renderSeats() {
       btn = `<button data-vote="${p.id}">${esc(t('vote.btn'))}</button>`;
     }
 
-    const showRole = secret ? publicRole(p) : p.id !== me.id || roleShown || state.phase === 'ended';
+    const showRole = secret || state.club ? publicRole(p) : p.id !== me.id || roleShown || state.phase === 'ended';
     const checked = p.name in checks && !p.role ? `<span class="tag ${checks[p.name] ? 'mafia' : 'town'}">${esc(t('seat.checked', { result: t(checks[p.name] ? 'cop.mafia' : 'cop.town') }))}</span>` : '';
     const voted = state.phase === 'vote' && state.votes[p.id] ? `<span class="voted" title="${esc(t('seat.voted'))}">${ICONS.check}</span>` : '';
     const markBtn = p.id !== me.id
@@ -735,7 +734,7 @@ function renderSeats() {
       </div>
       ${(showRole && p.role) || meta.length || p.id === me.id || checked || markTag || (club && club.tags) ? `<div class="meta">${p.id === me.id ? tagHtml('tag.you', 'you') : ''}${markTag}${showRole ? roleTag(p.role) : ''}${checked}${club ? club.tags : ''} ${esc(meta.join(' · '))}</div>` : ''}
       ${note ? `<div class="seat-note">${esc(note)}</div>` : ''}
-      ${extra ? `<div class="votes" title="${esc(extra)}">${esc(extra)}</div>` : ''}
+      ${extra ? `<div class="votes" title="${esc(Club.plain(extra))}">${Club.rich(extra)}</div>` : ''}
       ${btn}
     </div>`;
   }).join('');
@@ -808,7 +807,7 @@ function roleDetails() {
     <img class="role-pic" src="/ds/stills/role-${Club.piece(me.role)}.webp" alt="">
     <div class="role-name">${esc(roleName(me.role))}</div>
     <p>${esc(t((state.club ? 'club.blurb.' : 'blurb.') + me.role))}</p>
-    ${allies.length ? `<p class="allies">${esc(t('ui.fellowMafia', { names: allies.join(', ') }))}</p>` : ''}`;
+    ${allies.length ? `<p class="allies">${Club.rich(t('ui.fellowMafia', { names: allies.join(', ') }))}</p>` : ''}`;
 }
 
 function renderRoleCard() {
@@ -827,7 +826,7 @@ function renderRoleCard() {
   }
   box.className = 'card role-box' + (roleShown ? ` revealed ${state.roleInfo[me.role].team}` : '');
   roleCardEl.innerHTML = roleShown
-    ? roleDetails() + (me.alive ? '' : tagHtml('tag.dead'))
+    ? roleDetails() + (state.club ? Club.notes() : '') + (me.alive ? '' : tagHtml('tag.dead'))
     : `<div class="role-hidden">${ICONS.eye}<span>${esc(t('ui.roleHidden'))}</span></div>`;
 }
 
@@ -1167,10 +1166,10 @@ function renderSecret() {
   // the night move
   const night = state.phase === 'night' && me.alive && state.night.hasAction ? state.night : null;
   const sNight = d.getElementById('sNight');
-  const club = state.club ? Club.secretStep() : null;
+  const club = state.club ? Club.secretStep(true) : null;
   sNight.classList.toggle('hidden', !night && !club);
   if (club) {
-    const html = `<h3>${esc(club.big)}</h3><p>${esc(club.text)}</p>${club.below}<div class="row">${club.acts}</div>`;
+    const html = `${club.small ? `<p class="muted small-text">${esc(club.small)}</p>` : ''}<h3>${Club.rich(club.big)}</h3><p>${Club.rich(club.text)}</p>${club.below}<div class="row">${club.acts}</div>`;
     if (sNight.dataset.html !== html) { sNight.dataset.html = html; sNight.innerHTML = html; }
   } else delete sNight.dataset.html;
   if (night) {
@@ -1185,7 +1184,7 @@ function renderSecret() {
   // private results (the cop's checks, the doctor's saves...)
   const sPrivate = d.getElementById('sPrivate');
   sPrivate.classList.toggle('hidden', !state.privateLog.length);
-  sPrivate.innerHTML = `<h3>${esc(t('ui.privateNotes'))}</h3><ul class="log">${state.privateLog.slice().reverse().map(e => `<li>${esc(t('ui.nightNote', { n: e.day, text: t(e.key, e.params) }))}</li>`).join('')}</ul>`;
+  sPrivate.innerHTML = `<h3>${esc(t('ui.privateNotes'))}</h3><ul class="log">${state.privateLog.slice().reverse().map(e => `<li>${Club.rich(t('ui.nightNote', { n: e.day, text: t(e.key, e.params) }))}</li>`).join('')}</ul>`;
   // Mafia and graveyard chats
   for (const [id, ch] of [['sChatMafia', 'mafia'], ['sChatDead', 'dead']]) {
     const sec = d.getElementById(id);
@@ -1230,9 +1229,9 @@ function renderGame() {
   renderTabs();
   renderVotesPanel();
   renderRoundsPanel();
-  $('#log').innerHTML = state.log.slice().reverse().map(e => `<li>${esc(t(e.key, e.params))}</li>`).join('');
-  $('#privateBox').classList.toggle('hidden', state.privateLog.length === 0 || hideSecrets());
-  $('#privateLog').innerHTML = state.privateLog.slice().reverse().map(e => `<li>${esc(t('ui.nightNote', { n: e.day, text: t(e.key, e.params) }))}</li>`).join('');
+  $('#log').innerHTML = state.log.slice().reverse().map(e => `<li>${Club.rich(t(e.key, e.params))}</li>`).join('');
+  $('#privateBox').classList.toggle('hidden', state.privateLog.length === 0 || hideSecrets() || !!state.club); // the competitive game keeps them under the role
+  $('#privateLog').innerHTML = state.privateLog.slice().reverse().map(e => `<li>${Club.rich(t('ui.nightNote', { n: e.day, text: t(e.key, e.params) }))}</li>`).join('');
   maybeReveal();
   renderSecret();
 }
@@ -1385,8 +1384,8 @@ function showPhaseCard(icon, title, sub) {
   if (reducedMotion()) return;
   const card = $('#phaseCard');
   $('#phaseCardIcon').innerHTML = icon;
-  $('#phaseCardTitle').textContent = title;
-  $('#phaseCardSub').textContent = sub || '';
+  $('#phaseCardTitle').innerHTML = Club.rich(title);
+  $('#phaseCardSub').innerHTML = Club.rich(sub || '');
   card.classList.remove('hidden', 'play');
   void card.offsetWidth; // restart the animation
   card.classList.add('play');

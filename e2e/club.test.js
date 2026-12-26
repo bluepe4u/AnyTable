@@ -83,7 +83,7 @@ test('competitive Mafia', { concurrency: true }, async t => {
     // whose roles a page knows, in the data and on the seats
     const known = p => p.evaluate(() => ({
       data: state.players.filter(x => x.role && x.id !== state.me.id).map(x => x.role).sort(),
-      seats: document.querySelectorAll('#table .seat .tag.mafia').length,
+      seats: document.querySelectorAll('#table .seat .tag.mafia, #table .seat .tag.town').length,
       pieces: tableView().players.filter(x => x.role).length,
       allies: state.club.plan ? 'plan' : '',
     }));
@@ -93,9 +93,21 @@ test('competitive Mafia', { concurrency: true }, async t => {
         const k = await known(p);
         assert.deepEqual([k.data, k.pieces, k.allies], [[], 0, ''], `${when}: nobody else knows a role`);
       }
-      assert.equal((await known(watcher)).seats, 0);
+      // who sits next to a player sees the page too: nothing on it gives a side away by itself
+      for (const p of everyone) assert.equal((await known(p)).seats, 0, `${when}: no seat shows a role or a check`);
+    };
+    // the role card, and the answer of a check, tell only while they're held
+    const held = async (p, sel, look) => {
+      const closed = await look();
+      await p.hover(sel); // waits until it stands still
+      await p.mouse.down();
+      const open = await look();
+      await p.mouse.up();
+      return [closed, open, await look()];
     };
     await secret('the deal');
+    const mates = await held(don, '#roleCard', () => don.locator('#roleCard .allies .club-no').count());
+    assert.deepEqual(mates, [0, 2, 0], 'the Don sees the two Mafia on the held role card only');
 
     const seen = new Set(), pressed = new Set();
     let last = '', since = Date.now();
@@ -116,6 +128,12 @@ test('competitive Mafia', { concurrency: true }, async t => {
         // a step can end by its clock just before the press
         const done = await p.click(sel, { timeout: 2000 }).then(() => true, () => false);
         if (!done && await step(don) === now) assert.fail(`${sel} can't be pressed during ${now}`);
+        if (done && sel.includes('"check"') && !pressed.has('check')) {
+          const answer = await held(p, '#phasePanel [data-peek]', () => p.locator('#phasePanel [data-peek] b').isVisible());
+          assert.deepEqual(answer, [false, true, false], 'the answer of a check shows while it is held');
+          assert.deepEqual(await held(p, '#roleCard', () => p.locator('#roleCard .club-notes li').count()), [0, 1, 0], 'and stays on the role card');
+          assert.match(await p.evaluate(() => Club.plain(clubName({ n: 7, name: 'Bot Clara' }))), /^Bot Clara \((seat|место) 7\)$/);
+        }
         if (done) pressed.add(sel.match(/data-(?:club|pick|list)(?:="(\w+)")?/)[1] || 'pick');
       }
       if (!busy) await server.room(code, (room, wait) => {
@@ -131,6 +149,7 @@ test('competitive Mafia', { concurrency: true }, async t => {
     // the end: all ten with their roles, the points and the story of the game
     for (const p of everyone) {
       await p.locator('#results .results li').nth(9).waitFor();
+      assert.doesNotMatch(await p.evaluate(() => document.body.innerText + document.body.innerHTML), /[\uE000-\uE002]/, 'every name was drawn');
       assert.match(await p.locator('#results h2').first().textContent(), look.winner);
       assert.ok(await p.locator('#results .recap-step.night').count());
       assert.deepEqual(await p.evaluate(() => state.players.map(x => x.role).sort().join()), 'citizen,citizen,citizen,citizen,citizen,citizen,don,mafia,mafia,sheriff');

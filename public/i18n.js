@@ -54,12 +54,13 @@ const DICT = {
     'club.deal.title': 'Look at your role', 'club.deal.text': 'Remember it, and your number. Then press the button.', 'club.deal.watch': 'The players are looking at their roles.', 'club.deal.done': 'I’ve seen it',
     'club.plan.title': 'Meet your Mafia', 'club.plan.mafia': 'Only you hear each other. Agree whom to kill: from now on you can’t talk at night.',
     'club.plan.don': 'Only you hear each other. Pick up to five targets in order; your Mafia will see the list every night.',
-    'club.plan.list': 'Targets', 'club.plan.empty': 'the Don hasn’t picked yet', 'club.plan.done': 'We’ve agreed', 'club.plan.others': 'The Mafia are meeting. They can talk at night only this once.',
-    'club.shot.title': 'Pick whom to kill', 'club.shot.yours': 'Your shot: {who}', 'club.shot.text': 'It works only if all of you pick the same player.',
+    'club.plan.list': 'Targets', 'club.plan.empty': 'the Don hasn’t picked yet', 'club.plan.with': 'With you', 'club.plan.done': 'We’ve agreed', 'club.plan.others': 'The Mafia are meeting. They can talk at night only this once.',
+    'club.shot.now': 'The Mafia’s shot', 'club.shot.title': 'Pick whom to kill', 'club.shot.yours': 'Your shot: {who}', 'club.shot.text': 'It works only if all of you pick the same player.',
     'club.night.others': 'The Mafia shoot, then the Don and the Sheriff check.', 'club.night.out': 'You’re out. Stay quiet and watch how it ends.',
+    'club.check.now.don': 'The Don’s check', 'club.check.now.sheriff': 'The Sheriff’s check', 'club.check.yours': 'You checked {who}', 'club.check.kept': 'The answer stays on your role card.', 'club.peek': 'Hold to see the answer',
     'club.check.don': 'Look for the Sheriff', 'club.check.sheriff': 'Look for the Mafia', 'club.check.btn': 'Check {who}', 'club.check.done': 'Only you know this.',
     'club.found.mafia': 'Mafia', 'club.found.town': 'not Mafia', 'club.found.sheriff': 'the Sheriff', 'club.found.notSheriff': 'not the Sheriff',
-    'club.checked': p => `${p.n} ${p.name}: ${t('club.found.' + p.found)}`,
+    'club.checked': p => `${clubName(p)}: ${t('club.found.' + p.found)}`,
     'club.speech.now': 'Speaking now', 'club.speech.you': 'Everyone hears you.', 'club.next': 'Next',
     'club.silent.now': 'No speech this time', 'club.silent.text': 'Three cut-ins cost this player a speech.', 'club.silent.you': 'Three cut-ins cost you this speech. You can still nominate.',
     'club.nominated': 'Nominated', 'club.nominate.title': 'Nominate one player for the vote, if you want', 'club.nominate.btn': 'Nominate {who}', 'club.nominate.done': 'You nominated {who}.', 'club.noVoteToday': 'A player was removed, so there is no vote.',
@@ -75,7 +76,7 @@ const DICT = {
     'club.motion': '{by} asks to remove {who} from the game.', 'club.motion.count': '{n} of {need} needed', 'club.motion.agree': 'I agree', 'club.motion.agreed': 'You agreed',
     'club.order.title': 'Order at the table', 'club.order.text': 'If someone insults others or spoils the game, more than half of the living players can remove them. That costs the table a vote.', 'club.order.btn': 'Remove a player', 'club.order.send': 'Ask to remove {who}',
     'club.seat.nominated': 'nominated', 'club.seat.fouls': 'Cut-ins used: {n} of {max}', 'club.seat.muted': 'no next speech',
-    'club.create': 'Competitive table for ten',
+    'club.create': 'Competitive table for ten', 'club.seatNo': 'seat {n}', 'club.count': p => `${p.n} vote${p.n === 1 ? '' : 's'}`,
     'club.out.shot': 'killed', 'club.out.vote': 'voted out', 'club.out.table': 'removed', 'club.out.left': 'left',
     'club.votes.again': 'second vote', 'club.votes.lift': 'All leave', 'club.chatClosed': 'The chat is closed in a competitive game: everything is said out loud.',
     'club.score.how': 'A win is 1 point. The first one killed earns ¼ or ½ for naming two or three Mafia. Players who left or were removed get nothing.', 'club.score.best': 'best move +{n}',
@@ -1600,12 +1601,13 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'club.deal.title': 'Посмотрите свою роль', 'club.deal.text': 'Запомните её и свой номер, потом нажмите кнопку.', 'club.deal.watch': 'Игроки смотрят свои роли.', 'club.deal.done': 'Роль запомнил(а)',
     'club.plan.title': 'Знакомство мафии', 'club.plan.mafia': 'Слышите друг друга только вы. Договоритесь, в кого стрелять: больше ночью говорить нельзя.',
     'club.plan.don': 'Слышите друг друга только вы. Выберите до пяти целей по порядку: мафия будет видеть этот список каждую ночь.',
-    'club.plan.list': 'Цели', 'club.plan.empty': 'дон ещё не выбрал', 'club.plan.done': 'Договорились', 'club.plan.others': 'Мафия знакомится. Говорить ночью она может только сейчас.',
-    'club.shot.title': 'Выберите, в кого стрелять', 'club.shot.yours': 'Ваш выстрел: {who}', 'club.shot.text': 'Сработает, только если вся мафия выберет одного игрока.',
+    'club.plan.list': 'Цели', 'club.plan.empty': 'дон ещё не выбрал', 'club.plan.with': 'С вами', 'club.plan.done': 'Договорились', 'club.plan.others': 'Мафия знакомится. Говорить ночью она может только сейчас.',
+    'club.shot.now': 'Выстрел мафии', 'club.shot.title': 'Выберите, в кого стрелять', 'club.shot.yours': 'Ваш выстрел: {who}', 'club.shot.text': 'Сработает, только если вся мафия выберет одного игрока.',
     'club.night.others': 'Мафия стреляет, потом проверяют дон и шериф.', 'club.night.out': 'Вы выбыли. Не подсказывайте и смотрите, чем кончится.',
+    'club.check.now.don': 'Проверка дона', 'club.check.now.sheriff': 'Проверка шерифа', 'club.check.yours': 'Вы проверили: {who}', 'club.check.kept': 'Ответ останется на карточке роли.', 'club.peek': 'Держите, чтобы увидеть ответ',
     'club.check.don': 'Найдите шерифа', 'club.check.sheriff': 'Найдите мафию', 'club.check.btn': 'Проверить: {who}', 'club.check.done': 'Об этом знаете только вы.',
     'club.found.mafia': 'мафия', 'club.found.town': 'не мафия', 'club.found.sheriff': 'шериф', 'club.found.notSheriff': 'не шериф',
-    'club.checked': p => `${p.n} ${p.name}: ${t('club.found.' + p.found)}`,
+    'club.checked': p => `${clubName(p)}: ${t('club.found.' + p.found)}`,
     'club.speech.now': 'Сейчас говорит', 'club.speech.you': 'Вас слышат все.', 'club.next': 'Дальше',
     'club.silent.now': 'Без речи', 'club.silent.text': 'Игрок трижды перебил других и пропускает речь.', 'club.silent.you': 'Вы трижды перебили других и пропускаете речь. Выставить игрока можно.',
     'club.nominated': 'Выставлены', 'club.nominate.title': 'Можно выставить одного игрока на голосование', 'club.nominate.btn': 'Выставить: {who}', 'club.nominate.done': 'Вы выставили: {who}.', 'club.noVoteToday': 'Игрок удалён, поэтому голосования не будет.',
@@ -1621,7 +1623,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'club.motion': '{by} просит удалить из игры: {who}.', 'club.motion.count': 'голосов {n} из {need}', 'club.motion.agree': 'Согласен(на)', 'club.motion.agreed': 'Вы согласились',
     'club.order.title': 'Порядок за столом', 'club.order.text': 'Если кто-то оскорбляет других или портит игру, больше половины живых могут его удалить. Стол теряет одно голосование.', 'club.order.btn': 'Удалить игрока', 'club.order.send': 'Предложить удалить: {who}',
     'club.seat.nominated': 'выставлен(а)', 'club.seat.fouls': 'Перебил(а): {n} из {max}', 'club.seat.muted': 'без следующей речи',
-    'club.create': 'Спортивный стол на десятерых',
+    'club.create': 'Спортивный стол на десятерых', 'club.seatNo': 'место {n}', 'club.count': p => `${p.n} ${ruPlural(p.n, 'голос', 'голоса', 'голосов')}`,
     'club.out.shot': 'убит(а)', 'club.out.vote': 'по голосованию', 'club.out.table': 'удалён(а)', 'club.out.left': 'покинул(а) игру',
     'club.votes.again': 'переголосование', 'club.votes.lift': 'Уходят все', 'club.chatClosed': 'В спортивной игре чат закрыт: всё говорится вслух.',
     'club.score.how': 'Победа — 1 балл. Первый убитый получает ¼ или ½ балла, если назвал двух или трёх мафиози. Кто ушёл или удалён, баллов не получает.', 'club.score.best': 'лучший ход +{n}',
@@ -3138,7 +3140,9 @@ function t(key, params = {}) {
 }
 
 // a player in the log of the competitive game: the number on the seat, then the name
-const clubName = p => `${p.n} ${p.name}`;
+// A player inside a text of the competitive game. The marks around the seat number and the name are
+// turned into a round number badge by Club.rich(), and into "Clara (seat 1)" by Club.plain().
+const clubName = p => `\uE000${p.n}\uE001${p.name}\uE002`;
 const clubNames = list => list.map(clubName).join(', ');
 
 function tally(p) {

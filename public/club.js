@@ -11,8 +11,18 @@ const Club = (() => {
   const SUSPECTS = 3, PLAN_MAX = 5; // as on the server
 
   const seat = id => playerById(id).seat + 1;
-  const who = id => (playerById(id) ? `${seat(id)} ${nameOf(id)}` : '?');
+  // A player in a text is always their seat number and name. The number stands in a round badge, as on
+  // the seat itself: "1 Bot Clara" would read as one bot. rich() makes a text with such names into
+  // HTML, plain() is for where only text fits.
+  const who = id => (playerById(id) ? clubName({ n: seat(id), name: nameOf(id) }) : '?');
   const whoAll = ids => ids.map(who).join(', ');
+  const seats = ids => ids.map(seat).sort((x, y) => x - y).map(n => clubName({ n, name: '' })).join(' ');
+  const NAMES = /\uE000(\d+)\uE001([^\uE002]*)\uE002/g;
+  const plain = text => String(text).replace(NAMES, (_, n, name) => (name ? `${name} (${t('club.seatNo', { n })})` : t('club.seatNo', { n })));
+  const rich = text => esc(text).replace(NAMES, (_, n, name) => {
+    const [first, ...rest] = name.split(' '), said = esc(t('club.seatNo', { n }));
+    return `<bdi class="club-who${name ? '' : ' bare'}"><i class="club-no" aria-hidden="true">${n}</i>${first}</bdi>${rest.length ? ` ${rest.join(' ')}` : ''}<small class="sr-only">${name ? ` (${said})` : said}</small>`; // the badge never parts from the first word
+  });
   const mine = () => state.club.turn === state.me.id;
   const alive = () => !!state.me.alive && !state.me.spectator;
   const myRole = () => (state.me.spectator ? null : state.me.role);
@@ -26,12 +36,11 @@ const Club = (() => {
     const g = s.club;
     if (!g || !s.me) return;
     const own = g.checks.filter(x => x.by === s.me.id);
-    // the Mafia may write to each other once, while they meet; with nothing written there's no such chat later
-    if (s.phase !== 'ended' && !s.chat.canPost.mafia && !(s.chat.mafia || []).length) s.chat.mafia = null;
+    // the Mafia may write to each other once, while they meet; after that the tab would only give them away
+    if (s.phase !== 'ended' && !s.chat.canPost.mafia) s.chat.mafia = null;
     s.speech = g.turn ? { current: g.turn } : null;
     s.votes = { ...(g.vote ? g.vote.votes : {}), ...(g.vote && g.vote.mine ? { [s.me.id]: g.vote.mine } : {}) };
-    const tonight = own.find(x => x.day === g.day);
-    s.night = { hasAction: false, validTargets: [], myTarget: g.stage === 'shot' ? g.shot : g.stage === 'checks' && tonight ? tonight.target : null };
+    s.night = { hasAction: false, validTargets: [], myTarget: null }; // night moves are on the judge's card only, never on the table
     s.privateLog = own.map(x => {
       const p = s.players.find(y => y.id === x.target);
       return { day: x.day, key: 'club.checked', params: { n: p.seat + 1, name: p.name, found: s.me.role === 'don' ? (x.yes ? 'sheriff' : 'notSheriff') : x.yes ? 'mafia' : 'town' } };
@@ -46,13 +55,13 @@ const Club = (() => {
   function pad(attr, label, can, ids, order) {
     return `<div class="club-pad" role="group" aria-label="${esc(label)}">${state.players.map(p => {
       const i = ids.indexOf(p.id);
-      return `<button type="button" class="${i >= 0 ? 'on' : ''}" ${attr} data-to="${p.id}" aria-pressed="${i >= 0}" ${i >= 0 || can(p) ? '' : 'disabled'}><b>${p.seat + 1}</b><span>${esc(p.name)}</span>${order && i >= 0 ? `<i>${i + 1}</i>` : ''}</button>`;
+      return `<button type="button" class="${i >= 0 ? 'on' : ''}" ${attr} data-to="${p.id}" aria-label="${esc(plain(who(p.id)))}" aria-pressed="${i >= 0}" ${i >= 0 || can(p) ? '' : 'disabled'}><b>${p.seat + 1}</b><span>${esc(p.name)}</span>${order && i >= 0 ? `<i>${i + 1}</i>` : ''}</button>`;
     }).join('')}</div>`;
   }
   // a pick that can't be taken back takes a second press, on a button that says what will happen
   const pickOne = (label, can, move, key, look = 'primary') => {
     const [id] = picked();
-    return { pad: pad('data-pick="1"', label, can, id ? [id] : []), send: id ? `<button type="button" class="${look}" data-club="${move}" data-to="${id}">${esc(t(key, { who: who(id) }))}</button>` : '' };
+    return { pad: pad('data-pick="1"', label, can, id ? [id] : []), send: id ? `<button type="button" class="${look}" data-club="${move}" data-to="${id}"><span>${rich(t(key, { who: who(id) }))}</span></button>` : '' };
   };
 
   // ---------- what the judge says ----------
@@ -66,30 +75,37 @@ const Club = (() => {
     return [t(`club.news.${n.kind}`, params), DICT.en[`club.news.${n.kind}.sub`] ? t(`club.news.${n.kind}.sub`, params) : ''];
   }
 
-  // the night's secret part, for the judge's card or the streamer's secret window
-  function secretStep() {
+  // The night's secret part, for the judge's card or the streamer's secret window. On the card it says
+  // only what the step needs: whoever sits next to the player sees it too. So what a check found is
+  // covered there until its button is held; the secret window is the streamer's alone (open).
+  function secretStep(open = false) {
     const g = state.club, role = myRole();
     if (!alive()) return null;
     if (g.stage === 'plan' && isBlack(state.me)) {
       const don = role === 'don', plan = picked(g.plan || []);
       return {
-        big: t('club.plan.title'), text: t(don ? 'club.plan.don' : 'club.plan.mafia'),
+        small: '', big: t('club.plan.title'), text: t(don ? 'club.plan.don' : 'club.plan.mafia'),
         acts: `<button type="button" data-club="done" ${g.done ? 'disabled' : 'class="primary"'}>${esc(t(g.done ? 'club.waitOthers' : 'club.plan.done'))}</button>`,
-        below: don ? pad('data-list="setPlan"', t('club.plan.list'), p => !isBlack(p) && plan.length < PLAN_MAX, plan, true)
-          : `<p class="club-line"><b>${esc(t('club.plan.list'))}:</b> ${esc(plan.length ? whoAll(plan) : t('club.plan.empty'))}</p>`,
+        below: `<p class="club-line"><b>${esc(t('club.plan.with'))}:</b> ${rich(allies().join(', '))}</p>${don ? pad('data-list="setPlan"', t('club.plan.list'), p => !isBlack(p) && plan.length < PLAN_MAX, plan, true)
+          : `<p class="club-line"><b>${esc(t('club.plan.list'))}:</b> ${rich(plan.length ? whoAll(plan) : t('club.plan.empty'))}</p>`}`,
       };
     }
     if (g.stage === 'shot' && isBlack(state.me)) {
       return {
-        big: g.shot ? t('club.shot.yours', { who: who(g.shot) }) : t('club.shot.title'), text: t('club.shot.text'), acts: '',
-        below: `${g.plan.length ? `<p class="club-line"><b>${esc(t('club.plan.list'))}:</b> ${esc(whoAll(g.plan))}</p>` : ''}${pad('data-club="shoot"', t('club.shot.title'), p => p.alive, g.shot ? [g.shot] : [])}`,
+        small: t('club.shot.now'), big: g.shot ? t('club.shot.yours', { who: who(g.shot) }) : t('club.shot.title'), text: t('club.shot.text'), acts: '',
+        below: `${g.plan.length ? `<p class="club-line"><b>${esc(t('club.plan.list'))}:</b> ${rich(whoAll(g.plan))}</p>` : ''}${pad('data-club="shoot"', t('club.shot.title'), p => p.alive, g.shot ? [g.shot] : [])}`,
       };
     }
     if (g.stage === 'checks' && (role === 'don' || role === 'sheriff')) {
-      const done = checkedNow(g);
-      if (done) return { big: `${who(done.target)}: ${t('club.found.' + found(done))}`, text: t('club.check.done'), acts: '', below: '' };
-      const pick = pickOne(t('club.check.' + role), p => p.alive && p.id !== state.me.id && !(role === 'don' && isBlack(p)), 'check', 'club.check.btn');
-      return { big: t('club.check.' + role), text: '', acts: pick.send, below: pick.pad };
+      const done = checkedNow(g), small = t('club.check.now.' + role);
+      if (done) {
+        const answer = t('club.found.' + found(done));
+        return open ? { small, big: `${who(done.target)}: ${answer}`, text: t('club.check.done'), acts: '', below: '' }
+          : { small, big: t('club.check.yours', { who: who(done.target) }), text: t('club.check.kept'), acts: `<button type="button" class="club-peek" data-peek><span>${esc(t('club.peek'))}</span><b>${esc(answer)}</b></button>`, below: '' };
+      }
+      // the Don's own Mafia aren't greyed out: that would point at them
+      const pick = pickOne(t('club.check.' + role), p => p.alive && p.id !== state.me.id, 'check', 'club.check.btn');
+      return { small, big: t('club.check.' + role), text: '', acts: pick.send, below: pick.pad };
     }
     return null;
   }
@@ -119,23 +135,23 @@ const Club = (() => {
       out.text = g.silent ? say(mine() ? 'silent.you' : 'silent.text') : mine() ? say(g.stage === 'defence' ? 'defence.you' : 'speech.you') : '';
       out.acts = finish + cutIn;
       if (g.stage === 'speech' && mine()) {
-        if (iNamed) out.below += `<p class="club-line">${esc(say('nominate.done', { who: who(iNamed.target) }))}</p>`;
+        if (iNamed) out.below += `<p class="club-line">${rich(say('nominate.done', { who: who(iNamed.target) }))}</p>`;
         else {
           const pick = pickOne(say('nominate.title'), p => p.alive && !g.nominated.some(x => x.target === p.id), 'nominate', 'club.nominate.btn', 'primary yellow');
           out.below += `<div class="club-ask"><p class="club-line">${esc(say('nominate.title'))}</p>${pick.send}</div>${pick.pad}`;
         }
       }
-      let lines = g.cutIns.filter(x => x.pid !== me.id).map(x => `<p class="club-line club-cuts">${esc(say('cutIn.other', { who: who(x.pid) }))}</p>`).join('');
+      let lines = g.cutIns.filter(x => x.pid !== me.id).map(x => `<p class="club-line club-cuts">${rich(say('cutIn.other', { who: who(x.pid) }))}</p>`).join('');
       if (g.stage === 'speech' && g.nominated.length) lines += chips(say('nominated'), g.nominated.map(x => [who(x.target), '']));
       if (g.noVote) out.below += `<p class="club-line">${esc(say('noVoteToday'))}</p>`;
-      if (g.next.length) lines += chips(say('next'), g.next.map(id => [seat(id), '']), 'small');
+      if (g.next.length) lines += chips(say('next'), g.next.map(id => [seats([id]), '']), 'small');
       if (lines) out.below += `<div class="club-lines">${lines}</div>`;
     } else if (g.stage === 'vote') {
       const v = g.vote, now = v.candidates[v.index], last = v.candidates.at(-1), count = id => Object.values(v.votes).filter(x => x === id).length;
       out.small = v.round > 1 ? say('vote.again') : '';
       out.big = say('vote.call', { who: who(now) });
       out.text = v.mine ? say('vote.yours', { who: who(v.mine) }) : alive() ? say('vote.rest', { who: who(last) }) : '';
-      out.acts = alive() ? `<button type="button" class="primary club-vote" data-club="castVote" data-to="${now}" ${v.mine ? 'disabled' : ''}>${esc(v.mine ? say('vote.done') : say('vote.btn', { who: who(now) }))}</button>` : '';
+      out.acts = alive() ? `<button type="button" class="primary club-vote" data-club="castVote" data-to="${now}" ${v.mine ? 'disabled' : ''}><span>${rich(v.mine ? say('vote.done') : say('vote.btn', { who: who(now) }))}</span></button>` : '';
       out.below = chips('', v.candidates.map((id, i) => [who(id), i === v.index ? 'now' : i < v.index ? 'done' : '', i < v.index ? count(id) : null]));
     } else if (g.stage === 'lift') {
       out.big = say('lift.title', { who: whoAll(g.lift.candidates) });
@@ -158,14 +174,14 @@ const Club = (() => {
     return out;
   }
 
-  const chips = (label, list, cls = '') => `<div class="order club-chips ${cls}">${label ? `<b>${esc(label)}</b>` : ''}${list.map(([text, on, n = null]) => `<span class="${on}">${esc(text)}${n === null ? '' : ` <b>${n}</b>`}</span>`).join('')}</div>`;
+  const chips = (label, list, cls = '') => `<div class="order club-chips ${cls}">${label ? `<b>${esc(label)}</b>` : ''}${list.map(([text, on, n = null]) => `<span class="${on}">${rich(text)}${n === null ? '' : ` <b>${esc(t('club.count', { n }))}</b>`}</span>`).join('')}</div>`;
 
   // someone asks the table to remove a player: over whatever else is going on
   function motion() {
     const m = state.club.motion;
     if (!m) return '';
     const living = state.players.filter(p => p.alive).length, need = Math.floor(living / 2) + 1, can = alive() && m.target !== state.me.id;
-    return `<div class="club-motion"><p><b>${esc(t('club.motion', { by: who(m.by), who: who(m.target) }))}</b> ${esc(t('club.motion.count', { n: m.yes.length, need }))}</p>
+    return `<div class="club-motion"><p><b>${rich(t('club.motion', { by: who(m.by), who: who(m.target) }))}</b> ${esc(t('club.motion.count', { n: m.yes.length, need }))}</p>
       ${can ? `<button type="button" data-club="agreeRemoval" ${m.yes.includes(state.me.id) ? 'disabled' : ''}>${esc(t(m.yes.includes(state.me.id) ? 'club.motion.agreed' : 'club.motion.agree'))}</button>` : ''}</div>`;
   }
 
@@ -176,8 +192,8 @@ const Club = (() => {
     const s = state.phase === 'ended' ? {
       big: '', small: '', text: t('end.revealed'), acts: `<div class="res-next">${Results.buttons()}</div>`, below: '',
     } : step();
-    const head = state.phase === 'ended' ? `<div class="winner">${esc(t('end.' + state.winner))}</div>` : `${s.small ? `<div class="muted small-text">${esc(s.small)}</div>` : ''}<div class="big">${esc(s.big)}</div>`;
-    const html = `${narratorHtml(clockHtml(state.phase !== 'ended', ICONS.ended), `${head}${s.text ? `<div class="prompt">${esc(s.text)}</div>` : ''}`, s.acts, s.below ? `<div class="club-below">${s.below}</div>` : '')}${motion()}`;
+    const head = state.phase === 'ended' ? `<div class="winner">${esc(t('end.' + state.winner))}</div>` : `${s.small ? `<div class="muted small-text">${rich(s.small)}</div>` : ''}<div class="big">${rich(s.big)}</div>`;
+    const html = `${narratorHtml(clockHtml(state.phase !== 'ended', ICONS.ended), `${head}${s.text ? `<div class="prompt">${rich(s.text)}</div>` : ''}`, s.acts, s.below ? `<div class="club-below">${s.below}</div>` : '')}${motion()}`;
     if (html !== shown || !box.firstChild) { shown = html; box.innerHTML = html; }
     const secret = box.querySelector('#secretNightBtn');
     if (secret) secret.onclick = openSecret;
@@ -207,7 +223,7 @@ const Club = (() => {
     if (!g.canPropose) removing = null;
     const act = !removing ? `<button type="button" class="small" data-remove="open" ${g.canPropose ? '' : 'disabled'}>${esc(t('club.order.btn'))}</button>`
       : `${pad('data-remove="pick"', t('club.order.btn'), p => p.alive && p.id !== state.me.id, removing.id ? [removing.id] : [])}
-         <div class="row">${removing.id ? `<button type="button" class="danger small" data-club="proposeRemoval" data-to="${removing.id}">${esc(t('club.order.send', { who: who(removing.id) }))}</button>` : ''}<button type="button" class="ghost small" data-remove="close">${esc(t('ui.cancel'))}</button></div>`;
+         <div class="row">${removing.id ? `<button type="button" class="danger small" data-club="proposeRemoval" data-to="${removing.id}"><span>${rich(t('club.order.send', { who: who(removing.id) }))}</span></button>` : ''}<button type="button" class="ghost small" data-remove="close">${esc(t('ui.cancel'))}</button></div>`;
     const html = `<h3>${esc(t('club.order.title'))}</h3><p class="muted small-text">${esc(t('club.order.text'))}</p>${act}`;
     if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
   }
@@ -242,14 +258,27 @@ const Club = (() => {
     renderSecret();
   }
   document.addEventListener('click', press);
+  // the answer of a check is seen only while its button is held, as the role is
+  const answerBtn = e => e.target.closest && e.target.closest('[data-peek]');
+  const holdKey = e => e.key === ' ' || e.key === 'Enter';
+  const hold = (e, on) => { const b = answerBtn(e); if (b) { e.preventDefault(); b.classList.toggle('held', on); } };
+  document.addEventListener('pointerdown', e => { hold(e, true); if (answerBtn(e)) answerBtn(e).setPointerCapture(e.pointerId); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture', 'focusout']) document.addEventListener(ev, e => hold(e, false));
+  document.addEventListener('keydown', e => { if (holdKey(e)) hold(e, true); });
+  document.addEventListener('keyup', e => { if (holdKey(e)) hold(e, false); });
+  document.addEventListener('contextmenu', e => { if (answerBtn(e)) e.preventDefault(); });
+  window.addEventListener('blur', () => { for (const b of $$('.club-peek.held')) b.classList.remove('held'); });
 
-  // ---------- what a seat shows besides the name ----------
+  const allies = () => state.players.filter(p => isBlack(p) && p.id !== state.me.id).map(p => (p.role === 'don' ? t('club.don', { who: who(p.id) }) : who(p.id)));
+  // what my checks found, under the role on its card
+  const notes = () => (state.privateLog.length ? `<ul class="log club-notes">${state.privateLog.map(e => `<li>${rich(t('ui.nightNote', { n: e.day, text: t(e.key, e.params) }))}</li>`).join('')}</ul>` : '');
+
+  // ---------- what a seat shows besides the name: only what the whole table knows ----------
   function seatTags(p) {
     const g = state.club, tags = [], fouls = g.fouls[p.id] || 0, out = g.out[p.id];
     if (['speech', 'defence', 'vote', 'lift'].includes(g.stage) && g.nominated.some(x => x.target === p.id)) tags.push(`<span class="tag club-named">${esc(t('club.seat.nominated'))}</span>`);
     if (fouls) tags.push(`<span class="tag club-fouls" title="${esc(t('club.seat.fouls', { n: fouls, max: g.maxFouls }))}">${'●'.repeat(fouls)}${'○'.repeat(g.maxFouls - fouls)}</span>`);
     if (g.muted.includes(p.id) && p.alive) tags.push(`<span class="tag">${esc(t('club.seat.muted'))}</span>`);
-    if (!hideSecrets() && state.phase !== 'ended') for (const x of g.checks) if (x.by === state.me.id && x.target === p.id) tags.push(`<span class="tag ${x.yes ? 'mafia' : 'town'}">${esc(t('club.found.' + found(x)))}</span>`);
     return { tags: tags.join(''), out: out ? t('club.out.' + out.how) : '' };
   }
 
@@ -261,7 +290,7 @@ const Club = (() => {
     return list.reverse().map(b => ballot(b)).join('');
   }
   function ballot(b, heading = t('votes.day', { n: b.day })) {
-    const row = (name, ids) => `<div class="vote-row"><span class="vote-target">${esc(name)}<b>${ids.length}</b></span><span class="vote-voters">${ids.map(seat).sort((x, y) => x - y).join(', ')}</span></div>`;
+    const row = (name, ids) => `<div class="vote-row"><span class="vote-target"><span>${rich(name)}</span><b>${ids.length}</b></span><span class="vote-voters">${rich(seats(ids))}</span></div>`;
     const rows = b.lift ? row(t('club.votes.lift'), b.yes) : b.candidates.map(id => row(who(id), Object.keys(b.votes).filter(v => b.votes[v] === id))).join('');
     return `<section class="vote-day"><div class="vote-day-head">${esc([heading, b.round > 1 ? t('club.votes.again') : ''].filter(Boolean).join(' · '))}${b.live ? `<span class="tag host">${esc(t('votes.live'))}</span>` : ''}</div>${rows}</section>`;
   }
@@ -273,19 +302,19 @@ const Club = (() => {
       <tbody>${state.standings.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(x.name)}</td><td>${x.games}</td><td>${x.wins}</td><td><b>${pts(x.points)}</b></td></tr>`).join('')}</tbody></table>`;
   }
   function story() {
-    const g = state.club, li = (role, text) => `<li class="r-${piece(role)}">${esc(text)}</li>`;
+    const g = state.club, li = (role, text) => `<li class="r-${piece(role)}">${rich(text)}</li>`;
     let html = '';
     for (let day = 1; day <= g.day; day++) {
       const gone = how => state.players.filter(p => g.out[p.id] && g.out[p.id].day === day && how.includes(g.out[p.id].how)).map(p => p.id);
       const voted = gone(['vote']), removed = gone(['table', 'left']), ballots = g.ballots.filter(b => b.day === day);
       const result = [voted.length ? t('club.story.out', { who: whoAll(voted) }) : t('recap.noneOut'), removed.length ? t('club.story.removed', { who: whoAll(removed) }) : ''].filter(Boolean).join(' ');
-      html += `<section class="recap-step vote"><h4>${ICONS.vote}${esc(t('recap.vote', { n: day }))}</h4>${ballots.map(b => ballot(b, '')).join('')}<p class="recap-result ${voted.length ? 'bad' : ''}">${esc(result)}</p></section>`;
+      html += `<section class="recap-step vote"><h4>${ICONS.vote}${esc(t('recap.vote', { n: day }))}</h4>${ballots.map(b => ballot(b, '')).join('')}<p class="recap-result ${voted.length ? 'bad' : ''}">${rich(result)}</p></section>`;
       const night = g.nights.find(n => n.day === day);
       if (!night) continue;
       const shots = Object.entries(night.shots).map(([by, to]) => li('mafia', t('club.story.shot', { by: who(by), to: who(to) })));
       const checks = g.checks.filter(x => x.day === day).map(x => { const don = roleOf(x.by) === 'don'; return li(don ? 'mafia' : 'cop', t('club.story.check', { by: who(x.by), to: who(x.target), found: t('club.found.' + (don ? (x.yes ? 'sheriff' : 'notSheriff') : x.yes ? 'mafia' : 'town')) })); });
       const best = day === 1 && g.best && g.best.ids.length ? li('citizen', t('club.story.best', { by: who(g.best.by), who: whoAll(g.best.ids) })) : '';
-      html += `<section class="recap-step night"><h4>${ICONS.night}${esc(t('recap.night', { n: day }))}</h4><ul>${shots.join('')}${checks.join('')}${best}</ul><p class="recap-result ${night.killed ? 'bad' : 'good'}">${esc(night.killed ? t('club.news.killed', { who: who(night.killed) }) : t('club.news.miss'))}</p></section>`;
+      html += `<section class="recap-step night"><h4>${ICONS.night}${esc(t('recap.night', { n: day }))}</h4><ul>${shots.join('')}${checks.join('')}${best}</ul><p class="recap-result ${night.killed ? 'bad' : 'good'}">${rich(night.killed ? t('club.news.killed', { who: who(night.killed) }) : t('club.news.miss'))}</p></section>`;
     }
     return html;
   }
@@ -294,7 +323,7 @@ const Club = (() => {
     title: t('end.' + state.winner),
     rows: state.club.results.map(r => {
       const p = playerById(r.id), best = r.best ? t('club.score.best', { n: pts(r.best) }) : '', out = r.out && ['table', 'left'].includes(r.out.how) ? t('club.out.' + r.out.how) : '';
-      return { first: r.won, icon: avatar(p.name, p.avatar, p.cos), who: `${r.seat + 1} ${esc(p.name)}`, note: `<span class="club-note">${roleTag(r.role)}<span class="muted small-text">${esc([best, out].filter(Boolean).join(' · '))}</span></span>`, value: pts(r.points) };
+      return { first: r.won, icon: avatar(p.name, p.avatar, p.cos), who: rich(who(r.id)), note: `<span class="club-note">${roleTag(r.role)}<span class="muted small-text">${esc([best, out].filter(Boolean).join(' · '))}</span></span>`, value: pts(r.points) };
     }),
     more: `<p class="muted small-text">${esc(t('club.score.how'))}</p>${standings()}<h3>${esc(t('recap.title'))}</h3><div class="recap-steps">${story()}</div>`,
   });
@@ -354,7 +383,6 @@ const Club = (() => {
   return {
     adapt, piece, isBlack, title, panel, order, press, secretStep, seatTags, votes, results, needsMe, fx, lobby, chosen,
     seenRole: () => { if (state && state.club && state.club.stage === 'deal' && !state.club.done) send('club', { move: 'done' }); },
-    allies: () => state.players.filter(p => isBlack(p) && p.id !== state.me.id).map(p => (p.role === 'don' ? t('club.don', { who: who(p.id) }) : who(p.id))),
-    label: p => `${p.seat + 1} ${p.name}`,
+    allies, notes, rich, plain, seats,
   };
 })();

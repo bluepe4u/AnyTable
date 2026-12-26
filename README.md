@@ -351,6 +351,8 @@ host has no say once it runs. Empty seats can be filled with bots.
   asks whether all of them leave.
 - **Night:** the Mafia pick blind and only the same pick by all of them kills; then the Don looks for
   the Sheriff and the Sheriff for the Mafia. Three nights in a row with nobody leaving is a draw.
+  Teammates and past checks are only on the role card, while it's held. Outside a player's own night
+  step, a glance at their page doesn't tell their side.
 - **Order:** only the speaker is heard. Cutting in gives five seconds and a foul; the third foul costs the
   next speech and there is no fourth. More than half of the living can remove a player, which costs
   the table a vote. A lost connection ends a turn after 15 seconds and the game after two minutes.
