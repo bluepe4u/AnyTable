@@ -392,12 +392,12 @@ function seatIdHtml(pid) {
   const g = G(), p = gp(pid), m = member(pid) || { name: '?' };
   const acting = g.stage === 'turns' && g.turn && g.turn.pid === pid;
   const picking = g.stage === 'select' && g.sel.seq[g.sel.step] === pid;
-  const charTags = p.chars.map(c => `<span class="tag ch-tag ch-${c} ${g.killed === c ? 'dead' : ''}">${rankOf(c)} · ${esc(cName(c))}</span>`).join('');
+  const charTags = p.chars.map(c => `<span class="tag ch-tag ch-${c} ${g.killed === c ? 'dead' : ''}" title="${esc(cName(c))}">${rankOf(c)}<span>&nbsp;· ${esc(cName(c))}</span></span>`).join('');
   return `<span class="avatar-wrap clickable" data-open-player="${m.userId || ''}">${avatar(m.name, m.avatar, m.cos)}</span>
     <span class="city-id">
       <span class="city-name"><b class="${nameCls(m.cos)}">${esc(m.name)}</b>${titleTag(m.title)}
         ${g.crown === pid ? `<span class="crown" title="${esc(t('cit.crown'))}">${ICONS.crown}</span>` : ''}
-        ${m.left ? `<span class="tag">${esc(t('cit.tag.left'))}</span>` : !m.connected ? `<span class="tag">${esc(t('cit.tag.offline'))}</span>` : ''}
+        ${m.left ? `<span class="tag out" title="${esc(t('cit.tag.leftHint'))}">${esc(t('cit.tag.left'))}</span>` : !m.connected ? `<span class="tag out">${esc(t('cit.tag.offline'))}</span>` : ''}
         ${g.firstComplete === pid ? `<span class="tag first">${esc(t('cit.tag.first'))}</span>` : p.complete ? `<span class="tag done">${esc(t('cit.tag.complete'))}</span>` : ''}
       </span>
       <span class="city-chars">${charTags}${acting ? `<span class="tag now">${esc(t('cit.tag.turn'))}</span>` : ''}${picking ? `<span class="tag now">${esc(t('cit.tag.picking'))}</span>` : ''}</span>

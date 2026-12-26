@@ -2,7 +2,7 @@
 // shows a role only when the whole table may see it. What to draw comes from tableView() in app.js,
 // which holds nothing secret; the names, buttons and every word stay in the page.
 import { scene, light, floorC, load, disc, piece, put, frame, onFrame, project, T, C, go, ease, touch } from './stage.js';
-import { duringGame } from './table.js';
+import { duringGame } from './switch3d.js';
 import { ROLE_PIECES, roleFigure } from './roles.js';
 
 const SEAT = 4.05, TOP = .5, TALL = 1.12; // as on the lobby's table

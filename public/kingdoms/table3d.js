@@ -4,7 +4,7 @@
 // this file only puts a piece under each card it finds there. So the names, prices, clicks and the
 // keyboard stay the page's own, and without 3D the flat cards show in the same places.
 import { T, scene, light, floorC, frame, lands, slab, piece, go, ease, touch, onFrame, calm } from '../ds/stage.js';
-import { duringGame } from '../ds/table.js';
+import { duringGame } from '../ds/switch3d.js';
 import { shapeOf } from './buildings.js';
 
 const root = document.getElementById('cities');
@@ -34,7 +34,7 @@ function layOut(w, h) {
   const fov = Math.max(5, 2 * Math.atan(Math.hypot(w, h) / unit / 2 / 170) * 180 / Math.PI);
   const W = w / unit, D = h / unit / SIN;
   light.ext = Math.hypot(W, D) / 2 + 2; floorC.set(getComputedStyle(document.body).getPropertyValue('--floor').trim());
-  frame({ el: root, box: [[-W / 2, 0, -D / 2], [W / 2, 0, D / 2]], dir: DIR, fov, cut: true, rect: () => canvas.getBoundingClientRect() });
+  frame({ el: root, box: [[-W / 2, 0, -D / 2], [W / 2, 0, D / 2]], dir: DIR, fov, cut: true, rect: () => (canvas || root).getBoundingClientRect() });
 }
 
 // ---------- the pieces ----------

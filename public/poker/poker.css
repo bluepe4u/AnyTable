@@ -123,6 +123,10 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
 .pk-pot b { font-weight: 800; font-size: 1.125rem; font-variant-numeric: tabular-nums; } .pk-pot small { flex-basis: 100%; text-align: center; font-size: var(--t-min); } .pk-pot:has(small) { border-radius: 16px; }
 .pk-table:not(.tall) .pk-banner { max-width: max(230px, calc(var(--u) * 3.6)); }
 .pk-banner { z-index: 5; width: max-content; max-width: min(88%, 460px); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+/* the result lies over the top edge of my panel: anywhere on the table it covers somebody's open cards */
+.pk-table:has(.pk-res) { isolation: auto; } /* only the result goes over the panel, the 3D canvas stays under it */
+.poker .pk-table:has(.pk-res) .pk-banner { z-index: 7; top: 100% !important; transform: translate(-50%, 0); width: 94%; max-width: none; flex-flow: row wrap; justify-content: center; gap: 6px 10px; }
+.poker #game:has(.pk-res) .pk-dock { align-items: flex-end; }
 .pk-wait, .pk-res { padding: 7px 18px 9px; border-radius: 18px; background: var(--white); color: var(--ink); font-weight: 700; font-size: clamp(.9375rem, 1.25vw, 1.0625rem); line-height: 1.25; box-shadow: 0 5px 0 rgba(27, 21, 48, .32); text-wrap: balance; animation: pkPop .35s cubic-bezier(.2, 1.4, .4, 1) both; }
 .pk-res.side { padding: 4px 13px 5px; font-size: var(--t-small); } .pk-rabbit { padding: 4px 13px 5px; border-radius: 14px; background: #efe6ff; font-weight: 600; font-size: var(--t-small); box-shadow: 0 3px 0 rgba(27, 21, 48, .3); }
 .pk-allin { display: block; padding: 5px 20px 8px; border-radius: 16px; background: var(--red); font: 400 clamp(1.1rem, 1.9vw, 1.5rem)/1.2 var(--title); box-shadow: 0 5px 0 var(--red-edge); animation: pkPop .35s cubic-bezier(.2, 1.4, .4, 1) both; }
@@ -267,9 +271,8 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
   .pk-act:is(.a-call, .a-bet, .a-raise) { display: none; } /* the bet in front says it */
   .pk-hname.win { display: none; } /* the line in the middle names it */ .pk-banner { max-width: 226px; } .pk-label { font-size: .75rem; padding: 3px 11px 4px; }
   .pk-pot { padding: 2px 11px 3px; font-size: var(--t-min); } .pk-pot b { font-size: 1rem; } .pk-wait, .pk-res { padding: 6px 14px 8px; font-size: .875rem; } .pk-clock { right: 14px; }
-  /* the result lies over the top of my panel, so it covers nobody's cards */
-  .pk-side { padding-top: 34px; } .pk-table:has(.pk-res) { z-index: 7; } .pk-center .pk-banner:has(.pk-res) { top: calc(100% - 12px) !important; transform: translate(-50%, 0); width: 94%; max-width: 380px; }
-  .poker #game:has(.pk-res) .pk-dock { justify-content: flex-end; } .poker #game:has(.pk-res) .pk-mine .muted { display: none; }
+  .pk-side { padding-top: 34px; } .poker .pk-table:has(.pk-res) .pk-banner { top: calc(100% - 12px) !important; max-width: 380px; flex-flow: column; align-items: center; }
+  .poker #game:has(.pk-res) .pk-dock { justify-content: flex-end; align-items: stretch; } .poker #game:has(.pk-res) .pk-mine .muted { display: none; }
   .pk-table.tight .pk-hname, .pk-table.tight .pk-act { display: none; }
   .pk-won { font-size: .9375rem; bottom: 22px; } .pk-sticker-say .st { width: 56px; height: 56px; }
 }
@@ -278,4 +281,6 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
   .poker #game { padding-bottom: 16px; } .pk-layout { display: grid; grid-template: "table dock" auto "side side" auto / minmax(0, 1fr) 280px; gap: 12px; padding-right: 12px; } .pk-table { height: calc(100svh - var(--topbar-h, 60px) - 8px); min-height: 280px; }
   .pk-dock { position: relative; min-height: 0; align-self: center; flex-direction: column; align-items: stretch; justify-content: center; border-radius: var(--r-3); box-shadow: 0 var(--edge) 0 var(--edge-ink); } .pk-dock-left, .pk-dock-right { flex: none; } .pk-sizing { flex-wrap: wrap; } .pk-slider { flex-basis: 100%; } .pk-pre-row { flex-direction: column; } .pk-dock-right > * { width: 100%; }
   .pk-pre, .pk-extras { align-items: stretch; } .pk-buttons { flex-wrap: wrap; }
+  /* the result stands over my panel */
+  .poker #game:has(.pk-res) .pk-dock { align-self: end; align-items: stretch; margin-bottom: 8px; } .poker .pk-table:has(.pk-res) .pk-banner { left: calc(100% + 152px) !important; top: 6px !important; width: 280px; flex-flow: column; align-items: center; } .poker .pk-table:has(.pk-res) :is(.pk-res, .pk-label) { font-size: .875rem; }
 }
