@@ -103,7 +103,7 @@ socket.on('connect', () => {
 socket.on('disconnect', () => { if (everConnected) $('#offline').classList.remove('hidden'); });
 socket.on('session', s => { store.set(SESSION_KEY, JSON.stringify(s)); homeView = false; });
 socket.on('state', s => {
-  if (s.phase === 'ended') Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
+  if (s.phase === 'ended' && s.me && !s.me.spectator) Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
   clockOffset = s.serverNow - Date.now();
   const prev = state;
   state = s;
@@ -269,7 +269,7 @@ function renderLobby() {
 
   $('#setupSummary').innerHTML = [
     `${t('mono.startingCash')}: ${money(s.startingCash)}`,
-    s.turnSeconds ? `${t('mono.turnTime').split('(')[0].trim()}: ${s.turnSeconds} s` : t('mono.turnTime').split('(')[0].trim() + ': ∞',
+    s.turnSeconds ? `${t('mono.turnTime').split('(')[0].trim()}: ${t('mono.seconds', { n: s.turnSeconds })}` : t('mono.turnTime').split('(')[0].trim() + ': ∞',
     s.mortgageTurns ? `${t('mono.mortgageTurns').split('(')[0].trim()}: ${s.mortgageTurns}` : '',
     s.roundLimit === QUICK_ROUNDS ? t('mono.length.quick') : s.roundLimit ? t('mono.sumRounds', { n: s.roundLimit }) : '',
     ...['turbo', 'buildLimit', 'doubleGo', 'auctions', 'freeParking', 'noRentInJail'].filter(k => s[k]).map(k => t('mono.rule.' + k)),
@@ -1075,7 +1075,7 @@ function tickTimer() {
   // each open offer counts down for everyone to see
   for (const el of $$('[data-ends]')) {
     const left = Math.max(0, Math.ceil((Number(el.dataset.ends) - (Date.now() + clockOffset)) / 1000));
-    el.textContent = el.dataset.mine ? t('mono.deal.answerIn', { n: left }) : `${left}s`;
+    el.textContent = el.dataset.mine ? t('mono.deal.answerIn', { n: left }) : t('mono.seconds', { n: left });
     el.classList.toggle('low', left <= 10);
     const bar = el.parentElement && el.parentElement.querySelector('.deal-bar i');
     if (bar) bar.style.width = `${Math.min(100, (100 * left) / 30)}%`;
@@ -1086,7 +1086,7 @@ function tickTimer() {
   const endsAt = g.auction ? g.auction.endsAt : g.debts.length ? g.debts[0].endsAt : g.turn && g.turn.endsAt;
   // the turn clock waits while an offer is open
   if (!endsAt && g.turn && g.turn.pausedLeft !== undefined) {
-    el.textContent = `${t('mono.clockPausedShort')} · ${Math.ceil(g.turn.pausedLeft / 1000)}s`;
+    el.textContent = `${t('mono.clockPausedShort')} · ${t('mono.seconds', { n: Math.ceil(g.turn.pausedLeft / 1000) })}`;
     el.title = t('mono.clockPaused');
     el.classList.add('paused');
     el.classList.remove('low');
@@ -1096,7 +1096,7 @@ function tickTimer() {
   el.title = '';
   if (!endsAt) { el.textContent = ''; return; }
   const left = Math.max(0, Math.ceil((endsAt - (Date.now() + clockOffset)) / 1000));
-  el.textContent = `${left}s`;
+  el.textContent = t('mono.seconds', { n: left });
   el.classList.toggle('low', left <= 10);
   const fill = $('#pcTimerFill');
   const total = g.auction ? 10 : state.settings.turnSeconds || 1;
@@ -1152,8 +1152,9 @@ function streetsHtml(pid) {
 function renderStreets() {
   const box = $('#myStreets'), me = state.me.id;
   const playing = state.phase === 'playing' && gp(me) && !gp(me).bankrupt;
-  box.classList.toggle('hidden', !playing);
-  if (!playing) return setHtml(box, '');
+  const watching = state.phase === 'playing' && state.me.spectator;
+  box.classList.toggle('hidden', !playing && !watching);
+  if (!playing) return setHtml(box, watching ? `<p class="muted small-text">${esc(t('ui.watchingGame'))}</p>` : '');
   const mine = owned(me);
   setHtml(box, `<div class="panel-head"><h3>${esc(t('mono.streets.title'))}</h3><span class="muted small-text">${esc(mine.length ? t('mono.streets.hint') : '')}</span></div>
     ${mine.length ? `<div class="st-list">${streetsHtml(me)}</div>` : `<p class="muted small-text">${esc(t('mono.noProps'))}</p>`}`);

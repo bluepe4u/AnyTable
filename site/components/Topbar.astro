@@ -17,7 +17,7 @@ const links = [...GAMES.map(g => ({ id: g.id, href: `/${g.id}/`, i18n: `site.${g
     {mafia && <div id="topWatchers" class="watchers-chip hidden"></div>}
     <div class="spacer"></div>
     {mafia && <div id="topMe" class="muted top-me"></div>}
-    {rules && <button id="rulesBtn" class="icon-btn" type="button"></button>}
+    {rules && <button id="topRules" class="icon-btn" type="button"></button>}
     <button id="boardBtn" class="icon-btn hidden" type="button">{!mafia && <span class="trophy"></span>}</button>
     {mafia && <button id="spookyBtn" class="icon-btn spooky-btn" type="button" aria-pressed="false"></button>}
     <button id="alertsBtn" class="icon-btn" type="button" aria-pressed="true"></button>

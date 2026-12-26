@@ -44,7 +44,7 @@ socket.on('connect', () => {
 socket.on('disconnect', () => { if (everConnected) $('#offline').classList.remove('hidden'); });
 socket.on('session', s => { store.set(SESSION_KEY, JSON.stringify(s)); homeView = false; });
 socket.on('state', s => {
-  if (s.phase === 'ended') Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
+  if (s.phase === 'ended' && s.me && !s.me.spectator) Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
   clockOffset = s.serverNow - Date.now();
   const prev = state;
   state = s;
@@ -197,7 +197,7 @@ function renderCard() {
   const card = state.game.card;
   cardEl.classList.toggle('open', !!card && cardShown);
   fill(cardEl, !card
-    ? `<span class="sp-hold">${esc(t('ui.watchingNote'))}</span>`
+    ? `<span class="sp-hold">${esc(t('ui.watchingGame'))}</span>`
     : !cardShown
       ? `<span class="sp-hold">${esc(t('spy.holdCard'))}</span>`
       : card.spy

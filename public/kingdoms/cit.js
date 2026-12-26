@@ -38,8 +38,8 @@ const ICONS = {
   book: drawIcon('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>'),
   clock: drawIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
 };
-$('#rulesBtn').innerHTML = COMMON_ICONS.book;
-$('#rulesBtn').title = t('rules.title');
+$('#topRules').innerHTML = COMMON_ICONS.book;
+$('#topRules').title = t('rules.title');
 
 // ---------- card data ----------
 fetch('/api/cit/cards').then(r => r.json()).then(d => { CARDS = d; settingsKey = ''; render(); });
@@ -92,7 +92,7 @@ socket.on('connect', () => {
 socket.on('disconnect', () => { if (everConnected) $('#offline').classList.remove('hidden'); });
 socket.on('session', s => { store.set(SESSION_KEY, JSON.stringify(s)); homeView = false; });
 socket.on('state', s => {
-  if (s.phase === 'ended') Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
+  if (s.phase === 'ended' && s.me && !s.me.spectator) Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
   clockOffset = s.serverNow - Date.now();
   const prev = state;
   state = s;
@@ -596,6 +596,10 @@ addEventListener('scroll', () => popPid && renderPop(), { passive: true });
 
 // ---------- what I can do now ----------
 function renderAction() {
+  drawAction();
+  if (state.phase === 'playing' && state.me.spectator) $('#actionPanel .eyebrow').textContent += ` · ${t('ui.youWatch')}`;
+}
+function drawAction() {
   const g = G();
   const panel = $('#actionPanel');
   panel.classList.toggle('mine', state.phase === 'playing' && (myTurn() || (g.stage === 'select' && !!g.sel.options)));
@@ -924,7 +928,7 @@ $('#resultsClose').onclick = () => closeOverlay('results');
 $('#restartBtn').onclick = () => send('restart');
 
 // ---------- rules: the shared rules window, on the Citadels tab ----------
-$('#rulesBtn').onclick = () => openRules('cit');
+$('#topRules').onclick = () => openRules('cit');
 $('#homeRules').onclick = () => openRules('cit');
 
 // ---------- effects: sounds and freshly built districts ----------

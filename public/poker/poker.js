@@ -53,7 +53,7 @@ socket.on('connect', () => {
 socket.on('disconnect', () => { if (everConnected) $('#offline').classList.remove('hidden'); });
 socket.on('session', s => { store.set(SESSION_KEY, JSON.stringify(s)); homeView = false; });
 socket.on('state', s => {
-  if (s.phase === 'ended') Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
+  if (s.phase === 'ended' && s.me && !s.me.spectator) Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
   clockOffset = s.serverNow - Date.now();
   const prev = state;
   state = s;
@@ -89,9 +89,9 @@ $('#topRoom').onclick = async () => {
   try { await navigator.clipboard.writeText(`${location.origin}/poker/?room=${state.code}`); toast(t('toast.linkCopied'), 'info'); } catch {}
 };
 $('#copyLink').onclick = () => $('#topRoom').click();
-$('#rulesBtn').innerHTML = COMMON_ICONS.book;
-$('#rulesBtn').title = t('rules.title');
-$('#rulesBtn').onclick = () => openRules('poker');
+$('#topRules').innerHTML = COMMON_ICONS.book;
+$('#topRules').title = t('rules.title');
+$('#topRules').onclick = () => openRules('poker');
 $('#homeRules').onclick = () => { $('#cheatBody').innerHTML = cheatHtml(null); $('#cheatSheet').classList.remove('hidden'); };
 
 // ---------- helpers on the state ----------
@@ -980,7 +980,7 @@ function renderDock() {
   } else if (seat) {
     info = `<div class="pk-mine"><span class="muted small-text">${esc(t('pk.d.stack'))}</span><b class="pk-hand-name">${fmt(seat.stack)}</b></div>`;
   } else {
-    info = `<div class="pk-mine"><span class="muted small-text">${esc(t('ui.watchingNote'))}</span></div>`;
+    info = `<div class="pk-mine"><span class="muted small-text">${esc(t('ui.watchingGame'))}</span></div>`;
   }
   // right: actions
   let right = '';
@@ -1063,7 +1063,7 @@ function extrasHtml() {
   const me = myId();
   const seat = mySeat();
   const btns = [];
-  if (state.phase !== 'playing') return isHost() ? `<button class="primary" data-x="restart">${esc(t('pk.backToLobby'))}</button>` : '';
+  if (state.phase !== 'playing') return `<div class="pk-extras"><button${isHost() ? '' : ' class="primary"'} data-x="results">${esc(t('mono.results'))}</button>${isHost() ? `<button class="primary" data-x="restart">${esc(t('pk.backToLobby'))}</button>` : ''}</div>`;
   if (h && h.stage === 'done' && h.hole[me] && !h.shown[me]) btns.push(`<button data-x="show">${esc(t('pk.x.show'))}</button>`);
   if (h && h.stage === 'done' && state.settings.rabbit && h.board.length < 5 && !h.rabbit) btns.push(`<button data-x="rabbit">${rabbitIco} ${esc(t('pk.x.rabbit'))}</button>`);
   if (seat) {
@@ -1108,6 +1108,7 @@ function bindDock() {
       else if (x === 'sit') send('sit');
       else if (x === 'back') send('sitOut', { on: false });
       else if (x === 'sitout') send('sitOut', { on: true });
+      else if (x === 'results') openResults();
       else if (x === 'restart') send('restart');
     };
   }
