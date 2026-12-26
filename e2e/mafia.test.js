@@ -8,7 +8,15 @@ const { chromium } = require('playwright');
 const { startServer, guest, clearDialogs } = require('./helpers');
 
 let browser, server;
-test.before(async () => { [browser, server] = await Promise.all([chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), startServer()]); });
+// Keep compositing asynchronous but rasterize ordinary page content on the CPU.
+// Let Chromium check button positions between slow SwiftShader frames (#63).
+test.before(async () => {
+  const args = [
+    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-rasterization',
+    '--disable-gpu-vsync', '--disable-frame-rate-limit',
+  ];
+  [browser, server] = await Promise.all([chromium.launch({ args }), startServer()]);
+});
 test.after(async () => { await browser?.close(); await server?.stop(); });
 
 const FIRST = { flat: '', '3d': '&3d' };
@@ -45,8 +53,11 @@ const nextPress = out => {
 };
 const holdDown = async (page, sel) => { await page.locator(sel).hover(); await page.mouse.down(); await page.locator(sel).waitFor({ state: 'hidden' }); await page.mouse.up(); };
 
-test('whole games', { concurrency: 3 }, async t => {
-  await Promise.all([['desktop', 'flat', 'en-US'], ['phone', 'flat', 'ru-RU'], ['desktop', '3d', 'en-US']].map(([size, look, locale]) => t.test(`${size}, ${look}, ${locale}: played to the end, and nobody's role shows early`, { timeout: 240000 }, async () => {
+// With all 15 pages sharing SwiftShader the 3D host went 24.8 s without a timer
+// callback, versus 7.6 s with five (#63). Use the same order here and in Playwright.
+test('whole games', async t => {
+  const games = [['desktop', 'flat', 'en-US'], ['phone', 'flat', 'ru-RU'], ['desktop', '3d', 'en-US']];
+  for (const [size, look, locale] of games) await t.test(`${size}, ${look}, ${locale}: played to the end, and nobody's role shows early`, { timeout: 240000 }, async () => {
     const pages = await open(size, look, locale), [host] = pages;
     if (look === '3d') await host.locator('#table.has-3d').waitFor({ timeout: 60000 });
     else assert.equal(await host.locator('#table.has-3d').count(), 0);
@@ -110,5 +121,5 @@ test('whole games', { concurrency: 3 }, async t => {
     assert.equal(await host.evaluate(() => document.body.style.getPropertyValue('--floor')), '');
     assert.deepEqual(pages.flatMap(p => p.errors), [], 'script errors on the page');
     await Promise.all(pages.map(p => p.context().close()));
-  })));
+  });
 });
