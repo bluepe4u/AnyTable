@@ -7,7 +7,7 @@ const { beforeEach, afterEach } = require('node:test');
 const playwright = require('playwright');
 
 const [file, browserName, output] = process.argv.slice(2);
-process.env.NODE_TEST_BROWSER = browserName;
+process.env.NODE_BROWSER_SUITE = file;
 // These suites call chromium.launch() directly. Only in this child process,
 // give that entry point the project's launcher. Keep the real browser and
 // its contexts so touch, viewports and navigation use the correct engine.

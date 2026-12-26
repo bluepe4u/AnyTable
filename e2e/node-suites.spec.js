@@ -8,6 +8,10 @@ const { fork } = require('node:child_process');
 const { once } = require('node:events');
 const { readdirSync } = require('node:fs');
 
+// Each suite can open many player windows. Keep the suites of each
+// engine together on one worker, continuing with the next on failure.
+test.describe.configure({ mode: 'default' });
+
 for (const file of readdirSync(__dirname).filter(name => name.endsWith('.test.js'))) {
   test(file, async ({ browserName }, info) => {
     test.setTimeout(900000);

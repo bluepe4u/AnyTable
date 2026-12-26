@@ -71,7 +71,14 @@ const visitor = () => ({ 'X-Forwarded-For': `10.0.0.${++visitors}` });
 
 // A signed-in guest with their own browser session. Script errors are collected in `errors`.
 async function guest(browser, server, name, size = 'desktop', options = {}) {
+  const suite = process.env.NODE_BROWSER_SUITE;
+  // Linux headless WebKit crashes even on a standalone animated blur
+  // like Mafia's countdown. Use the same reduced-motion preference
+  // as the full Mafia tests for this spectator game.
+  const reduceMotion = suite === 'watching.test.js' && name.startsWith('mafia') &&
+    process.platform === 'linux' && browser.browserType().name() === 'webkit';
   const context = await browser.newContext({
+    reducedMotion: reduceMotion ? 'reduce' : 'no-preference',
     viewport: SIZES[size],
     hasTouch: size === 'phone',
     // Playwright supports touch and a small viewport in Firefox, but not isMobile.
@@ -97,7 +104,12 @@ async function guest(browser, server, name, size = 'desktop', options = {}) {
   await context.addInitScript(token => { if (!localStorage.getItem('mafia.auth')) localStorage.setItem('mafia.auth', token); }, res.token);
   const page = await context.newPage();
   // The node:test suites use page.goto directly for a guest's first visit.
-  if (process.env.NODE_TEST_BROWSER) await observeNavigation(page);
+  if (suite) await observeNavigation(page);
+  if (suite === 'poker.test.js') {
+    // The account offer can appear after the results are dismissed and
+    // before the host presses Back to the lobby. Use its real close button.
+    await page.addLocatorHandler(page.locator('#saveSheet #saveClose'), button => button.click());
+  }
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
   return page;
