@@ -151,6 +151,8 @@ body.ds {
 .ds .auth-hint, .ds .auth-legal { color: var(--ink-2); }
 .ds .link-btn, .ds .auth-links button { background: none; color: var(--ink); text-decoration: underline; }
 .ds .active-game { background: var(--warn-soft); border: 0; border-radius: var(--r-2); }
+.ds .active-game .ag-go { color: var(--ink); }
+.ds #playCard > .me-row { order: -2; } .ds #playCard > .active-games { order: -1; } /* a game that goes on comes before a new one */
 
 /* ---------- 7. mats: a game to pick ---------- */
 .ds .g-mafia { --g: var(--mafia); } .ds .g-poker { --g: var(--poker); } .ds .g-spy { --g: var(--spy); } .ds .g-tycoon { --g: var(--tycoon); } .ds .g-kingdoms { --g: var(--kingdoms); }
@@ -370,6 +372,7 @@ body.ds {
   .ds .gp-hero { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-3); padding: 4px 16px var(--s-6); }
   .ds .gp-hero .table-stage { min-height: 0; height: clamp(180px, 32svh, 300px); } .ds .gp-play { width: 100%; max-width: 520px; margin: 0 auto; } .ds .gp-play .home-card { width: 100%; }
   .ds .gp-copy h1 { font-size: clamp(1.8rem, 8.6vw, 3.2rem); } .ds .gp-facts { display: none; }
+  .ds.invited .gp-play:has(> #authCard:not(.hidden)) { order: -1; } /* someone invited sees where to join first, then what the game is */
   .ds #lobby { padding: 0 14px 132px; } .ds .lobby-grid { display: flex; flex-direction: column; gap: var(--s-4); align-items: stretch; } .ds .lobby-col { display: contents; }
   .ds .lobby-left .table-stage { height: clamp(210px, 38svh, 400px); margin-top: 26px; order: 0; } .ds .lobby-go { order: 1; } .ds .lobby-players { order: 2; } .ds .lobby-chat { order: 3; } .ds .lobby-setup { order: 4; }
   .ds #lobby .card { padding: 18px; } .ds .lobby-head { margin-bottom: 0; gap: var(--s-3); } .ds .lobby-head h1 { font-size: clamp(1.35rem, 6.6vw, 1.9rem); min-width: 0; }

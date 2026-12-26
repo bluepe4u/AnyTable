@@ -535,7 +535,7 @@ function placeTokens() {
     });
   }
 }
-window.addEventListener('resize', () => state && state.game && placeTokens());
+window.addEventListener('resize', () => state && state.game && $('#squares').offsetParent && placeTokens()); // the board is out of sight on the way home
 
 async function animateTo(el, frames, ms, easing) {
   const a = el.animate(frames, { duration: skipAnim ? 1 : ms, easing, fill: 'forwards' });
