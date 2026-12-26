@@ -13,7 +13,7 @@ const list = document.getElementById('lobbyPlayers');
 // ---------- a colour for everyone at the table, the same on the piece and in the list ----------
 const NEAR = { mafia: C.blu, poker: C.grn, spy: C.pnk, tycoon: C.yel, kingdoms: C.sky }; // too close to the game's own colour
 const PAINTS = [C.red, C.blu, C.grn, C.pnk, C.yel, C.sky, C.vio, C.ora, C.ivo, C.ink, '#0e8f8a', '#9a5b33', '#c9c4d6'].filter(c => c !== NEAR[game]);
-const paints = new Map(); // player id -> colour
+export const paints = new Map(); // player id -> colour
 function people() {
   const room = typeof state === 'undefined' ? null : state; // the page script's room
   if (!room || !room.me) return null;
@@ -82,6 +82,12 @@ function placeTags() {
   for (const { el, x, y } of all) el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
 }
 
+// ---------- a running game's own 3D ----------
+// There is one stage per page, so a game with a table of its own borrows it: show(canvas) puts the
+// canvas on the page and its things in the scene, hide() takes them out, fail() is called if 3D stops.
+let own = null, playing = false;
+export function duringGame(o) { own = o; update(); }
+
 // ---------- one table, two places: the welcome screen and the lobby ----------
 const floor = () => getComputedStyle(document.body).getPropertyValue('--floor').trim();
 function moveTo(name) {
@@ -102,7 +108,12 @@ function update() {
   const room = now === 'lobby' ? people() : null;
   if (room) paintList(room);
   if (!ready3d) return;
-  if (!now) { if (view) { stages[view].classList.remove('has-3d'); canvas.remove(); view = null; } return; } // a game is running
+  if (!now) { // a game is running
+    if (view) { stages[view].classList.remove('has-3d'); canvas.remove(); view = null; }
+    if (own && !playing) { playing = true; table.visible = false; tags.hidden = true; own.show(canvas); }
+    return;
+  }
+  if (playing) { playing = false; own.hide(); table.visible = true; }
   if (now !== view) moveTo(now);
   if (room) seatEveryone(room);
 }
@@ -117,7 +128,7 @@ async function start() {
   try { mount(canvas); await load([...PIECES[game], 'pawn']); } catch (e) { console.warn('No 3D here, the pictures stay:', e.message); canvas.remove(); return; }
   setUp();
   let gone = false;
-  onFail(() => { gone = true; ready3d = false; for (const el of Object.values(stages)) el.classList.remove('has-3d'); canvas.remove(); tags.remove(); });
+  onFail(() => { gone = true; ready3d = false; if (playing) own.fail(); for (const el of Object.values(stages)) el.classList.remove('has-3d'); canvas.remove(); tags.remove(); });
   await warm().catch(() => {}); // without it the first frame just takes longer
   if (gone) return;
   addEventListener('scroll', () => hold(), { passive: true });
