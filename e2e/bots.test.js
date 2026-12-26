@@ -1,0 +1,82 @@
+'use strict';
+
+// The test copy's bots (deploy/test-copy) against the real server. The person here is a script on
+// the same connection: it opens a room, waits for the bots, starts the game and plays its own seat.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { startServer } = require('./helpers');
+const { Bots } = require('../deploy/test-copy/bots');
+const { GameSocket } = require('../deploy/test-copy/socket');
+const { nextMoves } = require('../deploy/test-copy/moves');
+
+const NAMESPACES = { mafia: '/', mono: '/monopoly', spy: '/spyfall', cit: '/citadels', poker: '/poker' };
+let server, bots, stateDir, dataDir;
+const logs = [];
+
+before(async () => {
+  server = await startServer();
+  dataDir = path.dirname(/Admin invite code is in (.+)/.exec(server.output())[1]);
+  stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bots-'));
+  bots = new Bots({ url: server.url, dataDir, stateDir, delay: [5, 40], pollMs: 200, awayMs: 1500, maxRooms: 5, log: m => logs.push(m) });
+  await bots.start();
+});
+after(async () => { bots?.stop(); await server?.stop(); if (stateDir) fs.rmSync(stateDir, { recursive: true, force: true }); });
+
+async function until(what, check, ms = 60000) {
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    const got = await check();
+    if (got) return got;
+    await new Promise(r => setTimeout(r, 50));
+  }
+  assert.fail(`waited too long: ${what}\n${logs.join('\n')}`);
+}
+
+async function open(game, settings = {}) {
+  const { token } = await bots.api('guest', { body: { name: `Host ${game}` } });
+  const p = { refused: [] };
+  p.socket = new GameSocket(server.url, NAMESPACES[game], token, { onEvent: (e, data) => { if (e === 'state') p.view = data; }, onClose: () => {} });
+  await p.socket.ready;
+  p.send = async (event, payload) => { const r = await p.socket.send(event, payload); if (!r.ok) p.refused.push(`${event} ${r.error.key}`); return r; };
+  await p.send('create');
+  await until(`${game}: the bots join and are ready`, () => p.view?.players.length === 6 && p.view.players.every(x => x.id === p.view.me.id || x.ready));
+  assert.equal((await p.send('settings', settings)).ok, true);
+  assert.equal((await p.send('start')).ok, true, p.refused.at(-1));
+  // the person's own seat, and the host's button in Spy
+  p.play = async done => {
+    await until(`${game}: ${done}`, async () => {
+      if (done(p.view)) return true;
+      if (game === 'spy' && p.view.game.round.stage === 'reveal') { await p.send('next'); return false; }
+      for (const [event, payload] of nextMoves(game, p.view, bots.board)) if ((await p.send(event, payload)).ok) break;
+      return false;
+    }, 150000);
+  };
+  return p;
+}
+const ended = v => v.phase === 'ended';
+
+test('one person plays each game with bots', { concurrency: true, timeout: 200000 }, async t => {
+  await Promise.all([
+    t.test('Mafia to the end, and again from the lobby', async () => {
+      const p = await open('mafia');
+      await p.play(ended);
+      await p.send('restart');
+      await until('the bots are ready for another game', () => p.view.phase === 'lobby' && p.view.players.filter(x => x.ready).length === 5);
+      p.socket.close();
+    }),
+    t.test('Spy to the end', async () => { const p = await open('spy', { rounds: 2 }); await p.play(ended); p.socket.close(); }),
+    t.test('Kingdoms to the end', async () => { const p = await open('cit', { districtsToEnd: 5 }); await p.play(ended); p.socket.close(); }),
+    t.test('Tycoon for a few rounds', async () => { const p = await open('mono'); await p.play(v => v.game.round >= 4 || ended(v)); p.socket.close(); }),
+    t.test('Poker for a few hands', async () => { const p = await open('poker'); await p.play(v => v.game.handN >= 3); p.socket.close(); }),
+  ]);
+  // everyone has gone: the bots leave and the rooms are closed, also in the middle of a game
+  await until('the rooms close', async () => !(await bots.api('admin/live', { token: bots.state.admin })).rooms.length, 15000);
+  assert.deepEqual(logs.filter(l => /can't join|failed|Error/.test(l)), []);
+});
+
+test("the bots can't get into a site that already has accounts", async () => {
+  const other = new Bots({ url: server.url, dataDir, stateDir: path.join(stateDir, 'other'), log: () => {} });
+  await assert.rejects(other.start(), /ENOENT/);
+});
