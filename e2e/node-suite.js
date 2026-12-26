@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
 const path = require('node:path');
-const { afterEach } = require('node:test');
+const { beforeEach, afterEach } = require('node:test');
 const playwright = require('playwright');
 
 const [file, browserName, output] = process.argv.slice(2);
@@ -37,5 +37,20 @@ afterEach(async t => {
     await page.screenshot({ path: path.join(output, `failure-${++screenshot}.png`), timeout: 5000 }).catch(console.error);
   }
 });
+
+// Mafia starts three five-player games at once. On a software renderer
+// the 15 windows can stall a click (#63). Run these sibling games in
+// order without changing the actions or time limits inside each game.
+if (file === 'mafia.test.js') {
+  let next = Promise.resolve();
+  const release = new WeakMap();
+  beforeEach(async t => {
+    if (t.fullName === t.name) return; // the parent starts the games
+    const previous = next;
+    next = new Promise(resolve => release.set(t, resolve));
+    await previous;
+  });
+  afterEach(t => release.get(t)?.());
+}
 
 require(path.join(__dirname, file));

@@ -3,7 +3,7 @@
 // Tycoon in a real browser: two or three guests on their own "devices" play on the real server.
 // Run with `npm run test:browser`.
 const assert = require('node:assert/strict');
-const { test, SIZES, visitor, openPage, clearDialogs } = require('./helpers');
+const { test, SIZES, visitor, openPage, loadActiveRooms, clearDialogs } = require('./helpers');
 
 const PATIENCE = 20000; // only a failing test waits this long, so slow machines get the time they need
 const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visible', timeout: PATIENCE });
@@ -427,7 +427,8 @@ test('the host removes a player who is gone; a game left for good is no longer o
   await host.click('#askBox button.danger');
   await waitFor(host, () => state.game.players[state.players[1].id].bankrupt);
   await leaver.click('#leaveBtn');
-  await leaver.click('#askBox button.danger');
+  const rooms = await loadActiveRooms(leaver, server, () => leaver.click('#askBox button.danger'));
+  assert.ok(!rooms.some(room => room.code === g.code), 'the room is absent from active games');
   await visible(leaver, '#home');
   await leaver.reload();
   await visible(leaver, '#createBtn');

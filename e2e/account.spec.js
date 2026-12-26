@@ -3,7 +3,7 @@
 // The account window and the password reset in a real browser, on the real server.
 // Run with `npm run test:browser`.
 const assert = require('node:assert/strict');
-const { test, SIZES, visitor, guest, openPage, clearDialogs } = require('./helpers');
+const { test, SIZES, visitor, guest, openPage, loadActiveRooms, clearDialogs } = require('./helpers');
 
 const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visible', timeout: 20000 });
 
@@ -26,13 +26,7 @@ test('the home page does not run live 3D on a software renderer', async ({ page,
 // a browser signed in to a full account (a guest who saved it)
 async function member(browser, server, name, size) {
   const page = await guest(browser, server, name, size);
-  // The home page fetches active rooms after load. Reloading mid-request
-  // surfaces a network error in WebKit, so finish guest startup first.
-  const [active] = await Promise.all([
-    page.waitForResponse(`${server.url}/api/active`),
-    openPage(page, server.url),
-  ]);
-  assert.ok((await active.json()).ok, 'guest active rooms loaded');
+  await loadActiveRooms(page, server, () => openPage(page, server.url));
   const saved = await page.evaluate(n => api('guest/save', { username: n, email: `${n}@example.com`, password: 'old-password' }), name);
   assert.ok(saved.ok, JSON.stringify(saved));
   await page.reload();

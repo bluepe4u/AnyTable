@@ -127,6 +127,18 @@ async function openPage(page, url) {
   await page.goto(url);
 }
 
+// Home is visible before the active-room request finishes. Reloading during
+// that request produces a network error in WebKit.
+async function loadActiveRooms(page, server, action) {
+  const [response] = await Promise.all([
+    page.waitForResponse(`${server.url}/api/active`),
+    action(),
+  ]);
+  const result = await response.json();
+  assert.ok(result.ok, 'guest active rooms loaded');
+  return result.rooms;
+}
+
 // The first page opens a room, the others join it, and the host starts the game.
 async function startGame(server, pages, settings = {}) {
   const [host, ...others] = pages;
@@ -181,4 +193,4 @@ const test = base.extend({
   },
 });
 
-module.exports = { test, SIZES, visitor, startServer, guest, openPage, clearDialogs, playIn };
+module.exports = { test, SIZES, visitor, startServer, guest, openPage, loadActiveRooms, clearDialogs, playIn };

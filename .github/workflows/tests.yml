@@ -31,7 +31,12 @@ jobs:
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
           npx playwright install --with-deps --only-shell chromium firefox webkit
-          xvfb-run -a npm run test:browser
+          # Firefox needs a display for WebGL and a compositor to keep
+          # rendering the other players' windows when they overlap.
+          sudo apt-get install -y --no-install-recommends xcompmgr
+          # Keep Xvfb's centered pointer outside the 1280x800 windows.
+          # Otherwise it sends pointerleave during a Playwright hold.
+          xvfb-run -a -s "-screen 0 3200x2048x24" sh -c 'xcompmgr -a & npm run test:browser'
       - name: Save browser failure screenshots
         if: failure()
         uses: actions/upload-artifact@v7
