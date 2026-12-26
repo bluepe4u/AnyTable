@@ -210,8 +210,11 @@ test('nobody but Discord can frame it, and the website sends its visitors home',
   await page.goto(`${server.url}/discord/`);
   await page.locator('#games').waitFor();
   assert.equal(new URL(page.url()).pathname, '/');
+  // a refused page never gets to ask for its script (the frame's address can't tell: Firefox keeps it)
+  const asked = [];
+  page.on('request', r => asked.push(new URL(r.url()).pathname));
   await page.setContent(`<iframe src="${server.url}/discord/mafia/"></iframe>`);
   await page.waitForTimeout(1500);
-  assert.ok(!page.frames()[1].url().startsWith(server.url), 'the browser refuses the frame');
+  assert.deepEqual(asked, ['/discord/mafia/'], 'the browser refuses the frame');
   await page.context().close();
 });
