@@ -58,6 +58,7 @@ test('articles: the Mafia odds come out of the model, and the lobby still sugges
     near(setup, 2, num(sharp), `${n} players, first night: ${night}, sharp vote`);
   }
   for (const [others, blind] of rows(a, /Roles in play/)) near({ n: 10, mafia: 3, ...has(others) }, 1, num(blind), `10 players with ${others}`);
+  near({ n: 10, mafia: 3, cop: 0, doctor: 1, hooker: 1 }, 1, 13, '10 players without a Cop');
   for (const [n, said] of [[8, 23], [9, 16], [10, 30]]) near({ n, mafia: 2, cop: 0, doctor: 0, hooker: 0 }, 1, said, `${n} players without roles`);
   assert.deepStrictEqual([6, 9, 12].map(n => defaultRoleCounts(n).mafia), [2, 3, 4]);
 });

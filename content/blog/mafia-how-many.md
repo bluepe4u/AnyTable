@@ -31,7 +31,7 @@ With 8 players, take **2 Mafia, a Cop and a Doctor**. The town then wins 41% to 
 | 14 | 3 | Cop, Doctor, Hooker | 42% | 64% |
 | 15 | 4 | Cop, Doctor, Hooker | 30% | 52% |
 
-A blind vote means the town throws out someone at random unless the Cop has found a Mafia member. In a sharp vote each Mafia member is twice as likely to go as each innocent player. If your friends are good at catching liars, read the last column. Our rooms seat 12, so the rows from 13 up are for a real table with someone to run the night.
+A blind vote means the town throws out someone at random unless the Cop has found a Mafia member. In a sharp vote each Mafia member is twice as likely to go as each innocent player. If your friends are good at catching liars, read the last column. With 9 or 12 players take the smaller number of Mafia. With 10, take three for sharp friends and two for everyone else. Our rooms seat 12, so the rows from 13 up are for a real table with someone to run the night.
 
 ## Six and seven players: skip the first kill
 
@@ -56,7 +56,7 @@ Take away the special roles and count the votes. Eight players with two Mafia lo
 
 With nine players the town still gets two. The extra person only adds one more innocent to hit by mistake, and the town's odds in a blind vote drop from 23% to 16%. A tenth player buys a third vote, and the odds climb to 30%.
 
-With a Cop and a Doctor (and no Hooker) the ninth player still adds nothing: 41% at eight, 40% at nine. If you are nine and one friend would rather watch, let them.
+With a Cop and a Doctor (and no Hooker) the ninth player still adds nothing: 41% at eight, 40% at nine. If you are nine, add the Hooker, as in the table, or let a friend who would rather watch do so.
 
 ## What each role adds
 
@@ -69,7 +69,9 @@ Ten players, three Mafia, blind vote:
 | Cop, Doctor | 25% |
 | Cop, Doctor, Hooker | 32% |
 
-The Cop is worth the most. The Hooker comes close because visiting any one Mafia member cancels the whole kill. On the first night that is 3 people out of the 9 she can visit, so even a random visit stops the kill one time in three. What each role may and may not do is in [the full rules](/blog/mafia-game-rules-and-roles/).
+The Cop is worth the most, and the other two need one. Leave the Cop out and the Doctor and the Hooker together only lift the town from 12% to 13%. Like the ninth player, one saved life doesn't buy another vote.
+
+With a Cop in play the Hooker is worth as much as the Doctor, because visiting any one Mafia member cancels the whole kill. On the first night that is 3 people out of the 9 she can visit, so even a random visit stops the kill one time in three. What each role may and may not do is in [the full rules](/blog/mafia-game-rules-and-roles/).
 
 ## What the simulation leaves out
 

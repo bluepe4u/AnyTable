@@ -1,8 +1,10 @@
 'use strict';
 
-// What house rules do to the length of a property trading game: the numbers in the article "House
-// rules". Bots play whole games on Tycoon's own rules (src/monopoly/game.js), one rule changed at a time:
-//   node tools/blog/house-rules.js [games per rule] [players] [how the bots play, such as '{"keep":400}']
+// What house rules do to the length of a property trading game: the numbers in the article "Monopoly
+// house rules". Bots play whole games on Tycoon's rules (src/monopoly/game.js), one rule changed at a time:
+//   node tools/blog/house-rules.js --classic [games per rule] [players] [how the bots play, such as '{"keep":400}']
+// --classic puts the classic board's prices and rents on the squares, as in the article's table; the
+// cards stay Tycoon's. Without it the bots play on Tycoon's own prices.
 //
 // The bots play like a careful group of friends: they buy what they land on, bid up to the printed
 // price (more for the last street of a set), swap streets when both finish a set, pay double for the
@@ -11,7 +13,7 @@
 const path = require('path');
 const { fork } = require('child_process');
 const { MonoRoom } = require('../../src/monopoly/game');
-const { SQUARES, GROUPS } = require('../../src/monopoly/board');
+const { SQUARES, GROUPS, RAILWAY_RENT, UTILITY_RENT } = require('../../src/monopoly/board');
 
 const MAX_ROUNDS = 300;
 const STANDARD = { startingCash: 1500, doubleGo: false, freeParking: false, auctions: true, noRentInJail: false, mortgageTurns: 0, buildLimit: false, roundLimit: 0, turbo: false, turnSeconds: 30 };
@@ -25,13 +27,37 @@ const RULES = [
   ['jackpot, double salary, no auctions, no rent in jail', { freeParking: true, doubleGo: true, auctions: false, noRentInJail: true }],
   ['start with 1000', { startingCash: 1000 }],
   ['start with 2500', { startingCash: 2500 }],
-  ['speed die, streets built up one at a time', { turbo: true }],
-  ['speed die, one at a time and start with 2500', { turbo: true, startingCash: 2500 }],
+  ['speed die, start with 1500', { turbo: true }, { official: true }],
+  ['speed die, start with 2500 (its official rules)', { turbo: true, startingCash: 2500 }, { official: true }],
+  ['turbo game, start with 2500', { turbo: true, startingCash: 2500 }],
   ['no trades', {}, { trade: false }],
 ];
 
-// buyLast: pay double for the last street of a set; keep: cash held back when building or buying back
-function playGame(settings, players, { trade = true, buyLast = true, keep = 150 } = {}) {
+// The classic board: square: [price, house, rent alone, with 1 to 4 houses, with a hotel]
+const CLASSIC = {
+  1: [60, 50, 2, 10, 30, 90, 160, 250], 3: [60, 50, 4, 20, 60, 180, 320, 450],
+  6: [100, 50, 6, 30, 90, 270, 400, 550], 8: [100, 50, 6, 30, 90, 270, 400, 550], 9: [120, 50, 8, 40, 100, 300, 450, 600],
+  11: [140, 100, 10, 50, 150, 450, 625, 750], 13: [140, 100, 10, 50, 150, 450, 625, 750], 14: [160, 100, 12, 60, 180, 500, 700, 900],
+  16: [180, 100, 14, 70, 200, 550, 750, 950], 18: [180, 100, 14, 70, 200, 550, 750, 950], 19: [200, 100, 16, 80, 220, 600, 800, 1000],
+  21: [220, 150, 18, 90, 250, 700, 875, 1050], 23: [220, 150, 18, 90, 250, 700, 875, 1050], 24: [240, 150, 20, 100, 300, 750, 925, 1100],
+  26: [260, 150, 22, 110, 330, 800, 975, 1150], 27: [260, 150, 22, 110, 330, 800, 975, 1150], 29: [280, 150, 24, 120, 360, 850, 1025, 1200],
+  31: [300, 200, 26, 130, 390, 900, 1100, 1275], 32: [300, 200, 26, 130, 390, 900, 1100, 1275], 34: [320, 200, 28, 150, 450, 1000, 1200, 1400],
+  37: [350, 200, 35, 175, 500, 1100, 1300, 1500], 39: [400, 200, 50, 200, 600, 1400, 1700, 2000],
+};
+function useClassicPrices() {
+  for (const [i, [price, house, ...rent]] of Object.entries(CLASSIC)) Object.assign(SQUARES[i], { price, house, rent });
+  for (const i of [5, 15, 25, 35]) SQUARES[i].price = 200;
+  for (const i of [12, 28]) SQUARES[i].price = 150;
+  SQUARES[4].amount = 200;
+  SQUARES[38].amount = 100;
+  RAILWAY_RENT.splice(0, 4, 25, 50, 100, 200);
+  UTILITY_RENT?.splice(0, 2, 4, 10); // times the dice
+}
+
+// buyLast: pay double for the last street of a set; keep: cash held back when building or buying back;
+// official: the speed die waits until its player has passed Start, and streets are still built up evenly
+// (Tycoon's turbo game rolls it from the first turn and lets one street get ahead)
+function playGame(settings, players, { trade = true, buyLast = true, keep = 150, official = false } = {}) {
   const room = new MonoRoom({ code: 'SIM', setTimer: () => 0, clearTimer: () => {} });
   const ps = Array.from({ length: players }, (_, i) => room.join(`P${i}`));
   room.updateSettings(ps[0].id, { ...STANDARD, ...settings });
@@ -41,6 +67,8 @@ function playGame(settings, players, { trade = true, buyLast = true, keep = 150 
   const last = (pid, sq) => SQUARES[sq].group && GROUPS[SQUARES[sq].group].every(x => x === sq || g.props[x]?.owner === pid);
   const bare = sq => !g.props[sq].mortgaged && !(SQUARES[sq].group && GROUPS[SQUARES[sq].group].some(x => g.props[x]?.houses));
   let turns = 0, firstSet = null, guard = 0;
+  const lastPos = {}, passed = new Set();
+  if (official) room.settings.turbo = false;
 
   // the best offer this player can make: a swap that finishes a set for both, or double price
   const offer = pid => {
@@ -83,6 +111,9 @@ function playGame(settings, players, { trade = true, buyLast = true, keep = 150 
     }
     const pid = room.current(), t = g.turn;
     if (t.stage === 'roll') {
+      const { pos, inJail } = room.gp(pid);
+      if (pos < (lastPos[pid] ?? 0) && !inJail) passed.add(pid);
+      lastPos[pid] = pos;
       if (trade && !t.rolled && !t.asked) {
         t.asked = true;
         const o = offer(pid);
@@ -92,7 +123,9 @@ function playGame(settings, players, { trade = true, buyLast = true, keep = 150 
       if (!t.rolled) turns += 1;
       // out of jail early while there are streets to buy, later stay in and rest
       if (room.gp(pid).inJail && Object.keys(g.props).length < 22 && cash(pid) > 200) { try { room.payBail(pid); continue; } catch (e) { if (!e.key) throw e; } }
+      if (official) room.settings.turbo = passed.has(pid);
       room.roll(pid);
+      if (official) room.settings.turbo = false;
     } else if (t.stage === 'buy') {
       const price = SQUARES[t.offer].price;
       if (cash(pid) >= price + 20) room.buy(pid); else room.decline(pid);
@@ -116,19 +149,22 @@ function playGame(settings, players, { trade = true, buyLast = true, keep = 150 
 
 const at = (list, p) => list.slice().sort((a, b) => a - b)[Math.floor((list.length - 1) * p)];
 
-module.exports = { playGame, RULES };
+module.exports = { playGame, RULES, CLASSIC };
+
+const args = process.argv.slice(2).filter(x => x !== '--classic'), classic = args.length < process.argv.length - 2;
 
 if (process.send) {
+  if (classic) useClassicPrices();
   process.on('message', ({ i, games, players, bots }) => {
     const [, settings, how] = RULES[i];
     process.send({ i, res: Array.from({ length: games }, () => playGame(settings, players, { ...bots, ...how })) });
   });
 } else if (require.main === module) {
-  const games = Number(process.argv[2]) || 1000, players = Number(process.argv[3]) || 4, bots = JSON.parse(process.argv[4] || '{}');
-  console.log(`${games} games per rule, ${players} players\nturns: median, 10% shortest, 10% longest | rounds: median | first full set in round | over ${MAX_ROUNDS} rounds`);
+  const games = Number(args[0]) || 1000, players = Number(args[1]) || 4, bots = JSON.parse(args[2] || '{}');
+  console.log(`${games} games per rule, ${players} players, ${classic ? 'the classic' : "Tycoon's"} prices\nturns: median, 10% shortest, 10% longest | rounds: median | first full set in round | over ${MAX_ROUNDS} rounds`);
   const todo = RULES.map((_, i) => i), out = [];
   for (let k = 0; k < Math.min(4, require('os').cpus().length); k++) {
-    const kid = fork(path.resolve(__filename));
+    const kid = fork(path.resolve(__filename), classic ? ['--classic'] : []);
     const next = () => (todo.length ? kid.send({ i: todo.shift(), games, players, bots }) : kid.disconnect());
     kid.on('message', ({ i, res }) => {
       const t = res.map(r => r.turns), sets = res.map(r => r.firstSet ?? Infinity);

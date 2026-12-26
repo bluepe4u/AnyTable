@@ -89,6 +89,7 @@ published. To see search traffic, verify the domain in Google Search Console and
 `npm test` checks the articles in `content/blog` for filler text and compares their numbers with the
 games' rules; `node tools/blog/check.js` lists the problems with their lines. The numbers themselves come
 from the simulations next to it (`mafia-odds.js`, `house-rules.js`, `poker-night.js`).
+`tools/blog/STYLE.md` says how the articles are written and in what order to work.
 
 **Fonts** are served from the site itself (`public/fonts`, SIL Open Font License), each with Latin
 and Cyrillic: Geist and Geist Mono for text, Oranienbaum for headings (Cormorant for their italics),

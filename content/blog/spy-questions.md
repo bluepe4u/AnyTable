@@ -28,7 +28,7 @@ Two answers like these can finish the round. "Yes, it moves" and "yes, you buy a
 3. What did you do in the first five minutes?
 4. Who did you say hello to first?
 5. What were you thinking about on the way?
-6. Would you come back next week?
+6. What would bring you back next week?
 7. What would you warn a first-timer about?
 8. What did you bring that you didn't need?
 
@@ -41,7 +41,7 @@ Two answers like these can finish the round. "Yes, it moves" and "yes, you buy a
 13. Whose job here would you take for a day?
 14. Who would notice first if you left?
 15. How many people know your name?
-16. Is anyone pretending to work?
+16. Who is only pretending to work?
 
 ## About the senses
 

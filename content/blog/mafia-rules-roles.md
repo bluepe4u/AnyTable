@@ -38,7 +38,7 @@ The game repeats until one side wins. Players who are out stay to watch and can 
 
 ## How many mafia?
 
-A good rule of thumb is one mafia for every three players:
+The usual rule is one mafia for every three players:
 
 - 4–5 players: 1 mafia
 - 6–8 players: 2 mafia
