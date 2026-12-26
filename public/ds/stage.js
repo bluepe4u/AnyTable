@@ -114,15 +114,16 @@ export const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- camera: fits a box of the world into a rectangle of the page ----------
 const cam = {pos:new T.Vector3(0,15,17), at:new T.Vector3(), ox:0, oy:0}, want = {pos:new T.Vector3(), at:new T.Vector3(), ox:0, oy:0};
-let shot = null, first = true, V3 = new T.Vector3();
+let shot = null, first = true, fit = null, V3 = new T.Vector3();
 const grown = new ResizeObserver(() => aim());   // a taller panel leaves less room: fit again
 const box = () => [canvas.clientWidth||1, canvas.clientHeight||1];
-/** Show `box` (two corners, in scene units) from direction `dir`, filling the element `el`, or what `rect()` returns. */
+/** Show `box` (two corners, in scene units) from direction `dir`, filling the element `el`, or what `rect()` returns.
+ *  `fov` is the lens in degrees: a small one sees a wide row straight on. `cut` goes there at once instead of gliding. */
 export function frame(s) { if (shot?.el != s.el) { grown.disconnect(); grown.observe(s.el); } shot = s; aim(); }
 function aim() {
   if (!shot || !canvas) return;
   const [W,H]=box(), q=canvas.getBoundingClientRect(), e=shot.rect?.() ?? shot.el.getBoundingClientRect(), r={left:e.left-q.left,right:e.right-q.left,top:e.top-q.top,bottom:e.bottom-q.top,width:e.right-e.left,height:e.bottom-e.top}, [lo,hi]=shot.box, dir=new T.Vector3(...shot.dir).normalize();
-  const at=new T.Vector3((lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2), k=camera.clone(); k.clearViewOffset(); k.aspect=W/H; k.updateProjectionMatrix();
+  const at=new T.Vector3((lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2), k=camera.clone(); k.clearViewOffset(); k.fov=camera.fov=shot.fov||24; k.aspect=W/H; k.updateProjectionMatrix();
   let a=2, b=200, B;
   for (let i=0;i<26;i++) {
     const m=(a+b)/2; k.position.copy(at).addScaledVector(dir,m); k.lookAt(at); k.updateMatrixWorld(); B=[1e9,1e9,-1e9,-1e9];
@@ -131,11 +132,14 @@ function aim() {
   }
   want.pos.copy(at).addScaledVector(dir,b); want.at.copy(at);
   want.ox=(B[0]+B[2])/2-(r.left+r.right)/2; want.oy=(B[1]+B[3])/2-(r.top+r.bottom)/2;
-  if (first || calm) { cam.pos.copy(want.pos); cam.at.copy(want.at); cam.ox=want.ox; cam.oy=want.oy; first=false; }
+  k.position.copy(want.pos); k.updateMatrixWorld(); fit=k;
+  if (first || calm || shot.cut) { cam.pos.copy(want.pos); cam.at.copy(want.at); cam.ox=want.ox; cam.oy=want.oy; first=false; }
   touch();
 }
 /** Where a point of the scene is on the canvas, in CSS pixels. */
 export const project = v => { const [W,H]=box(); V3.copy(v).project(camera); return [(V3.x+1)/2*W, (1-V3.y)/2*H]; };
+/** The same for where the camera is going, right after frame(). */
+export const lands = v => { const [W,H]=box(); V3.copy(v).project(fit); return [(V3.x+1)/2*W-want.ox, (1-V3.y)/2*H-want.oy]; };
 const ray = new T.Raycaster();
 /** The object of `list` under a pointer event, or null. */
 export function pick(e, list) {
@@ -153,7 +157,11 @@ const outM = new T.ShaderMaterial({uniforms:{a:{value:live.texture}, b:{value:su
   c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c+(h(gl_FragCoord.xy)-.5)*.006,1.);}`});
 const quad = new T.Mesh(new T.PlaneGeometry(2,2), outM); qs.add(quad);
 const hal = (i,b) => { let f=1,r=0; while (i) { f/=b; r+=f*(i%b); i=Math.floor(i/b); } return r; };
-let dpr = Math.min(devicePixelRatio||1, 2), PW, PH, n = 0, slow = 0, crawl = 0, drew = false; const N = 72;
+// A phone's screen is dense and its graphics memory small: smooth edges come from the soft frames there,
+// and the canvas stays under `MOST` pixels however wide the page makes it.
+const phone = matchMedia('(pointer:coarse)').matches, MOST = phone ? 2.6e6 : Infinity;
+if (phone && devicePixelRatio>1.5) live.samples = 2;
+let dpr = Math.min(devicePixelRatio||1, 2), scale = dpr, PW, PH, n = 0, slow = 0, crawl = 0, drew = false; const N = 72;
 // How badly drawing crawls: very slow frames in a row add up, the slower the more, and one good frame
 // clears it. Frames that prepare new shaders don't count, as those take long on any computer.
 let programs = 0, moved = false;
@@ -164,12 +172,13 @@ function crawling(ms) { // `ms` since the frame before
   crawl+=Math.min(ms,400)/100; moved||=n==0; return crawl>=12 && !always;
 }
 function size() {
-  const [W,H]=box(); PW=Math.round(W*dpr); PH=Math.round(H*dpr); renderer.setSize(PW,PH,false);
+  const [W,H]=box(); scale=Math.min(dpr, Math.sqrt(MOST/(W*H))); PW=Math.round(W*scale); PH=Math.round(H*scale); renderer.setSize(PW,PH,false);
   for (const t of [live,one,sum]) t.setSize(PW,PH); aim(); touch();
+  if (begun) quick(); // a resized canvas is empty: fill it before the browser shows it
 }
 function place(jx=0, jy=0) {
   camera.aspect=PW/PH; camera.position.copy(cam.pos); camera.lookAt(cam.at);
-  camera.setViewOffset(PW,PH,cam.ox*dpr+jx,cam.oy*dpr+jy,PW,PH); camera.updateMatrixWorld();
+  camera.setViewOffset(PW,PH,cam.ox*scale+jx,cam.oy*scale+jy,PW,PH); camera.updateMatrixWorld();
 }
 const sun = (l,v) => { l.target.position.copy(cam.at); l.position.copy(v).normalize().multiplyScalar(40).add(cam.at); const e=light.ext, c=l.shadow.camera; if (c.right!=e) { Object.assign(c,{left:-e,right:e,top:e,bottom:-e}); c.updateProjectionMatrix(); } };
 // The page around the canvas has the floor's colour, so where no shadow falls the floor must come
@@ -196,6 +205,14 @@ function lit(soft) {
   { const f=under(floorC), g=sheen(soft); floor.material.color.setRGB(f.r/g.r, f.g/g.g, f.b/g.b, T.LinearSRGBColorSpace); } renderer.setClearColor(under(floorC),1);
 }
 export const onFrame = [];
+let begun = false, quiet = 0;
+function quick() {
+  begun=true; n=0; lit(false); sun(key,light.dir); place(); for (const q of [...onFrame]) q();
+  renderer.setRenderTarget(live); renderer.clear(); renderer.render(scene,camera);
+  outM.uniforms.m.value=0; show();
+}
+/** Leave the graphics chip to the browser for a moment, while it scrolls the page. */
+export const hold = (ms=180) => { quiet = performance.now()+ms; };
 let last = 0, ticking = false;
 const wake = () => { if (seen && canvas && !ticking) { ticking=true; last=performance.now(); requestAnimationFrame(loop); } };
 let failed = null;
@@ -217,14 +234,13 @@ function draw(now) {
   for (const t of [...tweens]) { if (now<t.t0) continue; const p=Math.min(1,(now-t.t0)/t.ms); t.fn(t.e(p)); dirty=true; if (p==1) { tweens.delete(t); t.done(); } }
   const f=1-Math.exp(-dt/170), far=cam.pos.distanceTo(want.pos)+cam.at.distanceTo(want.at)+Math.abs(cam.ox-want.ox)/60+Math.abs(cam.oy-want.oy)/60;
   if (far>.004) { cam.pos.lerp(want.pos,f); cam.at.lerp(want.at,f); cam.ox+=(want.ox-cam.ox)*f; cam.oy+=(want.oy-cam.oy)*f; dirty=true; }
+  if (!shot) return; // nothing to show yet
   if (dirty) {
-    dirty=false; drew=true; n=0; lit(false); sun(key,light.dir); place(); for (const q of [...onFrame]) q();
-    renderer.setRenderTarget(live); renderer.clear(); renderer.render(scene,camera);
-    outM.uniforms.m.value=0; show();
+    dirty=false; drew=true; quick();
     slow = dt>34 ? slow+1 : Math.max(0,slow-2); if (slow>45 && dpr>1) { dpr=Math.max(1,dpr*.75); slow=0; size(); }
     return;
   }
-  if (!canAdd || n>=N) return;
+  if (!canAdd || n>=N || now<quiet) return;
   drew=true;
   if (!n) { renderer.setRenderTarget(sum); renderer.setClearColor(0,1); renderer.clear(); }
   lit(true); const K=light.dir.clone().normalize();
@@ -235,6 +251,11 @@ function draw(now) {
   outM.uniforms.k.value=1/n; const s=Math.max(0,Math.min(1,(n-10)/(N-24))); outM.uniforms.m.value=s*s*(3-2*s); show();
 }
 function show() { quad.material=outM; renderer.setRenderTarget(null); renderer.render(qs,qc); }
+/** Prepares the shaders for what is in the scene, without freezing the page where the browser can do it on the side. */
+export async function warm() {
+  renderer.setRenderTarget(live);
+  for (const soft of [true,false]) { lit(soft); await renderer.compileAsync(scene, camera); }
+}
 export const state = {get settled(){ return n>=N && !tweens.size; }};
 /** Start drawing on a canvas. Throws where the browser has no WebGL, or only a slow one without a graphics card. */
 export function mount(el) {

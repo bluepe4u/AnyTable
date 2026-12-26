@@ -684,7 +684,7 @@ app.get('/sitemap.xml', (req, res) => {
 app.get('/llms.txt', (req, res) => {
   const base = siteUrl(req);
   const posts = blog.published().map(p => `- [${p.title}](${base}/blog/${p.slug}/): ${p.description}`).join('\n');
-  res.type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=600').send(`# Anytable
+  res.type('text/plain; charset=utf-8').set('Cache-Control', 'public, max-age=600').send(`# Houseruled
 
 > Free browser games to play with friends: Mafia (Werewolf), Texas hold'em poker, Tycoon (a property trading game), Find the spy and Kingdoms (a city-building card game with secret roles). No downloads, one link to invite everyone, voice chat built in, English and Russian.
 

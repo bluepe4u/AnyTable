@@ -66,13 +66,13 @@ function body(raw, type) {
 
 test('the confirmation and reset emails go out over SMTP, in both languages', async t => {
   const { received, url } = await smtpServer(t);
-  const mailer = createMailer({ url, from: 'Anytable <hello@example.com>' });
+  const mailer = createMailer({ url, from: 'Houseruled <hello@example.com>' });
   assert.strictEqual(mailer.enabled, true);
   const sent = [
-    ['verify', 'en', 'Confirm your email · Anytable'],
-    ['reset', 'en', 'Reset your password · Anytable'],
-    ['verify', 'ru', 'Подтвердите почту · Anytable'],
-    ['reset', 'ru', 'Сброс пароля · Anytable'],
+    ['verify', 'en', 'Confirm your email · Houseruled'],
+    ['reset', 'en', 'Reset your password · Houseruled'],
+    ['verify', 'ru', 'Подтвердите почту · Houseruled'],
+    ['reset', 'ru', 'Сброс пароля · Houseruled'],
   ];
   for (const [i, [kind, lang, subject]] of sent.entries()) {
     const link = `https://example.com/${kind}?token=${'a1b2c3d4'.repeat(8)}`;
@@ -82,7 +82,7 @@ test('the confirmation and reset emails go out over SMTP, in both languages', as
     assert.deepStrictEqual(login, ['user', 'p@ss']);
     assert.strictEqual(from, 'hello@example.com');
     assert.deepStrictEqual(to, [`player${i}@example.com`]);
-    assert.strictEqual(header(raw, 'From'), 'Anytable <hello@example.com>');
+    assert.strictEqual(header(raw, 'From'), 'Houseruled <hello@example.com>');
     assert.strictEqual(header(raw, 'To'), `player${i}@example.com`);
     assert.strictEqual(decodeWords(header(raw, 'Subject')), subject);
     assert.ok(body(raw, 'text/plain').includes(link), 'the link is whole in the plain text');
@@ -94,6 +94,6 @@ test('the confirmation and reset emails go out over SMTP, in both languages', as
 
 test('a failed delivery is reported to the caller', async t => {
   const { url } = await smtpServer(t);
-  const mailer = createMailer({ url, from: 'Anytable <hello@example.com>' });
+  const mailer = createMailer({ url, from: 'Houseruled <hello@example.com>' });
   await assert.rejects(mailer.send('reset', 'not an address', 'en', { name: 'Bob', link: 'https://example.com/' }));
 });

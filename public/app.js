@@ -1260,7 +1260,7 @@ function render() {
   renderReactBar();
   if (state.phase === 'lobby') { show('lobby'); renderLobby(); renderChat(); return; }
   show('game');
-  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue('--floor').trim(); // dark at night
+  if (state.phase === 'night') document.querySelector('meta[name="theme-color"]').content = '#242060'; // the phone's browser bar, dark as --floor in ds/mafia.css
   renderGame();
   renderChat();
 }
