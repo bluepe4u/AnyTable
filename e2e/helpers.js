@@ -105,8 +105,6 @@ async function guest(browser, server, name, size = 'desktop', options = {}) {
   if (!res.ok) throw new Error(`Guest sign-in failed: ${JSON.stringify(res)}`);
   await context.addInitScript(token => { if (!localStorage.getItem('mafia.auth')) localStorage.setItem('mafia.auth', token); }, res.token);
   const page = await context.newPage();
-  // The node:test suites use page.goto directly for a guest's first visit.
-  if (suite) await observeNavigation(page);
   if (suite === 'poker.test.js') {
     // The account offer can appear after the results are dismissed and
     // before the host presses Back to the lobby. Use its real close button.
@@ -127,17 +125,21 @@ async function clearDialogs(page) {
   }
 }
 
-// Firefox can miss the commit of a fast localhost navigation, leaving the
-// next click waiting for a document that already loaded. Let Playwright
-// observe the request before the server responds, without altering it.
-async function observeNavigation(page) {
-  if (page.context().browser().browserType().name() === 'firefox') {
-    await page.route('**/*', route => route.continue(), { times: 1 });
-  }
+// In Playwright 1.63 Firefox can lose the navigation commit when COOP
+// swaps the browsing context on the first visit from about:blank (#106).
+// Skip that swap in test Firefox only. Keep the real response and load wait.
+function launchOptionsFor(browserName, options) {
+  if (browserName !== 'firefox') return options;
+  return {
+    ...options,
+    firefoxUserPrefs: {
+      ...options.firefoxUserPrefs,
+      'browser.tabs.remote.useCrossOriginOpenerPolicy': false,
+    },
+  };
 }
 
 async function openPage(page, url) {
-  await observeNavigation(page);
   await page.goto(url);
 }
 
@@ -201,6 +203,9 @@ async function playIn(browser, server, { count = 2, size = 'desktop', settings =
 
 // One isolated server per worker. Rooms and scripted dice never cross workers.
 const test = base.extend({
+  launchOptions: async ({ browserName, launchOptions }, use) => {
+    await use(launchOptionsFor(browserName, launchOptions));
+  },
   server: [async ({}, use) => {
     const server = await startServer();
     try { await use(server); } finally { await server.stop(); }
@@ -210,4 +215,4 @@ const test = base.extend({
   },
 });
 
-module.exports = { test, SIZES, visitor, startServer, guest, openPage, loadActiveRooms, clearDialogs, playIn };
+module.exports = { test, launchOptionsFor, SIZES, visitor, startServer, guest, openPage, loadActiveRooms, clearDialogs, playIn };

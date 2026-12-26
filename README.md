@@ -118,6 +118,19 @@ Without `SMTP_URL` the messages are printed to the log instead (`journalctl -u m
 work once, for 30 minutes; `PUBLIC_URL` (set by the installer) is the address the links point to.
 Signing up, logging in and reset requests are rate-limited per address. Old recovery codes keep working.
 
+**Discord** (optional): the games also open inside Discord as an Activity. Players sign in with their
+Discord account, and everyone in the same Activity shares a room. In Discord's developer portal the app
+needs any OAuth2 redirect (`https://127.0.0.1` will do; it's never used), Activities switched on, and the
+root URL mapping `/` pointing at `<your domain>/discord`. Then in `/etc/mafia.env`, followed by
+`systemctl restart mafia`:
+
+```
+DISCORD_CLIENT_ID=...
+DISCORD_CLIENT_SECRET=...
+```
+
+Without both, `/discord/` doesn't exist. How it works is at the top of `src/discord.js`.
+
 **Storage:** everything lives in one SQLite database, `/var/lib/mafia/site.db` (Node's built-in
 `node:sqlite`, `src/db.js`): each record is one row, and saving writes only what changed. On the
 first start after the update the old JSON files are imported once and renamed to `*.json.migrated`.
@@ -163,13 +176,16 @@ where the Mafia's night voices play) that you keep out of the stream capture.
 The site also hosts Tycoon, a property-trading board game, at `/tycoon/` (switch games from the menu on the logo). It shares
 accounts, photos and decency status with Mafia, and keeps its own stats and leaderboard.
 
-- Official rules for 2–8 players: the 40 squares in order with official prices and rents (street
-  names from the Russian edition, amounts in ₽), 16 Chance and 16 Community Chest cards, salary on GO,
-  doubles and three-doubles-to-jail, jail (bail, card, or doubles within three turns), buying or
-  auctioning, colour sets with double rent, even building with the bank's 32 houses and 12 hotels,
-  mortgages (+10% to lift), trades (10% interest on mortgaged property), debts and bankruptcy.
-- Lobby settings: starting cash, turn timer (idle turns play themselves), double salary on GO,
-  auctions, Free Parking jackpot, no rent in jail, turbo, a quick game of 20 rounds (or any other
+- For 2–8 players: a town of our own, 40 squares whose street names fit their colour, colours that run
+  from cold (cheap) to hot (expensive), our own prices and rents in ₽ (`src/monopoly/board.js`), 15 Rumours and 15 Post cards, salary at Start,
+  doubles and three-doubles-to-the-Queue, the Queue (a fee, a pass, or doubles within three turns),
+  buying or auctioning, colour sets with double rent, even building with the bank's 32 houses and 12
+  towers, mortgages (+10% to lift), trades (10% interest on mortgaged property), debts and bankruptcy.
+- The code and saved games keep plain words for these: jail is the Queue, a hotel is a tower, a
+  railway is a station, chance and chest are Rumours and Post. Saved games hold squares by number and
+  cards by id; `upgradeCards` in `game.js` moves games saved with older decks to the current ones.
+- Lobby settings: starting cash, turn timer (idle turns play themselves), double salary at Start,
+  auctions, Town Fair jackpot, no rent in the Queue, turbo, a quick game of 20 rounds (or any other
   length), and two limits that are off by default: one building per colour set per turn, and mortgaged
   property going back to the bank after a number of its owner's turns.
 - `src/monopoly/` holds the board, the rules engine (no I/O, tested in `test/monopoly.test.js`,

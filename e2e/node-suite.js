@@ -5,6 +5,7 @@ const { mkdirSync } = require('node:fs');
 const path = require('node:path');
 const { afterEach } = require('node:test');
 const playwright = require('playwright');
+const { launchOptionsFor } = require('./helpers');
 
 const [file, browserName, output] = process.argv.slice(2);
 process.env.NODE_BROWSER_SUITE = file;
@@ -24,7 +25,7 @@ playwright.chromium.launch = async (options = {}) => {
     if (browserName === 'firefox' && process.platform === 'linux') options.headless = false;
     if (browserName === 'webkit') process.env.TEST_SOFTWARE_WEBGL = '1';
   }
-  browser = await launch(options);
+  browser = await launch(launchOptionsFor(browserName, options));
   assert.equal(browser.browserType().name(), browserName);
   console.log(`${file} running in ${browserName} ${browser.version()}`);
   return browser;
