@@ -21,8 +21,11 @@ name="$(basename "$DATA_DIR")"
 mkdir -p "$stage/$name"
 tar --exclude='*.tmp' --exclude='site.db' --exclude='site.db-*' -cf - -C "$DATA_DIR" . | tar -xf - -C "$stage/$name"
 if [[ -f "$DATA_DIR/site.db" ]]; then
-  node -e 'const { DatabaseSync } = require("node:sqlite"); new DatabaseSync(process.argv[1], { readOnly: true }).exec(`VACUUM INTO '"'"'${process.argv[2]}'"'"'`)' \
-    "$DATA_DIR/site.db" "$stage/$name/site.db" 2>/dev/null
+  node --disable-warning=ExperimentalWarning -e '
+    const { DatabaseSync } = require("node:sqlite");
+    const db = new DatabaseSync(process.argv[1], { readOnly: true });
+    db.prepare("VACUUM INTO ?").run(process.argv[2]);
+  ' "$DATA_DIR/site.db" "$stage/$name/site.db"
 fi
 tar -czf "$file.part" -C "$stage" "$name"
 mv "$file.part" "$file"
@@ -30,7 +33,9 @@ chmod 600 "$file"
 find "$BACKUP_DIR" -name 'mafia-*.tar.gz' -mtime +"$KEEP_DAYS" -delete
 echo "saved $file ($(du -h "$file" | cut -f1))"
 
-if command -v rclone >/dev/null && rclone listremotes 2>/dev/null | grep -qx "${REMOTE%%:*}:"; then
+# Read the whole list before grep can exit early and give rclone SIGPIPE under pipefail.
+if command -v rclone >/dev/null && remotes="$(rclone listremotes)" &&
+    grep -Fxq -- "${REMOTE%%:*}:" <<< "$remotes"; then
   rclone copy "$file" "$REMOTE"
   rclone delete "$REMOTE" --min-age "${KEEP_DAYS}d" --include 'mafia-*.tar.gz'
   echo "uploaded to $REMOTE"
