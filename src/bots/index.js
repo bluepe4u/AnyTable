@@ -23,7 +23,7 @@ const RETRY_MS = 4000; // after a move the game refused
 const ACTIONS = {
   mafia: {
     ready: (r, id, p) => r.setReady(id, p.ready), nightAction: (r, id, p) => r.nightAction(id, p.targetId),
-    endSpeech: (r, id) => r.endSpeech(id), vote: (r, id, p) => r.vote(id, p.targetId),
+    endSpeech: (r, id) => r.endSpeech(id), vote: (r, id, p) => r.vote(id, p.targetId), club: (r, id, p) => r.clubMove(id, p.move, p.value),
   },
   spy: {
     ready: (r, id, p) => r.setReady(id, p.ready), ask: (r, id, p) => r.ask(id, p.target), voteAccusation: (r, id, p) => r.voteAccusation(id, p.yes),
@@ -62,17 +62,18 @@ class Bots {
   add(room, pid, lang) {
     room.requireHost(pid);
     room.assert(room.phase === 'lobby', 'err.settingsLobbyOnly');
-    room.assert(room.players.length < this.max, 'err.roomFull', { max: this.max });
+    const max = room.seats || this.max; // Mafia's competitive game has fewer seats
+    room.assert(room.players.length < max, 'err.roomFull', { max });
     const names = NAMES[lang === 'ru' ? 'ru' : 'en'];
     const taken = [...room.players, ...room.spectators].map(p => p.name.toLowerCase());
     const n = names.findIndex((name, i) => !room.players.some(p => p.bot === i + 1) && !taken.includes(name.toLowerCase())) + 1;
-    room.assert(n, 'err.roomFull', { max: this.max });
+    room.assert(n, 'err.roomFull', { max });
     room.join(names[n - 1], { bot: n });
   }
 
   // "Play with bots": the usual number of players for this game
   fill(room, pid, lang) {
-    while (room.players.length < PLAYERS[this.game]) this.add(room, pid, lang);
+    while (room.players.length < (room.settings.club ? room.seats : PLAYERS[this.game])) this.add(room, pid, lang);
   }
 
   // after every change in a room: each bot that has something to do gets a time to do it

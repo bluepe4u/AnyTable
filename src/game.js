@@ -2,6 +2,7 @@
 
 const HOST_GRACE_MS = 30 * 1000; // how long a disconnected host keeps the lobby
 const crypto = require('crypto');
+const { ClubGame, SEATS, TEAM, isMafia } = require('./mafia-club');
 
 const ROLES = {
   CITIZEN: 'citizen',
@@ -45,8 +46,13 @@ const REACT_MIN_GAP_MS = 600;
 const SAVED_FIELDS = [
   'code', 'players', 'spectators', 'hostId', 'settings', 'phase', 'day', 'gameId', 'nightActions', 'lastDoctorTarget',
   'doctorSelfHealUsed', 'speech', 'lastStarterSeat', 'votes', 'voteEndsAt', 'nightEndsAt', 'log', 'privateLog', 'history', 'chat',
-  'revealedRoles', 'ratings', 'winner', 'lastActivity', 'tableId', 'startedAt', 'transcript', 'insights', 'roundNotes',
+  'revealedRoles', 'ratings', 'winner', 'lastActivity', 'tableId', 'startedAt', 'transcript', 'insights', 'roundNotes', 'club',
 ];
+// what a player's page may ask of the competitive game (mafia-club.js)
+const CLUB_MOVES = [
+  'done', 'endTurn', 'nominate', 'castVote', 'liftVote', 'setPlan', 'shoot', 'check', 'bestMove', 'cutIn', 'proposeRemoval', 'agreeRemoval',
+];
+const CLUB_ROLE_INFO = Object.fromEntries(Object.entries(TEAM).map(([role, team]) => [role, { team }]));
 const TRANSCRIPT_KEEP = 3000; // lines per game
 const TRANSCRIPT_MAX_CHARS = 600; // per line
 
@@ -112,9 +118,10 @@ class Room {
     code, rng = Math.random, onChange = () => {}, setTimer = setTimeout, clearTimer = clearTimeout,
     profileOf = () => null, onRate = () => {}, onGameEnd = () => {}, onStart = () => {}, onArchive = () => {}, tableId = null,
     features = () => ({ family: true, voice: true, transcripts: true }),
-    onRound = () => {},
+    onRound = () => {}, onClubEnd = () => {},
   } = {}) {
     this.onRound = onRound; // (room, day) after each day's vote: the AI notes for that round
+    this.onClubEnd = onClubEnd; // (room, score sheet) after a competitive game
     this.code = code;
     this.features = features; // the admin's site-wide switches
     this.tableId = tableId; // the table that started this room, if any
@@ -137,12 +144,15 @@ class Room {
       family: false, // gentler words, no likes/dislikes
       transcripts: false, // speech-to-text of the voice chat (everyone is told), shown after the game
       voice: true, // voice chat in this room (when the admin has it on for the site)
+      club: false, // the competitive ten-player game (mafia-club.js), which ignores the clocks and roles above
     };
     this.resetGameState();
     this.lastActivity = Date.now();
   }
 
   resetGameState() {
+    this.club?.dispose();
+    this.club = null; // the competitive game while it runs, and its result
     this.phase = PHASES.LOBBY;
     this.day = 0;
     this.gameId = null;
@@ -176,6 +186,7 @@ class Room {
   }
 
   dispose() {
+    this.club?.dispose();
     if (this.timer) this.clearTimer(this.timer);
     this.timer = null;
     if (this.hostTimer) this.clearTimer(this.hostTimer.handle);
@@ -194,6 +205,7 @@ class Room {
     room.settings = { ...defaults, ...room.settings }; // settings added since the room was saved
     room.chat = { town: [], mafia: [], dead: [], ...room.chat };
     for (const p of [...room.players, ...room.spectators]) p.connected = !!p.bot;
+    if (room.club) room.club = ClubGame.restore(room.clubTable(), room.club);
     // the server was down for a while: give the current speaker / the vote at least a few seconds back
     const atLeast = Date.now() + 15 * 1000;
     if (room.phase === PHASES.SPEECH && room.speech?.endsAt) {
@@ -253,6 +265,14 @@ class Room {
     (this.privateLog[pid] ||= []).push({ day: this.day, key, params });
   }
 
+  get seats() { return this.settings.club ? SEATS : MAX_PLAYERS; }
+
+  // why the game can't start with these players and settings, or null
+  setupError() {
+    if (this.settings.club) return this.players.length === SEATS ? null : { key: 'err.clubTen', params: { n: SEATS } };
+    return validateRoleCounts(this.effectiveRoleCounts(), this.players.length);
+  }
+
   effectiveRoleCounts() {
     return this.settings.roleCounts || defaultRoleCounts(this.players.length);
   }
@@ -263,7 +283,7 @@ class Room {
     name = String(name || '').trim().slice(0, 20);
     this.assert(name, 'err.nameRequired');
     this.assert(![...this.players, ...this.spectators].some(p => p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
-    const watch = spectate || this.phase !== PHASES.LOBBY || this.players.length >= MAX_PLAYERS;
+    const watch = spectate || this.phase !== PHASES.LOBBY || this.players.length >= this.seats;
     if (watch) {
       this.assert(this.spectators.length < MAX_SPECTATORS, 'err.roomFull', { max: MAX_SPECTATORS });
       const sp = { id: id(), token: id(16), userId, name, connected: true };
@@ -290,7 +310,7 @@ class Room {
       this.removePlayer(pid);
       this.spectators.push({ id: p.id, token: p.token, userId: p.userId, name: p.name, connected: p.connected });
     } else if (!watch && this.spectator(pid)) {
-      this.assert(this.players.length < MAX_PLAYERS, 'err.roomFull', { max: MAX_PLAYERS });
+      this.assert(this.players.length < this.seats, 'err.roomFull', { max: this.seats });
       this.spectators = this.spectators.filter(x => x.id !== pid);
       this.players.push({ ...p, seat: this.players.length, alive: true, role: null, ready: false });
     }
@@ -321,7 +341,7 @@ class Room {
     this.requireHost(pid);
     this.assert(this.phase === PHASES.LOBBY, 'err.gameStarted');
     this.assert(this.players.length >= MIN_PLAYERS, 'err.needPlayers', { min: MIN_PLAYERS });
-    const err = validateRoleCounts(this.effectiveRoleCounts(), this.players.length);
+    const err = this.setupError();
     this.assert(!err, err?.key, err?.params);
     this.countdownEndsAt = Date.now() + COUNTDOWN_MS;
     this.scheduleTimer(PHASES.LOBBY, this.countdownEndsAt, () => {
@@ -358,6 +378,7 @@ class Room {
         this.cancelCountdown();
       } else {
         p.connected = false;
+        this.club?.quit(pid);
       }
     }
     if (this.hostId === pid && !this.member(pid)) this.hostId = (this.players.find(p => !p.bot) || this.spectators[0])?.id || null;
@@ -368,6 +389,7 @@ class Room {
     const p = this.member(pid);
     if (!p) return;
     p.connected = connected;
+    if (this.player(pid)) this.club?.presence(p);
     // a host who drops out of the lobby keeps the role for a while (a refresh, a flaky phone)
     if (this.hostTimer && this.hostTimer.pid === pid) { this.clearTimer(this.hostTimer.handle); this.hostTimer = null; }
     if (!connected && this.phase === PHASES.LOBBY && this.hostId === pid) {
@@ -417,6 +439,10 @@ class Room {
     }
     if (s.revealRoleOnDeath !== undefined) this.settings.revealRoleOnDeath = !!s.revealRoleOnDeath;
     if (s.firstNightKill !== undefined) this.settings.firstNightKill = !!s.firstNightKill;
+    if (s.club !== undefined) {
+      this.assert(!s.club || this.players.length <= SEATS, 'err.clubTen', { n: SEATS });
+      this.settings.club = !!s.club;
+    }
     const f = this.features();
     if (s.family !== undefined) { this.assert(!s.family || f.family, 'err.featureOff'); this.settings.family = !!s.family; }
     if (s.voice !== undefined) { this.assert(!s.voice || f.voice, 'err.featureOff'); this.settings.voice = !!s.voice; }
@@ -442,6 +468,7 @@ class Room {
     this.assert(this.phase === PHASES.LOBBY, 'err.gameStarted');
     const n = this.players.length;
     this.assert(n >= MIN_PLAYERS, 'err.needPlayers', { min: MIN_PLAYERS });
+    if (this.settings.club) return this.startClub();
     const counts = this.effectiveRoleCounts();
     const err = validateRoleCounts(counts, n);
     this.assert(!err, err?.key, err?.params);
@@ -460,6 +487,60 @@ class Room {
     this.onStart(this);
     this.beginNight();
   }
+
+  // ---------- the competitive game ----------
+  // It runs in mafia-club.js on this room's players; the room keeps its phase and day in step,
+  // because chat, voice and invites go by them.
+  clubTable() {
+    const room = this;
+    return {
+      players: this.players, setTimer: this.setTimer, clearTimer: this.clearTimer,
+      assert: (ok, key, params) => this.assert(ok, key, params),
+      shuffle: list => shuffle(list, this.rng),
+      log: (key, params) => this.addPublic(key, params),
+      changed: () => { room.inStep(); room.touch(); },
+      ended: () => room.clubEnded(),
+    };
+  }
+
+  inStep() {
+    if (!this.club) return; // still being dealt
+    this.phase = this.club.phase;
+    this.day = this.club.s.day;
+  }
+
+  startClub() {
+    const err = this.setupError();
+    this.assert(!err, err?.key, err?.params);
+    this.cancelCountdown();
+    this.gameId = id();
+    this.startedAt = Date.now();
+    this.phase = PHASES.NIGHT;
+    this.onStart(this);
+    this.club = ClubGame.start(this.clubTable());
+    this.touch();
+  }
+
+  clubEnded() {
+    this.inStep();
+    this.winner = this.club.s.winner;
+    if (!this.withBots()) {
+      this.onClubEnd(this, this.club.results());
+      this.onArchive(this.archiveRecord(this.winner));
+    }
+    this.touch();
+  }
+
+  // a competitive move: { nominate, castVote, liftVote, shoot, check, setPlan, bestMove, cutIn, endTurn, ... }
+  clubMove(pid, move, value) {
+    this.assert(this.club && this.phase !== PHASES.ENDED, 'err.gameNotRunning');
+    this.assert(CLUB_MOVES.includes(move), 'err.invalidTarget');
+    this.assert(this.player(pid), 'err.deadCannotAct');
+    this.club[move](pid, value);
+  }
+
+  // the moves of the casual game, and the host's say in it, don't exist in the competitive one
+  casualOnly() { this.assert(!this.club, 'err.clubNoSay'); }
 
   restart(pid) {
     this.requireHost(pid);
@@ -521,6 +602,7 @@ class Room {
   }
 
   nightAction(pid, targetId) {
+    this.casualOnly();
     this.assert(this.phase === PHASES.NIGHT, 'err.notNight');
     const p = this.player(pid);
     this.assert(p && p.alive, 'err.deadCannotAct');
@@ -534,6 +616,7 @@ class Room {
   }
 
   forceEndNight(pid) {
+    this.casualOnly();
     this.requireHost(pid);
     this.assert(this.phase === PHASES.NIGHT, 'err.notNight');
     this.resolveNight();
@@ -675,6 +758,7 @@ class Room {
 
   // +30 s: the speaker can ask once per speech, the host as often as needed
   extendSpeech(pid) {
+    this.casualOnly();
     this.assert(this.phase === PHASES.SPEECH, 'err.noSpeech');
     const current = this.speech.order[this.speech.index];
     this.assert(pid === current || pid === this.hostId, 'err.speakerOrHost');
@@ -689,6 +773,7 @@ class Room {
   }
 
   endSpeech(pid) {
+    this.casualOnly();
     this.assert(this.phase === PHASES.SPEECH, 'err.noSpeech');
     const current = this.speech.order[this.speech.index];
     this.assert(pid === current || pid === this.hostId, 'err.speakerOrHost');
@@ -696,6 +781,7 @@ class Room {
   }
 
   skipToVote(pid) {
+    this.casualOnly();
     this.requireHost(pid);
     this.assert(this.phase === PHASES.SPEECH, 'err.noDiscussion');
     this.speech.index = this.speech.order.length - 1;
@@ -715,6 +801,7 @@ class Room {
   }
 
   vote(pid, targetId) {
+    this.casualOnly();
     this.assert(this.phase === PHASES.VOTE, 'err.votingClosed');
     const p = this.player(pid);
     this.assert(p && p.alive, 'err.deadCannotVote');
@@ -728,6 +815,7 @@ class Room {
   }
 
   forceEndVote(pid) {
+    this.casualOnly();
     this.requireHost(pid);
     this.assert(this.phase === PHASES.VOTE, 'err.votingClosed');
     this.resolveVote();
@@ -765,6 +853,9 @@ class Room {
 
   canChat(p, channel) {
     if (!p) return false;
+    if (this.club && this.inGame() && channel !== 'dead') { // talking out of turn is a foul
+      return channel === 'mafia' && this.club.s.stage === 'plan' && p.alive && isMafia(p);
+    }
     if (channel === 'mafia') return p.role === ROLES.MAFIA && p.alive && this.phase === PHASES.NIGHT;
     // the graveyard: dead players and spectators, who can't influence the living
     if (channel === 'dead') return !p.alive && this.inGame();
@@ -824,7 +915,7 @@ class Room {
     const owned = (p && p.userId && this.profileOf(p.userId)?.reactions) || [];
     this.assert(p && (REACTIONS.includes(emoji) || owned.includes(emoji)), 'err.invalidTarget');
     const open = this.phase === PHASES.LOBBY || this.phase === PHASES.ENDED
-      || ((this.phase === PHASES.SPEECH || this.phase === PHASES.VOTE) && p.alive === true);
+      || ((this.phase === PHASES.SPEECH || (this.phase === PHASES.VOTE && !this.club)) && p.alive === true);
     this.assert(open, 'err.reactClosed');
     const now = Date.now();
     this.assert(now - (this.lastReactAt[pid] || 0) >= REACT_MIN_GAP_MS, 'err.chatTooFast');
@@ -896,7 +987,7 @@ class Room {
   // A line of speech recognised on a player's own device (each phone transcribes only its owner).
   // when: { phase, day } the clip was spoken in (it may arrive after the phase changed)
   addTranscript(pid, text, when = {}) {
-    this.assert(this.settings.transcripts && this.settings.voice !== false, 'err.transcriptsOff');
+    this.assert(this.settings.transcripts && this.settings.voice !== false && !this.club, 'err.transcriptsOff');
     this.assert(this.phase !== PHASES.LOBBY, 'err.gameNotRunning');
     const m = this.member(pid);
     this.assert(m, 'err.notInRoom');
@@ -955,16 +1046,18 @@ class Room {
   // A finished game for the archive: who played what, and how the days went.
   archiveRecord(winner) {
     const name = id => this.player(id)?.name || '?';
+    const teamOf = p => (this.club ? CLUB_ROLE_INFO : ROLE_INFO)[p.role].team;
     return {
       game: 'mafia', code: this.code, tableId: this.tableId, startedAt: this.startedAt || null, endedAt: Date.now(),
       days: this.day, winner, family: !!this.settings.family,
+      ...(this.club ? { club: true } : {}),
       players: this.players.filter(p => p.role).map(p => ({
-        userId: p.userId || null, name: p.name, role: p.role, team: ROLE_INFO[p.role].team, survived: p.alive, won: ROLE_INFO[p.role].team === winner,
+        userId: p.userId || null, name: p.name, role: p.role, team: teamOf(p), survived: p.alive, won: teamOf(p) === winner,
       })),
       gameId: this.gameId,
       roundNotes: this.roundNotes,
       transcript: this.transcript.map(({ name, text, at, phase, day, channel }) => ({ name, text, at, phase, day, channel })),
-      timeline: this.history.map(h => (h.type === 'vote'
+      timeline: this.club ? this.club.timeline(name) : this.history.map(h => (h.type === 'vote'
         ? { type: 'vote', day: h.day, out: h.out ? name(h.out) : null }
         : { type: 'night', day: h.day, killed: h.killed ? name(h.killed) : null, saved: !!h.saved })),
     };
@@ -989,11 +1082,11 @@ class Room {
     const me = this.member(pid);
     const watching = !!this.spectator(pid);
     const ended = this.phase === PHASES.ENDED;
-    const iAmMafia = me?.role === ROLES.MAFIA;
+    const iAmMafia = isMafia(me);
     const roleVisible = p =>
       ended || p.id === pid ||
-      (iAmMafia && p.role === ROLES.MAFIA) ||
-      (!p.alive && this.settings.revealRoleOnDeath && this.phase !== PHASES.LOBBY);
+      (iAmMafia && isMafia(p)) ||
+      (!p.alive && !this.club && this.settings.revealRoleOnDeath && this.phase !== PHASES.LOBBY);
 
     const view = {
       code: this.code,
@@ -1002,12 +1095,12 @@ class Room {
       gameId: this.gameId,
       hostId: this.hostId,
       serverNow: Date.now(),
-      settings: { ...this.settings },
+      settings: { ...this.settings, ...(this.club ? { transcripts: false } : {}) }, // no transcripts in the competitive game yet
       features: this.features(),
       roleCounts: this.effectiveRoleCounts(),
-      roleCountsError: this.phase === PHASES.LOBBY ? validateRoleCounts(this.effectiveRoleCounts(), this.players.length) : null,
+      roleCountsError: this.phase === PHASES.LOBBY ? this.setupError() : null,
       minPlayers: MIN_PLAYERS,
-      maxPlayers: MAX_PLAYERS,
+      maxPlayers: this.seats,
       players: this.players.map(p => {
         const profile = p.userId ? this.profileOf(p.userId) : null;
         return {
@@ -1033,7 +1126,8 @@ class Room {
         revealed: !!this.revealedRoles[pid], rateable: !watching && !!me.userId && !this.withBots(),
       } : null,
       myRatings: (me && this.ratings[pid]) || {},
-      roleInfo: ROLE_INFO,
+      roleInfo: this.club ? CLUB_ROLE_INFO : ROLE_INFO,
+      club: this.club ? this.club.viewFor(pid) : null,
       log: this.log,
       privateLog: this.privateLog[pid] || [],
       winner: this.winner,
@@ -1050,6 +1144,7 @@ class Room {
       },
     };
 
+    if (this.club) return view;
     if (this.phase === PHASES.NIGHT && me && !watching) {
       view.night = {
         myTarget: this.nightActions[pid] || null,
