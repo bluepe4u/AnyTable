@@ -103,14 +103,15 @@ function ropes() {
 
 // ---------- the print: drawn afresh when a street changes hands, a rent changes or the language does ----------
 const wide = () => boardEl.clientWidth > 560; // a phone gets bigger figures and no names
-// a long name goes on two lines in a narrow square, split after a vowel near its middle
+// a long name goes on two lines in a narrow square, split at its soft hyphen or else after a vowel near its middle
 function halve(word) {
+  if (word.includes('\u00ad')) return word.split('\u00ad').map((x, i, all) => (i < all.length - 1 ? x + '-' : x));
   if (word.length < 9) return [word];
   const half = word.length / 2, at = [...word].map((ch, i) => i).filter(i => i > 3 && i < word.length - 2 && /[aeiouyаеёиоуыэюя]/i.test(word[i - 1]) && !/[aeiouyаеёиоуыэюяйьъ]/i.test(word[i])).sort((a, b) => Math.abs(a - half) - Math.abs(b - half))[0];
   return at ? [word.slice(0, at) + '-', word.slice(at)] : [word];
 }
 function words(ctx, text, w, max, min, weight, lines, split) {
-  const parts = text.replace(/\u00ad/g, '').split(' ').flatMap(x => (split ? halve(x) : [x]));
+  const parts = text.split(' ').flatMap(x => (split ? halve(x) : [x.replace(/\u00ad/g, '')]));
   for (let s = max; ; s *= .94) {
     ctx.font = `${weight} ${s}px "Golos Text"`;
     const out = []; let line = '';
