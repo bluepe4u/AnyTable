@@ -163,7 +163,7 @@
       if (working) return;
       room = next;
       const moved = room && room.code !== seat;
-      if (moved && !chosen && !midGame() && (room.phase !== 'ended' || room.players.length)) return enter();
+      if (moved && !chosen && !midGame() && room.join) return enter();
       if ((first || JSON.stringify(room) !== before) && $('game').hidden) picker();
     }
     const phase = () => { try { return $('game').firstChild?.contentDocument?.body?.dataset.phase || 'home'; } catch { return 'home'; } };

@@ -259,6 +259,7 @@ app.post('/api/login', api(async req => {
 }));
 discord.routes({
   app, api, currentUser, bearer, throttle, gameInfo: (game, code) => gameInfo(game, code),
+  hasSeat: (game, code, userId) => (otherGame(game) ? otherGame(game).userRooms(userId).some(r => r.code === code) : !!rooms.get(code)?.byUser(userId)),
   // voice off: Discord has its own, and blocks ours
   createRoom: game => {
     if (otherGame(game)) return otherGame(game).create(null, { voice: false });
@@ -777,7 +778,7 @@ const poker = attachPoker({
 const allSockets = () => [...io.sockets.sockets.values(), ...mono.sockets(), ...spy.sockets(), ...cit.sockets(), ...poker.sockets()];
 const roomSummary = room => ({
   game: 'mafia', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
-  players: room.players.map(p => ({ name: p.name, connected: p.connected })), spectators: room.spectators.length,
+  players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot })), spectators: room.spectators.length,
 });
 
 function newCode() {

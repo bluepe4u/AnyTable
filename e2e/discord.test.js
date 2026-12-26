@@ -39,7 +39,7 @@ addEventListener('message', e => {
   asked.push({ cmd: m.cmd, args: m.args });
   const no = message => reply({ cmd: m.cmd, evt: 'ERROR', nonce: m.nonce, data: { code: 4006, message } });
   if (m.cmd === 'AUTHORIZE' && q.get('deny') && n++ === 0) return no('denied');
-  const data = { AUTHORIZE: { code: 'code-' + q.get('user') + '-' + hex(q.get('name')) + '-' + n++ }, OPEN_EXTERNAL_LINK: { opened: true }, OPEN_INVITE_DIALOG: null }[m.cmd];
+  const data = { AUTHORIZE: { code: 'code-' + q.get('user') + '-' + hex(q.get('name')) + '-' + crypto.randomUUID() }, OPEN_EXTERNAL_LINK: { opened: true }, OPEN_INVITE_DIALOG: null }[m.cmd];
   data === undefined ? no('not here') : reply({ cmd: m.cmd, evt: null, nonce: m.nonce, data });
 });
 frame.src = app + '/?instance_id=' + q.get('instance') + '&frame_id=f-1&platform=' + (q.get('platform') || 'desktop') + '&guild_id=1&channel_id=2';
@@ -197,6 +197,31 @@ test('leaving goes back to the games, and the group follows to the next one', { 
   await ann.game.locator('#lobby').waitFor();
   noErrors([ann, ben]);
   await close([ann, ben]);
+});
+
+test('one person and bots: a reload keeps the seat, and an empty game does not block the channel', { timeout: 90000 }, async () => {
+  const ann = await player('Ann', 'i-bots-1');
+  await ann.shell.locator('[data-game="mafia"]').click();
+  await ann.game.locator('#lobby').waitFor();
+  await clearDialogs({ locator: s => ann.game.locator(s), waitForTimeout: ms => ann.waitForTimeout(ms) });
+  for (let n = 1; n < 4; n++) {
+    await ann.game.locator('#addBot').click();
+    await ann.game.locator('#lobbyPlayers li').nth(n).waitFor();
+  }
+  await ann.game.locator('#startBtn').click();
+  await ann.game.locator('#game').waitFor();
+  await ann.reload();
+  await ann.game.locator('#game').waitFor();
+  assert.equal(await ann.inGame(() => state.players.some(p => p.id === state.me.id)), true, 'playing, not watching');
+  noErrors([ann]);
+  await close([ann]);
+
+  const ben = await player('Ben', 'i-bots-1');
+  await ben.shell.locator('.dc-game:not([disabled])').first().waitFor();
+  await ben.shell.locator('[data-game="spy"]').click();
+  await ben.game.locator('#lobby').waitFor();
+  noErrors([ben]);
+  await close([ben]);
 });
 
 test('saying no to Discord explains why, and trying again works', { timeout: 60000 }, async () => {

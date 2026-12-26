@@ -192,20 +192,22 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
   }
 
   // ---------- the room an Activity's players share ----------
-  function routes({ app, api, currentUser, bearer, throttle, gameInfo, createRoom }) {
+  function routes({ app, api, currentUser, bearer, throttle, gameInfo, hasSeat, createRoom }) {
     const locked = queue();
     const instanceOf = v => {
       if (typeof v !== 'string' || !/^[\w-]{4,128}$/.test(v)) throw new GameError('err.invalidTarget');
       return `discord:room:${v}`;
     };
-    async function roomOf(key) {
+    // `players`: the people there now (bots are always there). `join`: a room to go straight into;
+    // a game everyone has left is one only for those who still have a seat in it
+    async function roomOf(key, user) {
       const saved = JSON.parse((await kv().get(key)) || 'null');
       const info = saved && GAMES[saved.game] && gameInfo(saved.game, saved.code);
       if (!info) return null;
-      return {
-        game: saved.game, code: saved.code, path: GAMES[saved.game], phase: info.phase,
-        players: info.players.filter(p => p.connected).map(p => p.name),
-      };
+      const { game, code } = saved;
+      const players = info.players.filter(p => p.connected && !p.bot).map(p => p.name);
+      const join = info.phase === 'lobby' || players.length > 0 || (info.phase !== 'ended' && hasSeat(game, code, user.id));
+      return { game, code, path: GAMES[game], phase: info.phase, players, join };
     }
     const running = room => !['lobby', 'ended'].includes(room.phase) && room.players.length > 0;
 
@@ -222,8 +224,8 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
     }));
 
     app.get('/api/discord/room', api(async req => {
-      currentUser(req);
-      return { room: await roomOf(instanceOf(req.query.instance)) };
+      const user = currentUser(req);
+      return { room: await roomOf(instanceOf(req.query.instance), user) };
     }));
 
     // `was` is the room the player saw when they picked a game: if someone was quicker, they get
@@ -235,11 +237,11 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
       if (!Object.hasOwn(GAMES, game)) throw new GameError('err.invalidTarget');
       await throttle(`discord:room:${user.id}`, 20, 600);
       return locked(key, async () => {
-        const now = await roomOf(key);
+        const now = await roomOf(key, user);
         if (now && now.code !== (req.body.was || null)) return { room: now };
         if (now && running(now)) throw new GameError('err.tableBusy');
         await kv().set(key, JSON.stringify({ game, code: createRoom(game) }), ROOM_TTL);
-        return { room: await roomOf(key) };
+        return { room: await roomOf(key, user) };
       });
     }));
   }

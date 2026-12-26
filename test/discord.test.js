@@ -63,6 +63,7 @@ async function site(t, { fetch = discordSays(), env: e = env } = {}) {
     currentUser: req => { const u = users.byToken(bearer(req)); if (!u) throw new GameError('err.loginRequired'); return u; },
     throttle: async () => {},
     gameInfo: (game, code) => rooms.get(`${game}:${code}`) || null,
+    hasSeat: (game, code, userId) => !!rooms.get(`${game}:${code}`)?.seats?.includes(userId),
     createRoom: game => { const code = `R${rooms.size}`; rooms.set(`${game}:${code}`, { phase: 'lobby', players: [] }); return code; },
   });
   const server = http.createServer(app);
@@ -161,7 +162,7 @@ test('names: ours are letters and digits, up to 20 with a number added', () => {
 });
 
 test('an Activity shares one room, also when two people pick at once', async t => {
-  const { rooms, call } = await site(t);
+  const { users, rooms, call } = await site(t);
   const { token } = await call('login', null, { code: 'code-111111111111111111-Dana' });
   const { token: eve } = await call('login', null, { code: 'code-222222222222222222-Eve' });
   const instance = 'i-1234-gc-5678-9012';
@@ -185,6 +186,12 @@ test('an Activity shares one room, also when two people pick at once', async t =
   const pick = { instance, game: 'mono', was: a.room.code };
   assert.strictEqual((await call('room', eve, pick)).error, 'err.tableBusy');
   live.players[0].connected = false;
+  live.players.push({ name: 'Bot Anna', connected: true, bot: true }); // bots don't hold a table
+  const seen = async who => (await call(`room?instance=${instance}`, who)).room;
+  assert.deepStrictEqual([(await seen(eve)).players, (await seen(eve)).join], [[], false], 'a game nobody is in is not opened by itself');
+  live.seats = [Object.values(users.users).find(u => u.username === 'Dana').id];
+  assert.strictEqual((await seen(token)).join, true, 'but Dana, back after a reload, goes to her seat');
+  assert.strictEqual((await seen(eve)).join, false);
   const next = (await call('room', eve, pick)).room;
   assert.strictEqual(next.path, '/tycoon/');
   // Dana still had the old room on screen
