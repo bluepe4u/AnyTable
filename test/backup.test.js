@@ -181,7 +181,8 @@ function mailFixture(t) {
     echo attempt >> "$HOME/attempts"
     [[ "$*" == *"User=mafia"* && "$*" == *"EnvironmentFile=/etc/mafia.env"* ]]
     while [[ $1 != /* ]]; do shift; done
-    SMTP_URL=stub://local exec "$@"`);
+    if [[ ! -e "$HOME/no-smtp" ]]; then export SMTP_URL=stub://local; fi
+    exec "$@"`);
   fs.mkdirSync(s.at('app/node_modules/nodemailer'), { recursive: true });
   fs.writeFileSync(s.at('app/node_modules/nodemailer/index.js'), `
     const fs = require('node:fs');
@@ -189,7 +190,9 @@ function mailFixture(t) {
       sendMail(mail) {
         if (url !== 'stub://local') throw new Error('unexpected mail settings');
         fs.appendFileSync(process.env.HOME + '/mail', JSON.stringify(mail) + '\\n');
-        if (fs.existsSync(process.env.HOME + '/fail-mail')) throw new Error('rejected ' + mail.to);
+        if (fs.existsSync(process.env.HOME + '/fail-mail')) {
+          throw Object.assign(new Error('rejected ' + mail.to), { code: 'EAUTH', responseCode: 535 });
+        }
       },
       close() {},
     });
@@ -255,15 +258,86 @@ for (const operation of ['copy', 'listremotes']) {
   });
 }
 
-test('backup: mail failure stays failed and logs no addresses, even in the SMTP error', t => {
+test('backup: a full staging disk still reports the error and free space before cleanup', t => {
+  const s = mailFixture(t);
+  // Make the former $stage/errors file unwritable, even for root.
+  s.stub('mktemp', '[[ $1 == -d ]]; mkdir -p "$TMPDIR/stage/errors"; echo "$TMPDIR/stage"');
+  s.stub('tar', `
+    if [[ $1 == -xf ]]; then
+      cat >/dev/null
+      printf 'first warning %70000s\\n' '' >&2
+      echo 'tar: avatar.png: No space left on device' >&2
+      exit 2
+    fi
+    command -p tar "$@"`);
+  s.stub('df', `
+    [[ -d "$TMPDIR/stage" && $1 == -h ]]
+    printf '%s\\n' "$@" > "$HOME/df-args"
+    echo 'stage 600K 600K 0 100%'`);
+  const result = s.nightly();
+  assert.equal(result.status, 2, result.log);
+  const mail = s.onlyMail();
+  assert.match(result.log, /first warning/);
+  assert.doesNotMatch(mail.text, /first warning/);
+  assert.match(result.log, /avatar.png: No space left on device/);
+  assert.match(mail.text, /avatar.png: No space left on device/);
+  assert.match(mail.text, /stage 600K 600K 0 100%/);
+  assert.match(mail.text, /no new backup was saved/i);
+  assert.deepEqual(s.read('df-args').trim().split('\n').slice(-3), [s.data, s.backups, s.root]);
+  assert.ok(!fs.existsSync(s.at('stage')));
+});
+
+test('backup: a failed archive write removes only the partial file', t => {
+  const s = mailFixture(t);
+  fs.mkdirSync(s.backups);
+  const old = 'backups/mafia-2026-01-01-0400.tar.gz';
+  fs.writeFileSync(s.at(old), 'previous backup');
+  s.stub('tar', `
+    if [[ $1 == -czf ]]; then
+      echo incomplete > "$2"
+      echo 'gzip: No space left on device' >&2
+      exit 2
+    fi
+    command -p tar "$@"`);
+  const result = s.nightly();
+  assert.equal(result.status, 2, result.log);
+  assert.equal(s.read(old), 'previous backup');
+  assert.deepEqual(fs.readdirSync(s.backups), [path.basename(old)]);
+  assert.match(s.onlyMail().text, /gzip: No space left on device/);
+});
+
+test('backup: mail failure logs only the SMTP codes and keeps the run failed', t => {
   const s = mailFixture(t);
   s.stub('rclone', 'exit 1');
   fs.writeFileSync(s.at('fail-mail'), '');
   const result = s.nightly();
   assert.equal(result.status, 1);
   assert.match(result.log, /email could not be sent/);
-  assert.doesNotMatch(result.log, /@example/);
+  assert.match(result.log, /EAUTH.*535/);
+  assert.doesNotMatch(result.log, /rejected|@example/);
   s.onlyMail();
+});
+
+test('backup: the test email names a missing SMTP_URL without logging addresses', t => {
+  const s = mailFixture(t);
+  fs.writeFileSync(s.at('no-smtp'), '');
+  const result = s.run('backup.sh', '--test-email');
+  assert.equal(result.status, 1);
+  assert.match(result.log, /SMTP_URL is not set/);
+  assert.doesNotMatch(result.log, /@example/);
+  assert.equal(s.read('mail'), '');
+});
+
+test('backup: a broken fallback list never reaches the log', t => {
+  const s = mailFixture(t);
+  fs.mkdirSync(s.backups);
+  fs.writeFileSync(s.at('backups/.admin-emails.json'), 'admin@example.org');
+  fs.writeFileSync(s.at('mafia/site.db'), 'broken database');
+  const result = s.nightly();
+  assert.equal(result.status, 1);
+  assert.match(result.log, /could not read the database or the saved admin list/);
+  assert.doesNotMatch(result.log, /@example/);
+  assert.equal(s.read('mail'), '');
 });
 
 test('backup: the test email reads current addresses without creating a backup', t => {
@@ -282,7 +356,8 @@ test('backup: a readable database with no confirmed admins overrides a stale lis
   s.admin(null);
   const result = s.run('backup.sh', '--test-email');
   assert.equal(result.status, 1);
-  assert.match(result.log, /email could not be sent/);
+  assert.match(result.log, /no admin has a confirmed email/);
+  assert.doesNotMatch(result.log, /@example/);
   assert.equal(s.read('mail'), '');
   assert.equal(s.nightly().status, 0);
   assert.deepEqual(JSON.parse(s.read('backups/.admin-emails.json')), []);

@@ -31,16 +31,31 @@ function adminEmails(dataDir) {
   return records(dataDir, '= ?', 'users.users').filter(u => u.admin && u.email && u.emailVerified).map(u => u.email);
 }
 
+class MailSetupError extends Error {}
+
+// SMTP responses and even JSON parse errors can include the recipients.
+function backupMailError(error) {
+  if (error instanceof MailSetupError) return error.message;
+  const codes = [];
+  if (typeof error.code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(error.code)) codes.push(error.code);
+  if (Number.isInteger(error.responseCode)) codes.push(error.responseCode);
+  return codes.join(' ') || 'no mail error code available';
+}
+
 async function notify(dataDir, appDir, subject, text, useBackup = false) {
   let to;
   try {
     to = adminEmails(dataDir);
   } catch (error) {
     if (!useBackup) throw error;
-    to = JSON.parse(fs.readFileSync(0, 'utf8'));
+    try {
+      to = JSON.parse(fs.readFileSync(0, 'utf8'));
+    } catch {
+      throw new MailSetupError('could not read the database or the saved admin list');
+    }
   }
-  if (!to.length) throw new Error('no admin has a confirmed email');
-  if (!process.env.SMTP_URL) throw new Error('SMTP_URL is not set');
+  if (!to.length) throw new MailSetupError('no admin has a confirmed email');
+  if (!process.env.SMTP_URL) throw new MailSetupError('SMTP_URL is not set');
   const nodemailer = createRequire(path.join(appDir, 'package.json'))('nodemailer');
   const transport = nodemailer.createTransport(process.env.SMTP_URL);
   try {
@@ -64,5 +79,8 @@ if (require.main === module) {
       }
       throw new Error('usage: update-tools.js games | admins | notify[-backup] <subject> <text>');
     })
-    .catch(e => { console.error(e.message); process.exitCode = 1; });
+    .catch(e => {
+      console.error(cmd === 'notify-backup' ? backupMailError(e) : e.message);
+      process.exitCode = 1;
+    });
 }

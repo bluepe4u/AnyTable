@@ -19,14 +19,14 @@ UPDATE_DIR="${UPDATE_DIR:-/usr/local/lib/mafia-update}"
 cache="$BACKUP_DIR/.admin-emails.json"
 
 # Root owns the file. Only pass its contents on stdin, never in the command line or the journal.
-# The app user gets the mail settings for this process alone. SMTP errors can contain addresses.
+# The app user gets the mail settings for this process alone. notify-backup sanitizes its errors.
 notify() {
   local input=/dev/null
   if [[ -f "$cache" ]]; then input="$cache"; fi
   systemd-run --quiet --wait --pipe --collect -p User="$APP_USER" -p EnvironmentFile=/etc/mafia.env \
     -E DATA_DIR="$DATA_DIR" -E APP_DIR="$APP_DIR" \
     "$(command -v node)" --no-warnings "$UPDATE_DIR/update-tools.js" notify-backup "$1" "$2" \
-    <"$input" >/dev/null 2>&1 || { echo "the backup email could not be sent" >&2; return 1; }
+    <"$input" >/dev/null || { echo "the backup email could not be sent" >&2; return 1; }
 }
 
 # Replace the private list atomically, including when the last admin has been removed.
@@ -48,17 +48,23 @@ case "${1:-}" in
 esac
 
 stage=""
-error=""
+partial=""
 saved="No new backup was saved on the server."
 step="creating the temporary backup directory"
 finish() {
   local status=$?
+  local error space
   set +e # report the original failure even if cleanup fails
-  if $nightly && [[ -n "$stage" ]]; then
+  if $nightly; then
+    # Closing the pipe lets tail finish. Check disk usage before freeing any space.
     exec 2>&3 3>&-
-    cat "$stage/errors" >&2
-    if (( status != 0 )); then error="$(tail -c 4000 "$stage/errors")"; fi
+    error="$(cat <&4)"
+    exec 4<&-
+    if (( status != 0 )); then
+      space="$(df -h -- "$DATA_DIR" "$BACKUP_DIR" "${TMPDIR:-/tmp}" 2>&1)"
+    fi
   fi
+  if [[ -n "$partial" ]]; then rm -f -- "$partial"; fi
   if [[ -n "$stage" ]]; then rm -rf "$stage"; fi
   if $nightly && (( status != 0 )); then
     notify "Nightly backup failed" "The nightly backup failed at $(date -Is) while $step.
@@ -66,18 +72,22 @@ $error
 
 $saved
 
+Disk space for $DATA_DIR, $BACKUP_DIR and ${TMPDIR:-/tmp}, in that order:
+$space
+
 Details: journalctl -u mafia-backup.service -n 100" || true
   fi
   exit "$status"
 }
-trap finish EXIT
-if ! stage="$(mktemp -d 2>&1)"; then
-  error="$stage"
-  stage=""
-  echo "$error" >&2
-  exit 1
+if $nightly; then
+  # Forward stderr to the journal and keep the last 4 KB in a pipe, even on a full disk.
+  # Save the journal on fd 3 and the read end on fd 4 before redirecting stderr.
+  coproc errors { tee >(cat >&2) | tail -c 4000; }
+  writer=${errors[1]}
+  exec 3>&2 4<&"${errors[0]}" 2>&"$writer" {writer}>&-
 fi
-if $nightly; then exec 3>&2 2>"$stage/errors"; fi
+trap finish EXIT
+stage="$(mktemp -d)"
 
 step="saving the local archive"
 install -d -m 700 "$BACKUP_DIR"
@@ -103,9 +113,11 @@ elif $nightly; then
   echo "backup failed: site.db is missing" >&2
   exit 1
 fi
-tar -czf "$file.part" -C "$stage" "$name"
-mv "$file.part" "$file"
-chmod 600 "$file"
+partial="$(mktemp "$file.XXXXXXXX.part")"
+tar -czf "$partial" -C "$stage" "$name"
+chmod 600 "$partial"
+mv "$partial" "$file"
+partial=""
 saved="A backup was saved on the server: $file"
 step="removing old local backups"
 find "$BACKUP_DIR" -name 'mafia-*.tar.gz' -mtime +"$KEEP_DAYS" -delete
