@@ -1,4 +1,4 @@
-# Anytable — notes for agents
+# Houseruled — notes for agents
 
 Codex reads this file directly; Claude reads it through `CLAUDE.md`. Shared rules go here.
 

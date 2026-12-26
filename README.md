@@ -1,4 +1,4 @@
-# Anytable
+# Houseruled
 
 Free game nights in the browser: Mafia (Werewolf), Texas hold'em poker, Find the spy, Tycoon and
 Kingdoms, each player on their own phone or computer, with voice chat built in. Live at
