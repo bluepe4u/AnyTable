@@ -38,7 +38,6 @@
 
 /* ---------- the running game: characters, cities, your turn ---------- */
 .cit:is([data-phase="playing"], [data-phase="ended"]) { background: var(--floor); overflow-x: clip; }
-.cit:is([data-phase="playing"], [data-phase="ended"]) #game { overflow-x: clip; } /* the 3D reaches a little past the cities; the clip on the body alone leaves the page as wide as that on a phone */
 .cit:is([data-phase="playing"], [data-phase="ended"]) .site-footer { display: none; }
 .cit .phase-chip { font-weight: 700; font-size: var(--t-small); }
 .cit #game { width: 100%; overflow-x: clip; padding: 2px clamp(12px, 1.4vw, 24px) 24px; isolation: isolate; }
