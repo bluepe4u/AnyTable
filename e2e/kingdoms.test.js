@@ -113,3 +113,28 @@ test('kingdoms: characters to choose from fit after the window changes between p
   }
   await Promise.all(pages.map(p => p.context().close()));
 });
+
+test('kingdoms: after the last build of a turn no card in the hand says it can be built', async () => {
+  const pages = await play({ size: 'phone', viewport: { width: 390, height: 844 } });
+  const built = () => state.phase === 'playing' && state.game.turn?.pid === state.me.id && state.game.turn.stage === 'main' && state.game.turn.built >= state.game.turn.limit && state.game.turn.built > 0 && state.game.me.hand.some(c => kindOf(c) !== 'stables');
+  let page;
+  for (const until = Date.now() + 60000; !page && Date.now() < until;) {
+    for (const p of pages) {
+      if (await p.evaluate(built)) { page = p; break; }
+      const move = await p.evaluate(nextMove);
+      if (move.press) await p.locator(move.press).first().click({ timeout: 3000 }).catch(() => {});
+    }
+  }
+  assert.ok(page, 'nobody built anything');
+  // with every price covered, only the used-up build is in the way
+  const notes = await page.evaluate(() => {
+    const g = state.game;
+    g.players[state.me.id].gold = 99; g.me.buildProblems = {};
+    render();
+    return [...document.querySelectorAll('#myBoard [data-hand]')].filter(b => kindOf(b.dataset.hand) !== 'stables').map(b => b.querySelector('.hand-note').textContent);
+  });
+  assert.ok(notes.length, 'an empty hand shows nothing');
+  assert.deepEqual([...new Set(notes)], ['not this turn']);
+  assert.match(await page.textContent('#actionPanel'), /built all you can this turn/);
+  await Promise.all(pages.map(p => p.context().close()));
+});
