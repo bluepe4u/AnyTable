@@ -1,15 +1,13 @@
 'use strict';
 
-// Stakes between friends: what a player put up and lost ("a pizza", "a round of drinks"). The site
-// only keeps the record of who owes whom; the thing itself changes hands outside it. The one who
-// owes marks it sent, the one owed confirms it arrived (or lets it go). Saved to pledges.json.
+// Settlements from before USDT tables and stakes ("a pizza", "a round of drinks") went from the site.
+// Nothing new is played for them. The unpaid ones stay visible to their two players: the one who owes
+// marks it sent, the one owed confirms it arrived (or lets it go). The site only keeps the record, and
+// deletes none of them. Saved to pledges.json.
 
 const crypto = require('crypto');
 const { GameError } = require('./game');
 const { Saved } = require('./db');
-
-const KEEP_DONE_MS = 90 * 24 * 60 * 60 * 1000; // settled pledges are kept for three months
-const DAY = 24 * 60 * 60 * 1000;
 
 class Pledges {
   constructor(dir) {
@@ -38,13 +36,11 @@ class Pledges {
   add(items) {
     const at = Date.now();
     for (const x of items) this.list.push({ id: crypto.randomBytes(6).toString('hex'), status: 'owed', at, doneAt: null, ...x });
-    const cutoff = at - KEEP_DONE_MS;
-    this.list = this.list.filter(p => !p.doneAt || p.doneAt > cutoff);
     this.save();
   }
 
-  mine(userId) { return this.list.filter(p => p.from === userId || p.to === userId).sort((a, b) => b.at - a.at); }
-  open(userId) { return this.list.filter(p => (p.from === userId || p.to === userId) && (p.status === 'owed' || p.status === 'sent')).length; }
+  // what this player owes or is owed and isn't settled yet
+  open(userId) { return this.list.filter(p => (p.from === userId || p.to === userId) && (p.status === 'owed' || p.status === 'sent')).sort((a, b) => b.at - a.at); }
 
   // sent: by the one who owes (for USDT with the transaction hash); received / forgiven: by the one owed
   mark(id, userId, status, tx = '') {
