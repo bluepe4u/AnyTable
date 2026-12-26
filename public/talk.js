@@ -65,7 +65,11 @@ const Talk = (() => {
     btn.setPointerCapture?.(e.pointerId);
     timer = setTimeout(() => { held = true; Voice.press(true); }, HOLD_MS);
   });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, () => { clearTimeout(timer); if (held) Voice.press(false); });
+  const release = () => { clearTimeout(timer); if (held) Voice.press(false); };
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, release);
+  // looking away ends it, also before it began: the microphone never opens in the background
+  window.addEventListener('blur', release);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
   btn.addEventListener('contextmenu', e => { if (Voice.joined) e.preventDefault(); });
   btn.onclick = () => { if (held) { held = false; return; } open(!isOpen()); };
 
@@ -80,7 +84,7 @@ const Talk = (() => {
     update() {
       const inGame = !['lobby', 'home'].includes(document.body.dataset.phase);
       btn.classList.toggle('hidden', !inGame);
-      if (!inGame) return open(false);
+      if (!inGame) { release(); return open(false); }
       paintButton();
       paintReactions();
     },

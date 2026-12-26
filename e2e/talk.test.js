@@ -102,6 +102,29 @@ test('in the voice chat, holding the button talks and a tap opens the panel', as
   await host.locator('#talkBtn:not(.live)').waitFor();
   assert.equal(await host.evaluate(() => Voice.live), false);
   assert.equal(await host.locator('#talkPop').isVisible(), false, 'letting go does not open the panel');
+
+  // looking away before the press counts as holding must not open the microphone behind their back
+  const box = await host.locator('#talkBtn').boundingBox();
+  for (const away of ['blur', 'hidden']) {
+    const live = await host.evaluate(async ({ away, x, y }) => {
+      const btn = document.querySelector('#talkBtn');
+      const pointer = type => btn.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y }));
+      btn.setPointerCapture = () => {}; // there is no real pointer behind these events
+      pointer('pointerdown');
+      if (away === 'blur') window.dispatchEvent(new Event('blur'));
+      else {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.hidden;
+      }
+      await new Promise(r => setTimeout(r, 500));
+      const on = Voice.live;
+      pointer('pointerup');
+      return on;
+    }, { away, x: box.x + 5, y: box.y + 5 });
+    assert.equal(live, false, `the microphone stays off (${away})`);
+  }
+
   await host.click('#talkBtn');
   await host.locator('#talkPop').waitFor();
   // the others see that someone is there
