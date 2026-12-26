@@ -155,6 +155,8 @@ function end() {
   document.body.style.removeProperty('--floor'); el.classList.remove('has-3d'); tags?.remove(); window.layoutSeats?.();
 }
 window.MafiaTable = { draw, point, middle: middleAt };
+// the page moves the table when it gets narrow (seatsAround() in app.js): aim again right away, not at the next move
+matchMedia('(min-width: 1101px)').addEventListener('change', draw);
 duringGame({
   show(canvas) {
     build(); shown = true; first = true; el.prepend(canvas); el.append(tags); el.classList.add('has-3d'); scene.add(group);

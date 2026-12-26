@@ -64,6 +64,17 @@ test('whole games', { concurrency: 3 }, async t => {
       assert.equal(s.tags, 0);
       assert.deepEqual(s.colours, seen[0].colours, 'everyone sees the same colours');
     }
+    // a narrower window (or a turned tablet) moves the table above the player cards, and the pieces go with it
+    if (look === '3d') {
+      const { width, height } = host.viewportSize();
+      const fits = () => host.waitForFunction(() => {
+        const t = document.querySelector('#table'), room = seatsAround() ? t.clientHeight : parseFloat(getComputedStyle(t).paddingTop);
+        return state.players.every(p => { const at = MafiaTable.point(p.id); return at && at.x > 0 && at.x < t.clientWidth && at.y - at.h >= 0 && at.y + at.h <= room; });
+      }, null, { timeout: 15000 });
+      await fits();
+      await host.setViewportSize({ width: 800, height: 900 }); await fits();
+      await host.setViewportSize({ width, height }); await fits();
+    }
     // the files a page asks for are the same whatever the role
     const pictures = pages.map(p => [...new Set(p.asked.filter(u => u.includes('/stills/role-')))].sort());
     for (const list of pictures) assert.deepEqual(list, ['citizen', 'cop', 'doctor', 'hooker', 'mafia'].map(r => `/ds/stills/role-${r}.webp`));
@@ -74,7 +85,10 @@ test('whole games', { concurrency: 3 }, async t => {
       let pressed = false;
       for (const p of pages) {
         const sel = await p.evaluate(nextPress, mafia);
-        if (sel) { await p.click(sel, { timeout: 5000 }); pressed = true; }
+        if (!sel) continue;
+        await p.click(sel, { timeout: 5000 }); pressed = true;
+        // wait until the server has taken it, or the same button would be pressed twice
+        for (let i = 0; await p.evaluate(nextPress, mafia) === sel; i++) { assert.ok(i < 100, `${sel} did nothing`); await p.waitForTimeout(50); }
       }
       calm = pressed ? 0 : calm + 1;
       assert.ok(calm < 100, `the game got stuck: ${await host.evaluate(() => `${state.phase} ${state.day}`)}`);
