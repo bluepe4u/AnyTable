@@ -29,7 +29,7 @@ const fonts = ['/ds/fonts/dela-gothic-one-latin-400-normal.woff2', '/ds/fonts/go
         <div class="table-stage" data-stage="home" aria-hidden="true"><img src={`/ds/stills/table-${id}-home.webp`} alt=""></div>
         <div class="gp-play">
           <AuthCard />
-          <PlayCard create={`${t}.createRoom`}><slot name="play-top" slot="top" /><slot name="play" /></PlayCard>
+          <PlayCard create={`${t}.createRoom`} bots><slot name="play-top" slot="top" /><slot name="play" /></PlayCard>
           <dl class="gp-facts">{facts.map(([key, label, value]) => <div class="gp-fact"><dt data-i18n={`gp.fact.${key}`}>{label}</dt><dd data-i18n={`gp.${id}.fact.${key}`}>{value}</dd></div>)}</dl>
         </div>
       </div>

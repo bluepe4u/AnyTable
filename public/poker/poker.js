@@ -127,6 +127,7 @@ function render() {
   updateTurnAlert(myTurn() ? { key: `act:${H().n}:${H().actions.length}`, text: t('pk.alert.turn') } : null);
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
   Talk.update();
+  Bots.update();
   Results.sync();
   document.documentElement.style.setProperty('--topbar-h', `${$('.topbar').offsetHeight}px`);
   document.body.classList.toggle('four-color', !!prefs.fourColor);
@@ -155,8 +156,8 @@ function renderLobby() {
     <li class="${p.connected ? '' : 'offline'} ${p.ready ? 'is-ready' : ''}" data-pid="${p.id}">
       <span class="avatar-wrap clickable" data-open-player="${p.userId || ''}">${avatar(p.name, p.avatar, p.cos)}${p.ready ? '<span class="voted ready-mark">✓</span>' : ''}</span>
       <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${statusPill(p.score)}${p.id === state.hostId ? `<span class="tag host">${esc(t('tag.host'))}</span>` : ''}</span>
-      <span class="pk-lot-price ${p.chips !== null && p.chips < state.settings.startStack ? 'short' : ''}" title="${esc(t('pk.chips.balance'))}">${p.chips === null ? '—' : fmtRaw(p.chips)}</span>
-      ${isHost() ? `<button class="ghost small icon-only" data-rename="${p.id}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}
+      ${Bots.withBots() ? '' : `<span class="pk-lot-price ${p.chips !== null && p.chips < state.settings.startStack ? 'short' : ''}" title="${esc(t('pk.chips.balance'))}">${p.chips === null ? '—' : fmtRaw(p.chips)}</span>`}
+      ${isHost() && !p.bot ? `<button class="ghost small icon-only" data-rename="${p.id}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}
       ${isHost() && p.id !== state.me.id ? `<button class="ghost small" data-kick="${p.id}">${esc(t('ui.remove'))}</button>` : ''}
     </li>`).join('');
   for (const b of $$('#lobby [data-kick]')) b.onclick = () => send('kick', { playerId: b.dataset.kick });
@@ -192,7 +193,7 @@ const BOOLS = ['rebuy', 'lateJoin', 'rabbit', 'showEquity'];
 function renderSettings() {
   const s = state.settings;
   const host = isHost();
-  const key = JSON.stringify([s, host, lang, state.features]);
+  const key = JSON.stringify([s, host, lang, state.features, Bots.withBots()]);
   const box = $('#settingsBox');
   if (key === settingsKey || (box.contains(document.activeElement) && document.activeElement.type === 'number')) return;
   settingsKey = key;
@@ -210,7 +211,7 @@ function renderSettings() {
       <span><b>${esc(t('pk.set.' + k))}</b><small class="muted">${esc(t('pk.set.' + k + '.hint'))}</small></span></label>`).join('')}
     ${voiceOk ? `<label class="check"><input type="checkbox" class="switch" data-bool="voice" ${s.voice !== false ? 'checked' : ''} ${host ? '' : 'disabled'}> <span><b>${esc(t('ui.voice'))}</b></span></label>` : ''}
   </div>`;
-  const sum = t('pk.set.sum', { stack: fmtRaw(s.startStack), sb: fmtRaw(s.smallBlind), bb: fmtRaw(s.bigBlind), n: Math.round(s.startStack / s.bigBlind) });
+  const sum = t(Bots.withBots() ? 'pk.set.sumBots' : 'pk.set.sum', { stack: fmtRaw(s.startStack), sb: fmtRaw(s.smallBlind), bb: fmtRaw(s.bigBlind), n: Math.round(s.startStack / s.bigBlind) });
   box.innerHTML = `<div class="pk-set-sum"><span>${esc(sum)}</span></div>${nums}${toggles}`;
   if (!host) return;
   for (const inp of $$('#settingsBox [data-num]')) inp.onchange = () => send('settings', { [inp.dataset.num]: parseInt(inp.value, 10) || 0 }).then(res => { if (!res.ok) { settingsKey = ''; renderSettings(); } });
@@ -1437,7 +1438,7 @@ Results.use(() => {
     }),
     more: `${g.biggest ? `<p class="muted">${esc(t('pk.biggest', { n: fmtRaw(g.biggest.amount), name: nameOf(g.biggest.pid), hand: g.biggest.n }))} · ${esc(t('pk.handsN', { n: g.handN }))}</p>` : ''}
     ${g.history.some(x => x.fair) ? `<button id="resFair" class="ghost">🔒 ${esc(t('pk.fair.check'))}</button>` : ''}
-    ${g.siteChips ? `<p class="muted small-text">${esc(t('pk.chips.back'))}</p>`
+    ${Bots.withBots() ? '' : g.siteChips ? `<p class="muted small-text">${esc(t('pk.chips.back'))}</p>`
       : state.me.spectator ? '' : `<p class="muted small-text">${esc(t('pk.pl.ended'))}</p><button id="resPledges" class="ghost">${esc(t('pk.pl.title'))}</button>`}`,
   };
 }, body => {

@@ -90,7 +90,8 @@ class Bots {
     this.saveState();
   }
 
-  isBot(p) { return this.state.ids.includes(p.userId); }
+  // `bot`: the site's own bots (src/bots), which the person added
+  isBot(p) { return p.bot || this.state.ids.includes(p.userId); }
 
   async start() {
     await this.signIn();

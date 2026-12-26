@@ -19,9 +19,10 @@ function records(dataDir, where, param) {
   }
 }
 
+// Games with bots don't count: they wait for their player and go on after the restart.
 function gamesRunning(dataDir, now = Date.now()) {
   return records(dataDir, 'LIKE ?', 'rooms.%')
-    .filter(r => r.phase && r.phase !== 'lobby' && r.phase !== 'ended' && now - (r.lastActivity || 0) < IDLE_MS).length;
+    .filter(r => r.phase && r.phase !== 'lobby' && r.phase !== 'ended' && now - (r.lastActivity || 0) < IDLE_MS && !(r.players || []).some(p => p.bot)).length;
 }
 
 function adminEmails(dataDir) {

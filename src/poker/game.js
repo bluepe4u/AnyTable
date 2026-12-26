@@ -107,7 +107,7 @@ class PokerRoom {
     for (const k of SAVED_FIELDS) if (data[k] !== undefined) room[k] = data[k];
     const { bank, usdtBuyIn = 10, ...settings } = room.settings;
     room.settings = { ...defaults, ...settings };
-    for (const p of [...room.players, ...room.spectators]) p.connected = false;
+    for (const p of [...room.players, ...room.spectators]) p.connected = !!p.bot;
     room.armFair();
     // USDT tables are gone. One saved from before: a session being played is settled as it stands (its
     // buy-ins never came from the wallets, so it can't go on for site chips); a lobby is for site chips
@@ -149,8 +149,9 @@ class PokerRoom {
   byUser(userId) { return userId ? [...this.players, ...this.spectators].find(p => p.userId === userId) : null; }
   nameOf(pid) { return this.member(pid)?.name || '?'; }
   requireHost(pid) { this.assert(pid === this.hostId, 'err.hostOnly'); }
+  withBots() { return this.players.some(p => p.bot); } // such a game counts for nothing (src/bots)
 
-  join(name, { userId = null, spectate = false } = {}) {
+  join(name, { userId = null, spectate = false, bot = 0 } = {}) {
     name = String(name || '').trim().slice(0, 20);
     this.assert(name, 'err.nameRequired');
     this.assert(![...this.players, ...this.spectators].some(p => p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
@@ -162,7 +163,7 @@ class PokerRoom {
       this.touch();
       return sp;
     }
-    const p = { id: id(), token: id(16), userId, name, connected: true, ready: false };
+    const p = { id: id(), token: id(16), userId, name, connected: true, ready: false, ...(bot ? { bot, ready: true } : {}) };
     this.players.push(p);
     if (!this.hostId) this.hostId = p.id;
     this.touch();
@@ -181,7 +182,7 @@ class PokerRoom {
       }
     }
     if (this.hostId === pid) {
-      this.hostId = (this.players.find(p => p.id !== pid && p.connected && !this.g?.seats[p.id]?.left) || this.spectators.find(p => p.id !== pid) || this.players.find(p => p.id !== pid))?.id || null;
+      this.hostId = (this.players.find(p => p.id !== pid && !p.bot && p.connected && !this.g?.seats[p.id]?.left) || this.spectators.find(p => p.id !== pid) || this.players.find(p => p.id !== pid && !p.bot))?.id || null;
     }
     this.touch();
     if (this.phase === 'playing') this.maybeStartHand();
@@ -198,7 +199,7 @@ class PokerRoom {
         this.hostTimer = null;
         const host = this.member(pid);
         if (this.hostId !== pid || (host && host.connected)) return;
-        const next = [...this.players, ...this.spectators].find(x => x.connected);
+        const next = [...this.players, ...this.spectators].find(x => x.connected && !x.bot);
         if (next) { this.hostId = next.id; this.touch(); }
       }, HOST_GRACE_MS) };
     }
@@ -237,7 +238,7 @@ class PokerRoom {
     this.requireHost(pid);
     this.assert(this.phase === 'lobby', 'err.settingsLobbyOnly');
     const target = this.member(targetId);
-    this.assert(target, 'err.invalidTarget');
+    this.assert(target && !target.bot, 'err.invalidTarget');
     name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
     this.assert(name, 'err.nameRequired');
     this.assert(![...this.players, ...this.spectators].some(p => p.id !== targetId && p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
@@ -270,9 +271,10 @@ class PokerRoom {
   // ---------- site chips from the players' wallets ----------
   uidOf(pid) { return this.player(pid)?.userId || null; }
 
-  // take a buy-in from a player's wallet (site chips)
+  // take a buy-in from a player's wallet (site chips); with bots at the table the chips are only for play
   buyIn(pid, reason) {
-    const uid = this.uidOf(pid);
+    if (this.withBots()) return;
+    const uid = this.member(pid)?.userId;
     this.assert(uid && this.wallet.take(uid, this.settings.startStack, reason, { code: this.code }), 'err.pk.noChipsMe', { n: this.settings.startStack });
   }
 
@@ -305,9 +307,9 @@ class PokerRoom {
     this.assert(this.phase === 'lobby', 'err.gameStarted');
     this.assert(this.players.length >= MIN_PLAYERS, 'err.needPlayers', { min: MIN_PLAYERS });
     const names = list => list.map(p => p.name).join(', ');
-    const short = this.players.filter(p => !p.userId || this.wallet.balance(p.userId) < this.settings.startStack);
+    const short = this.withBots() ? [] : this.players.filter(p => !p.userId || this.wallet.balance(p.userId) < this.settings.startStack);
     this.assert(!short.length, 'err.pk.noChips', { names: names(short), n: this.settings.startStack });
-    for (const p of this.players) this.wallet.take(p.userId, this.settings.startStack, 'pk.buyin', { code: this.code });
+    for (const p of this.players) this.buyIn(p.id, 'pk.buyin');
     const order = this.shuffle(this.players.map(p => p.id));
     this.gameId = id();
     this.g = {
@@ -853,7 +855,7 @@ class PokerRoom {
     this.assert(this.phase === 'playing' && sp, 'err.notInRoom');
     this.assert(this.settings.lateJoin, 'err.featureOff');
     this.assert(this.g.order.length < MAX_PLAYERS, 'err.roomFull', { max: MAX_PLAYERS });
-    this.assert(sp.userId && this.wallet.take(sp.userId, this.settings.startStack, 'pk.buyin', { code: this.code }), 'err.pk.noChipsMe', { n: this.settings.startStack });
+    this.buyIn(pid, 'pk.buyin');
     this.spectators = this.spectators.filter(x => x.id !== pid);
     this.players.push({ ...sp, ready: false });
     this.g.order.push(pid);
@@ -900,8 +902,8 @@ class PokerRoom {
     if (!g.winners.length) g.winners = [st[0].pid];
     const uid = pid => this.uidOf(pid);
     if (usdtBuyIn === null) {
-      // the stacks go back to the wallets
-      for (const x of st) if (uid(x.pid) && x.stack > 0) this.wallet.give(uid(x.pid), x.stack, 'pk.cashout', { code: this.code });
+      // the stacks go back to the wallets (with bots at the table they never came from there)
+      for (const x of st) if (!this.withBots() && uid(x.pid) && x.stack > 0) this.wallet.give(uid(x.pid), x.stack, 'pk.cashout', { code: this.code });
     } else {
       const s2 = this.settlement(st, usdtBuyIn);
       g.settlement = s2.transfers;
@@ -913,8 +915,10 @@ class PokerRoom {
         });
       }
     }
-    this.onGameEnd(this.gameResults());
-    this.onArchive(this.archiveRecord());
+    if (!this.withBots()) {
+      this.onGameEnd(this.gameResults());
+      this.onArchive(this.archiveRecord());
+    }
     this.touch();
   }
 
@@ -935,7 +939,7 @@ class PokerRoom {
     this.assert(this.phase === 'ended', 'err.gameRunning');
     this.players = this.players.filter(p => p.connected);
     this.spectators = this.spectators.filter(p => p.connected);
-    if (!this.member(this.hostId)) this.hostId = (this.players[0] || this.spectators[0])?.id || null;
+    if (!this.member(this.hostId)) this.hostId = (this.players.find(p => !p.bot) || this.spectators[0])?.id || null;
     this.phase = 'lobby';
     this.g = null;
     this.dispose();
@@ -1016,7 +1020,7 @@ class PokerRoom {
       const profile = p.userId ? this.profileOf(p.userId) : null;
       return {
         id: p.id, userId: p.userId, name: p.name, connected: p.connected, ready: !!p.ready,
-        avatar: profile?.avatar || null, score: profile ? profile.score : null, cos: profile?.equipped || {}, title: profile?.title || null,
+        avatar: p.bot ? `/bots/${p.bot}.svg` : profile?.avatar || null, bot: !!p.bot, score: profile ? profile.score : null, cos: profile?.equipped || {}, title: profile?.title || null,
         chips: profile ? profile.chips : null,
       };
     };
@@ -1049,7 +1053,7 @@ class PokerRoom {
       nextLevelIn: s.levelHands && g.level < LEVELS.length - 1 ? s.levelHands - ((g.handN - 1) % s.levelHands) - 1 : null,
       paused: g.paused, ending: g.ending, biggest: g.biggest,
       winners: g.winners || null, final: g.final || null,
-      siteChips: !g.settlement, // false for an old USDT session: its stacks didn't go back to the wallets
+      siteChips: !g.settlement && !this.withBots(), // false: the stacks didn't go back to the wallets (bots, or an old USDT session)
       history: g.history.map(({ rabbitCards, ...x }) => ({ ...x, hole: holeFor(x, false), canRabbit: !!rabbitCards && !x.rabbit })),
       hand: h && {
         n: h.n, button: h.button, sbPid: h.sbPid, bbPid: h.bbPid, seats: h.seats, board: h.board, blinds: h.blinds,
