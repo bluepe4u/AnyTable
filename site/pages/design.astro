@@ -1,0 +1,54 @@
+---
+// Every part of the design system on one page, for whoever builds the next screen. Not linked
+// from the site and hidden from search engines. The parts themselves are in public/ds/.
+import { GAMES } from '../games.js';
+const COLOURS = [
+  ['--ink', '#1b1530', 'Text, outlines'], ['--ivory', '#fff3dc', 'The page'], ['--white', '#ffffff', 'Cards, windows'], ['--red', '#ff5a3c', 'The one main action'], ['--yellow', '#ffc21a', 'A second action, focus'], ['--lilac', '#ebe6f8', 'Quiet buttons, tabs'],
+  ['--mafia', '#4744db', 'Mafia'], ['--poker', '#0f9f63', 'Poker'], ['--spy', '#ff8fc0', 'Find the spy'], ['--tycoon', '#ffc21a', 'Tycoon'], ['--kingdoms', '#5cc8ff', 'Kingdoms'], ['--floor', '#f7604f', 'Home page'],
+];
+const SIZES = [['--t-hero', 'Game night'], ['--t-1', 'How it works'], ['--t-2', 'Sretenka Street'], ['--t-3', 'Do my friends need an account?'], ['--t-body', 'Start a room, send the link, and everyone plays.'], ['--t-small', 'No sign-up needed.'], ['--t-min', 'Host']];
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Anytable design system</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/ds/ds.css">
+  <style is:inline>
+    .ds main { max-width: 1240px; padding: 32px clamp(16px, 2.4vw, 36px) 72px; }
+    .ds main > section { margin-top: 64px; } .ds main > section > h2 { margin-bottom: 20px; }
+    .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+    .swatches div { border-radius: 18px; padding: 70px 14px 12px; box-shadow: 0 6px 0 var(--edge-ink); font-weight: 700; } .swatches small { display: block; font-weight: 600; font-size: .8125rem; }
+    .try { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; } .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; align-items: start; }
+    .pieces { position: relative; border-radius: 26px; overflow: hidden; background: #ffc21a; } .pieces canvas { width: 100%; height: 100%; display: block; } .pieces .tag { position: absolute; left: 0; top: 0; margin: 0; background: #fff; }
+    .sizes p { overflow-wrap: anywhere; line-height: 1.2; margin-bottom: 14px; } .sizes small { display: block; font: 600 .8125rem var(--text-font); color: var(--ink-2); }
+  </style>
+</head>
+<body class="ds">
+<main>
+  <h1>Set the table</h1>
+  <p class="lead" style="margin-top:16px">Anytable's design system. Everything stands on a table: bright mats, solid pieces, buttons with thickness. A page joins with <code>class="ds"</code> on its body and <code>/ds/ds.css</code> after <code>style.css</code>.</p>
+
+  <section><h2>Pieces</h2><div class="pieces"><canvas aria-label="The ten 3D pieces"></canvas></div>
+    <p style="margin-top:16px">Each is one file in <code>public/ds/pieces/</code>. Replace the file and the piece changes everywhere. <code>stage.js</code> draws them, <code>games.js</code> arranges them for each game, <code>tools/pieces/</code> holds the Blender scripts.</p></section>
+
+  <section><h2>Colour</h2><div class="swatches">{COLOURS.map(([v, hex, use]) => <div style={`background:var(${v});color:${['--ink', '--mafia'].includes(v) ? '#fff' : 'var(--ink)'}`}>{use}<small>{v}<br>{hex}</small></div>)}</div></section>
+
+  <section class="sizes"><h2>Type</h2>{SIZES.map(([v, text], i) => <p style={`font-size:var(${v});${i < 3 ? 'font-family:var(--title)' : 'font-weight:600'}`}>{text}<small>{v}</small></p>)}<p style="font:400 1.5rem var(--title)">Игровой вечер по одной ссылке</p><p style="font-weight:800;font-size:1.5rem">1 240 ₽</p></section>
+
+  <section><h2>Buttons</h2><div class="try"><button class="primary">Start a room</button><span class="btn yellow">Roll the dice</span><span class="btn soft">Auction</span><button class="primary" disabled>Waiting for players</button><button>Rename</button><button class="ghost">Watch</button><button class="danger">Leave the table</button><button class="small">Copy</button></div></section>
+
+  <section><h2>Fields and panels</h2><div class="two">
+    <div class="card home-card"><div class="tabs auth-tabs"><button class="active">Play now</button><button>Log in</button></div><label class="field">Your name <input value="Nino"></label><div class="row join-row"><input class="code-input" aria-label="Room code" placeholder="Room code" maxlength="4"><button>Join</button></div><label class="check"><input type="checkbox" class="switch" checked> Voice chat</label></div>
+    <div class="sheet"><div class="sheet-head"><h2>Leave the game?</h2></div><div class="sheet-body"><p>Your streets go back to the bank.</p><div class="row" style="margin-top:16px"><button class="primary">Leave</button><button class="ghost">Stay</button></div></div></div>
+    <div><p><span class="tag">Host</span> <span class="tag">You</span></p></div>
+  </div></section>
+
+  <section><h2>Mats</h2><div class="mats">{GAMES.map(g => <a class={`mat g-${g.id}`} href={`/${g.id}/`}><span class="mat-pic"><img src={`/ds/stills/${g.id}.webp`} alt="" width="600" height="600" loading="lazy"></span><span class="mat-label"><b class="mat-name">{g.name}</b> <span class="mat-players">{g.players} players</span></span><span class="mat-text">{g.text}</span></a>)}</div></section>
+</main>
+<script is:inline type="module" src="/ds/design.js"></script>
+</body>
+</html>

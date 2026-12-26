@@ -289,6 +289,11 @@ Default counts by player count (host can override in the lobby):
   screen all games share, `pages/` one file per page, `games.js` the list of games. The blog is
   rendered by the server (`src/blog.js`), and the terms, privacy and fair-deal pages are plain files
   in `public/`
+- `public/ds/` — the design system, "Set the table": `ds.css` (colours, type, buttons, windows), the 3D
+  table (`stage.js`, `games.js`) and one `.glb` file per piece in `pieces/`, so a piece is changed by
+  replacing its file. A page joins with `class="ds"` on its body and `/ds/ds.css` after `style.css`;
+  the home page has, the games haven't yet. `/design/` shows every part. The pieces are made with
+  the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
 - `public/` — the games' scripts, styles and pictures, served as they are (vanilla JS, no build
   step); `public/common.js` holds what all the games
   share: login, avatars and cosmetics, sounds and turn alerts, the profile window (stats for every

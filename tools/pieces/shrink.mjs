@@ -1,0 +1,3 @@
+import {NodeIO} from '@gltf-transform/core';import {KHRONOS_EXTENSIONS} from '@gltf-transform/extensions';import {weld,quantize,prune,dedup} from '@gltf-transform/functions';import fs from 'fs';
+const io=new NodeIO().registerExtensions(KHRONOS_EXTENSIONS);const [,,a,b]=process.argv;fs.mkdirSync(b,{recursive:true});
+for(const f of fs.readdirSync(a)){const d=await io.read(a+'/'+f);await d.transform(dedup(),weld(),quantize({quantizePosition:14,quantizeNormal:8}),prune());await io.write(b+'/'+f,d);console.log(f,fs.statSync(a+'/'+f).size,fs.statSync(b+'/'+f).size,d.getRoot().listExtensionsUsed().map(e=>e.extensionName).join())}

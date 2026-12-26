@@ -7,67 +7,66 @@ import { GAMES } from '../games.js';
 const page = {
   path: '/',
   image: 'site',
-  color: '#08080c',
+  color: '#f7604f',
   title: 'Anytable — free game nights in the browser: Mafia, poker and party games',
   description: "Mafia, Texas hold'em, Find the spy, Tycoon and Kingdoms with your friends, free in the browser. One link to invite everyone, no sign-up to join, voice chat built in. Мафия, покер и игры для компании онлайн.",
   ogTitle: 'Anytable — game night, in one link',
   ogDescription: 'Mafia, poker and party games with your friends, free in the browser. One link to invite everyone, no sign-up to join.',
   icon: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23d93b40%22/%3E%3Cg transform=%22rotate(-8 16 16)%22%3E%3Crect x=%229%22 y=%225%22 width=%2214.5%22 height=%2222%22 rx=%222.6%22 fill=%22%23fff%22/%3E%3Cpath d=%22M16.25 10.5L12.6 20.5M16.25 10.5l3.65 10M13.9 17.2h4.7%22 fill=%22none%22 stroke=%22%23d93b40%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/g%3E%3C/svg%3E',
-  bodyClass: 'hub at-home',
+  bodyClass: 'ds hub at-home',
+  css: ['/ds/ds.css'],
+  fonts: ['/ds/fonts/dela-gothic-one-latin-400-normal.woff2', '/ds/fonts/golos-text-latin-wght-normal.woff2'],
   scripts: ['/common.js', '/hub.js'],
+  modules: ['/ds/home.js'],
 };
 ---
 <Page {...page}>
   <script is:inline slot="head" type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Anytable","url":"https://bluepeau.club/","inLanguage":["en","ru"],"description":"Free game nights in the browser: Mafia, poker and party games with friends."}</script>
 
     <section id="home" class="screen">
-      <div class="hub-hero">
-        <div class="hub-copy">
-        <p class="eyebrow" data-i18n="hub.eyebrow">Free game nights in the browser</p>
-        <h1><span data-i18n="hub.heroA">Game night,</span> <em data-i18n="hub.heroB">in one link.</em></h1>
-        <p class="muted hero-sub" data-i18n="hub.tagline">Mafia, poker and party games for your group. Start a room, send the link, and everyone plays from their own phone or laptop, with voice chat built in.</p>
-        <ul class="hub-trust">
-          <li data-i18n="hub.trust.free">Free, no ads</li><li data-i18n="hub.trust.noSignup">Join without an account</li><li data-i18n="hub.trust.noDownload">Nothing to install</li><li data-i18n="hub.trust.open">Open source</li>
-        </ul>
-        </div>
-        <div class="hub-play">
+      <div class="home-hero">
+        <div class="home-top">
+          <div class="home-copy">
+            <h1><span data-i18n="hub.heroA">Game night,</span> <span data-i18n="hub.heroB">in one link.</span></h1>
+            <p class="lead" data-i18n="hub.tagline">Mafia, poker and party games for your group. Start a room, send the link, and everyone plays from their own phone or laptop, with voice chat built in.</p>
+            <ul class="ticks">
+              <li data-i18n="hub.trust.free">Free, no ads</li><li data-i18n="hub.trust.noSignup">Join without an account</li><li data-i18n="hub.trust.noDownload">Nothing to install</li><li data-i18n="hub.trust.open">Open source</li>
+            </ul>
+          </div>
+          <div class="home-play">
       <AuthCard />
       <PlayCard create="hub.create" watch={false} />
+          </div>
         </div>
+        <section id="games" aria-labelledby="gamesTitle">
+          <h2 id="gamesTitle" class="sr-only" data-i18n="hub.games">Pick a game</h2>
+          <div class="mats">
+            {GAMES.map(g => <a class={`mat g-${g.id}`} href={`/${g.id}/`} data-game={g.id}>
+              <span class="mat-pic" aria-hidden="true"><img src={`/ds/stills/${g.id}.webp`} alt="" width="600" height="600"></span>
+              <span class="mat-label"><b class="mat-name" data-i18n={`site.${g.key}`}>{g.name}</b> <span class="mat-players" data-players={g.players}>{g.players} players</span></span>
+              <span class="mat-text" data-i18n={`hub.desc.${g.desc}`}>{g.text}</span>
+              <span class="btn mat-go" data-i18n="hub.open">Play</span>
+            </a>)}
+          </div>
+        </section>
       </div>
 
-      <section id="games" class="hub-section" aria-labelledby="gamesTitle">
-        <h2 id="gamesTitle" class="hub-h2" data-i18n="hub.games">Pick a game</h2>
-        <div class="hub-games">
-          {GAMES.map(g => <a class={`hub-game g-${g.id}`} href={`/${g.id}/`} data-game-ico={g.id}>
-            {g.id === 'spy'
-              ? <span class="hub-thumb gp-art gp-art-spy" aria-hidden="true"><span class="art-card"><span class="art-card-k">Location</span><b>Airport</b></span><span class="art-card spy"><span class="art-card-k">Location</span><b>?</b></span></span>
-              : <span class="hub-thumb gp-art-img" aria-hidden="true"><img src={`/art/${g.id}.svg`} alt="" width="640" height="520" loading="lazy"></span>}
-            <span class="hub-game-ico"></span>
-            <b class="hub-game-name" data-i18n={`site.${g.key}`}>{g.name}</b>
-            <span class="hub-game-text" data-i18n={`hub.desc.${g.desc}`}>{g.text}</span>
-            <span class="hub-game-meta"><span data-players={g.players}>{g.players} players</span> <span class="hub-game-go">→</span></span>
-          </a>)}
-        </div>
-      </section>
-
-
-      <section class="hub-section" aria-labelledby="howTitle">
-        <h2 id="howTitle" class="hub-h2" data-i18n="hub.how">How it works</h2>
-        <ol class="hub-steps">
-          <li><span class="hub-step-n">01</span><b data-i18n="hub.how.1t">Start a room</b><span data-i18n="hub.how.1">Pick a game. You get a four-letter code and a link.</span></li>
-          <li><span class="hub-step-n">02</span><b data-i18n="hub.how.2t">Send it to your friends</b><span data-i18n="hub.how.2">They open it and type a name. No account, nothing to install.</span></li>
-          <li><span class="hub-step-n">03</span><b data-i18n="hub.how.3t">Play, then play again</b><span data-i18n="hub.how.3">Talk over the built-in voice chat. Save your group as a table to start the next game in one tap.</span></li>
+      <section class="band" aria-labelledby="howTitle">
+        <h2 id="howTitle" data-i18n="hub.how">How it works</h2>
+        <ol class="steps">
+          {[['room', 'Start a room', 'Pick a game. You get a four-letter code and a link.'], ['friends', 'Send it to your friends', 'They open it and type a name. No account, nothing to install.'], ['again', 'Play, then play again', 'Talk over the built-in voice chat. Save your group as a table to start the next game in one tap.']].map(([pic, title, text], i) => <li class={`step step-${pic}`}>
+            <img src={`/ds/stills/${pic}.webp`} alt="" width="600" height="450" loading="lazy">
+            <b data-i18n={`hub.how.${i + 1}t`}>{title}</b><span data-i18n={`hub.how.${i + 1}`}>{text}</span></li>)}
         </ol>
       </section>
 
-      <section class="hub-section hub-faq" aria-labelledby="faqTitle">
-        <h2 id="faqTitle" class="hub-h2" data-i18n="hub.faq">Questions</h2>
+      <section class="band faq" aria-labelledby="faqTitle">
+        <h2 id="faqTitle" data-i18n="hub.faq">Questions</h2>
         <details><summary data-i18n="hub.q1">Is it really free?</summary><p data-i18n="hub.a1">Yes. No ads, no purchases and nothing to install. Poker is played for free chips that have no money value.</p></details>
         <details><summary data-i18n="hub.q2">Do my friends need an account?</summary><p data-i18n="hub.a2">No. A name is enough to join. An account keeps stats and chips between games.</p></details>
         <details><summary data-i18n="hub.q3">Can we play from different cities?</summary><p data-i18n="hub.a3">Yes. Every room has its own voice chat, or use your usual video call.</p></details>
         <details><summary data-i18n="hub.q4">Which languages?</summary><p data-i18n="hub.a4">English and Russian: switch in the top bar at any time.</p></details>
-        <p class="hub-blog"><a href="/blog/" data-i18n="hub.blog">Rules and tips on the blog →</a></p>
+        <p><a class="btn soft" href="/blog/" data-i18n="hub.blog">Rules and tips on the blog →</a></p>
       </section>
     </section>
 </Page>
