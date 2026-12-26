@@ -223,6 +223,9 @@ house rules sheet: Witch, Thief, Magician, King, Abbot, Merchant, Architect, Dip
   cheat sheet sits in the side panel (first tab for new players).
 - The table is built once and changed in place, so cards are dealt one by one, flip in 3D, the
   flop spreads out, chips slide to the bets, the pot and the winner, and stacks count.
+- `poker.js` runs the page and says where everything on the table goes; the flat table (`poker.css`) and
+  the 3D one (`table3d.js`) share those places, and names, numbers and buttons are always the page's own.
+  A card nobody has turned over has only a back in both. The Session tab switches the 3D off.
 - All-in: the hands turn over and the board is dealt slowly (equity on the table only if the host
   turns it on); the river comes as a squeeze. Each hand's equity street by street is still worked
   out for the hand history and the story of the hand: the deciding card glows, suckout, saved by
