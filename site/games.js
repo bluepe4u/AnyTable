@@ -8,3 +8,6 @@ export const GAMES = [
   { id: 'tycoon', key: 'monopoly', name: 'Tycoon', players: '2–8', desc: 'mono', text: 'Buy streets, build and trade until one of you owns the town.' },
   { id: 'kingdoms', key: 'citadels', name: 'Kingdoms', players: '3–8', desc: 'cit', text: 'Pick a secret character each round and build the finest city.' },
 ];
+
+// What a game's welcome screen and lobby stand on; the same colours are --floor in public/ds/ds.css.
+export const FLOORS = { mafia: '#5f5cf0', poker: '#1fb877', spy: '#f79ec5', tycoon: '#f7c43a', kingdoms: '#6fc9f7' };

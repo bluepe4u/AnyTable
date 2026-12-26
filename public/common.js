@@ -401,7 +401,7 @@ for (const el of document.querySelectorAll('#lobby label [data-i18n]')) {
 }
 // and a "rules" link next to the lobby's setup heading
 for (const h of document.querySelectorAll('#lobby .card-head')) {
-  if (h.querySelector('h2')?.closest('.card')?.querySelector('#startBtn')) h.insertAdjacentHTML('beforeend', `<button class="ghost small rules-link" type="button">${ico('book')}<span data-i18n="rules.open"></span></button>`);
+  if (h.closest('.lobby-setup')) h.insertAdjacentHTML('beforeend', `<button class="ghost small rules-link" type="button">${ico('book')}<span data-i18n="rules.open"></span></button>`);
 }
 for (const b of document.querySelectorAll('.rules-link')) b.onclick = () => openRules();
 
@@ -1879,8 +1879,20 @@ try { if (qs.get('table')) sessionStorage.setItem(PENDING_TABLE_KEY, qs.get('tab
 
 // The page tells us whether its home screen is showing (for the "back to my game" banner).
 Site.setHome = function setHome(home) {
+  Site.look();
   document.body.classList.toggle('at-home', !!home); // the games show in the top bar on the home screen
   if (home === Site.home) return;
   Site.home = home;
   refreshHome();
+};
+// A game's page is on the design system (class ds) on its welcome screen and in the lobby. A running
+// game has its own look until it moves over; the games set data-phase just before they call setHome.
+const isGamePage = document.body.matches('.ds:not(.hub)');
+Site.look = function look() {
+  if (!isGamePage) return;
+  const on = ['home', 'lobby'].includes(document.body.dataset.phase);
+  document.body.classList.toggle('ds', on);
+  const bar = document.querySelector('meta[name="theme-color"]');
+  bar.dataset.floor ??= bar.content;
+  bar.content = on ? bar.dataset.floor : bar.dataset.game;
 };
