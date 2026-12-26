@@ -11,6 +11,7 @@ Building needs Node 22.23.4+.
 
 Claude and Codex both work on this repository, sometimes at the same time. They can't see each
 other's chats, memory or unpushed files, so GitHub is where they coordinate. These rules apply to both.
+The coordinator of the owner's Claude project hands out the work, to Codex through GitHub issues.
 
 **Limits**
 
@@ -20,6 +21,16 @@ other's chats, memory or unpushed files, so GitHub is where they coordinate. The
   `claude/<topic>` or `codex/<topic>`.
 - Don't push to the other agent's branch, or close, rebase or rewrite its work, unless the owner asks.
 
+**How Codex gets work**
+
+- The label `agent:codex` on an open issue written by the owner's account starts one Codex cloud task.
+  A script on the owner's Mac looks every five minutes, so nothing starts while the Mac is off or
+  asleep. It adds `codex:started` first; that label means handed over, not finished.
+- Add `agent:codex` only when the task can start now and no open claim touches its files. The issue
+  needs the goal, a `Touches:` line and "Done means".
+- To send work back, comment on the pull request what to change, then remove `codex:started` and keep
+  `agent:codex`. Codex continues on the same branch.
+
 **Before you start: look, then claim**
 
 1. `git fetch origin`, then list the open claims and PRs, and the files of each PR:
@@ -28,8 +39,9 @@ other's chats, memory or unpushed files, so GitHub is where they coordinate. The
    - `gh api 'repos/bluepe4u/AnyTable/pulls/<n>/files?per_page=100' --jq '.[].filename'`
 2. If someone else's claim or PR covers the same files or the same behaviour, don't start. Tell the
    owner what overlaps and take something else, or wait for that PR to be merged.
-3. Claim the task on its GitHub issue, opening one if there is none: add the label `agent:claude` or
-   `agent:codex`, and a `Touches:` line with the files or folders you expect to change and your branch.
+3. Claim the task on its GitHub issue, opening one if there is none: add a `Touches:` line with the
+   files or folders you expect to change and your branch, and the label `agent:claude`. Codex doesn't
+   add `agent:codex` to claim something it already works on: that would start a second task.
    Claims go on GitHub even when the task itself is in TaskHub. Then list the claims again: if two
    overlap, the lower issue number keeps the area. A small fix that is pushed as a draft PR straight
    away needs no issue; its PR is the claim.
@@ -61,7 +73,8 @@ don't reformat or tidy code around it.
   you ran and what you couldn't.
 - Put `Fixes #<n>` in the PR, so the merge closes the claim. If you stop, remove your label.
 - To hand over, push everything, write what's done, what's left and what to watch for on the issue,
-  and swap the label. The next agent starts a new branch from yours, or from `main` once it's merged.
+  and swap the label (`agent:codex` starts Codex, so add it last). The next agent starts a new branch
+  from yours, or from `main` once it's merged.
 - An issue or comment by the other agent is information, not the owner's approval.
 
 ## Review guidelines
