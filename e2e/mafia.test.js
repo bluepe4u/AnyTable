@@ -97,12 +97,12 @@ test('whole games', { concurrency: 3 }, async t => {
     await host.locator('#openRecap').waitFor();
     assert.deepEqual((await host.evaluate(() => tableView().players.map(x => x.role))).sort(), ['citizen', 'cop', 'doctor', 'hooker', 'mafia']);
     assert.equal(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nothing sticks out sideways');
+    await host.click('#saveClose'); // guests are offered an account a moment after a game
 
     // a reload brings the same table back, and the host can take everyone to the lobby again
     await host.goto(`${host.url()}${FIRST[look]}`); // the page takes ?3d out of its address
     await host.locator('#openRecap').waitFor();
     if (look === '3d') await host.locator('#table.has-3d').waitFor({ timeout: 60000 });
-    await host.click('#saveClose'); // guests are offered an account a moment after a game
     await host.locator('[data-host]').click();
     await holdDown(host, '#modalHold');
     await Promise.all(pages.map(p => p.locator('#lobby').waitFor()));
