@@ -42,7 +42,7 @@ async function draw([name, w, h]) { // runs in the page
 (async () => {
   const server = http.createServer((req, res) => {
     const file = path.join(PUBLIC, path.normalize(req.url.split('?')[0]));
-    if (req.url === '/') return res.writeHead(200, { 'content-type': 'text/html' }).end('<body style="margin:0">');
+    if (req.url === '/?3d') return res.writeHead(200, { 'content-type': 'text/html' }).end('<body style="margin:0">');
     fs.readFile(file, (err, data) => res.writeHead(err ? 404 : 200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(data));
   });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
@@ -51,7 +51,7 @@ async function draw([name, w, h]) { // runs in the page
     if (only.length && !only.includes(name)) continue;
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     page.on('pageerror', e => { console.error(name, e.message); process.exitCode = 1; });
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/?3d`);
     await page.evaluate(draw, [name, w, h]);
     await page.waitForFunction(() => window.stage.state.settled, null, { timeout: 300000 });
     const png = (await page.screenshot({ type: 'png' })).toString('base64');

@@ -15,3 +15,7 @@ Run from here, with Python and `pip install bpy` (Blender as a package, no windo
 A model from anywhere else works too: save it as `public/ds/pieces/<name>.glb`, about the same size
 and standing on the floor like the one it replaces. Materials named as in `stage.js` get the site's
 colours, any others keep their own.
+
+Browsers without a graphics card get the still pictures, because drawing 3D on the processor freezes
+the page. That includes headless browsers and cloud machines: add `?3d` to a page's address to draw
+the 3D there anyway, for a screenshot.
