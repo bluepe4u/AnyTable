@@ -1,7 +1,7 @@
-# The old address after the move to houseruled.com: every page shows the notice in index.html, which
+# The old addresses after the move to houseruled.com: every page shows the notice in index.html, which
 # links to the same page at the new address. Copied by hand to /etc/caddy/conf.d/ at the switch, when
 # install.sh stops being given bluepeau.club (the same address in two files stops Caddy from loading).
-bluepeau.club, www.bluepeau.club {
+bluepeau.club, www.bluepeau.club, mafiagame.bluepeau.club {
 	encode gzip
 	header Cache-Control no-cache
 	handle /ds/fonts/* {
