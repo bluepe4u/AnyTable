@@ -10,10 +10,11 @@ const game = {
   title: "Poker with friends — free Texas hold'em · Houseruled",
   description: "Private Texas hold'em tables for your group: invite by link, free chips, a provably fair deck. Покер с друзьями онлайн: бесплатный холдем на фишки.",
   icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2334d399'/%3E%3Cpath d='M16 6c3 4 8 7 8 11a4 4 0 0 1-7 2.5L18 25h-4l1-5.5A4 4 0 0 1 8 17c0-4 5-7 8-11z' fill='%23fff'/%3E%3C/svg%3E",
-  bodyClass: 'poker',
+  bodyClass: 'poker ds-game', // a running game keeps the design system's look too
   rules: true,
   css: ['/poker/poker.css'],
   scripts: ['/poker/poker-i18n.js', '/common.js', '/voice.js', '/poker/hand.js', '/poker/fair.js', '/poker/stickers.js', '/poker/poker.js'],
+  modules: ['/ds/table.js', '/poker/table3d.js'],
   facts: [
     ['players', 'Players', '2–9'],
     ['stakes', 'Played for', 'Free chips'],
@@ -63,17 +64,14 @@ const game = {
     <!-- the table -->
     <section id="game" class="screen hidden">
       <div class="pk-layout">
-        <div class="pk-stage">
-          <div class="pk-table-wrap">
-            <div id="pkTable" class="pk-table">
-              <div class="pk-rail"><div class="pk-felt"><span class="pk-logo" data-i18n="site.poker"></span></div></div>
-              <div id="pkCenter" class="pk-center"></div>
-              <div id="pkSeats" class="pk-seats"></div>
-              <div id="pkFx" class="pk-fx"></div>
-            </div>
-          </div>
-          <div id="pkDock" class="pk-dock"></div>
+        <div id="pkTable" class="pk-table">
+          <div class="pk-rail"></div>
+          <div id="pkInfo" class="pk-info"></div>
+          <div id="pkCenter" class="pk-center"></div>
+          <div id="pkSeats" class="pk-seats"></div>
+          <div id="pkFx" class="pk-fx"></div>
         </div>
+        <div id="pkDock" class="pk-dock"></div>
         <aside class="pk-side">
           <div id="hostBox" class="row pk-host hidden"></div>
           <div class="card pk-side-card">
@@ -86,6 +84,7 @@ const game = {
           </div>
           <div class="pk-side-foot">
             <button id="stickerBtn" class="ghost pk-sticker-btn" type="button"></button>
+            <div id="gameVoiceSlot"></div>
           </div>
         </aside>
       </div>
