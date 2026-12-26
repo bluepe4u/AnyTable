@@ -34,7 +34,7 @@ async function notify(dataDir, appDir, subject, text) {
   if (!process.env.SMTP_URL) throw new Error('SMTP_URL is not set');
   const nodemailer = createRequire(path.join(appDir, 'package.json'))('nodemailer');
   const transport = nodemailer.createTransport(process.env.SMTP_URL);
-  await transport.sendMail({ from: process.env.MAIL_FROM || 'Houseruled <hello@bluepeau.club>', to, subject, text });
+  await transport.sendMail({ from: process.env.MAIL_FROM || 'Houseruled <hello@houseruled.com>', to, subject, text });
   transport.close();
 }
 

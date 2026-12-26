@@ -4,7 +4,7 @@
 // set (smtps://user:pass@host:465 from any provider); without it the message is printed to the log,
 // so local runs and tests work, and the last messages are kept in `outbox`.
 
-const FROM = process.env.MAIL_FROM || 'Houseruled <hello@bluepeau.club>';
+const FROM = process.env.MAIL_FROM || 'Houseruled <hello@houseruled.com>';
 
 const TEXTS = {
   en: {
