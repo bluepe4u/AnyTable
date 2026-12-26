@@ -51,6 +51,9 @@ async function play({ size, locale, viewport }) {
   return pages;
 }
 
+// The bar at the top must hold the widest room code there can be, whatever code this table got.
+const widestCode = () => { document.querySelector('#topCode').textContent = 'WWWW'; };
+
 // Nothing of a player's city, hand or turn may stick out of the screen, and a phone doesn't scroll sideways.
 const sticksOut = () => {
   const wide = document.documentElement.scrollWidth - screen.width;
@@ -81,6 +84,11 @@ test('whole games of Kingdoms', { concurrency: 2 }, async t => {
 test('a small phone fits the table, and other hands stay secret', async () => {
   const pages = await play({ size: 'phone', locale: 'ru-RU', viewport: { width: 320, height: 568 } });
   for (const p of pages) assert.equal(await p.evaluate(sticksOut), null);
+  for (const width of [320, 360, 381, 390]) {
+    await pages[0].setViewportSize({ width, height: 844 });
+    await pages[0].evaluate(widestCode);
+    assert.equal(await pages[0].evaluate(sticksOut), null, `${width}px wide`);
+  }
   // only my own cards and character are anywhere on the page
   const hands = await Promise.all(pages.map(p => p.evaluate(() => state.game.me.hand)));
   for (const [i, p] of pages.entries()) {
