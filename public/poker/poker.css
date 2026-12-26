@@ -94,6 +94,7 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
 .pk-act.on, .pk-hname.on { opacity: 1; transform: none; } .pk-seat.me .pk-act { display: none; }
 .pk-act.a-fold { background: #cfe9dc; color: #3e4a57; } .pk-act.a-call, .pk-act.a-check { background: #d5f4e4; color: #0d5c31; } .pk-act:is(.a-bet, .a-raise) { background: var(--yellow); } .pk-act.a-allin { background: var(--red); }
 .pk-hname { white-space: normal; width: max-content; max-width: 176px; text-align: center; line-height: 1.2; border-radius: 13px; } .pk-hname.win { background: var(--yellow); }
+.pk-table:not(.tall) .pk-hname { max-width: 240px; } /* one line: two would reach the board */
 .pk-table.low :is(.pk-act, .pk-hname) { display: none; }
 .pk-seat.me .pk-note { left: calc(var(--hx) - var(--u) * 2.1); }
 .pk-seat.me .pk-hname { display: none; } /* my hand's name is next to my buttons */
