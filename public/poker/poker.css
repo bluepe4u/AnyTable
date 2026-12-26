@@ -26,7 +26,7 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
 /* ---------- the page: the table and my move | the side panel ---------- */
 .poker:is([data-phase="playing"], [data-phase="ended"]) { background: var(--floor); --dock: 152px; }
 .poker:is([data-phase="playing"], [data-phase="ended"]) .site-footer { display: none; }
-.poker .phase-chip { background: rgba(255, 255, 255, .3); border: 0; color: var(--ink); font-weight: 700; font-size: var(--t-small); display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .poker .phase-chip:empty, .poker .phase-chip::before { display: none; } .poker .topbar .icon-btn { flex: none; }
+.poker .phase-chip { background: rgba(255, 255, 255, .3); border: 0; color: var(--ink); font-weight: 700; font-size: var(--t-small); display: block; align-content: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .poker .phase-chip:empty, .poker .phase-chip::before { display: none; } .poker .topbar .icon-btn { flex: none; }
 .poker #game { isolation: isolate; overflow-x: clip; padding: 0 clamp(12px, 1.6vw, 26px) 18px; width: 100%; }
 .pk-layout { display: grid; grid-template: "table side" minmax(0, 1fr) "dock side" var(--dock) / minmax(0, 1fr) clamp(300px, 24vw, 370px); gap: 10px clamp(14px, 1.6vw, 26px); height: calc(100dvh - var(--topbar-h, 68px) - 22px); min-height: 560px; }
 .pk-table { grid-area: table; position: relative; isolation: isolate; min-width: 0; min-height: 0; } .pk-dock { grid-area: dock; }
@@ -94,6 +94,7 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
 .pk-act.on, .pk-hname.on { opacity: 1; transform: none; } .pk-seat.me .pk-act { display: none; }
 .pk-act.a-fold { background: #cfe9dc; color: #3e4a57; } .pk-act.a-call, .pk-act.a-check { background: #d5f4e4; color: #0d5c31; } .pk-act:is(.a-bet, .a-raise) { background: var(--yellow); } .pk-act.a-allin { background: var(--red); }
 .pk-hname { white-space: normal; width: max-content; max-width: 176px; text-align: center; line-height: 1.2; border-radius: 13px; } .pk-hname.win { background: var(--yellow); }
+.pk-table.low :is(.pk-act, .pk-hname) { display: none; }
 .pk-seat.me .pk-note { left: calc(var(--hx) - var(--u) * 2.1); }
 .pk-seat.me .pk-hname { display: none; } /* my hand's name is next to my buttons */
 .poker .pk-seat.winner { font: inherit; letter-spacing: 0; }
@@ -119,6 +120,7 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
 .pk-top { z-index: 2; width: max-content; max-width: min(92%, 460px); }
 .pk-pot { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 8px; padding: 4px 15px 5px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 600; font-size: var(--t-small); white-space: nowrap; box-shadow: 0 3px 0 rgba(27, 21, 48, .35); } .pk-pot .chips { margin: -8px 0 -2px -4px; }
 .pk-pot b { font-weight: 800; font-size: 1.125rem; font-variant-numeric: tabular-nums; } .pk-pot small { flex-basis: 100%; text-align: center; font-size: var(--t-min); } .pk-pot:has(small) { border-radius: 16px; }
+.pk-table:not(.tall) .pk-banner { max-width: max(230px, calc(var(--u) * 3.6)); }
 .pk-banner { z-index: 5; width: max-content; max-width: min(88%, 460px); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .pk-wait, .pk-res { padding: 7px 18px 9px; border-radius: 18px; background: var(--white); color: var(--ink); font-weight: 700; font-size: clamp(.9375rem, 1.25vw, 1.0625rem); line-height: 1.25; box-shadow: 0 5px 0 rgba(27, 21, 48, .32); text-wrap: balance; animation: pkPop .35s cubic-bezier(.2, 1.4, .4, 1) both; }
 .pk-res.side { padding: 4px 13px 5px; font-size: var(--t-small); } .pk-rabbit { padding: 4px 13px 5px; border-radius: 14px; background: #efe6ff; font-weight: 600; font-size: var(--t-small); box-shadow: 0 3px 0 rgba(27, 21, 48, .3); }
@@ -261,6 +263,10 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
   .pk-act:is(.a-call, .a-bet, .a-raise) { display: none; } /* the bet in front says it */
   .pk-hname.win { display: none; } /* the line in the middle names it */ .pk-banner { max-width: 226px; } .pk-label { font-size: .75rem; padding: 3px 11px 4px; }
   .pk-pot { padding: 2px 11px 3px; font-size: var(--t-min); } .pk-pot b { font-size: 1rem; } .pk-wait, .pk-res { padding: 6px 14px 8px; font-size: .875rem; } .pk-clock { left: auto; right: 14px; translate: 0 0; }
+  /* the result lies over the top of my panel, so it covers nobody's cards */
+  .pk-table:has(.pk-res) { z-index: 7; } .pk-center .pk-banner:has(.pk-res) { top: calc(100% - 12px) !important; transform: translate(-50%, 0); width: 94%; max-width: 380px; }
+  .poker #game:has(.pk-res) .pk-dock { justify-content: flex-end; } .poker #game:has(.pk-res) .pk-mine .muted { display: none; }
+  .pk-table.tight .pk-hname, .pk-table.tight .pk-act { display: none; }
   .pk-won { font-size: .9375rem; bottom: 22px; } .pk-sticker-say .st { width: 56px; height: 56px; }
 }
 /* a phone on its side: the table on the left, my move on the right */

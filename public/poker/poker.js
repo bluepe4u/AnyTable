@@ -385,21 +385,27 @@ function placeTable() {
   const tall = r > 1.05;
   const potZ = tall ? between(0.6, B - 4.45, 1.3) : Math.min(1.2, B - 2.95);
   const boardZ = potZ - 1.42;
+  const low = !tall && B < 3.8; // a phone on its side
   const seats = Array.from({ length: n }, (_, i) => {
-    if (!i) return { plate: [0, B + 0.1], cards: [0, B - (view3d ? 1.2 : 1.45)], size: 1.3, bet: tall ? [0, B - 3] : [-2.35, B - 1.55], dealer: [1.8, B - 0.65] };
+    if (!i) return { plate: [0, B + 0.1], cards: [0, B - (view3d ? 1.2 : 1.45)], size: 1.3, bet: tall ? [0, B - 3] : low ? [-1.9, B - 0.8] : [-2.35, B - 1.55], dealer: [1.8, B - 0.65] };
     let [x, z] = rimAt(A, B, i / n);
-    if (tall && Math.abs(x) > A * 0.8 && Math.abs(z - boardZ) < 1.4) z = boardZ + (z - boardZ >= -0.35 ? 1.4 : -1.4); // not next to the board: there's no room
+    if (tall && Math.abs(x) > A * 0.8 && Math.abs(z - boardZ) < 1.4) z = boardZ + (n > 5 && z - boardZ >= -0.35 ? 1.4 : -1.4); // not next to the board: there's no room
     const [ix, iz] = wayIn(A, B, x, z);
     const go = (d, side = 0) => [x + ix * d - iz * side, z + iz * d + ix * side];
     const back = z < 0 && Math.abs(x) < A - 1.6; // sits across the table: the bet goes beside the cards
     const across = view3d ? Math.max(0, iz) : 0; // a pawn stands behind the name there
     const s = tall ? { cards: go(1.15 + across * 0.4), size: 0.66, bet: back ? [x * 0.8, z + 2.55] : z < boardZ ? [x + ix * 1.25, z + iz * 1.15 + 1] : z > B - 3 ? [x + ix * 0.95, z + iz * 1.15 - 1] : [x + ix * 2.05, z + 0.95], dealer: go(back ? 0.75 : 0.55, back ? (x > 0.5 ? -0.95 : 0.95) : -1) }
       : { cards: go(1.62 + across * 0.35), size: 0.82, bet: back ? go(1.55, -1.6) : go(2.95), dealer: go(1.45, 1.4) };
+    if (low && back) Object.assign(s, { cards: go(0.5, -1.8), size: 0.7, bet: [x * 0.8 + 1.8, boardZ - 1.05] });
+    else if (low) Object.assign(s, { bet: z < 0 ? [Math.sign(x) * 3, 0.25] : [Math.sign(x) * 2.2, B - 2] });
+    if (!tall && Math.abs(s.cards[1] - boardZ) < 1.35) s.cards[0] = Math.sign(x) * Math.max(Math.abs(s.cards[0]), 3.6); // beside the board
     return { plate: view3d ? go(iz > 0 ? 0.5 * iz : 0.3 * iz) : [x, z], pawn: go(0.2), ...s,
-      // turned over, the cards are bigger and move clear of the name
-      open: [s.cards[0] + (Math.abs(x) > A * 0.6 ? -Math.sign(x) * (tall ? 0.72 : 0.4) : 0), s.cards[1] + (z < 0 && iz > 0.5 ? 0.35 : 0)], openSize: tall ? 0.84 : 0.96 };
+      // turned over, the cards are bigger and keep clear of the name, the board and my own cards
+      open: tall && z > B - 3 ? [Math.sign(x) * (A - 0.95), z - 1.15]
+        : [s.cards[0] - (tall && Math.abs(x) > A * 0.6 ? Math.sign(x) * 0.72 : 0), s.cards[1] + (z < 0 && iz > 0.5 ? 0.1 : tall && Math.abs(z - boardZ) < 1.5 ? Math.sign(z - boardZ) * 0.2 : 0)],
+      openSize: tall ? 0.84 : low ? 0.8 : 0.9 };
   });
-  L = { key, w, h, A, B, room, tall, small, seats, n, pot: [tall ? 0.3 : 0, potZ], took: [0, tall ? potZ + 1.15 : potZ], board: [0, boardZ], deck: [0, boardZ], note: [0, boardZ - 1.6] };
+  L = { key, w, h, A, B, room, tall, small, seats, n, pot: [tall ? 0.3 : 0, potZ], took: [0, tall ? potZ + 1.15 : low ? potZ + 0.3 : potZ], board: [0, boardZ], deck: [0, boardZ], note: [0, boardZ - 1.6] };
   L.slot = i => [(i - 2) * 1.1, boardZ];
   if (view3d) Object.assign(L, view3d.look(L)); // { u, at }: the camera decides
   else {
@@ -410,6 +416,8 @@ function placeTable() {
   const put = (e, at) => { const q = L.at(at); e.style.left = `${q.x.toFixed(2)}%`; e.style.top = `${q.y.toFixed(2)}%`; };
   el.style.setProperty('--u', `${L.u.toFixed(2)}px`);
   el.classList.toggle('tall', tall);
+  el.classList.toggle('low', low);
+  el.classList.toggle('tight', small && L.u < 40); // no room for the names of the hands
   const rail = el.querySelector('.pk-rail');
   put(rail, [0, 0]);
   rail.style.width = `${2 * A * L.u}px`;
@@ -934,7 +942,7 @@ function bannerHtml(paid) {
     return `<div class="pk-res ${i ? 'side' : ''}">${esc(t(key, { name: who, n: fmt(p.amount) }))}${esc(best)}</div>`;
   }).join('');
   const rab = h.rabbit ? rabbitLine(h) : '';
-  const story = r.labels && r.labels.length ? `<div class="pk-labels">${r.labels.map(l => `<span class="pk-label l-${l.key.split('.').pop()}">${esc(labelText(l))}</span>`).join('')}</div>` : '';
+  const story = r.labels && r.labels.length ? `<div class="pk-labels">${r.labels.slice(0, L.w < 560 ? 1 : 3).map(l => `<span class="pk-label l-${l.key.split('.').pop()}">${esc(labelText(l))}</span>`).join('')}</div>` : '';
   return { key: `res:${h.n}:${!!h.rabbit}:${lang}:${prefs.inBB}`, html: `${story}${lines}${rab}` };
 }
 function labelText(l) {
