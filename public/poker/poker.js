@@ -373,6 +373,7 @@ function wayIn(A, B, x, z) {
 // bets further in, in rows above and below the board; with 2, 4 or 6 at the table one sits across it. Places are
 // counted from the edge of the screen, so a name never lies on its cards.
 const NAME_W = 72; // .pk-seat.col .pk-id
+const NARROW = '(max-width: 559px), (min-width: 640px) and (max-width: 740px) and (max-height: 500px)'; // the same screens as in poker.css
 function narrowSeats(potZ, boardZ) {
   const { B, w, n, u } = L;
   const px = z => ((L.at([1, z]).x - L.at([0, z]).x) / 100) * w; // a unit in this row, in pixels
@@ -408,11 +409,11 @@ function placeTable() {
   if (L && L.key === key) return true;
   const small = w < 560;
   const room = small ? { x: 46, top: n > 6 ? 46 : 34, bottom: 32 } : { x: 84, top: view3d ? 58 : 36, bottom: 36 }; // for the names round it
-  const upright = small && h > w * 0.75; // a phone, also a short one
+  const upright = matchMedia(NARROW).matches && h > w * 0.75; // also a small phone on its side: its table is no wider
   const r = between(upright ? 1.15 : 0.5, (h - room.top - room.bottom) / (w - 2 * room.x) / (view3d ? 0.88 : 1), 1.75);
   const A = Math.max(3.3, Math.sqrt((small ? 19 : 26) / r));
   const B = A * r;
-  const tall = r > 1.05; // always so on an upright phone
+  const tall = r > 1.05; // always so with names in columns
   const potZ = tall ? between(0.6, B - 4.45, 1.3) : Math.min(1.2, B - 2.95);
   const boardZ = potZ - 1.42;
   const low = !tall && B < 3.8; // a phone on its side
