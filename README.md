@@ -177,6 +177,9 @@ unanimous or majority, set in the lobby), the spy's guess, the final vote when t
 points over several rounds (spy 2/4, town 1, the successful accuser 2). Your card stays hidden until
 you hold it. Same accounts, tables, voice chat, stats (profile tab), archive and admin tools as the
 other games; `src/spyfall/` holds the locations, the engine (no I/O, tested) and its namespace.
+`public/spy/table3d.js` draws the running game's table: the magnifying glass points at whoever is
+asking or accused, votes lie in front of the voters, and the spy steps out at the end of a round.
+Without 3D a flat table on the page shows the same. Both read only what every player may know.
 
 ## Королевства (Kingdoms)
 
