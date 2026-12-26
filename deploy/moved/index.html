@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>We moved to houseruled.com</title>
+  <meta name="description" content="Mafia, poker, Tycoon, Find the spy and Kingdoms now live at houseruled.com.">
+  <meta name="theme-color" content="#f7604f">
+  <link rel="canonical" href="https://houseruled.com/">
+  <link rel="icon" href="data:,">
+  <style>
+    @font-face { font-family: 'Dela Gothic One'; font-display: swap; src: url(/ds/fonts/dela-gothic-one-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
+    @font-face { font-family: 'Dela Gothic One'; font-display: swap; src: url(/ds/fonts/dela-gothic-one-cyrillic-400-normal.woff2) format('woff2'); unicode-range: U+0400-045F; }
+    @font-face { font-family: 'Golos Text'; font-weight: 400 900; font-display: swap; src: url(/ds/fonts/golos-text-latin-wght-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
+    @font-face { font-family: 'Golos Text'; font-weight: 400 900; font-display: swap; src: url(/ds/fonts/golos-text-cyrillic-wght-normal.woff2) format('woff2'); unicode-range: U+0400-045F; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: #f7604f; color: #1b1530; font: 500 1.0625rem/1.5 'Golos Text', system-ui, sans-serif; }
+    main { width: min(100%, 560px); display: grid; gap: 24px; }
+    section { background: #fff3dc; border-radius: 26px; box-shadow: 0 8px 0 rgba(27, 21, 48, .24); padding: clamp(24px, 6vw, 40px); }
+    section[hidden] { display: none; }
+    h1 { margin: 0 0 16px; font: 400 clamp(1.7rem, 7vw, 2.6rem)/1.1 'Dela Gothic One', Impact, sans-serif; text-wrap: balance; }
+    p { margin: 0 0 16px; text-wrap: pretty; }
+    .go { display: flex; align-items: center; justify-content: center; min-height: 56px; margin: 24px 0 6px; padding: 10px 20px 12px; border-radius: 18px; background: #ffc21a; box-shadow: 0 6px 0 #b27600; color: inherit; text-align: center; text-decoration: none; font: 400 1.0625rem/1.2 'Dela Gothic One', Impact, sans-serif; }
+    .go:active { transform: translateY(5px); box-shadow: 0 1px 0 #b27600; }
+    .lang { display: block; margin: 24px auto 0; min-height: 44px; padding: 8px 16px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
+    :focus-visible { outline: 3px solid #1b1530; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <section lang="en">
+      <h1>We’re Houseruled now</h1>
+      <p>The games moved to <b>houseruled.com</b>. Your account, tables and chips are there too: log in with the same name and password.</p>
+      <p>Came from an invite or a table link? The button opens the same one at the new address.</p>
+      <a class="go" href="https://houseruled.com/">Go to houseruled.com</a>
+      <button class="lang" type="button" data-to="ru" lang="ru" hidden>По-русски</button>
+    </section>
+    <section lang="ru">
+      <h1>Теперь мы Houseruled</h1>
+      <p>Игры переехали на <b>houseruled.com</b>. Ваш аккаунт, столы и фишки уже там: войдите с тем же именем и паролем.</p>
+      <p>Пришли по приглашению или ссылке на стол? Кнопка откроет то же самое по новому адресу.</p>
+      <a class="go" href="https://houseruled.com/">Открыть houseruled.com</a>
+      <button class="lang" type="button" data-to="en" lang="en" hidden>In English</button>
+    </section>
+  </main>
+  <script>
+    // Without this script both languages show, and the buttons open the home page.
+    for (const a of document.querySelectorAll('.go')) a.href = 'https://houseruled.com' + location.pathname + location.search + location.hash;
+    function show(lang) {
+      document.documentElement.lang = lang;
+      for (const s of document.querySelectorAll('section')) s.hidden = s.lang !== lang;
+    }
+    let lang = '';
+    try { lang = localStorage.getItem('mafia.lang') || ''; } catch {} // the language picked on the old site
+    show((lang || navigator.language || 'en').startsWith('ru') ? 'ru' : 'en');
+    for (const b of document.querySelectorAll('.lang')) { b.hidden = false; b.onclick = () => show(b.dataset.to); }
+  </script>
+</body>
+</html>
