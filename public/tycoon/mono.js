@@ -16,6 +16,8 @@ const socket = io('/monopoly', { auth: cb => cb({ token: store.get(AUTH_KEY) }) 
 let state = null;
 // "← Home" from the lobby shows the home screen but keeps the seat (back via the banner)
 let homeView = false;
+let soonAsked = false;
+let view3d = null; // the 3D board (board3d.js) while it's on the screen; without it the flat one is drawn here
 let BOARD = null; // { squares, groups, railwayRent }
 let clockOffset = 0;
 let urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 4);
@@ -27,7 +29,7 @@ Site.init({
   hooks: {
     onAccount: () => render(),
     onItems: () => render(),
-    onLang: () => { buildBoard(); render(); },
+    onLang: () => { buildBoard(); if (view3d) view3d.update(); render(); },
     busy: () => !!(state && state.me && state.phase === 'playing' && !state.me.spectator && state.game && gp(state.me.id) && !gp(state.me.id).bankrupt),
     leave: async () => { if (state && state.me) await send('leave'); store.set(SESSION_KEY, null); },
   },
@@ -84,6 +86,8 @@ fetch('/api/mono/board').then(r => r.json()).then(d => { BOARD = d; buildBoard()
 // full names (title deeds, log) and short ones (drawn on the board)
 const sqName = i => (BOARD ? (lang === 'ru' ? BOARD.squares[i].name : BOARD.squares[i].en) : `#${i}`);
 const sqShort = i => (BOARD ? (lang === 'ru' ? BOARD.squares[i].short : BOARD.squares[i].shortEn) : `#${i}`);
+
+const onSquare = i => sqShort(i).replace(/-(?=\S{1,2}$)/, '-\u2060'); // «б-р» stays in one piece
 
 // ---------- socket ----------
 let everConnected = false;
@@ -168,16 +172,6 @@ async function sendOnce(button, event, payload) {
   }
 }
 
-// On a phone the middle of the board is too small for the buttons: they sit right under it.
-// The same on a phone held sideways, where they sit beside it. (The same query is in mono.css.)
-const phoneView = window.matchMedia('(max-width: 560px), (max-width: 1100px) and (max-height: 500px)');
-const placeActions = () => {
-  if (phoneView.matches) { $('#board').after($('#actions')); $('#game').append($('#cardShow')); } // the card: fixed under the top bar
-  else { $('#turnInfo').after($('#actions')); $('.board-center').append($('#cardShow')); }
-};
-phoneView.addEventListener('change', placeActions);
-placeActions();
-
 // ---------- render ----------
 function show(screen) {
   for (const id of ['home', 'lobby', 'game']) $('#' + id).classList.toggle('hidden', id !== screen);
@@ -207,6 +201,14 @@ function render() {
   if (!inRoom || state.phase === 'lobby') closeGameWindows();
   if (!inRoom) return show('home');
   if (state.phase === 'lobby') { show('lobby'); return renderLobby(); }
+  // it was in 3D last time here, so it will be again in a moment: don't flash the flat board first
+  if (!soonAsked) {
+    soonAsked = true;
+    if (!view3d && store.get('mono.3d') === 'yes' && store.get('mono.flat') !== 'on') {
+      document.body.classList.add('board-soon');
+      setTimeout(() => { if (!view3d) document.body.classList.remove('board-soon'); }, 4000);
+    }
+  }
   show('game');
   renderGame();
 }
@@ -389,6 +391,7 @@ const ART = {
     ${[8, 16, 24, 32].map(x => `<rect x="${x - 1.4}" y="1" width="2.8" height="38" fill="#111827"/>`).join('')}</svg>`,
 };
 
+for (const el of $$('.board-center [data-deck]')) el.innerHTML = ART[el.dataset.deck];
 function cellHtml(sq, i) {
   if (sq.type === 'go') return `<span class="corner-art go-art"><span class="go-word">${esc(sqShort(i))}</span>${ART.arrow}<span class="go-sal">+${money(200)}</span></span>`;
   if (sq.type === 'jail') return `<span class="jail-art"><span class="jail-cell">${ART.bars}<b>${esc(sqShort(i))}</b></span>
@@ -402,7 +405,7 @@ function cellHtml(sq, i) {
   if (sq.type === 'utility') return `<span class="sq-body only-art">${i === 12 ? ART.bulb : ART.tap}</span><span class="tag-price">${tagMoney(sq.price)}</span><span class="lock">${ICONS.lock}</span>`;
   if (sq.type === 'railway') return `<span class="sq-body">${ART.train}<span class="sq-name">${esc(sqShort(i))}</span></span><span class="tag-price">${tagMoney(sq.price)}</span><span class="lock">${ICONS.lock}</span>`;
   return `<span class="strip"><span class="bldg"></span></span>
-    <span class="sq-body"><span class="sq-name">${esc(sqShort(i))}</span></span>
+    <span class="sq-body"><span class="sq-name">${esc(onSquare(i))}</span></span>
     <span class="tag-price">${tagMoney(sq.price)}</span><span class="lock">${ICONS.lock}</span>`;
 }
 
@@ -418,9 +421,9 @@ function buildBoard() {
 // long names shrink until they fit their square (some Moscow streets are long words)
 let fittedFor = '';
 function fitNames() {
-  const w = $('#board').getBoundingClientRect().width;
+  const w = $('#board').offsetWidth;
   if (!w) return; // not on screen yet: measured once the game is shown
-  fittedFor = `${Math.round(w)}|${lang}`;
+  fittedFor = `${w}|${lang}`;
   for (const el of $$('#squares .sq-name, #squares .corner-name')) {
     // words stay whole while the text shrinks; only a word that still won't fit is broken
     el.style.fontSize = '';
@@ -467,9 +470,10 @@ function updateBoard() {
     const tag = el.querySelector('.tag-price');
     if (tag && sq.price) tag.textContent = pr && pr.mortgaged ? (pr.mortgageLeft || '') : tagMoney(pr ? rentNow(i) : sq.price);
     const nm = el.querySelector('.sq-name');
-    if (nm) nm.textContent = sqShort(i);
+    if (nm) nm.textContent = onSquare(i);
   }
   renderTokens();
+  if (view3d) view3d.update();
 }
 
 // ---------- tokens: every move plays back the path the server recorded ----------
@@ -481,13 +485,13 @@ let moveBacklog = 0;
 const tokenEl = pid => $(`#tokens [data-token="${pid}"]`);
 function tokenXY(sq, k, n) {
   const el = $(`#squares [data-sq="${sq}"]`);
-  const board = $('#board').getBoundingClientRect();
-  const r = el.getBoundingClientRect();
-  const spread = Math.min(r.width, r.height) * 0.28;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const spread = Math.min(w, h) * 0.28;
   const angle = (2 * Math.PI * k) / Math.max(1, n);
   const dx = n > 1 ? Math.cos(angle) * spread : 0;
   const dy = n > 1 ? Math.sin(angle) * spread : 0;
-  return [r.left - board.left + r.width / 2 + dx, r.top - board.top + r.height / 2 + dy];
+  const box = el.offsetParent;
+  return [box.offsetLeft + box.clientLeft + el.offsetLeft + w / 2 + dx, box.offsetTop + box.clientTop + el.offsetTop + h / 2 + dy];
 }
 const tf = ([x, y], lift = 0, scale = 1) => `translate(${x}px, ${y - lift}px) translate(-50%, -50%) scale(${scale})`;
 function renderTokens() {
@@ -516,6 +520,7 @@ function renderTokens() {
 // tokens sharing a square spread out around its centre (a moving token is placed by its animation)
 function placeTokens() {
   const g = state.game;
+  if (view3d) return view3d.place();
   const bySquare = {};
   for (const pid of g.order) if (!gp(pid).bankrupt && !(moving[pid] && tokenEl(pid)?.classList.contains('moving'))) (bySquare[shownPos[pid]] ||= []).push(pid);
   for (const [sq, pids] of Object.entries(bySquare)) {
@@ -535,6 +540,7 @@ async function animateTo(el, frames, ms, easing) {
 }
 // one square along the board: a small hop
 async function stepTo(pid, el, sq, ms) {
+  if (view3d) { await view3d.step(pid, shownPos[pid], sq, ms); shownPos[pid] = sq; return; }
   const a = tokenXY(shownPos[pid], 0, 1), b = tokenXY(sq, 0, 1);
   const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   await animateTo(el, [{ transform: tf(a) }, { transform: tf(mid, 14, 1.1), offset: 0.45 }, { transform: tf(b) }], ms, 'cubic-bezier(.33, .7, .4, 1)');
@@ -542,6 +548,7 @@ async function stepTo(pid, el, sq, ms) {
 }
 // a card, Mr. Monopoly or triples: the token lifts off and lands on the new square
 async function leapTo(pid, el, sq, ms, cls) {
+  if (view3d) { await view3d.leap(pid, shownPos[pid], sq, ms); shownPos[pid] = sq; return; }
   const a = tokenXY(shownPos[pid], 0, 1), b = tokenXY(sq, 0, 1);
   const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -563,7 +570,7 @@ async function playPath(lm, { afterDice }) {
   placeTokens(); // whoever shared the square closes up
   const first = lm.segs.find(sg => sg.kind !== 'draw');
   if (first && shownPos[pid] !== first.from) shownPos[pid] = first.from;
-  el.style.transform = tf(tokenXY(shownPos[pid], 0, 1));
+  if (!view3d) el.style.transform = tf(tokenXY(shownPos[pid], 0, 1));
   if (afterDice) await wait(750); // let the dice land first
   for (const sg of lm.segs) {
     if (sg.kind === 'walk' || sg.kind === 'back') {
@@ -614,6 +621,7 @@ function queuePath(lm, opts) {
 
 function skipAnimation() {
   skipAnim = true;
+  if (view3d) view3d.skip();
   for (const el of $$('#tokens .token')) for (const a of el.getAnimations()) a.finish();
 }
 
@@ -630,6 +638,7 @@ function showCard(c) {
   void cs.offsetWidth;
   cs.classList.add('in');
   SFX.card();
+  if (view3d) view3d.draw(c.deck);
   cs.querySelector('.card-x').onclick = hideCard;
   clearTimeout(cardTimer);
   cardTimer = setTimeout(hideCard, 6000);
@@ -783,6 +792,7 @@ function drawDice(roll, animate = false) {
   ensureDice();
   const d = roll.dice;
   drawSpeed(roll.speed, animate);
+  if (view3d) view3d.dice(roll, animate);
   $$('#dice .cube').forEach((cube, k) => {
     const [x, y] = FACE_ROT[d[k]];
     if (animate) spins[k] += 2 + Math.floor(Math.random() * 2); // extra full turns so it really tumbles
@@ -815,7 +825,8 @@ function renderGame() {
   updateBoard();
   if (!g.lastDice) drawIdleDice();
   renderBuild();
-  if (fittedFor !== `${Math.round($('#board').getBoundingClientRect().width)}|${lang}`) fitNames();
+  renderStreets();
+  if (fittedFor !== `${$('#board').offsetWidth}|${lang}`) fitNames();
   renderCenter();
   renderPlayers();
   renderDeal();
@@ -825,6 +836,7 @@ function renderGame() {
     <span class="bank-item" title="${esc(t('mono.bankSupply', { h: g.housesLeft, t: g.hotelsLeft }))}"><i class="house"></i><span>${esc(t('mono.bank.houses', { n: g.housesLeft }))}</span></span>
     <span class="bank-item" title="${esc(t('mono.bankSupply', { h: g.housesLeft, t: g.hotelsLeft }))}"><i class="hotel"></i><span>${esc(t('mono.bank.hotels', { n: g.hotelsLeft }))}</span></span>
     ${state.settings.freeParking ? `<span class="bank-item" title="${esc(t('mono.pot', { n: g.pot }))}">${ART.car}<span>${esc(t('mono.bank.pot', { n: money(g.pot) }))}</span></span>` : ''}`);
+  $('#turnPanel').classList.toggle('mine', state.phase === 'playing' && g.turn.pid === state.me.id);
   const playing = state.phase === 'playing' && !state.me.spectator && gp(state.me.id) && !gp(state.me.id).bankrupt;
   $('#resignBtn').classList.toggle('hidden', !playing);
   $('#autoEndBtn').classList.toggle('hidden', !playing);
@@ -896,6 +908,31 @@ function timerHtml(endsAt) {
   return endsAt ? '<span class="mini-timer" id="turnTimer"></span>' : '';
 }
 
+// one line under the name: what the player to move is doing, or what you can do now
+function turnHint() {
+  const g = state.game, pid = g.turn.pid, mine = pid === state.me.id, name = nameOf(pid);
+  if (g.auction || g.debts.length) return '';
+  if (moving[pid] && moveBacklog > 0) return t('mono.now.moving');
+  switch (g.turn.stage) {
+    case 'roll': return mine ? (gp(pid).inJail ? t('mono.inJail', { n: gp(pid).jailTurns + 1 }) : t(g.turn.rolled ? 'mono.now.again' : 'mono.now.roll')) : t('mono.now.waitRoll', { name });
+    case 'buy': return mine ? '' : t('mono.now.waitBuy', { name, square: sqShort(g.turn.offer) });
+    case 'end': return t(mine ? 'mono.now.end' : 'mono.now.waitEnd', { name });
+    default: return mine ? '' : t('mono.now.waitPick', { name });
+  }
+}
+
+// a street as a small deed: what it costs, what it earns and how it fits what you have
+function offerHtml(sq) {
+  const g = state.game, s = BOARD.squares[sq], me = state.me.id;
+  const set = s.group ? BOARD.groups[s.group] : BOARD.squares.map((x, i) => (x.type === s.type ? i : -1)).filter(i => i >= 0);
+  const have = set.filter(x => g.props[x] && g.props[x].owner === me).length;
+  const rent = s.type === 'street' ? `${t('mono.rent')} ${money(s.rent[0])}` : s.type === 'railway' ? `${t('mono.rent')} ${money(BOARD.railwayRent[have])}` : t('mono.utilRent');
+  const last = s.group && have === set.length - 1;
+  return `<button class="mini-deed g-${s.group || s.type}" data-info="${sq}"><span class="md-strip"></span>
+    <span class="md-text"><b>${esc(sqName(sq))}</b><small>${esc(rent)}</small></span><span class="md-price">${money(s.price)}</span>
+    <span class="md-set ${last ? 'last' : ''}">${set.map(x => `<i class="${x === sq ? 'this' : g.props[x] ? 'got' : ''}" style="--pc:${g.props[x] ? colorOf(g.props[x].owner) : 'transparent'}"></i>`).join('')}<em>${esc(last ? t('mono.offer.last') : t('mono.offer.have', { n: have, m: set.length }))}</em></span></button>`;
+}
+
 function renderCenter() {
   const g = state.game;
   const me = state.me.id;
@@ -905,16 +942,18 @@ function renderCenter() {
   let html = '';
   if (state.phase === 'ended') {
     setHtml(info, `<div class="winner-line">${esc(t('mono.winner', { name: nameOf(g.winner) }))}</div>`);
-    setHtml($('#feed'), '');
     setHtml(actions, `<button id="openResults" class="primary">${esc(t('mono.results'))}</button>`);
     $('#openResults').onclick = openResults;
+    renderFeed();
     hideCard();
     document.body.classList.remove('picking');
     return;
   }
   const turnPid = g.turn.pid;
+  document.body.classList.toggle('my-turn', turnPid === me);
+  const hint = turnHint();
   setHtml(info, `${pieceOf(turnPid)}
-    <b>${esc(turnPid === me ? t('mono.yourTurn') : t('mono.turnOf', { name: nameOf(turnPid) }))}</b> ${timerHtml(g.auction ? g.auction.endsAt : g.debts.length ? g.debts[0].endsAt : g.turn.endsAt || g.turn.pausedLeft !== undefined)}`);
+    <span class="turn-text"><b>${esc(turnPid === me ? t('mono.yourTurn') : t('mono.turnOf', { name: nameOf(turnPid) }))}</b>${hint ? `<small>${esc(hint)}</small>` : ''}</span> ${timerHtml(g.auction ? g.auction.endsAt : g.debts.length ? g.debts[0].endsAt : g.turn.endsAt || g.turn.pausedLeft !== undefined)}`);
   if (g.auction) {
     const a = g.auction;
     const canBid = myGp && !myGp.bankrupt;
@@ -943,7 +982,7 @@ function renderCenter() {
     const st = g.turn.stage;
     if (st === 'roll') {
       html = myGp.inJail
-        ? `<div class="muted small-text">${esc(t('mono.inJail', { n: myGp.jailTurns + 1 }))}</div><div class="row center">
+        ? `<div class="row center">
             <button id="rollBtn" class="primary big-roll">${esc(t('mono.roll'))}${kbd('␣')}</button>
             <button id="bailBtn" ${myGp.cash < 50 ? 'disabled' : ''}>${esc(t('mono.payBail', { n: 50 }))}${kbd('P')}</button>
             ${myGp.jailCards ? `<button id="cardBtn">${esc(t('mono.useCard'))}</button>` : ''}</div>`
@@ -956,9 +995,10 @@ function renderCenter() {
     } else if (st === 'buy') {
       const sq = g.turn.offer;
       const price = BOARD.squares[sq].price;
-      html = `<button class="mini-deed g-${BOARD.squares[sq].group || BOARD.squares[sq].type}" data-info="${sq}"><span class="md-strip"></span><b>${esc(sqName(sq))}</b><span class="md-price">${price} ₽</span></button>
+      html = `${offerHtml(sq)}
         <div class="row center"><button id="buyBtn" class="primary" ${myGp.cash < price ? 'disabled' : ''}>${esc(t('mono.buy', { price }))}${kbd('B')}</button>
-        <button id="declineBtn">${esc(t(state.settings.auctions ? 'mono.decline' : 'mono.declineNoAuction'))}${kbd('A')}</button></div>`;
+        <button id="declineBtn">${esc(t(state.settings.auctions ? 'mono.decline' : 'mono.declineNoAuction'))}${kbd('A')}</button></div>
+        ${myGp.cash < price ? `<p class="short">${esc(t('mono.offer.short', { n: money(price - myGp.cash) }))}</p>` : ''}`;
     } else if (st === 'bus') {
       const d = g.turn.dice;
       html = `<div class="choice-title">${SPEED_FACE.bus}<span>${esc(t('mono.bus.title'))}</span></div><div class="row center">
@@ -998,16 +1038,21 @@ function renderCenter() {
   if ($('#bidInput')) $('#bidInput').onkeydown = e => { if (e.key === 'Enter') bidTyped(); };
   for (const b of $$('[data-bid]')) b.onclick = () => send('bid', { amount: Number(b.dataset.bid) });
 
-  // the last few events, newest at the bottom
-  const byName = name => [...state.players, ...state.spectators].find(p => p.name === name);
-  setHtml($('#feed'), g.log.slice(-5).map((e, i, arr) => {
-    const who = e.params && byName(e.params.name);
-    return `<li style="--age:${arr.length - 1 - i}">${who ? `<span class="pdot" style="--pc:${colorOf(who.id)}"></span>` : ''}${esc(fmtLog(e))}</li>`;
-  }).join(''));
-
-  setHtml($('#logBtn'), `${COMMON_ICONS.list}<span>${esc(t('mono.log.all', { n: g.log.length }))}</span>`);
-  if (!$('#logSheet').classList.contains('hidden')) renderLog();
+  renderFeed();
   tickTimer();
+}
+
+
+// the last few events, newest at the top
+function renderFeed() {
+  const g = state.game;
+  const byName = name => [...state.players, ...state.spectators].find(p => p.name === name);
+  setHtml($('#feed'), g.log.slice(-5).reverse().map(e => {
+    const who = e.params && byName(e.params.name);
+    return `<li>${who ? dot(who.id) : '<span class="pdot blank"></span>'}<span>${esc(fmtLog(e))}</span></li>`;
+  }).join(''));
+  setHtml($('#logBtn'), esc(t('mono.log.all', { n: g.log.length })));
+  if (!$('#logSheet').classList.contains('hidden')) renderLog();
 }
 
 // everything in the auction box but the field being typed in
@@ -1068,16 +1113,51 @@ function renderPlayers() {
     const s = gp(pid);
     const tags = [s.inJail ? `<span class="tag">${esc(t('mono.jail'))}</span>` : '', s.bankrupt ? `<span class="tag mafia">${esc(t('mono.bankrupt'))}</span>` : '',
       p.connected === false ? `<span class="tag">${esc(t('tag.offline'))}</span>` : '', s.jailCards ? `<span class="tag key-tag" title="${esc(t('mono.trade.cards'))}"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>×${s.jailCards}</span>` : ''].join('');
-    return `<div class="pcard ${pid === turnPid ? 'turn' : ''} ${s.bankrupt ? 'out' : ''} ${pid === state.me.id ? 'me' : ''}" data-pid="${pid}" style="--pc:${colorOf(pid)}">
+    return `<div class="pcard ${pid === turnPid ? 'turn' : ''} ${s.bankrupt ? 'out' : ''} ${s.inJail ? 'jailed' : ''} ${p.connected === false ? 'away' : ''} ${pid === state.me.id ? 'me' : ''}" data-pid="${pid}" style="--pc:${colorOf(pid)}">
       <span class="avatar-wrap clickable pc-wrap" data-open-player="${p.userId || ''}">${avatar(p.name, p.avatar, p.cos)}</span>
       <div class="pc-main">
         <div class="pc-top"><b class="pc-name ${nameCls(p.cos)}">${esc(p.name)}</b>${tags}</div>
         <div class="pc-cash">${money(s.cash)}</div>
       </div>
+      ${holdingsHtml(pid)}
       ${pid === turnPid && deadline ? '<span class="pc-timer"><span id="pcTimerFill"></span></span>' : ''}
     </div>`;
   }).join(''));
   for (const el of $$('#playerList .pcard')) el.onclick = e => { e.stopPropagation(); openPlayerMenu(el.dataset.pid, el); };
+}
+
+// ---------- who owns what ----------
+const SETS = () => [...GROUP_ORDER.map(grp => [grp, BOARD.groups[grp]]),
+  ...['railway', 'utility'].map(type => [type, BOARD.squares.map((x, i) => (x.type === type ? i : -1)).filter(i => i >= 0)])];
+const holds = (pid, sq) => !!state.game.props[sq] && state.game.props[sq].owner === pid;
+// a player's streets as coloured tabs, one per street; a complete set stands out
+function holdingsHtml(pid) {
+  const rows = SETS().map(([grp, set]) => [grp, set.filter(sq => holds(pid, sq)), set.length]).filter(([, mine]) => mine.length);
+  if (!rows.length) return '';
+  return `<div class="holdings" aria-hidden="true">${rows.map(([grp, mine, all]) => `<span class="hs g-${grp} ${mine.length === all ? 'full' : ''}">${mine.map(sq => `<i class="${state.game.props[sq].mortgaged ? 'mort' : ''}"></i>`).join('')}</span>`).join('')}</div>`;
+}
+// set by set: what you have, and who holds what you are missing
+function streetsHtml(pid) {
+  const g = state.game;
+  return SETS().filter(([, set]) => set.some(sq => holds(pid, sq))).map(([grp, set]) => {
+    const full = set.every(sq => holds(pid, sq));
+    return `<div class="st-set g-${grp} ${full ? 'full' : ''}">${set.map(sq => {
+      const pr = g.props[sq], mine = holds(pid, sq);
+      const note = mine ? (pr.mortgaged ? t('mono.mortgaged') : typeof rentNow(sq) === 'number' ? money(rentNow(sq)) : rentNow(sq)) : pr ? nameOf(pr.owner) : t('mono.unowned');
+      const built = mine && pr.houses ? `<span class="st-built">${pr.houses === 5 ? '<i class="hotel"></i>' : '<i class="house"></i>'.repeat(pr.houses)}</span>` : '';
+      return `<button class="st ${mine ? 'mine' : ''} ${pr && pr.mortgaged ? 'mort' : ''}" data-street="${sq}"><span class="st-name">${esc(sqShort(sq))}</span><span class="st-note">${!mine && pr ? dot(pr.owner) : ''}${esc(note)}</span>${built}</button>`;
+    }).join('')}</div>`;
+  }).join('');
+}
+function renderStreets() {
+  const box = $('#myStreets'), me = state.me.id;
+  const playing = state.phase === 'playing' && gp(me) && !gp(me).bankrupt;
+  box.classList.toggle('hidden', !playing);
+  if (!playing) return setHtml(box, '');
+  const mine = owned(me);
+  setHtml(box, `<div class="panel-head"><h3>${esc(t('mono.streets.title'))}</h3><span class="muted small-text">${esc(mine.length ? t('mono.streets.hint') : '')}</span></div>
+    ${mine.length ? `<div class="st-list">${streetsHtml(me)}</div>` : `<p class="muted small-text">${esc(t('mono.noProps'))}</p>`}`);
+  for (const b of box.querySelectorAll('[data-street]')) b.onclick = () => openSquare(Number(b.dataset.street));
 }
 
 // ---------- square details ----------
@@ -1194,15 +1274,18 @@ function openPlayerMenu(pid, anchor) {
   menu.innerHTML = `<div class="mark-title">${esc(p.name || '')}</div>
     ${canTrade ? `<button class="mk" data-menu="trade">${esc(t('mono.menu.trade'))}</button>` : ''}
     ${p.userId ? `<button class="mk" data-menu="profile">${esc(t('mono.menu.profile'))}</button>` : ''}`;
+  const holdings = pid !== me && gp(pid) && !gp(pid).bankrupt ? streetsHtml(pid) : '';
   // the host can take out a player whose connection is gone
   if (isHost() && state.phase === 'playing' && pid !== me && p.connected === false && gp(pid) && !gp(pid).bankrupt) {
     menu.insertAdjacentHTML('beforeend', `<button class="mk" data-menu="remove">${esc(t('mono.menu.remove'))}</button>`);
   }
+  if (holdings) menu.insertAdjacentHTML('beforeend', `<div class="st-list">${holdings}</div>`);
   if (!menu.querySelector('button')) return;
+  for (const b of menu.querySelectorAll('[data-street]')) b.onclick = () => { menu.classList.add('hidden'); openSquare(Number(b.dataset.street)); };
   menu.classList.remove('hidden');
   const r = anchor.getBoundingClientRect();
-  menu.style.left = `${window.scrollX + Math.min(window.innerWidth - menu.offsetWidth - 12, r.right + 8)}px`;
-  menu.style.top = `${window.scrollY + r.top}px`;
+  menu.style.left = `${window.scrollX + Math.max(12, Math.min(window.innerWidth - menu.offsetWidth - 12, r.right + 8))}px`;
+  menu.style.top = `${window.scrollY + Math.max(64, Math.min(r.top, window.innerHeight - menu.offsetHeight - 12))}px`;
   menu.querySelector('[data-menu="trade"]')?.addEventListener('click', () => { menu.classList.add('hidden'); openTrade(pid); });
   menu.querySelector('[data-menu="profile"]')?.addEventListener('click', () => { menu.classList.add('hidden'); openPlayer(p.userId); });
   menu.querySelector('[data-menu="remove"]')?.addEventListener('click', async () => {
