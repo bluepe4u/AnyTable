@@ -525,6 +525,7 @@ app.post('/api/tables/start', api(req => {
     const room = createRoom();
     room.tableId = table.id;
     if (saved) for (const k of Object.keys(room.settings)) if (k in saved) room.settings[k] = saved[k];
+    room.standings = table.standings || [];
     scheduleSave();
     code = room.code;
   }
@@ -810,6 +811,7 @@ const roomOptions = () => ({
     if (game) finishMafiaGame(game, record).catch(e => console.error('Insights failed:', e.message));
   },
   onRound: (room, day) => noteRound(room, day),
+  onClubEnd: (room, results) => (room.tableId ? tables.addScores(room.tableId, results) : null),
   onStart: room => { stats.game('mafia', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mafia', room.settings); },
   features: () => users.features,
   onRate: (targetUserId, oldValue, newValue, fromUserId) => {
@@ -915,11 +917,12 @@ io.on('connection', socket => {
   });
 
   // withBots: a game against bots starts at once
-  on('create', ({ withBots, lang }) => {
+  on('create', ({ withBots, club, lang }) => {
     const user = me();
     const room = createRoom();
     try {
       const host = room.join(user.username, { userId: user.id });
+      if (club) room.updateSettings(host.id, { club: true });
       if (withBots) bots.fill(room, host.id, lang);
       attach(room, host);
       if (withBots) room.start(host.id);
@@ -955,7 +958,7 @@ io.on('connection', socket => {
     // nobody can miss a room where only bots are left
     if (room.withBots() && !people(room).some(p => p.id !== pid)) { room.dispose(); rooms.delete(room.code); scheduleSave(); }
   });
-  on('addBot', ({ lang }) => { const { room, pid } = ctx(); bots.add(room, pid, lang); });
+  on('addBot', ({ lang, fill }) => { const { room, pid } = ctx(); if (fill) bots.fill(room, pid, lang); else bots.add(room, pid, lang); });
 
   on('kick', ({ playerId }) => {
     const { room, pid } = ctx();
@@ -998,6 +1001,7 @@ io.on('connection', socket => {
   });
   on('skipToVote', () => { const { room, pid } = ctx(); room.skipToVote(pid); });
   on('vote', ({ targetId }) => { const { room, pid } = ctx(); room.vote(pid, targetId); });
+  on('club', ({ move, value }) => { const { room, pid } = ctx(); room.clubMove(pid, move, value); }); // the competitive game
   on('forceEndVote', () => { const { room, pid } = ctx(); room.forceEndVote(pid); });
 
   socket.on('disconnect', () => {

@@ -501,13 +501,12 @@ class Room {
       assert: (ok, key, params) => this.assert(ok, key, params),
       shuffle: list => shuffle(list, this.rng),
       log: (key, params) => this.addPublic(key, params),
-      changed: () => { room.inStep(); room.touch(); },
+      changed: () => { if (room.club) { room.inStep(); room.touch(); } }, // nobody may see it half dealt
       ended: () => room.clubEnded(),
     };
   }
 
   inStep() {
-    if (!this.club) return; // still being dealt
     this.phase = this.club.phase;
     this.day = this.club.s.day;
   }
@@ -521,6 +520,7 @@ class Room {
     this.phase = PHASES.NIGHT;
     this.onStart(this);
     this.club = ClubGame.start(this.clubTable());
+    this.inStep();
     this.touch();
   }
 
@@ -801,6 +801,7 @@ class Room {
   //                    everyone may talk, for a table where some sit in the same room.
   // The whole room gets the same answer, so it must never depend on a hidden role.
   floor() {
+    if (this.club) return this.club.floor();
     const speaker = this.phase === PHASES.SPEECH && this.speech ? this.speech.order[this.speech.index] : null;
     return this.settings.oneSpeaker && speaker ? { ids: [speaker], strict: false } : null;
   }
@@ -1116,7 +1117,7 @@ class Room {
       features: this.features(),
       roleCounts: this.effectiveRoleCounts(),
       roleCountsError: this.phase === PHASES.LOBBY ? this.setupError() : null,
-      minPlayers: MIN_PLAYERS,
+      minPlayers: this.settings.club ? SEATS : MIN_PLAYERS,
       maxPlayers: this.seats,
       players: this.players.map(p => {
         const profile = p.userId ? this.profileOf(p.userId) : null;

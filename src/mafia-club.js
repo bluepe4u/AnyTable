@@ -24,7 +24,8 @@ const SEATS = 10;
 const TEAM = { citizen: 'town', sheriff: 'town', don: 'mafia', mafia: 'mafia' };
 const DECK = ['don', 'mafia', 'mafia', 'sheriff', 'citizen', 'citizen', 'citizen', 'citizen', 'citizen', 'citizen'];
 const SECONDS = {
-  deal: 12, plan: 60, news: 6, speech: 60, defence: 30, words: 60, vote: 5, lift: 8, shot: 10, checks: 10, best: 20,
+  deal: 12, plan: 60, news: 6, speech: 60, defence: 30, words: 60, vote: 5, lift: 8, shot: 15, checks: 15, best: 20,
+  call: 10, // the first name of a vote: everyone has to see who's on the list
   silent: 10, // a speech lost to fouls: only time to nominate
   short: 30, // the same with three or four players left, when every word counts
   cutIn: 5, motion: 30,
@@ -300,15 +301,17 @@ class ClubGame {
   ballot(candidates, round) {
     this.s.vote = { candidates, index: 0, votes: {}, round };
     if (candidates.length === 1) return this.closeBallot();
-    return this.to('vote');
+    return this.to('vote', SECONDS.call);
   }
 
-  // for the player being called now; can't be taken back
-  castVote(pid) {
+  // for the player being called now; can't be taken back. The page says whom it was showing: a press
+  // that arrives a moment late must not count for the next name.
+  castVote(pid, targetId) {
     const v = this.s.vote;
     this.assert(this.s.stage === 'vote', 'err.votingClosed');
     this.living(pid);
     this.assert(!v.votes[pid], 'err.clubVoted');
+    this.assert(targetId === v.candidates[v.index], 'err.clubTooLate');
     v.votes[pid] = v.candidates[v.index];
     if (this.alive().every(p => v.votes[p.id])) this.closeBallot();
     else this.table.changed();
@@ -475,13 +478,14 @@ class ClubGame {
     this.to('best');
   }
 
+  // can be changed until the clock runs out or the player is done (endTurn)
   bestMove(pid, ids) {
     const s = this.s;
     this.assert(s.stage === 'best' && s.turn === pid, 'err.clubNotYourTurn');
-    this.assert(Array.isArray(ids) && ids.length > 0 && ids.length <= SUSPECTS && new Set(ids).size === ids.length, 'err.invalidTarget');
+    this.assert(Array.isArray(ids) && ids.length <= SUSPECTS && new Set(ids).size === ids.length, 'err.invalidTarget');
     this.assert(!ids.includes(pid), 'err.invalidTarget');
     s.best.ids = ids.map(id => { this.assert(this.player(id), 'err.invalidTarget'); return id; });
-    this.next();
+    this.table.changed();
   }
 
   closeBest() {
@@ -639,7 +643,7 @@ class ClubGame {
     const over = s.stage === 'over';
     const mafia = isMafia(me);
     const v = {
-      stage: s.stage, at: s.at, endsAt: s.endsAt, held: s.held, day: s.day, seconds: SECONDS, maxFouls: MAX_FOULS,
+      stage: s.stage, endsAt: s.endsAt, length: s.seconds, held: s.held, day: s.day, seconds: SECONDS, maxFouls: MAX_FOULS,
       turn: s.turn, silent: s.silent, next: TURNS.includes(s.stage) ? s.queue.filter(id => s.stage === 'words' || this.player(id).alive) : [],
       nominated: s.nominated, noVote: s.noVote, news: s.stage === 'news' ? s.news : null,
       // the votes for a name are shown once its call is over; my own at once
@@ -648,7 +652,7 @@ class ClubGame {
         votes: Object.fromEntries(Object.entries(s.vote.votes).filter(([, id]) => s.vote.candidates.indexOf(id) < s.vote.index)),
       },
       lift: s.lift && { candidates: s.lift.candidates, voted: s.lift.voted.includes(pid) },
-      ballots: s.ballots, best: s.best?.ids ? s.best : null,
+      ballots: s.ballots, best: s.best?.ids && (s.stage !== 'best' || s.turn === pid) ? s.best : null,
       fouls: s.fouls, muted: Object.keys(s.muted), cutIns: s.cutIns, speakers: this.speakers(),
       motion: s.motion, canPropose: !!me?.alive && !s.motion && !s.motions[pid] && this.phase !== 'night' && !over,
       out: s.out, winner: s.winner,

@@ -22,7 +22,8 @@ function table(t, { players = 10, start = true, extra = {} } = {}) {
   g.room.updateSettings(g.host, { club: true });
   g.pass = seconds => { for (let i = 0; i < seconds * 10; i++) t.mock.timers.tick(100); };
   g.seat = n => g.room.players[n - 1]; // by the number on the seat
-  g.move = (n, name, value) => g.room.clubMove(g.seat(n).id, name, Array.isArray(value) ? value.map(x => g.seat(x).id) : typeof value === 'number' ? g.seat(value).id : value);
+  g.called = () => { const p = g.room.player(g.s.vote?.candidates[g.s.vote.index]); return p && p.seat + 1; }; // whose turn it is in the vote
+  g.move = (n, name, value = name === 'castVote' ? g.called() : undefined) => g.room.clubMove(g.seat(n).id, name, Array.isArray(value) ? value.map(x => g.seat(x).id) : typeof value === 'number' ? g.seat(value).id : value);
   g.view = n => g.room.viewFor(g.seat(n).id);
   g.is = (stage, turn) => {
     assert.equal(g.s.stage, stage);
@@ -47,7 +48,7 @@ function table(t, { players = 10, start = true, extra = {} } = {}) {
       const v = g.s.vote;
       const n = g.room.player(v.candidates[v.index]).seat + 1;
       for (const x of votes[n] || []) g.move(x, 'castVote');
-      g.pass(SECONDS.vote);
+      g.pass(g.s.seconds);
     }
   };
   // the whole night: who each Mafia picks, and what is checked
@@ -69,6 +70,14 @@ function table(t, { players = 10, start = true, extra = {} } = {}) {
 const firstDay = g => { g.to('speech'); assert.equal(g.s.day, 1); };
 // a day without a vote and the night after it
 const quietDay = (g, night) => { g.to('speech'); g.speeches(); g.night(night); };
+
+test('no page ever gets a half-dealt game', t => {
+  const g = table(t, { start: false }), sent = [];
+  g.room.onChange = room => { if (room.phase !== 'lobby') sent.push(room.players.map(p => room.viewFor(p.id))); };
+  g.room.start(g.host);
+  assert.ok(sent.length);
+  for (const v of sent.flat()) assert.ok(v.club && v.me.role && v.roleInfo[v.me.role], `${v.me.role} without the competitive game`);
+});
 
 test('needs exactly ten players, draws the seats and deals the fixed roles', t => {
   const g = table(t, { players: 9, start: false });
@@ -205,7 +214,8 @@ test('the vote goes in the order of nomination, is final, and stays hidden until
   assert.throws(() => g.move(4, 'castVote'), /err\.clubVoted/);
   assert.equal(g.view(4).club.vote.mine, g.seat(5).id);
   assert.deepEqual(g.view(8).club.vote.votes, {});
-  g.pass(SECONDS.vote);
+  assert.throws(() => g.move(3, 'castVote', 6), /err\.clubTooLate/); // not the name being called
+  g.pass(SECONDS.call);
   assert.deepEqual(g.view(8).club.vote.votes, { [g.seat(4).id]: g.seat(5).id });
   assert.throws(() => g.move(4, 'castVote'), /err\.clubVoted/);
   for (const n of [1, 2]) g.move(n, 'castVote');
@@ -350,7 +360,10 @@ test('whoever is killed first names three suspects, which is worth points', t =>
   assert.throws(() => g.move(6, 'bestMove', [1]), /err\.clubNotYourTurn/);
   assert.throws(() => g.move(5, 'bestMove', [1, 1, 2]), /err\.invalidTarget/);
   g.move(5, 'bestMove', [1, 2, 3]);
-  assert.deepEqual(g.view(9).club.best.ids.length, 3);
+  assert.equal(g.view(9).club.best, null); // the others see it when it's final
+  assert.equal(g.view(5).club.best.ids.length, 3);
+  g.move(5, 'endTurn');
+  assert.equal(g.view(9).club.best.ids.length, 3);
   g.is('words', 5);
   quietDay(g, { kill: 6 });
   g.to('words'); // the next one has none
@@ -643,8 +656,9 @@ test('300 random games: each comes to an end, and no page ever tells a hidden ro
       const p = pick(room.players);
       const any = pick(room.players).id;
       const agreed = room.players.find(x => x.alive && TEAM[x.role] === 'town')?.id;
+      const called = s.vote?.candidates[s.vote.index];
       const [move, value] = pick([
-        ['done'], ['endTurn'], ['endTurn'], ['nominate', any], ['castVote'], ['castVote'], ['liftVote', rng() < 0.5], ['shoot', agreed], ['shoot', agreed], ['shoot', any],
+        ['done'], ['endTurn'], ['endTurn'], ['nominate', any], ['castVote', called], ['castVote', called], ['liftVote', rng() < 0.5], ['shoot', agreed], ['shoot', agreed], ['shoot', any],
         ['check', any], ['bestMove', room.players.slice(0, 3).map(x => x.id)], ['cutIn'], ['proposeRemoval', any], ['agreeRemoval'], ['setPlan', [any]],
       ]);
       const by = s.turn && rng() < 0.5 ? room.player(s.turn) : p;
@@ -689,6 +703,10 @@ test('one person plays it with nine bots, and it counts for nothing', t => {
   bots.fill(room, me.id, 'en');
   assert.equal(room.players.length, 10);
   room.start(me.id);
+  // Ann sleeps through the game; as one of the Mafia that would stop every shot
+  const black = room.player(me.id).role;
+  const quiet = room.players.find(p => p.role === 'citizen');
+  [room.player(me.id).role, quiet.role] = [quiet.role, black];
   let nominated = 0;
   let killed = 0;
   for (let i = 0; room.phase !== 'ended'; i++) {

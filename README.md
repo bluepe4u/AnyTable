@@ -335,6 +335,32 @@ Default counts by player count (host can override in the lobby):
 
 **Win:** Town wins when no Mafia remain; Mafia wins when they are at least as many as the town.
 
+### Competitive Mafia
+
+A second mode of the same room (Casual / Competitive in the lobby, or "Competitive table for ten" on
+the Mafia page): the strict game clubs play, for exactly ten, by voice. The site is the judge and the
+host has no say once it runs. Empty seats can be filled with bots.
+
+- **Roles:** six citizens, the Sheriff, the Don and two Mafia. Seats and roles are drawn, and roles stay
+  hidden until the end.
+- **First night:** everyone looks at their role, then the Mafia talk for a minute, once, and the Don can
+  leave them a list of up to five targets. Nobody is shot or checked.
+- **Day:** a minute of speech each, one nomination per speech, then a vote in the order of nomination.
+  A vote is final, and whoever doesn't vote votes for the last name. One nomination on day 1 means no
+  vote. After a tie the tied speak for 30 seconds and there's a second vote; the same tie again
+  asks whether all of them leave.
+- **Night:** the Mafia pick blind and only the same pick by all of them kills; then the Don looks for
+  the Sheriff and the Sheriff for the Mafia. Three nights in a row with nobody leaving is a draw.
+- **Order:** only the speaker is heard. Cutting in gives five seconds and a foul; the third foul costs the
+  next speech and there is no fourth. More than half of the living can remove a player, which costs
+  the table a vote. A lost connection ends a turn after 15 seconds and the game after two minutes.
+- **Points:** 1 for a win, and the first one killed names three suspects for ¼ (two right) or ½ (three).
+  A saved table adds up its games into standings. Games with bots don't count.
+
+`src/mafia-club.js` holds the rules and every clock (`SECONDS`; no I/O, tested in
+`test/mafia-club.test.js`), run by the room in `src/game.js`; `public/club.js` draws the judge's card and
+the score sheet. Who may be heard goes through `Room.floor()` and is kept by the players' browsers.
+
 ## Structure
 
 - `src/game.js` — game rules and state (no I/O), unit-tested in `test/`

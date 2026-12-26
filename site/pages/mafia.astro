@@ -11,7 +11,7 @@ const game = {
   title: 'Mafia online with friends — free, in the browser · Houseruled',
   description: 'Play Mafia (Werewolf) with friends in the browser: 4–12 players, voice chat, the site narrates. Мафия онлайн с друзьями: бесплатно, без скачивания.',
   icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23818cf8'/%3E%3Cpath d='M7 19h18l-2.2-7.5c-.3-1-1.4-1.5-2.3-1l-2.2 1.1a3 3 0 0 1-2.6 0l-2.2-1.1c-.9-.5-2 0-2.3 1z' fill='%23fff'/%3E%3Crect x='4' y='19' width='24' height='2.6' rx='1.3' fill='%23fff'/%3E%3C/svg%3E",
-  scripts: ['/common.js', '/voice.js', '/talk.js', '/results.js', '/bots.js', '/app.js'],
+  scripts: ['/common.js', '/voice.js', '/talk.js', '/results.js', '/bots.js', '/club.js', '/app.js'],
   css: ['/ds/mafia.css'],
   bodyClass: 'ds-game', // a running game keeps the design system's look too
   modules: ['/ds/table.js', '/ds/mafia.js'],
@@ -34,6 +34,7 @@ const game = {
       ['Voice with night channels', 'Talk in the built-in voice chat; at night the mafia hears only each other.'],
       ['Classic roles, balanced', 'Citizens, mafia, cop, doctor and hooker, in a set that fits your group.'],
       ['The whole story after', 'The recap shows every role and every night move.'],
+      ['Competitive Mafia for ten', 'The strict game clubs play: the Don and the Sheriff, timed speeches, nominations, fouls and points. The site is the judge.'],
     ],
     stream: {
       title: 'Playing on stream?',
@@ -49,6 +50,7 @@ const game = {
       ['Is it free?', 'Yes. Nothing to download and no ads: a browser is all you need.'],
       ['How many players do we need?', 'From 4 to 12. The site picks a balanced set of roles for your group.'],
       ['Do we need a host?', 'No. The site runs the nights and days, so everyone gets to play.'],
+      ['Is there a competitive mode?', 'Yes, for exactly ten players. Choose "Competitive" in the lobby: seats and roles are drawn, only the speaker is heard, and the site keeps the time, the votes, the fouls and the points. You can practise with bots.'],
     ],
   },
 };
@@ -56,6 +58,7 @@ const game = {
 <GamePage {...game}>
   <Fragment slot="backdrop"><div class="fog fog-a"></div><div class="fog fog-b"></div><div id="bats" class="bats"></div></Fragment>
   <Fragment slot="play">
+        <button id="clubBtn" class="ghost home-board" data-i18n="club.create"></button>
         <button id="homeBoard" class="ghost home-board"><span class="trophy">🏆</span> <span data-i18n="board.title"></span></button>
   </Fragment>
 
@@ -65,27 +68,34 @@ const game = {
         <div class="card-head"><h2 data-i18n="tab.chat"></h2></div>
         <div id="lobbyChatSlot" class="chat-slot"></div>
       </div>
+      <div id="gameMode" class="game-mode">
+        <div class="seg">
+          <button type="button" data-mode="casual" data-i18n="club.mode.casual"></button>
+          <button type="button" data-mode="club" data-i18n="club.mode.club"></button>
+        </div>
+        <p id="modeHint" class="muted small-text"></p>
+      </div>
       <div id="hostSettings" class="hidden">
-        <div class="grid4">
+        <div class="grid4 casual-only">
           <label class="field role-field" data-team="mafia"><span data-i18n="role.mafia"></span> <input type="number" min="1" max="6" data-role="mafia"></label>
           <label class="field role-field"><span data-i18n="role.cop"></span> <input type="number" min="0" max="1" data-role="cop"></label>
           <label class="field role-field"><span data-i18n="role.doctor"></span> <input type="number" min="0" max="1" data-role="doctor"></label>
           <label class="field role-field"><span data-i18n="role.hooker"></span> <input type="number" min="0" max="1" data-role="hooker"></label>
         </div>
-        <button id="autoRoles" class="ghost small" data-i18n="ui.resetAuto"></button>
+        <button id="autoRoles" class="ghost small casual-only" data-i18n="ui.resetAuto"></button>
         <div class="grid2 settings-rest">
-          <div class="checks">
+          <div class="checks casual-only">
             <label class="field"><span data-i18n="ui.speechTime"></span> <input type="number" min="10" max="600" id="speechSeconds"></label>
             <label class="field"><span data-i18n="ui.voteTime"></span> <input type="number" min="0" max="900" step="10" id="voteSeconds"></label>
             <label class="field"><span data-i18n="ui.nightTime"></span> <input type="number" min="0" max="900" step="10" id="nightSeconds"></label>
           </div>
           <div class="checks">
-            <label class="check"><input type="checkbox" class="switch" id="firstNightKill"> <span data-i18n="ui.firstNightKill"></span></label>
-            <label class="check"><input type="checkbox" class="switch" id="revealRole"> <span data-i18n="ui.revealRole"></span></label>
+            <label class="check casual-only"><input type="checkbox" class="switch" id="firstNightKill"> <span data-i18n="ui.firstNightKill"></span></label>
+            <label class="check casual-only"><input type="checkbox" class="switch" id="revealRole"> <span data-i18n="ui.revealRole"></span></label>
             <label class="check"><input type="checkbox" class="switch" id="voiceOn"> <span data-i18n="ui.voice"></span></label>
-            <label class="check"><input type="checkbox" class="switch" id="oneSpeaker"> <span data-i18n="ui.oneSpeaker"></span></label>
-            <label class="check"><input type="checkbox" class="switch" id="familyMode"> <span data-i18n="ui.family"></span></label>
-            <label class="check"><input type="checkbox" class="switch" id="transcripts"> <span data-i18n="ui.transcripts"></span></label>
+            <label class="check casual-only"><input type="checkbox" class="switch" id="oneSpeaker"> <span data-i18n="ui.oneSpeaker"></span></label>
+            <label class="check casual-only"><input type="checkbox" class="switch" id="familyMode"> <span data-i18n="ui.family"></span></label>
+            <label class="check casual-only"><input type="checkbox" class="switch" id="transcripts"> <span data-i18n="ui.transcripts"></span></label>
           </div>
         </div>
       </div>
@@ -105,6 +115,7 @@ const game = {
             <h3 data-i18n="ui.yourRole"></h3>
             <div id="roleCard" class="role-card" tabindex="0"></div>
           </div>
+          <div id="clubPanel" class="card club-order hidden"></div>
           <div id="privateBox" class="card hidden"><h3 data-i18n="ui.privateNotes"></h3><ul id="privateLog" class="log"></ul></div>
           <div class="card grow tabs-card">
             <div class="tabs" role="tablist">

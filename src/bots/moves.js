@@ -21,7 +21,7 @@ function club(s) {
   const others = s.players.filter(p => p.alive && p.id !== me.id);
   const luck = agreed(`${s.gameId}${me.id}${c.day}${c.stage}`);
   if (c.turn === me.id) {
-    if (c.stage === 'best') return [move('bestMove', shuffled(s.players.filter(p => p.id !== me.id)).slice(0, 3).map(p => p.id))];
+    if (c.stage === 'best') return [c.best ? move('endTurn') : move('bestMove', shuffled(s.players.filter(p => p.id !== me.id)).slice(0, 3).map(p => p.id))];
     const found = c.checks.filter(x => x.yes).map(x => x.target);
     const open = others.filter(p => !(mean(me) && mean(p)) && !c.nominated.some(n => n.target === p.id));
     const name = open.find(p => me.role === 'sheriff' && found.includes(p.id)) || (luck < 0.5 ? pick(open) : null);
@@ -32,7 +32,7 @@ function club(s) {
   if (['deal', 'plan'].includes(c.stage)) return !c.done && (c.stage === 'deal' || mean(me)) ? [move('done')] : [];
   if (c.stage === 'vote' && !c.vote.mine) {
     const names = c.vote.candidates.filter(id => !mean(me) || !mean(s.players.find(p => p.id === id)));
-    return names[Math.floor(luck * names.length)] === c.vote.candidates[c.vote.index] ? [move('castVote')] : [];
+    return names[Math.floor(luck * names.length)] === c.vote.candidates[c.vote.index] ? [move('castVote', c.vote.candidates[c.vote.index])] : [];
   }
   if (c.stage === 'lift' && !c.lift.voted) return [move('liftVote', luck < 0.4)];
   if (c.stage === 'shot' && mean(me)) {

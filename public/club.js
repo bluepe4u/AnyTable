@@ -1,0 +1,360 @@
+'use strict';
+
+// Competitive Mafia on the page: the choice in the lobby, the judge's card with what to do right now,
+// what the seats show besides names, the votes and the score sheet. The rules and all the clocks are on
+// the server (src/mafia-club.js). app.js draws the table and asks here where this game differs.
+const Club = (() => {
+  const isBlack = p => !!p && (p.role === 'mafia' || p.role === 'don');
+  // the pictures and pieces this mode shares with the ordinary roles
+  const PIECE = { don: 'mafia', sheriff: 'cop' };
+  const piece = role => PIECE[role] || role;
+  const SUSPECTS = 3, PLAN_MAX = 5; // as on the server
+
+  const seat = id => playerById(id).seat + 1;
+  const who = id => (playerById(id) ? `${seat(id)} ${nameOf(id)}` : '?');
+  const whoAll = ids => ids.map(who).join(', ');
+  const mine = () => state.club.turn === state.me.id;
+  const alive = () => !!state.me.alive && !state.me.spectator;
+  const myRole = () => (state.me.spectator ? null : state.me.role);
+  const checkedNow = g => g.checks.find(x => x.by === state.me.id && x.day === g.day);
+  const found = x => (state.me.role === 'don' ? (x.yes ? 'sheriff' : 'notSheriff') : x.yes ? 'mafia' : 'town');
+  const pts = n => n.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', { maximumFractionDigits: 2 });
+
+  // The parts of the state that the ordinary game has too, so the table, the voice chat and the
+  // streamer's window read both the same way.
+  function adapt(s) {
+    const g = s.club;
+    if (!g || !s.me) return;
+    const own = g.checks.filter(x => x.by === s.me.id);
+    // the Mafia may write to each other once, while they meet; with nothing written there's no such chat later
+    if (s.phase !== 'ended' && !s.chat.canPost.mafia && !(s.chat.mafia || []).length) s.chat.mafia = null;
+    s.speech = g.turn ? { current: g.turn } : null;
+    s.votes = { ...(g.vote ? g.vote.votes : {}), ...(g.vote && g.vote.mine ? { [s.me.id]: g.vote.mine } : {}) };
+    const tonight = own.find(x => x.day === g.day);
+    s.night = { hasAction: false, validTargets: [], myTarget: g.stage === 'shot' ? g.shot : g.stage === 'checks' && tonight ? tonight.target : null };
+    s.privateLog = own.map(x => {
+      const p = s.players.find(y => y.id === x.target);
+      return { day: x.day, key: 'club.checked', params: { n: p.seat + 1, name: p.name, found: s.me.role === 'don' ? (x.yes ? 'sheriff' : 'notSheriff') : x.yes ? 'mafia' : 'town' } };
+    });
+  }
+
+  // ---------- picking a player: ten numbers that are always in the same places ----------
+  // What's picked here but not sent yet, or sent and not answered. It belongs to one step of the game.
+  let local = { key: '', ids: [] };
+  const stepKey = () => `${state.gameId}:${state.club.stage}:${state.club.day}:${state.club.turn || ''}`;
+  const picked = (sent = []) => (local.key === stepKey() ? local.ids : sent);
+  function pad(attr, label, can, ids, order) {
+    return `<div class="club-pad" role="group" aria-label="${esc(label)}">${state.players.map(p => {
+      const i = ids.indexOf(p.id);
+      return `<button type="button" class="${i >= 0 ? 'on' : ''}" ${attr} data-to="${p.id}" aria-pressed="${i >= 0}" ${i >= 0 || can(p) ? '' : 'disabled'}><b>${p.seat + 1}</b><span>${esc(p.name)}</span>${order && i >= 0 ? `<i>${i + 1}</i>` : ''}</button>`;
+    }).join('')}</div>`;
+  }
+  // a pick that can't be taken back takes a second press, on a button that says what will happen
+  const pickOne = (label, can, move, key, look = 'primary') => {
+    const [id] = picked();
+    return { pad: pad('data-pick="1"', label, can, id ? [id] : []), send: id ? `<button type="button" class="${look}" data-club="${move}" data-to="${id}">${esc(t(key, { who: who(id) }))}</button>` : '' };
+  };
+
+  // ---------- what the judge says ----------
+  const title = () => {
+    const g = state.club, step = g.stage !== 'news' || !g.news ? g.stage : ['killed', 'miss'].includes(g.news.kind) ? 'shot' : 'vote';
+    return t(`club.phase.${step}`, { n: g.day });
+  };
+  function news(n) {
+    const params = { who: whoAll(n.ids || []) };
+    if (n.kind === 'noVote') return [t(`club.news.noVote.${n.why}`), t('club.news.noVote')];
+    return [t(`club.news.${n.kind}`, params), DICT.en[`club.news.${n.kind}.sub`] ? t(`club.news.${n.kind}.sub`, params) : ''];
+  }
+
+  // the night's secret part, for the judge's card or the streamer's secret window
+  function secretStep() {
+    const g = state.club, role = myRole();
+    if (!alive()) return null;
+    if (g.stage === 'plan' && isBlack(state.me)) {
+      const don = role === 'don', plan = picked(g.plan || []);
+      return {
+        big: t('club.plan.title'), text: t(don ? 'club.plan.don' : 'club.plan.mafia'),
+        acts: `<button type="button" data-club="done" ${g.done ? 'disabled' : 'class="primary"'}>${esc(t(g.done ? 'club.waitOthers' : 'club.plan.done'))}</button>`,
+        below: don ? pad('data-list="setPlan"', t('club.plan.list'), p => !isBlack(p) && plan.length < PLAN_MAX, plan, true)
+          : `<p class="club-line"><b>${esc(t('club.plan.list'))}:</b> ${esc(plan.length ? whoAll(plan) : t('club.plan.empty'))}</p>`,
+      };
+    }
+    if (g.stage === 'shot' && isBlack(state.me)) {
+      return {
+        big: g.shot ? t('club.shot.yours', { who: who(g.shot) }) : t('club.shot.title'), text: t('club.shot.text'), acts: '',
+        below: `${g.plan.length ? `<p class="club-line"><b>${esc(t('club.plan.list'))}:</b> ${esc(whoAll(g.plan))}</p>` : ''}${pad('data-club="shoot"', t('club.shot.title'), p => p.alive, g.shot ? [g.shot] : [])}`,
+      };
+    }
+    if (g.stage === 'checks' && (role === 'don' || role === 'sheriff')) {
+      const done = checkedNow(g);
+      if (done) return { big: `${who(done.target)}: ${t('club.found.' + found(done))}`, text: t('club.check.done'), acts: '', below: '' };
+      const pick = pickOne(t('club.check.' + role), p => p.alive && p.id !== state.me.id && !(role === 'don' && isBlack(p)), 'check', 'club.check.btn');
+      return { big: t('club.check.' + role), text: '', acts: pick.send, below: pick.pad };
+    }
+    return null;
+  }
+
+  function step() {
+    const g = state.club, me = state.me, out = { small: '', big: '', text: '', acts: '', below: '' };
+    const name = g.turn ? who(g.turn) + (mine() ? ` ${t('speech.you')}` : '') : '';
+    const finish = mine() ? `<button type="button" class="primary" data-club="endTurn">${esc(t('speech.finish'))}</button>` : '';
+    const say = (key, params) => t('club.' + key, params);
+
+    if (state.phase === 'night') {
+      const secret = hideSecrets(), open = secret ? `<button type="button" id="secretNightBtn">${esc(t('streamer.openSecret'))}</button>` : '';
+      if (g.stage === 'deal') {
+        const done = `<button type="button" data-club="done" ${g.done ? 'disabled' : 'class="primary"'}>${esc(g.done ? say('waitOthers') : say('deal.done'))}</button>`;
+        return { ...out, big: say('deal.title'), text: say(me.spectator ? 'deal.watch' : 'deal.text'), acts: (me.spectator ? '' : done) + open };
+      }
+      const own = secret ? null : secretStep();
+      if (own) return { ...out, ...own };
+      return { ...out, big: t('night.sleeps'), text: secret ? t('streamer.nightNote') : g.stage === 'plan' ? say('plan.others') : say(me.spectator || me.alive ? 'night.others' : 'night.out'), acts: open };
+    }
+
+    if (g.stage === 'speech' || g.stage === 'defence') {
+      const heard = g.cutIns.some(x => x.pid === me.id), left = g.maxFouls - (g.fouls[me.id] || 0), iNamed = g.nominated.find(x => x.by === me.id);
+      const cutIn = !mine() && alive() ? `<button type="button" class="club-cut" data-club="cutIn" ${heard || !left ? 'disabled' : ''}>${esc(heard ? say('cutIn.now') : left ? say('cutIn', { n: left }) : say('cutIn.none'))}</button>` : '';
+      out.small = say(g.stage === 'defence' ? 'defence.now' : g.silent ? 'silent.now' : 'speech.now');
+      out.big = name;
+      out.text = g.silent ? say(mine() ? 'silent.you' : 'silent.text') : mine() ? say(g.stage === 'defence' ? 'defence.you' : 'speech.you') : '';
+      out.acts = finish + cutIn;
+      if (g.stage === 'speech' && mine()) {
+        if (iNamed) out.below += `<p class="club-line">${esc(say('nominate.done', { who: who(iNamed.target) }))}</p>`;
+        else {
+          const pick = pickOne(say('nominate.title'), p => p.alive && !g.nominated.some(x => x.target === p.id), 'nominate', 'club.nominate.btn', 'primary yellow');
+          out.below += `<div class="club-ask"><p class="club-line">${esc(say('nominate.title'))}</p>${pick.send}</div>${pick.pad}`;
+        }
+      }
+      let lines = g.cutIns.filter(x => x.pid !== me.id).map(x => `<p class="club-line club-cuts">${esc(say('cutIn.other', { who: who(x.pid) }))}</p>`).join('');
+      if (g.stage === 'speech' && g.nominated.length) lines += chips(say('nominated'), g.nominated.map(x => [who(x.target), '']));
+      if (g.noVote) out.below += `<p class="club-line">${esc(say('noVoteToday'))}</p>`;
+      if (g.next.length) lines += chips(say('next'), g.next.map(id => [seat(id), '']), 'small');
+      if (lines) out.below += `<div class="club-lines">${lines}</div>`;
+    } else if (g.stage === 'vote') {
+      const v = g.vote, now = v.candidates[v.index], last = v.candidates.at(-1), count = id => Object.values(v.votes).filter(x => x === id).length;
+      out.small = v.round > 1 ? say('vote.again') : '';
+      out.big = say('vote.call', { who: who(now) });
+      out.text = v.mine ? say('vote.yours', { who: who(v.mine) }) : alive() ? say('vote.rest', { who: who(last) }) : '';
+      out.acts = alive() ? `<button type="button" class="primary club-vote" data-club="castVote" data-to="${now}" ${v.mine ? 'disabled' : ''}>${esc(v.mine ? say('vote.done') : say('vote.btn', { who: who(now) }))}</button>` : '';
+      out.below = chips('', v.candidates.map((id, i) => [who(id), i === v.index ? 'now' : i < v.index ? 'done' : '', i < v.index ? count(id) : null]));
+    } else if (g.stage === 'lift') {
+      out.big = say('lift.title', { who: whoAll(g.lift.candidates) });
+      out.text = g.lift.voted ? say('lift.done') : say('lift.text');
+      out.acts = alive() && !g.lift.voted ? `<button type="button" class="primary" data-club="liftVote" data-yes="1">${esc(say('lift.yes'))}</button><button type="button" data-club="liftVote">${esc(say('lift.no'))}</button>` : '';
+    } else if (g.stage === 'words') {
+      Object.assign(out, { big: name, text: mine() ? say('words.you') : '', acts: finish });
+    } else if (g.stage === 'best') {
+      out.big = name;
+      out.text = say(mine() ? 'best.you' : 'best.text');
+      if (mine()) {
+        const ids = picked(g.best ? g.best.ids : []);
+        out.acts = `<button type="button" class="${ids.length ? 'primary' : ''}" data-club="endTurn">${esc(ids.length ? say('best.done', { n: ids.length }) : say('best.skip'))}</button>`;
+        out.below = pad('data-list="bestMove"', say('best.now'), p => p.id !== me.id && ids.length < SUSPECTS, ids);
+      }
+    } else if (g.stage === 'news' && g.news) {
+      [out.big, out.text] = news(g.news);
+    }
+    if (g.best && g.stage === 'words' && g.best.by === g.turn && g.best.ids.length) out.below += chips(say('best.named'), g.best.ids.map(id => [who(id), '']));
+    return out;
+  }
+
+  const chips = (label, list, cls = '') => `<div class="order club-chips ${cls}">${label ? `<b>${esc(label)}</b>` : ''}${list.map(([text, on, n = null]) => `<span class="${on}">${esc(text)}${n === null ? '' : ` <b>${n}</b>`}</span>`).join('')}</div>`;
+
+  // someone asks the table to remove a player: over whatever else is going on
+  function motion() {
+    const m = state.club.motion;
+    if (!m) return '';
+    const living = state.players.filter(p => p.alive).length, need = Math.floor(living / 2) + 1, can = alive() && m.target !== state.me.id;
+    return `<div class="club-motion"><p><b>${esc(t('club.motion', { by: who(m.by), who: who(m.target) }))}</b> ${esc(t('club.motion.count', { n: m.yes.length, need }))}</p>
+      ${can ? `<button type="button" data-club="agreeRemoval" ${m.yes.includes(state.me.id) ? 'disabled' : ''}>${esc(t(m.yes.includes(state.me.id) ? 'club.motion.agreed' : 'club.motion.agree'))}</button>` : ''}</div>`;
+  }
+
+  // The panel is rewritten only when its words change: a press on a button that was just replaced
+  // is lost, and a vote is open for five seconds.
+  let shown = '';
+  function panel(box) {
+    const s = state.phase === 'ended' ? {
+      big: '', small: '', text: t('end.revealed'), acts: `<div class="res-next">${Results.buttons()}</div>`, below: '',
+    } : step();
+    const head = state.phase === 'ended' ? `<div class="winner">${esc(t('end.' + state.winner))}</div>` : `${s.small ? `<div class="muted small-text">${esc(s.small)}</div>` : ''}<div class="big">${esc(s.big)}</div>`;
+    const html = `${narratorHtml(clockHtml(state.phase !== 'ended', ICONS.ended), `${head}${s.text ? `<div class="prompt">${esc(s.text)}</div>` : ''}`, s.acts, s.below ? `<div class="club-below">${s.below}</div>` : '')}${motion()}`;
+    if (html !== shown || !box.firstChild) { shown = html; box.innerHTML = html; }
+    const secret = box.querySelector('#secretNightBtn');
+    if (secret) secret.onclick = openSecret;
+    tickTimer();
+    comeIntoView(box);
+  }
+
+  // On a phone the judge's card can be scrolled away, and a vote is over in seconds: when there's
+  // something for me to do, the page goes back up to it, once for each step.
+  let cameFor = null;
+  function comeIntoView(box) {
+    const g = state.club, key = `${stepKey()}:${g.vote ? g.vote.round : ''}`, first = cameFor === null;
+    if (cameFor === key) return;
+    cameFor = key;
+    if (first || !(needsMe() || (state.phase === 'night' && !hideSecrets() && secretStep()))) return;
+    if (document.activeElement && document.activeElement.matches('input, textarea')) return; // never under someone's typing
+    const { top } = box.getBoundingClientRect();
+    if (top < 0 || top > innerHeight / 2) box.scrollIntoView({ block: 'start' });
+  }
+
+  // ---------- keeping order: the table can remove a player ----------
+  let removing = null; // { id } while someone is being picked
+  function order(box) {
+    const g = state.club, show = !!g && state.phase !== 'ended' && alive();
+    box.classList.toggle('hidden', !show);
+    if (!show) { removing = null; return; }
+    if (!g.canPropose) removing = null;
+    const act = !removing ? `<button type="button" class="small" data-remove="open" ${g.canPropose ? '' : 'disabled'}>${esc(t('club.order.btn'))}</button>`
+      : `${pad('data-remove="pick"', t('club.order.btn'), p => p.alive && p.id !== state.me.id, removing.id ? [removing.id] : [])}
+         <div class="row">${removing.id ? `<button type="button" class="danger small" data-club="proposeRemoval" data-to="${removing.id}">${esc(t('club.order.send', { who: who(removing.id) }))}</button>` : ''}<button type="button" class="ghost small" data-remove="close">${esc(t('ui.cancel'))}</button></div>`;
+    const html = `<h3>${esc(t('club.order.title'))}</h3><p class="muted small-text">${esc(t('club.order.text'))}</p>${act}`;
+    if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
+  }
+
+  // ---------- presses, here and in the streamer's secret window ----------
+  function press(e) {
+    const b = e.target.closest && e.target.closest('[data-club], [data-pick], [data-list], [data-remove]');
+    if (!b || b.disabled || !state || !state.club) return;
+    const { club: move, to, pick, list, remove } = b.dataset;
+    if (remove) {
+      removing = remove === 'close' ? null : { id: remove === 'pick' ? to : null };
+      return order($('#clubPanel'));
+    }
+    if (pick) { local = { key: stepKey(), ids: [to] }; return redraw(); }
+    if (list) {
+      const now = picked((list === 'setPlan' ? state.club.plan : state.club.best && state.club.best.ids) || []);
+      const ids = now.includes(to) ? now.filter(x => x !== to) : [...now, to];
+      local = { key: stepKey(), ids };
+      redraw();
+      return send('club', { move: list, value: ids });
+    }
+    b.disabled = true; // until the answer: the page is drawn again after it
+    send('club', { move, value: move === 'liftVote' ? !!b.dataset.yes : to }).then(res => {
+      if (move === 'proposeRemoval') removing = null;
+      if (!res || !res.ok) { shown = ''; $('#clubPanel').dataset.html = ''; redraw(); }
+    });
+  }
+  function redraw() {
+    if (!state || !state.club) return;
+    panel($('#phasePanel'));
+    order($('#clubPanel'));
+    renderSecret();
+  }
+  document.addEventListener('click', press);
+
+  // ---------- what a seat shows besides the name ----------
+  function seatTags(p) {
+    const g = state.club, tags = [], fouls = g.fouls[p.id] || 0, out = g.out[p.id];
+    if (['speech', 'defence', 'vote', 'lift'].includes(g.stage) && g.nominated.some(x => x.target === p.id)) tags.push(`<span class="tag club-named">${esc(t('club.seat.nominated'))}</span>`);
+    if (fouls) tags.push(`<span class="tag club-fouls" title="${esc(t('club.seat.fouls', { n: fouls, max: g.maxFouls }))}">${'●'.repeat(fouls)}${'○'.repeat(g.maxFouls - fouls)}</span>`);
+    if (g.muted.includes(p.id) && p.alive) tags.push(`<span class="tag">${esc(t('club.seat.muted'))}</span>`);
+    if (!hideSecrets() && state.phase !== 'ended') for (const x of g.checks) if (x.by === state.me.id && x.target === p.id) tags.push(`<span class="tag ${x.yes ? 'mafia' : 'town'}">${esc(t('club.found.' + found(x)))}</span>`);
+    return { tags: tags.join(''), out: out ? t('club.out.' + out.how) : '' };
+  }
+
+  // ---------- the votes so far ----------
+  function votes() {
+    const g = state.club, list = [...g.ballots];
+    if (g.stage === 'vote') list.push({ day: g.day, round: g.vote.round, candidates: g.vote.candidates.slice(0, g.vote.index), votes: g.vote.votes, live: true });
+    if (!list.length) return `<p class="muted small-text">${esc(t('votes.empty'))}</p>`;
+    return list.reverse().map(b => ballot(b)).join('');
+  }
+  function ballot(b, heading = t('votes.day', { n: b.day })) {
+    const row = (name, ids) => `<div class="vote-row"><span class="vote-target">${esc(name)}<b>${ids.length}</b></span><span class="vote-voters">${ids.map(seat).sort((x, y) => x - y).join(', ')}</span></div>`;
+    const rows = b.lift ? row(t('club.votes.lift'), b.yes) : b.candidates.map(id => row(who(id), Object.keys(b.votes).filter(v => b.votes[v] === id))).join('');
+    return `<section class="vote-day"><div class="vote-day-head">${esc([heading, b.round > 1 ? t('club.votes.again') : ''].filter(Boolean).join(' · '))}${b.live ? `<span class="tag host">${esc(t('votes.live'))}</span>` : ''}</div>${rows}</section>`;
+  }
+
+  // ---------- the end: points, standings, the whole game ----------
+  function standings() {
+    if (!state.standings || !state.standings.length || Bots.withBots()) return '';
+    return `<h3>${esc(t('club.standings'))}</h3><table class="club-table"><thead><tr><th></th><th>${esc(t('club.standings.name'))}</th><th>${esc(t('club.standings.games'))}</th><th>${esc(t('club.standings.wins'))}</th><th>${esc(t('club.standings.points'))}</th></tr></thead>
+      <tbody>${state.standings.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(x.name)}</td><td>${x.games}</td><td>${x.wins}</td><td><b>${pts(x.points)}</b></td></tr>`).join('')}</tbody></table>`;
+  }
+  function story() {
+    const g = state.club, li = (role, text) => `<li class="r-${piece(role)}">${esc(text)}</li>`;
+    let html = '';
+    for (let day = 1; day <= g.day; day++) {
+      const gone = how => state.players.filter(p => g.out[p.id] && g.out[p.id].day === day && how.includes(g.out[p.id].how)).map(p => p.id);
+      const voted = gone(['vote']), removed = gone(['table', 'left']), ballots = g.ballots.filter(b => b.day === day);
+      const result = [voted.length ? t('club.story.out', { who: whoAll(voted) }) : t('recap.noneOut'), removed.length ? t('club.story.removed', { who: whoAll(removed) }) : ''].filter(Boolean).join(' ');
+      html += `<section class="recap-step vote"><h4>${ICONS.vote}${esc(t('recap.vote', { n: day }))}</h4>${ballots.map(b => ballot(b, '')).join('')}<p class="recap-result ${voted.length ? 'bad' : ''}">${esc(result)}</p></section>`;
+      const night = g.nights.find(n => n.day === day);
+      if (!night) continue;
+      const shots = Object.entries(night.shots).map(([by, to]) => li('mafia', t('club.story.shot', { by: who(by), to: who(to) })));
+      const checks = g.checks.filter(x => x.day === day).map(x => { const don = roleOf(x.by) === 'don'; return li(don ? 'mafia' : 'cop', t('club.story.check', { by: who(x.by), to: who(x.target), found: t('club.found.' + (don ? (x.yes ? 'sheriff' : 'notSheriff') : x.yes ? 'mafia' : 'town')) })); });
+      const best = day === 1 && g.best && g.best.ids.length ? li('citizen', t('club.story.best', { by: who(g.best.by), who: whoAll(g.best.ids) })) : '';
+      html += `<section class="recap-step night"><h4>${ICONS.night}${esc(t('recap.night', { n: day }))}</h4><ul>${shots.join('')}${checks.join('')}${best}</ul><p class="recap-result ${night.killed ? 'bad' : 'good'}">${esc(night.killed ? t('club.news.killed', { who: who(night.killed) }) : t('club.news.miss'))}</p></section>`;
+    }
+    return html;
+  }
+  const roleOf = id => (playerById(id) || {}).role;
+  const results = () => ({
+    title: t('end.' + state.winner),
+    rows: state.club.results.map(r => {
+      const p = playerById(r.id), best = r.best ? t('club.score.best', { n: pts(r.best) }) : '', out = r.out && ['table', 'left'].includes(r.out.how) ? t('club.out.' + r.out.how) : '';
+      return { first: r.won, icon: avatar(p.name, p.avatar, p.cos), who: `${r.seat + 1} ${esc(p.name)}`, note: `<span class="club-note">${roleTag(r.role)}<span class="muted small-text">${esc([best, out].filter(Boolean).join(' · '))}</span></span>`, value: pts(r.points) };
+    }),
+    more: `<p class="muted small-text">${esc(t('club.score.how'))}</p>${standings()}<h3>${esc(t('recap.title'))}</h3><div class="recap-steps">${story()}</div>`,
+  });
+
+  // ---------- turn alerts and the big announcements ----------
+  // No sound or blinking title for a night move: it would tell the people around who has one.
+  function needsMe() {
+    const g = state.club;
+    if (mine()) return { type: g.stage === 'best' ? 'club.alert.best' : 'alert.speech', key: stepKey() };
+    if (!alive()) return null;
+    if (g.stage === 'vote' && !g.vote.mine) return { type: 'alert.vote', key: `v${g.day}:${g.vote.round}` };
+    if (g.stage === 'lift' && !g.lift.voted) return { type: 'alert.vote', key: `l${g.day}` };
+    return null;
+  }
+  let last = '';
+  function fx(quiet = false) {
+    const g = state.club, key = [state.gameId, g.stage, g.day, g.vote ? `${g.vote.round}.${g.vote.index}` : '', g.stage === 'news' && g.news ? g.news.kind : ''].join(':'), was = last;
+    last = key;
+    if (quiet || was === key) return;
+    if (g.stage === 'news' && g.news) {
+      const night = ['killed', 'miss'].includes(g.news.kind);
+      showPhaseCard(night ? ICONS.speech : ICONS.vote, ...news(g.news));
+      if (g.news.kind !== 'killed') sfx(night ? 'morning' : 'vote'); // someone leaving has a sound of its own
+    } else if (g.stage === 'plan') { showPhaseCard(ICONS.night, title(), t('night.sleeps')); sfx('night'); }
+    else if (g.stage === 'shot') sfx('night');
+    else if (g.stage === 'vote') sfx('vote');
+    else if (g.stage === 'speech' && !was.startsWith(`${state.gameId}:speech:`)) { showPhaseCard(ICONS.speech, t('club.day', { n: g.day }), t('club.day.first', { who: who(g.turn) })); if (g.day === 1) sfx('morning'); }
+    else if (g.stage === 'over') {
+      showPhaseCard(ICONS.ended, t('end.' + state.winner), '');
+      sfx('win');
+      if (state.winner !== 'draw') celebrate(state.winner);
+    }
+  }
+
+  // ---------- the lobby ----------
+  $('#addBot').insertAdjacentHTML('afterend', '<button id="fillBots" class="ghost small hidden" type="button" data-i18n="club.fillBots"></button>');
+  $('#fillBots').onclick = async e => { e.target.disabled = true; await send('addBot', { fill: true, lang }); e.target.disabled = false; };
+  for (const b of $$('#gameMode [data-mode]')) b.onclick = () => { if (isHost()) send('settings', { club: b.dataset.mode === 'club' }); };
+  const chosen = () => !!(state && state.me && state.settings && state.settings.club);
+  function lobby() {
+    const club = chosen();
+    for (const b of $$('#gameMode [data-mode]')) {
+      const on = (b.dataset.mode === 'club') === club;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+      b.disabled = !isHost() && !on;
+    }
+    $('#modeHint').textContent = t(club ? 'club.mode.hint' : 'club.mode.casualHint');
+    $('#fillBots').classList.toggle('hidden', !club || !isHost() || state.players.length >= state.maxPlayers);
+    if (!club) return;
+    const voice = state.features && state.features.voice && state.settings.voice !== false;
+    $('#setupSummary').innerHTML = ['roles', 'speech', 'vote', 'night', 'fouls', 'points', voice ? 'voice' : 'noVoice'].map(k => `<li>${esc(t('club.sum.' + k))}</li>`).join('');
+    const missing = state.maxPlayers - state.players.length;
+    $('#roleError').textContent = missing > 0 ? t('club.missing', { n: missing }) : '';
+  }
+
+  return {
+    adapt, piece, isBlack, title, panel, order, press, secretStep, seatTags, votes, results, needsMe, fx, lobby, chosen,
+    seenRole: () => { if (state && state.club && state.club.stage === 'deal' && !state.club.done) send('club', { move: 'done' }); },
+    allies: () => state.players.filter(p => isBlack(p) && p.id !== state.me.id).map(p => (p.role === 'don' ? t('club.don', { who: who(p.id) }) : who(p.id))),
+    label: p => `${p.seat + 1} ${p.name}`,
+  };
+})();
