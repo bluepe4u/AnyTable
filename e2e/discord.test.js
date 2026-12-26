@@ -64,7 +64,7 @@ test.before(async () => {
       socket.write(`HTTP/1.1 101 Switching Protocols\r\n${Object.entries(r.headers).map(([k, v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n`);
       if (head.length) s.write(head);
       s.pipe(socket).pipe(s);
-      for (const x of [s, socket]) x.on('error', () => { s.destroy(); socket.destroy(); });
+      for (const x of [s, socket]) x.on('error', () => {}).on('close', () => { s.destroy(); socket.destroy(); });
     });
     up.on('error', () => socket.destroy());
     up.end();
@@ -73,7 +73,7 @@ test.before(async () => {
   // every address the browser asks for ends up at the stand-in
   tunnel = http.createServer().on('connect', (_req, socket) => {
     const s = net.connect(discord.address().port, '127.0.0.1', () => { socket.write('HTTP/1.1 200 OK\r\n\r\n'); s.pipe(socket).pipe(s); });
-    for (const x of [s, socket]) x.on('error', () => { s.destroy(); socket.destroy(); });
+    for (const x of [s, socket]) x.on('error', () => {}).on('close', () => { s.destroy(); socket.destroy(); });
   });
   await new Promise(r => tunnel.listen(0, '127.0.0.1', r));
 });
@@ -210,12 +210,21 @@ test('one person and bots: a reload keeps the seat, and an empty game does not b
   }
   await ann.game.locator('#startBtn').click();
   await ann.game.locator('#game').waitFor();
+  const code = await ann.inGame(() => state.code);
   await ann.reload();
   await ann.game.locator('#game').waitFor();
   assert.equal(await ann.inGame(() => state.players.some(p => p.id === state.me.id)), true, 'playing, not watching');
+  // fully connected: a page closed before that is only missed after the socket's timeout
+  for (let i = 0; (await ann.inGame(() => socket.io.engine.transport.name)) !== 'websocket'; i++) { assert.ok(i < 100, 'no WebSocket through Discord'); await ann.waitForTimeout(100); }
   noErrors([ann]);
   await close([ann]);
 
+  const cat = await player('Cat', 'i-bots-2'); // someone signed in, to ask the server
+  await cat.shell.locator('.dc-game').first().waitFor();
+  const annGone = () => cat.frames()[1].evaluate(() => fetch('/api/discord/room?instance=i-bots-1', { headers: { Authorization: `Bearer ${localStorage.getItem('mafia.auth')}` } }).then(r => r.json()).then(r => r.room));
+  for (let i = 0; (await annGone()).players.length; i++) { assert.ok(i < 50, 'the server never saw Ann leave'); await cat.waitForTimeout(100); }
+  assert.equal((await annGone()).code, code);
+  await close([cat]);
   const ben = await player('Ben', 'i-bots-1');
   await ben.shell.locator('.dc-game:not([disabled])').first().waitFor();
   await ben.shell.locator('[data-game="spy"]').click();
