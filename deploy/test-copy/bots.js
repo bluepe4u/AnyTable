@@ -10,20 +10,20 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { nextMoves, isBot } = require('./moves');
+const { nextMoves } = require('./moves');
 const { GameSocket } = require('./socket');
 
 const NAMESPACES = { mafia: '/', mono: '/monopoly', spy: '/spyfall', cit: '/citadels', poker: '/poker' };
 const NAMES = ['Bot Anna', 'Bot Boris', 'Bot Clara', 'Bot Dima', 'Bot Emma', 'Bot Felix', 'Bot Greta', 'Bot Hugo', 'Bot Irma', 'Bot Jonas', 'Bot Kira'];
 const RETRY_MS = 4000; // after a move the server refused
-const CHIPS_FOR_A_GAME = 500; // poker's usual buy-in
+const NEW_GUEST_CHIPS = 600; // what the site gives a guest on the first day
 
 class Bots {
   constructor({ url, dataDir, stateDir, count = 5, maxRooms = 3, delay = [900, 2600], awayMs = 10 * 60 * 1000, pollMs = 1500, log = console.log }) {
     Object.assign(this, { url, dataDir, count: Math.min(count, NAMES.length), maxRooms, delay, awayMs, pollMs, log });
     this.stateFile = path.join(stateDir, 'bots.json');
-    this.tables = new Map(); // "game:code" -> { seats: Map(username -> seat), seenAt }
-    this.state = { admin: null, players: [] }; // login tokens, for this copy only
+    this.tables = new Map(); // "game:code" -> { seats: Set, seenAt }
+    this.state = { admin: null, players: [], ids: [] }; // login tokens, for this copy only; ids: every bot account so far
     try { this.state = JSON.parse(fs.readFileSync(this.stateFile, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   }
 
@@ -55,16 +55,26 @@ class Bots {
     }
     this.board = await this.api('mono/board');
     for (let i = 0; i < this.count; i++) if (!this.state.players[i]) await this.newPlayer(i);
+    for (const player of this.state.players) this.remember((await this.api('me', { token: player.token })).user.id);
   }
 
   async newPlayer(i) {
     const { token, user } = await this.api('guest', { body: { name: NAMES[i] } });
     this.state.players[i] = { token, name: user.username };
+    this.remember(user.id);
+  }
+
+  // by account, as the person may give a bot another name in the lobby
+  remember(id) {
+    this.state.ids = [...new Set([...(this.state.ids || []), id])];
     this.saveState();
   }
 
+  isBot(p) { return this.state.ids.includes(p.userId); }
+
   async start() {
     await this.signIn();
+    await this.findEarlier();
     this.log(`${this.count} bots are waiting for a room on ${this.url}`);
     const tick = async () => {
       try { await this.look(); } catch (e) { this.log(`looking for rooms failed: ${e.message}`); }
@@ -76,61 +86,90 @@ class Bots {
   stop() {
     this.stopped = true;
     clearTimeout(this.timer);
-    for (const table of this.tables.values()) for (const seat of table.seats.values()) this.drop(seat);
-    this.tables.clear();
+    for (const [key, table] of this.tables) this.forget(key, table);
+  }
+
+  // is a person at this table, playing or watching?
+  attended(room, table) {
+    const view = [...table.seats].find(seat => seat.view)?.view;
+    if (view) return [...view.players, ...view.spectators].some(p => p.connected && !this.isBot(p));
+    return room.players.some(p => p.connected); // no bot is in the room to look
   }
 
   // which rooms need bots, and which ones no person is in any more
   async look() {
     const { rooms } = await this.api('admin/live', { token: this.state.admin });
     const open = new Set(rooms.map(r => `${r.game}:${r.code}`));
-    for (const [key, table] of this.tables) {
-      if (open.has(key)) continue;
-      for (const seat of table.seats.values()) this.drop(seat);
-      this.tables.delete(key);
-    }
+    for (const [key, table] of this.tables) if (!open.has(key)) this.forget(key, table);
     for (const room of rooms) {
       const key = `${room.game}:${room.code}`;
-      const person = room.players.some(p => p.connected && !isBot(p.name));
       let table = this.tables.get(key);
       if (!table) {
-        // a new room, or one from before the bots were restarted: their seats are still there
-        const back = room.players.some(p => isBot(p.name));
-        if (!back && (!person || room.phase !== 'lobby' || this.tables.size >= this.maxRooms)) continue;
-        table = { seats: new Map(), seenAt: Date.now() };
+        // a room from before the bots were restarted: they take their seats again
+        const back = this.earlier.get(key);
+        const wanted = room.phase === 'lobby' && room.players.some(p => p.connected) && this.tables.size < this.maxRooms;
+        if (!back && !wanted) continue;
+        if (!back) this.log(`${key}: joining`);
+        table = { seats: new Set(), seenAt: Date.now() };
         this.tables.set(key, table);
-        await this.fill(room, table, back);
+        this.earlier.delete(key);
+        for (const i of back || this.state.players.keys()) this.seat(table, room, i);
       }
-      // the room list only counts the people who are watching; a bot's own view names them
-      const watching = [...table.seats.values()].some(seat => seat.view?.spectators.some(p => p.connected && !isBot(p.name)));
-      if (person || watching) table.seenAt = Date.now();
+      if (this.attended(room, table)) table.seenAt = Date.now();
       else if (Date.now() - table.seenAt > this.awayMs) {
         this.log(`${key}: nobody is here any more, closing the room`);
-        for (const seat of table.seats.values()) this.drop(seat);
-        this.tables.delete(key);
+        this.forget(key, table);
         await this.api('admin/endRoom', { token: this.state.admin, body: { game: room.game, code: room.code } });
+        continue;
+      }
+      if (room.game === 'poker') for (const seat of [...table.seats]) {
+        if (seat.refillAt > Date.now()) continue;
+        try { await this.refill(table, room, seat); } catch (e) {
+          seat.refillAt = Date.now() + 60000; // the site lets one address make 20 guests an hour
+          this.log(`${key}: ${seat.player.name} is out of chips and could not be replaced: ${e.message}`);
+        }
       }
     }
   }
 
-  async fill(room, table, back) {
-    if (!back) this.log(`${room.game}:${room.code}: joining`);
-    for (let i = 0; i < this.count; i++) {
-      if (!back && room.game === 'poker') {
-        const { user } = await this.api('me', { token: this.state.players[i].token });
-        if (user.chips < CHIPS_FOR_A_GAME) await this.newPlayer(i);
+  // rooms the bots already sit in, by seat number
+  async findEarlier() {
+    this.earlier = new Map();
+    for (const [i, player] of this.state.players.entries()) {
+      for (const r of (await this.api('active', { token: player.token })).rooms) {
+        const key = `${r.game}:${r.code}`;
+        this.earlier.set(key, [...(this.earlier.get(key) || []), i]);
       }
-      const player = this.state.players[i];
-      // a bot the person removed before a restart stays out
-      if (back && !room.players.some(p => p.name === player.name)) continue;
-      const seat = { game: room.game, code: room.code, player };
-      table.seats.set(player.name, seat);
-      this.connect(seat);
     }
+  }
+
+  seat(table, room, i) {
+    const seat = { game: room.game, code: room.code, i, player: this.state.players[i] };
+    table.seats.add(seat);
+    this.connect(seat);
+  }
+
+  // a poker bot that can't pay the buy-in any more gives its place to a new guest
+  async refill(table, room, seat) {
+    const view = seat.view;
+    if (seat.gone || view?.phase !== 'lobby') return;
+    const me = view.players.find(p => p.id === view.me?.id);
+    if (!me || me.chips >= Math.min(view.settings.startStack, NEW_GUEST_CHIPS)) return;
+    if (this.state.players[seat.i] === seat.player) await this.newPlayer(seat.i);
+    await seat.socket.send('leave');
+    this.drop(seat);
+    table.seats.delete(seat);
+    this.seat(table, room, seat.i);
+  }
+
+  forget(key, table) {
+    for (const seat of table.seats) this.drop(seat);
+    this.tables.delete(key);
   }
 
   drop(seat) {
     seat.gone = true;
+    seat.view = null;
     clearTimeout(seat.timer);
     seat.socket?.close();
   }
@@ -139,7 +178,7 @@ class Bots {
     seat.view = null;
     const socket = seat.socket = new GameSocket(this.url, NAMESPACES[seat.game], seat.player.token, {
       onEvent: (event, data) => {
-        if (event === 'state') { seat.view = data; this.plan(seat); }
+        if (event === 'state' && !seat.gone) { seat.view = data; this.plan(seat); }
         if (event === 'kicked') this.drop(seat); // removed by the person, who may want fewer players
       },
       onClose: () => {
@@ -156,7 +195,7 @@ class Bots {
   // one move at a time, after a pause so a person can follow what happens
   plan(seat, wait) {
     if (seat.timer || seat.busy || seat.gone || !seat.view) return;
-    const moves = nextMoves(seat.game, seat.view, this.board);
+    const moves = nextMoves(seat.game, seat.view, this.board, p => this.isBot(p));
     if (!moves.length) return;
     wait ??= moves.wait;
     const [min, max] = this.delay;
@@ -167,7 +206,7 @@ class Bots {
     seat.busy = true;
     let refused = null;
     try {
-      for (const [event, payload] of nextMoves(seat.game, seat.view, this.board)) {
+      for (const [event, payload] of nextMoves(seat.game, seat.view, this.board, p => this.isBot(p))) {
         const r = await seat.socket.send(event, payload);
         refused = r.ok ? null : r.error.key;
         if (r.ok || refused === 'disconnected' || refused === 'err.slowDown') break;

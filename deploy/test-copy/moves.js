@@ -154,12 +154,11 @@ function poker(s) {
 const moves = { mafia, spy, mono, cit, poker };
 const PLAYING = new Set(['night', 'speech', 'vote', 'playing']);
 
-const isBot = name => /^Bot /.test(name);
 const after = (ms, list) => Object.assign(list, { wait: ms });
 
 // The host's part, when it has passed to a bot because the person's phone was locked for a while
-function hostMoves(s) {
-  const people = s.players.filter(p => p.connected && !isBot(p.name));
+function hostMoves(s, isBot) {
+  const people = s.players.filter(p => p.connected && !isBot(p));
   if (s.hostId !== s.me.id || !people.length) return [];
   if (s.phase === 'lobby') return people.every(p => p.ready) ? [['start']] : [];
   if (s.phase === 'ended') return after(30000, [['restart']]);
@@ -167,13 +166,13 @@ function hostMoves(s) {
 }
 
 // The bot's next moves in any game (`wait`: not before this many ms). In the lobby it only says
-// it's ready; the person starts the game.
-function nextMoves(game, view, board) {
+// it's ready; the person starts the game. isBot(player) tells the bots from the people.
+function nextMoves(game, view, board, isBot = () => false) {
   if (!view.me || view.me.spectator) return [];
   if (view.phase === 'lobby' && !view.players.find(p => p.id === view.me.id)?.ready) return [['ready', { ready: true }]];
-  const host = hostMoves(view);
+  const host = hostMoves(view, isBot);
   if (host.length || !PLAYING.has(view.phase)) return host;
   return moves[game](view, board);
 }
 
-module.exports = { nextMoves, isBot };
+module.exports = { nextMoves };
