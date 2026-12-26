@@ -2,7 +2,7 @@
 
 // The test copy's bots (deploy/test-copy) against the real server. The person here is a script on
 // the same connection: it opens a room, waits for the bots, starts the game and plays its own seat.
-const { test, before, after } = require('node:test');
+const nodeTest = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -13,6 +13,11 @@ const { GameSocket } = require('../deploy/test-copy/socket');
 const { nextMoves } = require('../deploy/test-copy/moves');
 
 const NAMESPACES = { mafia: '/', mono: '/monopoly', spy: '/spyfall', cit: '/citadels', poker: '/poker' };
+// No page is opened here, so a run in three browsers would play the same games three times.
+// The browser runner (node-suite.js) passes the browser's name; on its own, the file always runs.
+const repeated = process.env.NODE_BROWSER_SUITE && process.argv[3] !== 'chromium';
+const { test, before, after } = repeated ? { test() {}, before() {}, after() {} } : nodeTest;
+
 let server, bots, stateDir, dataDir;
 const logs = [];
 const newBots = () => new Bots({ url: server.url, dataDir, stateDir, delay: [5, 40], pollMs: 200, awayMs: 1500, maxRooms: 5, log: m => logs.push(m) });

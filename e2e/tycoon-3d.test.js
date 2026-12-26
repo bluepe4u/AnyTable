@@ -178,6 +178,7 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   // A software-rendered reload can outlast the 30 s disconnect grace period.
   // Keep the host's seat in a flat tab so the server won't roll or transfer hosting.
   const seat = await host.context().newPage();
+  seat.setDefaultTimeout(90000); // like the other pages: the 3D tab next to it slows it down
   seat.on('pageerror', error => host.errors.push(error.message));
   await openPage(seat, url + '?room=' + code);
   await seat.locator('#rollBtn').waitFor();
