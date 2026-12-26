@@ -15,6 +15,7 @@ const MAX_SPECTATORS = 20;
 const HOST_GRACE_MS = 30 * 1000;
 const ACCUSE_MS = 60 * 1000; // to vote on an accusation (missing votes count as "no")
 const FINAL_MS = 90 * 1000; // the vote when the round clock runs out
+const ASKER_AWAY_MS = 15 * 1000; // someone who should ask but isn't there: then the turn passes on
 const VERDICTS = ['unanimous', 'majority'];
 const MIN_LOCATIONS = 10;
 const MAX_LOCATIONS = 60;
@@ -50,6 +51,7 @@ class SpyRoom {
     this.g = null;
     this.gameId = null;
     this.timer = null;
+    this.awayTimer = null; // { key, handle }: waiting for the asker to come back
     this.lastActivity = Date.now();
   }
 
@@ -77,11 +79,14 @@ class SpyRoom {
     this.timer = null;
     if (this.hostTimer) this.clearTimer(this.hostTimer.handle);
     this.hostTimer = null;
+    if (this.awayTimer) this.clearTimer(this.awayTimer.handle);
+    this.awayTimer = null;
   }
 
   touch() {
     this.lastActivity = Date.now();
     this.armTimer();
+    this.waitForAsker();
     this.onChange(this);
   }
 
@@ -272,6 +277,7 @@ class SpyRoom {
       n: g.roundN, location: loc.id, spy, roles, dealer,
       endsAt: Date.now() + this.settings.roundMinutes * 60 * 1000,
       asker: dealer, lastAsker: null, asks: 0,
+      passedFrom: null, // who was away when it was their turn to ask, until the next question
       stage: 'talk', // talk | accuse | final | reveal
       accusation: null, // { by, target, votes: { pid: true | false }, endsAt }
       accusers: [], // each player may accuse once per round
@@ -299,7 +305,28 @@ class SpyRoom {
     r.lastAsker = pid;
     r.asker = targetId;
     r.asks += 1;
+    r.passedFrom = null;
     this.touch();
+  }
+
+  // The asker left or lost the connection: give them a moment, then the next player who is here asks.
+  waitForAsker() {
+    const r = this.round;
+    const key = this.phase === 'playing' && r && r.stage === 'talk' && !this.player(r.asker)?.connected ? `${r.n}:${r.asks}:${r.asker}` : null;
+    if (key === (this.awayTimer && this.awayTimer.key)) return;
+    if (this.awayTimer) this.clearTimer(this.awayTimer.handle);
+    this.awayTimer = key && { key, handle: this.setTimer(() => {
+      if (!this.awayTimer || this.awayTimer.key !== key) return;
+      this.awayTimer = null;
+      const { order } = this.g;
+      const at = order.indexOf(r.asker);
+      const next = [...order.slice(at + 1), ...order.slice(0, at)].find(pid => this.player(pid)?.connected);
+      if (!next) return; // nobody is here: the first to come back starts the wait again
+      r.passedFrom = r.asker;
+      r.asker = next;
+      r.lastAsker = null; // nobody has just asked them, so they may ask anyone
+      this.touch();
+    }, ASKER_AWAY_MS) };
   }
 
   // ---------- accusations: once per player per round; everyone else votes ----------
@@ -528,7 +555,7 @@ class SpyRoom {
         deck: g.deck || LOCATIONS.map(l => l.id), // the locations in play this game
         history: g.history,
         round: r && {
-          n: r.n, dealer: r.dealer, endsAt: r.endsAt, asker: r.asker, lastAsker: r.lastAsker, asks: r.asks, stage: r.stage,
+          n: r.n, dealer: r.dealer, endsAt: r.endsAt, asker: r.asker, lastAsker: r.lastAsker, passedFrom: r.passedFrom || null, asks: r.asks, stage: r.stage,
           accusation: r.accusation, lastAccusation: r.lastAccusation || null, accusers: r.accusers,
           // the final vote is secret until it's counted: who has voted, not for whom
           final: r.final && { endsAt: r.final.endsAt, voted: Object.keys(r.final.votes), mine: r.final.votes[pid] || null, votes: open ? r.final.votes : undefined },
@@ -545,4 +572,4 @@ class SpyRoom {
   }
 }
 
-module.exports = { SpyRoom, MIN_PLAYERS, MAX_PLAYERS, ACCUSE_MS, FINAL_MS, POINTS, MIN_LOCATIONS, MAX_LOCATIONS };
+module.exports = { SpyRoom, MIN_PLAYERS, MAX_PLAYERS, ACCUSE_MS, FINAL_MS, ASKER_AWAY_MS, POINTS, MIN_LOCATIONS, MAX_LOCATIONS };
