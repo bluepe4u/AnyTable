@@ -104,6 +104,29 @@ test('one person plays each game with bots', { concurrency: true, timeout: 20000
   assert.deepEqual(logs.filter(l => /can't join|failed|Error/.test(l)), []);
 });
 
+test('a new room gets its bots though the person left rooms of other games behind', async () => {
+  const { maxRooms, awayMs } = bots;
+  Object.assign(bots, { maxRooms: 2, awayMs: 600000 });
+  const left = [await open('spy'), await open('cit')];
+  const wait = await bots.api('guest', { body: { name: 'Third' } });
+  let code;
+  const third = new GameSocket(server.url, NAMESPACES.poker, wait.token, { onEvent: (e, data) => { if (e === 'state') code = data.code; }, onClose: () => {} });
+  await third.ready;
+  await third.send('create');
+  await until('the third room waits while people are in the other two', () => logs.some(l => /poker:.*has to wait/.test(l)));
+  assert.equal(bots.tables.size, 2);
+  third.close();
+  await bots.api('admin/endRoom', { token: bots.state.admin, body: { game: 'poker', code } });
+  left[0].socket.close();
+  const p = await open('poker');
+  assert.deepEqual([...bots.tables.keys()].sort(), [`cit:${left[1].view.code}`, `poker:${p.view.code}`], 'the room with a person in it stays');
+  await p.play(v => v.game.handN >= 2);
+  Object.assign(bots, { maxRooms, awayMs });
+  left[1].socket.close();
+  p.socket.close();
+  await until('the rooms close', async () => !(await bots.api('admin/live', { token: bots.state.admin })).rooms.length, 15000);
+});
+
 test('after a restart the bots take their seats again, also under another name', async () => {
   const p = await open('cit', { turnSeconds: 0, pickSeconds: 0 }, async p => {
     await p.send('rename', { playerId: p.view.players[1].id, name: 'Vova' });

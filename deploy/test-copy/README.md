@@ -13,7 +13,7 @@ accounts, chips, ranking or statistics, and its games don't hold up the site's a
 - **Playing:** pick any game, type a name, create a room. Five bots join within a few seconds. Remove
   some for a smaller table, then start the game.
 - **Stopping:** just leave. Ten minutes after the last person has gone, the bots go too and the room is
-  closed.
+  closed. They play in five rooms at a time; for one more, the room left empty longest closes sooner.
 - **Version:** it runs the live site's own files and restarts with it, so it is always the same version.
   The bots are a copy in `/opt/mafia-test-bots`; after changing them, run `setup.sh` again.
 - **Differences from the live site:** no emails, no voice relay, no AI notes.
