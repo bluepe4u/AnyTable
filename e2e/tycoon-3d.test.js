@@ -22,13 +22,13 @@ async function checkWidth(page) {
 async function checkBoard(host, position) {
   await host.locator('#board').scrollIntoViewIfNeeded();
   // Wait for the camera to finish moving from the lobby, without waiting for all the soft shadows.
-  await host.waitForFunction(async () => {
-    const { T, project, lands } = await import('/ds/stage.js');
-    const p = new T.Vector3(6, 0, 6);
-    return project(p).every((v, i) => Math.abs(v - lands(p)[i]) < 1);
-  });
-  const { corners, pawn, tap } = await host.evaluate(async () => {
-    const { scene, project, T } = await import('/ds/stage.js');
+  const stage = await host.evaluateHandle(() => import('/ds/stage.js'));
+  await host.waitForFunction(({ T, project, lands }) => {
+    const corner = new T.Vector3(6, 0, 6);
+    const target = lands(corner);
+    return project(corner).every((v, i) => Math.abs(v - target[i]) < 1);
+  }, stage);
+  const { corners, pawn, tap } = await stage.evaluate(({ scene, project, T }) => {
     const canvas = document.querySelector('#board canvas').getBoundingClientRect();
     const screen = point => {
       const [x, y] = project(point);
@@ -59,6 +59,7 @@ async function checkBoard(host, position) {
     const tap = screen(print.localToWorld(new T.Vector3(-width / 2 + .85, height / 2 - .85, 0)));
     return { corners, pawn: hit(...screen(foot)), tap };
   });
+  await stage.dispose();
   assert.deepEqual(corners, ['20', '30', '0', '10'].map(inside => ({ inside, outsideX: null, outsideY: null })),
     'clickable corners match the printed board within 3 CSS pixels');
   assert.equal(pawn, String(position), 'square under the host’s 3D pawn');
