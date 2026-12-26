@@ -8,10 +8,13 @@ const { chromium } = require('playwright');
 const { startServer, guest, clearDialogs } = require('./helpers');
 
 let browser, server;
-// Use SwiftShader for WebGL alone. Otherwise all five windows can wait for the
-// table's 3D work just to paint a button or check its position.
+// Keep compositing asynchronous but rasterize ordinary page content on the CPU.
+// Let Chromium check button positions between slow SwiftShader frames (#63).
 test.before(async () => {
-  const args = ['--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader', '--disable-gpu-rasterization'];
+  const args = [
+    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-rasterization',
+    '--disable-gpu-vsync', '--disable-frame-rate-limit',
+  ];
   [browser, server] = await Promise.all([chromium.launch({ args }), startServer()]);
 });
 test.after(async () => { await browser?.close(); await server?.stop(); });
