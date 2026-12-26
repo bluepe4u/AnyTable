@@ -1237,6 +1237,7 @@ function render() {
   const inRoom = !!(state && state.me) && !homeView;
   document.body.dataset.phase = inRoom ? state.phase : 'home';
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false)); // after the phase: its button moves with it
+  Talk.update();
   Results.sync(reducedMotion() ? 900 : 2300); // after the big card that says who won
   document.body.dataset.winner = (state && state.winner) || '';
   document.body.classList.toggle('streamer', streamerOn());
@@ -1248,9 +1249,8 @@ function render() {
     history.replaceState(null, '', streamerOn() ? '/mafia/' : `/mafia/?room=${state.code}`); // streamers: no room code in the address bar
   }
   if (!inRoom || state.phase === 'lobby' || state.phase === 'ended') $('#reveal').classList.add('hidden');
-  if (!inRoom) { closeMarkMenu(); reactBar.classList.add('hidden'); return show('home'); }
+  if (!inRoom) { closeMarkMenu(); return show('home'); }
   placeChat();
-  renderReactBar();
   if (state.phase === 'lobby') { show('lobby'); renderLobby(); renderChat(); return; }
   show('game');
   if (state.phase === 'night') document.querySelector('meta[name="theme-color"]').content = '#242060'; // the phone's browser bar, dark as --floor in ds/mafia.css
@@ -1413,19 +1413,14 @@ function seatFx(p, i) {
 }
 
 // ---------- emoji reactions: float up from the sender's seat ----------
-const REACTIONS = ['👍', '👎', '😂', '🤔', '😱', '🤥', '🔥', '💀', '❤️', '👀'];
-const reactBar = $('#reactBar');
-// the base set plus any reaction items the player owns
+// in the lobby they stand on the page, in a game they open from the top bar (talk.js)
+const MY_REACTIONS = ['❤️', '👀'];
 function renderReactButtons() {
-  const list = [...REACTIONS, ...((account && account.reactions) || [])];
-  reactBar.innerHTML = list.map(e => `<button class="react-btn" data-react="${e}" aria-label="${e}">${e}</button>`).join('');
-  for (const b of reactBar.querySelectorAll('[data-react]')) b.onclick = () => send('react', { emoji: b.dataset.react });
+  const bar = $('#reactBar');
+  bar.innerHTML = Talk.emoji(MY_REACTIONS).map(({ id }) => `<button class="react-btn" type="button" data-react="${id}" aria-label="${id}">${id}</button>`).join('');
+  for (const b of bar.querySelectorAll('[data-react]')) b.onclick = () => send('react', { emoji: b.dataset.react });
 }
 renderReactButtons();
-const reactLayer = document.createElement('div');
-reactLayer.className = 'react-layer';
-reactLayer.setAttribute('aria-hidden', 'true');
-document.body.append(reactLayer);
 
 // the same rule as the server: everyone in the lobby and after the game; living players by day
 function canReact() {
@@ -1433,26 +1428,11 @@ function canReact() {
   if (state.phase === 'lobby' || state.phase === 'ended') return true;
   return (state.phase === 'speech' || state.phase === 'vote') && state.me.alive && !state.me.spectator;
 }
-
-function renderReactBar() {
-  const slot = state && state.phase === 'lobby' ? $('#lobbyReactSlot') : $('#gameReactSlot');
-  if (reactBar.parentElement !== slot) slot.append(reactBar);
-  reactBar.classList.toggle('hidden', !canReact());
-}
+Talk.use({ items: () => Talk.emoji(MY_REACTIONS), can: canReact, send: emoji => send('react', { emoji }) });
 
 socket.on('reaction', r => {
   const anchor = [...$$(`[data-pid="${r.from}"]`)].find(el => el.offsetParent);
-  const rect = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2, width: 0, top: innerHeight / 2 };
-  const el = document.createElement('span');
-  el.className = 'reaction';
-  el.textContent = r.emoji;
-  el.style.left = `${rect.left + rect.width / 2}px`;
-  el.style.top = `${rect.top + 8}px`;
-  el.style.setProperty('--dx', `${Math.round(Math.random() * 50 - 25)}px`);
-  el.style.setProperty('--rot', `${Math.round(Math.random() * 30 - 15)}deg`);
-  reactLayer.append(el);
-  el.addEventListener('animationend', () => el.remove());
-  setTimeout(() => el.remove(), 2500); // in case the animation never runs
+  Talk.float(r.emoji, anchor);
   if (anchor) { anchor.classList.remove('reacted'); void anchor.offsetWidth; anchor.classList.add('reacted'); }
 });
 

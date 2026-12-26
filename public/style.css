@@ -715,7 +715,6 @@ body.halloween .bats { display: block; position: absolute; inset: 0; }
 body.halloween .countdown-num { font-family: var(--display); color: #ffb35c; }
 
 .react-slot { display: flex; justify-content: center; }
-.game-react { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; pointer-events: none; }
 .react-bar {
   display: inline-flex; gap: 2px; padding: 5px; border-radius: 99px; pointer-events: auto;
   background: rgba(20, 20, 28, .82); border: 1px solid var(--border); box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .8);
@@ -923,7 +922,6 @@ button.brand:hover:not(:disabled) { background: var(--surface-2); border: 0; }
   }
   .seat { position: static; transform: none; width: auto; }
   .offline-banner { top: auto; bottom: 84px; }
-  .game-react { position: sticky; bottom: 10px; margin-top: 10px; }
   .seat.entering { animation-name: seat-in-flat; }
   .seat.dying { animation-name: seat-die-flat; }
   .tab-panel[data-panel="chat"] { height: 420px; flex: none; }

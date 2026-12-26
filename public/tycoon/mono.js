@@ -195,9 +195,9 @@ function render() {
   if (inRoom) $('#topCode').textContent = state.code;
   $('#topRound').textContent = inRoom && state.game ? t('mono.round', { n: state.game.round }) : '';
   if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/tycoon/?room=${state.code}`); }
-  renderReactBar();
   updateTurnAlert(monoNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
+  Talk.update();
   Results.sync();
   if (!inRoom || state.phase === 'lobby') closeGameWindows();
   if (!inRoom) return show('home');
@@ -833,7 +833,7 @@ function renderGame() {
   renderDeal();
   if (deal && !$('#tradeModal').classList.contains('hidden')) renderTrade();
   if (!$('#sqInfo').classList.contains('hidden') && openSq !== null) openSquare(openSq, true);
-  setHtml($('#bankInfo'), `<span class="bank-label">${esc(t('mono.bank.title'))}</span>
+  setHtml($('#bankInfo'), `<span class="bank-round">${esc(t('mono.round', { n: g.round }))}</span><span class="bank-label">${esc(t('mono.bank.title'))}</span>
     <span class="bank-item" title="${esc(t('mono.bankSupply', { h: g.housesLeft, t: g.hotelsLeft }))}"><i class="house"></i><span>${esc(t('mono.bank.houses', { n: g.housesLeft }))}</span></span>
     <span class="bank-item" title="${esc(t('mono.bankSupply', { h: g.housesLeft, t: g.hotelsLeft }))}"><i class="hotel"></i><span>${esc(t('mono.bank.hotels', { n: g.hotelsLeft }))}</span></span>
     ${state.settings.freeParking ? `<span class="bank-item" title="${esc(t('mono.pot', { n: g.pot }))}">${ART.car}<span>${esc(t('mono.bank.pot', { n: money(g.pot) }))}</span></span>` : ''}`);
@@ -1542,33 +1542,8 @@ function highlightsHtml(g, rows) {
 $('#resignBtn').onclick = async () => (await askConfirm({ title: t('mono.resign'), text: resignText(), danger: true })) && send('resign');
 
 // ---------- reactions ----------
-const REACTIONS = ['👍', '👎', '😂', '🤔', '😱', '🤥', '🔥', '💀', '💸', '🏠', '🎲'];
-function renderReactBar() {
-  const bar = $('#reactBar');
-  const list = [...REACTIONS, ...((account && account.reactions) || [])];
-  if (bar.childElementCount !== list.length) {
-    bar.innerHTML = list.map(e => `<button class="react-btn" data-react="${e}">${e}</button>`).join('');
-    for (const b of bar.querySelectorAll('[data-react]')) b.onclick = () => send('react', { emoji: b.dataset.react });
-  }
-  bar.classList.toggle('hidden', !(state && state.me && state.phase !== 'lobby'));
-}
-const reactLayer = document.createElement('div');
-reactLayer.className = 'react-layer';
-document.body.append(reactLayer);
-socket.on('reaction', r => {
-  const anchor = $(`[data-token="${r.from}"]`) || $(`#playerList [data-pid="${r.from}"]`);
-  const rect = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2, width: 0, top: innerHeight / 2 };
-  const el = document.createElement('span');
-  el.className = 'reaction';
-  el.textContent = r.emoji;
-  el.style.left = `${rect.left + rect.width / 2}px`;
-  el.style.top = `${rect.top}px`;
-  el.style.setProperty('--dx', `${Math.round(Math.random() * 40 - 20)}px`);
-  el.style.setProperty('--rot', `${Math.round(Math.random() * 30 - 15)}deg`);
-  reactLayer.append(el);
-  el.addEventListener('animationend', () => el.remove());
-  setTimeout(() => el.remove(), 2500);
-});
+Talk.use({ items: () => Talk.emoji(['💸', '🏠', '🎲']), can: () => true, send: emoji => send('react', { emoji }) });
+socket.on('reaction', r => Talk.float(r.emoji, $(`[data-token="${r.from}"]`) || $(`#playerList [data-pid="${r.from}"]`)));
 
 // ---------- leaderboard and player pages (Monopoly stats) ----------
 const pct = pctOf;

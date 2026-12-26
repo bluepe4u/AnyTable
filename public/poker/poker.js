@@ -126,6 +126,7 @@ function render() {
   if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/poker/?room=${state.code}`); }
   updateTurnAlert(myTurn() ? { key: `act:${H().n}:${H().actions.length}`, text: t('pk.alert.turn') } : null);
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
+  Talk.update();
   Results.sync();
   document.documentElement.style.setProperty('--topbar-h', `${$('.topbar').offsetHeight}px`);
   document.body.classList.toggle('four-color', !!prefs.fourColor);
@@ -1427,7 +1428,6 @@ function renderGame() {
   renderDock();
   renderSide();
   renderHost();
-  renderStickerBtn();
 }
 
 // ---------- the clock, the countdowns ----------
@@ -1461,27 +1461,11 @@ function fxOnState(prev, s) {
 }
 
 // ---------- stickers ----------
-function renderStickerBtn() {
-  const b = $('#stickerBtn');
-  if (!b.dataset.ready) {
-    b.dataset.ready = '1';
-    b.innerHTML = `${PK_STICKERS.svg('nh')}<span>${esc(t('pk.stickers'))}</span>`;
-    b.onclick = e => { e.stopPropagation(); toggleStickers(); };
-  }
-  b.classList.toggle('hidden', !(state && state.me && state.phase !== 'lobby'));
-}
-function toggleStickers(force) {
-  const pop = $('#stickerPop');
-  const open = force !== undefined ? force : pop.classList.contains('hidden');
-  if (!open) return pop.classList.add('hidden');
-  pop.innerHTML = `<div class="pk-sticker-grid">${PK_STICKERS.ids.map(id => `<button class="pk-sticker" data-sticker="${id}" title="${esc(t('pk.st.' + id))}">${PK_STICKERS.svg(id)}<span>${esc(t('pk.st.' + id))}</span></button>`).join('')}</div>`;
-  const r = $('#stickerBtn').getBoundingClientRect();
-  pop.style.left = `${Math.max(8, Math.min(innerWidth - 340, r.left + r.width / 2 - 170))}px`;
-  pop.style.bottom = `${innerHeight - r.top + 8}px`;
-  pop.classList.remove('hidden');
-  for (const b of pop.querySelectorAll('[data-sticker]')) b.onclick = () => { send('react', { sticker: b.dataset.sticker }); toggleStickers(false); };
-}
-document.addEventListener('pointerdown', e => { if (!e.target.closest('#stickerPop') && !e.target.closest('#stickerBtn')) $('#stickerPop').classList.add('hidden'); });
+Talk.use({
+  items: () => PK_STICKERS.ids.map(id => ({ id, wide: true, label: t('pk.st.' + id), html: `${PK_STICKERS.svg(id)}<span>${esc(t('pk.st.' + id))}</span>` })),
+  can: () => true,
+  send: sticker => send('react', { sticker }),
+});
 socket.on('reaction', r => {
   const seat = $(`#pkSeats .pk-seat[data-pid="${r.from}"]`);
   if (!seat || !PK_STICKERS.ids.includes(r.sticker)) return;
@@ -1531,7 +1515,7 @@ $('#boardClose').onclick = () => closeOverlay('boardSheet');
 
 const OVERLAYS = ['fairSheet', 'boardSheet', 'handSheet', 'cheatSheet', 'pledgeSheet', 'walletSheet'];
 for (const id of OVERLAYS) $('#' + id).addEventListener('pointerdown', e => { if (e.target.id === id) closeOverlay(id); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { for (const id of OVERLAYS) closeOverlay(id); toggleStickers(false); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { for (const id of OVERLAYS) closeOverlay(id); } });
 new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${$('.topbar').offsetHeight}px`)).observe($('.topbar'));
 
 // last, once everything above exists: the shared code may render right away

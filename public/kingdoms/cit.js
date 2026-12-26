@@ -166,9 +166,9 @@ function render() {
   if (inRoom) $('#topCode').textContent = state.code;
   $('#topRound').innerHTML = inRoom && state.game ? roundChip() : '';
   if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/kingdoms/?room=${state.code}`); }
-  renderReactBar();
   updateTurnAlert(citNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
+  Talk.update();
   Results.sync();
   if (!inRoom) return show('home');
   if (state.phase === 'lobby') { show('lobby'); return renderLobby(); }
@@ -987,33 +987,8 @@ function citNeed() {
 }
 
 // ---------- reactions ----------
-const REACTIONS = ['👍', '👎', '😂', '🤔', '😱', '🤥', '🔥', '💀', '👑', '🗡️', '💰'];
-function renderReactBar() {
-  const bar = $('#reactBar');
-  const list = [...REACTIONS, ...((account && account.reactions) || [])];
-  if (bar.childElementCount !== list.length) {
-    bar.innerHTML = list.map(e => `<button class="react-btn" data-react="${e}">${e}</button>`).join('');
-    for (const b of bar.querySelectorAll('[data-react]')) b.onclick = () => send('react', { emoji: b.dataset.react });
-  }
-  bar.classList.toggle('hidden', !(state && state.me && state.phase !== 'lobby'));
-}
-const reactLayer = document.createElement('div');
-reactLayer.className = 'react-layer';
-document.body.append(reactLayer);
-socket.on('reaction', r => {
-  const anchor = $(`#game [data-pid="${r.from}"] .avatar-wrap`);
-  const rect = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2, width: 0, top: innerHeight / 2 };
-  const el = document.createElement('span');
-  el.className = 'reaction';
-  el.textContent = r.emoji;
-  el.style.left = `${rect.left + rect.width / 2}px`;
-  el.style.top = `${rect.top}px`;
-  el.style.setProperty('--dx', `${Math.round(Math.random() * 40 - 20)}px`);
-  el.style.setProperty('--rot', `${Math.round(Math.random() * 30 - 15)}deg`);
-  reactLayer.append(el);
-  el.addEventListener('animationend', () => el.remove());
-  setTimeout(() => el.remove(), 2500);
-});
+Talk.use({ items: () => Talk.emoji(['👑', '🗡️', '💰']), can: () => true, send: emoji => send('react', { emoji }) });
+socket.on('reaction', r => Talk.float(r.emoji, $(`#game [data-pid="${r.from}"] .avatar-wrap`)));
 
 // ---------- leaderboard (Citadels stats) ----------
 let boardTab = 'wins';

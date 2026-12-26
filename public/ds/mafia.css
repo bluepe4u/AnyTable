@@ -77,8 +77,6 @@
 .ds.on-mafia .mark-tag.black { background: var(--ink); color: #fff; } .ds.on-mafia .mark-tag.red { background: var(--red); color: var(--ink); } .ds.on-mafia .mark-tag.unsure { background: var(--yellow); color: var(--ink); }
 .ds.on-mafia .seat.entering, .ds.on-mafia .seat.dying { animation: none; } .ds.on-mafia .seat.dying .seat-head { animation: seat-out 1.8s ease both; animation-delay: var(--fx-t, 0ms); }
 @keyframes seat-out { 0% { background: var(--white); } 12%, 32% { transform: translateX(-5px) rotate(-3deg); background: var(--red); } 22%, 42% { transform: translateX(5px) rotate(3deg); } 100% { transform: none; } }
-.ds.on-mafia .game-react { position: static; transform: none; margin: 0; flex: none; min-height: 52px; display: flex; justify-content: center; } .ds.on-mafia:not([data-phase="lobby"]) .voice-dock { right: auto; left: clamp(14px, 1.8vw, 28px); bottom: 20px; }
-.ds.on-mafia .game-react .react-bar { background: var(--white); box-shadow: 0 4px 0 var(--edge-ink); padding: 3px 8px; }
 .seat-tag.out { background: #c9c4d8; color: #4b4560; text-decoration: line-through; } .seat-tag.now { background: var(--yellow); } .seat-tag.now.me { box-shadow: 0 0 0 3px #fff; }
 
 /* ---------- 4. the side cards ---------- */
@@ -116,6 +114,7 @@
 
 /* ---------- 5. windows ---------- */
 /* the secret role at the start: a card lying face down, then the role */
+@media (max-height: 640px) { .ds.on-mafia .reveal-stage { gap: 14px; } .ds.on-mafia .flip-card { aspect-ratio: auto; height: min(476px, 100dvh - 116px); } } /* the button under it stays on a phone held sideways */
 .ds.on-mafia .flip-card { background: none; min-height: 0; } .ds.on-mafia .flip-card:hover:not(:disabled) { filter: none; background: none; }
 .ds.on-mafia .flip-face { border: 0; border-radius: 28px; color: var(--ink); box-shadow: 0 10px 0 rgba(0, 0, 0, .35); }
 .ds.on-mafia .flip-back { background: repeating-linear-gradient(45deg, #4744db 0 16px, #4f4ce6 16px 32px); color: #fff; } .ds.on-mafia .flip-back::before { border: 4px solid #fff3dc; inset: 14px; border-radius: 18px; }
@@ -149,18 +148,13 @@
   .ds.on-mafia .seat .meta { color: var(--ink-2); justify-content: flex-start; max-width: none; } .ds.on-mafia .seat .meta .tag { box-shadow: none; } .ds.on-mafia .seat .avatar { width: 34px; height: 34px; }
   .ds.on-mafia .seat > button { width: 100%; min-height: 44px; margin-top: auto; } .ds.on-mafia .seat .rate { margin-top: auto; } .ds.on-mafia .seat .rate button { flex: 1; min-height: 44px; background: var(--lilac); box-shadow: none; }
   .ds.on-mafia .seat .mark-btn { width: 30px !important; height: 30px; } .ds.on-mafia .seat .votes { text-align: left; }
-  .ds.on-mafia:not([data-phase="lobby"]) .voice-dock { left: auto; right: 14px; bottom: 76px; }
   .ds.on-mafia .table.many .votes { white-space: normal; } .ds.on-mafia .table.many .seat > button { min-height: 44px; }
   .skip-tag { position: static; transform: none !important; grid-column: 1 / -1; justify-self: start; }
-  .ds.on-mafia .game-react { position: sticky; bottom: 8px; z-index: 3; min-height: 0; padding-right: 62px; } .ds.on-mafia .game-react:has(.react-bar.hidden) { display: none; }
-  /* the way into the voice chat is a round button next to the reactions */
-  .ds.on-mafia:not([data-phase="lobby"]) .voice-dock:has(.voice-join) { bottom: 8px; } .ds.on-mafia:not([data-phase="lobby"]) .voice-join { position: relative; width: 54px; height: 54px; padding: 0; justify-content: center; border-radius: 50%; } .ds.on-mafia:not([data-phase="lobby"]) .voice-join > span:first-of-type { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .ds.on-mafia:not([data-phase="lobby"]) .voice-count { position: absolute; right: -4px; top: -4px; }
 }
 @media (max-width: 560px) {
   .ds.on-mafia .phase-panel { padding: 12px 14px; gap: 10px 12px; } .ds.on-mafia :is(.big, .winner) { font-size: 1.25rem; } .pp-text { flex-basis: 200px; } .pp-acts, .pp-acts button { flex: 1 1 auto; } .pp-acts { flex-basis: 100%; }
   .ds.on-mafia :is(.timer-wrap, .timer-ring) { width: 64px; height: 64px; } .ds.on-mafia .timer { font-size: 1.0625rem; } .ds.on-mafia .phase-panel .phase-icon { width: 54px; height: 54px; }
   .ds.on-mafia .table { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ds.on-mafia .game-react .react-bar { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } .ds.on-mafia .react-btn { flex: none; }
   .ds.on-mafia .topbar :is(.phase-chip, .watchers-chip) { display: none; } .pp-day { display: block; }
 }
 

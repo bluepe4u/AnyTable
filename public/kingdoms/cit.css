@@ -231,11 +231,9 @@
 .hand-note.ok { color: var(--green); }
 .ds.cit .hand .card-btn.buildable .dcard { box-shadow: inset 0 0 0 2px var(--cc), 0 0 0 3px var(--ink), 0 7px 0 1px var(--ink); }
 
-/* the log, the voice chat and the reactions */
-#gameVoiceSlot:empty, #gameVoiceSlot:has(> .hidden) { display: none; } #gameVoiceSlot .voice-dock { position: static; width: auto; } #gameVoiceSlot .voice-join { justify-content: center; width: 100%; }
+/* the log */
 .cit .log-card h3 { margin: 0 0 8px; }
 .cit .log { max-height: 260px; font-size: var(--t-small); scrollbar-color: auto; } .cit .log li { color: var(--ink-2); border-left: 2px solid var(--border); font-weight: 500; } .cit .log li::before { left: -5px; width: 8px; height: 8px; background: var(--lilac-edge); box-shadow: 0 0 0 3px #fff; } .cit .log li:first-child { color: var(--ink); font-weight: 700; } .cit .log li:first-child::before { background: var(--red); box-shadow: 0 0 0 3px #fff; }
-.ds.cit .cit-react:not(.hidden) { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(34px, 1fr)); padding: 4px 8px; background: #fff; box-shadow: 0 4px 0 var(--edge-ink); } .ds.cit .cit-react .react-btn { width: 100%; height: 40px; min-height: 0; padding: 0; }
 
 /* ---------- windows ---------- */
 .pick-sheet { width: min(1100px, 100%); }
@@ -262,7 +260,7 @@
   /* the characters, your turn, your city and hand, then everybody else */
   .cit-layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
   .cit-main, .cit-side { display: contents; }
-  .char-track { order: 1; } .action-panel { order: 2; } .cities { order: 3; } #gameVoiceSlot { order: 4; } .cit-react { order: 4; } .log-card { order: 5; }
+  .char-track { order: 1; } .action-panel { order: 2; } .cities { order: 3; } .log-card { order: 5; }
   .opponents { order: 2; } .my-board { order: 1; }
   .targeting-bar { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 6; } /* what to choose, and the way out, while the cities scroll */
   .cit.targeting #game { padding-bottom: 90px; }
@@ -309,7 +307,6 @@
   .cit-side { height: 100%; min-height: 0; overflow: hidden auto; scrollbar-width: none; margin: -4px -6px -10px; padding: 4px 6px 10px; }
   .action-panel { flex: 0 1 auto; min-height: 190px; overflow: auto; scrollbar-width: thin; }
   .log-card { flex: 1; min-height: 70px; display: flex; flex-direction: column; } .cit .log-card .log { max-height: none; flex: 1; min-height: 0; }
-  .cit-react, #gameVoiceSlot { flex: none; }
 }
 /* the bar at the top below a tablet's width: no name (the menu has the way home), the round in two lines:
    it must fit beside the widest room code */

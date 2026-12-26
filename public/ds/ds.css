@@ -336,7 +336,15 @@ body.ds {
 .ds .phase-chip, .ds .watchers-chip { background: var(--white); border: 0; border-radius: 14px; min-height: 44px; } .ds .phase-chip::before { background: var(--red); box-shadow: none; }
 .ds[data-phase="lobby"] .phase-chip { display: none; } /* the page says so itself */
 .ds .top-me { display: none; }
-.ds .topbar #leaveBtn { background: var(--white); box-shadow: none; min-height: 44px; border-radius: 14px; }
+.ds .topbar #leaveBtn { background: var(--white); box-shadow: none; min-height: 44px; border-radius: 14px; white-space: nowrap; } .ds .topbar :is(#leaveBtn, .icon-btn) { flex: none; }
+
+/* voice chat and reactions: one button in the top bar of every game, and what it opens (talk.js) */
+.ds .talk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; position: relative; min-width: 44px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--ink); color: #fff; font-weight: 600; box-shadow: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; } .ds .talk-btn:hover:not(:disabled) { background: var(--ink); filter: brightness(1.25); } .ds .talk-btn.hidden { display: none; }
+.ds .talk-btn svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .ds .talk-btn.live, .ds .talk-btn.live:hover:not(:disabled) { background: #35c98a; color: var(--ink); filter: none; }
+.ds .talk-pop { position: fixed; z-index: 11; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 80px); overflow: auto; padding: 12px; display: grid; gap: 12px; border-radius: var(--r-2); background: var(--white); color: var(--ink); box-shadow: 0 var(--edge) 0 var(--edge-ink), 0 0 0 2px var(--border); } .ds .talk-pop.hidden, #gameVoiceSlot:not(:has(> :not(.hidden))) { display: none; }
+#gameVoiceSlot .voice-dock { position: static; z-index: auto; width: auto; box-shadow: none; } #gameVoiceSlot .voice-join { justify-content: center; width: 100%; box-shadow: none; }
+.ds .talk-react { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; } .ds .talk-react p { grid-column: 1 / -1; margin: 0; text-align: center; } .ds .talk-react .react-btn { width: 100%; min-width: 0; border-radius: var(--r-1); font-size: 1.5rem; }
+.ds .talk-react.wide { grid-template-columns: repeat(4, 1fr); } .ds .talk-react.wide .react-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; height: auto; padding: 6px 2px; font-size: .75rem; line-height: 1.15; }
 
 /* settings some games have of their own */
 .ds .settings-box h3, .ds .lobby-setup h3, .ds .lobby-players h3 { font: 700 var(--t-3)/1.3 var(--text-font); margin: var(--s-5) 0 var(--s-3); } .ds .settings-box > :first-child { margin-top: 0; }
@@ -349,6 +357,10 @@ body.ds {
 .ds .uniq { background: none; box-shadow: inset 0 0 0 2px var(--border); opacity: 1; align-content: start; padding: 10px 12px; } .ds .uniq:hover:not(:disabled) { background: none; } .ds .uniq:disabled { background: none; color: var(--ink-2); } .ds .uniq.on, .ds .uniq.on:hover:not(:disabled) { background: #efe6ff; box-shadow: inset 0 0 0 2px #8b3df0; color: var(--ink); } .ds .uniq:not(.on) .uniq-cost { background: var(--lilac); } .ds .uniq-cost { background: var(--yellow); color: var(--ink); } .ds .uniq-name { font-size: var(--t-small); font-weight: 700; } .ds .uniq-text { font-weight: 500; font-size: var(--t-min); color: var(--ink-2); }
 .ds .pk-set-sum, .ds .pk-set-sum.usdt { background: #d5f4e4; border: 0; color: #0d5c31; font-weight: 600; border-radius: var(--r-1); }
 
+@media (max-width: 1140px) {
+  .ds:not([data-phase="lobby"], [data-phase="home"]) .topbar #leaveBtn { width: 44px; padding: 0; font-size: 0; } .ds:not([data-phase="lobby"], [data-phase="home"]) .topbar #leaveBtn::after { content: '✕'; font-size: 1.05rem; }
+  .ds .talk-btn { width: 44px; padding: 0; } .talk-label { display: none; } .talk-btn .voice-count { position: absolute; right: -5px; top: -5px; }
+}
 @media (max-width: 1000px) {
   .ds[class*="on-"] .topbar { flex-wrap: nowrap; padding: 8px 14px; }
   .ds:not(.at-home)[class*="on-"] .topbar #boardBtn, .ds:not(.at-home) .topbar > #topRules, .ds .room-pill > span:first-child { display: none; } .ds .room-pill { padding: 5px 6px; }
@@ -380,8 +392,9 @@ body.ds {
   .ds .lobby-head .back-home { width: 44px; padding: 0; flex: none; font-size: 0; } .ds .lobby-head .back-home::after { content: '←'; font-size: 1.15rem; } /* the title needs the room */
   .ds .topbar #leaveBtn { width: 44px; padding: 0; flex: none; font-size: 0; } .ds .topbar #leaveBtn::after { content: '✕'; font-size: 1.05rem; }
 }
+@media (max-width: 600px) { .ds:not([data-phase="lobby"], [data-phase="home"])[class*="on-"] .topbar #profileBtn { display: none; } } /* room for the talk button; the account is on the way in and out */
 @media (max-width: 380px) { .ds:not(.at-home)[class*="on-"] .topbar .brand { display: none; } } /* the menu has the way home */
-@media (max-width: 360px) { .ds .topbar .room-pill .code { padding-inline: 6px; font-size: .9375rem; letter-spacing: .04em; } } /* the widest code fits too */
+@media (max-width: 360px) { .ds:not([data-phase="lobby"], [data-phase="home"])[class*="on-"] .topbar { padding-inline: 10px; gap: 5px; } .ds .topbar .room-pill .code { padding-inline: 6px; font-size: .9375rem; letter-spacing: .04em; } } /* the widest code fits too */
 
 /* ---------- 11. small windows and labels ---------- */
 .ds .status { font-size: .78rem; font-weight: 700; padding: 2px 10px; }

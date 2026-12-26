@@ -27,6 +27,8 @@ Site.init({
   },
 });
 Voice.init({ socket, me: () => state && state.me && state.me.id, route: () => true, channel: () => 'all', transcripts: () => false });
+Talk.use({ items: () => Talk.emoji(['👀', '🕵️', '🎯']), can: () => true, send: emoji => send('react', { emoji }) });
+socket.on('reaction', r => Talk.float(r.emoji, $(`#spySeats [data-pid="${r.from}"]`) || $(`#spyPlayers [data-pid="${r.from}"]`)));
 fetch('/api/spy/locations').then(r => r.json()).then(d => { LOCS = d.locations || []; render(); }).catch(() => {});
 
 const locName = id => { const l = LOCS.find(x => x.id === id); return l ? (lang === 'ru' ? l.ru : l.en) : id; };
@@ -101,6 +103,7 @@ function render() {
   if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/spy/?room=${state.code}`); }
   updateTurnAlert(spyNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
+  Talk.update();
   Results.sync();
   if (!inRoom) return show('home');
   if (state.phase === 'lobby') { show('lobby'); return renderLobby(); }
