@@ -26,6 +26,7 @@ function people() {
 }
 // a few free seats show that there's room for more
 const seatsFor = r => Math.min(r.maxPlayers, Math.max(4, r.minPlayers, r.players.length + (r.players.length >= r.minPlayers ? 1 : 0)));
+export { people };
 
 function paintList(room) {
   [...list.querySelectorAll('li:not(.empty)')].forEach((li, i) => { const p = room.players[i]; if (p) li.style.setProperty('--seat', paints.get(p.id)); });
