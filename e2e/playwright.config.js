@@ -8,9 +8,9 @@ module.exports = defineConfig({
   outputDir: 'test-results',
   reporter: 'list',
   forbidOnly: !!process.env.CI,
-  workers: 3,
+  workers: 2,
   timeout: 90000,
-  use: { screenshot: 'only-on-failure' },
+  use: { actionTimeout: 30000, navigationTimeout: 30000, screenshot: 'only-on-failure' },
   projects: ['chromium', 'firefox', 'webkit'].map(browserName => ({
     name: browserName,
     use: { browserName },
