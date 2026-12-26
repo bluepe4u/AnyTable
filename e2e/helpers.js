@@ -99,17 +99,25 @@ async function clearDialogs(page) {
   }
 }
 
+// Firefox can miss Playwright's navigation event when opening several new tabs.
+// Wait for the real document to finish loading, including on a join URL that the site rewrites.
+async function openTycoon(page, url) {
+  if (page.context().browser().browserType().name() !== 'firefox') return page.goto(url);
+  await page.evaluate(url => location.assign(url), url);
+  await page.waitForFunction(() => location.pathname === '/tycoon/' && document.readyState === 'complete');
+}
+
 // The first page opens a room, the others join it, and the host starts the game.
 async function startGame(server, pages, settings = {}) {
   const [host, ...others] = pages;
-  await host.goto(`${server.url}/tycoon/`);
+  await openTycoon(host, `${server.url}/tycoon/`);
   await host.locator('#createBtn').waitFor();
   await clearDialogs(host);
   await host.click('#createBtn');
   await host.locator('#lobby').waitFor();
   const code = (await host.textContent('#topCode')).trim();
   for (const p of others) {
-    await p.goto(`${server.url}/tycoon/?room=${code}&join=1`);
+    await openTycoon(p, `${server.url}/tycoon/?room=${code}&join=1`);
     await p.locator('#lobby').waitFor();
     await clearDialogs(p);
   }
