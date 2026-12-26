@@ -301,7 +301,6 @@ test('a reload in the middle of a turn comes back to the same decision', async (
 // what's left of a phone's screen with the browser's own bars showing, a small phone, and sideways
 const phones = [[390, 664], [360, 640], [360, 600], [320, 568], [844, 390]];
 const cases = phones.flatMap(([width, height]) => ['en-US', 'ru-RU'].map(locale => ({ width, height, locale })));
-const headerIssue = 'https://github.com/bluepe4u/AnyTable/issues/22';
 const debtIssue = 'https://github.com/bluepe4u/AnyTable/issues/21';
 for (const { width, height, locale } of cases) {
   test(`${locale} ${width}×${height}: every button of the turn and of a street's window can be pressed without hunting`, async ({ play, server }) => {
@@ -324,12 +323,9 @@ for (const { width, height, locale } of cases) {
     await visible(page, '#rollBtn');
     assert.equal(await page.locator('html').getAttribute('lang'), locale.slice(0, 2));
     assert.ok((await page.textContent('#rollBtn')).includes(locale === 'ru-RU' ? 'Бросить кубики' : 'Roll the dice'));
-    await reachable('the roll', '#rollBtn');
-    const leave = await unreachableOn(page, '#leaveBtn');
+    await reachable('the roll', '#rollBtn', '#leaveBtn');
     const leaveRight = await page.locator('#leaveBtn').evaluate(el => el.getBoundingClientRect().right);
-    const issues = [];
-    if (leave.length) assert.ok(leaveRight > width, 'the leave button is unreachable inside the screen');
-    if (leaveRight > width) issues.push(headerIssue);
+    assert.ok(leaveRight <= width, 'the leave button fits the screen (#22)');
     // an offer that came in
     await server.room(g.code, room => {
       const [a, b] = room.g.order;
@@ -361,10 +357,12 @@ for (const { width, height, locale } of cases) {
     });
     await visible(page, '#payDebtBtn');
     await reachable('a debt', '#payDebtBtn');
-    if ((await unreachableOn(page, '#bankruptBtn')).length) {
-      assert.ok(await page.locator('#bankruptBtn').evaluate(el => el.getBoundingClientRect().bottom > innerHeight),
-        'the bankruptcy button is unreachable inside the screen');
-      issues.push(debtIssue);
+    const unreachableDebt = await unreachableOn(page, '#bankruptBtn');
+    if (unreachableDebt.length) {
+      assert.ok(await page.locator('#bankruptBtn').evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.top < innerHeight && r.bottom > innerHeight;
+      }), 'only the bottom of the bankruptcy button may be clipped by #21');
     }
     // a street's window: all of it on the screen, or it scrolls
     await page.click('#squares [data-sq="21"]');
@@ -393,19 +391,12 @@ for (const { width, height, locale } of cases) {
     const { scrollWidth, innerWidth } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
     }));
-    const overflow = scrollWidth > Math.min(width, innerWidth);
-    if (overflow) {
-      assert.ok(leaveRight > width && scrollWidth <= Math.ceil(leaveRight), 'sideways scroll beyond the leave button');
-    }
+    assert.ok(scrollWidth <= Math.min(width, innerWidth), 'no sideways scroll');
     await g.close();
 
-    // Apply the expected failure only after all other checks. Even a partial fix must be reported.
-    if (width === 320 && height === 568) {
-      const known = locale === 'ru-RU' ? [headerIssue, debtIssue] : [headerIssue];
-      assert.deepEqual(issues, known, 'the set of known layout failures changed');
-      test.fail(true, known.join(' '));
-    }
-    assert.deepEqual(issues, [], 'phone controls must fit and be reachable');
+    // Only this final assertion can be an expected failure. A fix is an unexpected pass.
+    test.fail(width === 320 && height === 568 && locale === 'ru-RU', debtIssue);
+    assert.deepEqual(unreachableDebt, [], 'the bankruptcy button must be reachable');
   });
 }
 
