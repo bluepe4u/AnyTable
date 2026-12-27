@@ -2002,14 +2002,16 @@ Site.setHome = function setHome(home) {
   refreshHome();
 };
 
-// Only ask once per visible stretch of play, even if the browser refuses.
-let screenLock = null, keepAwake = false;
+// The screen stays on while a game runs in view, also for those who only watch. One request at a time:
+// Safari grants it only just after a press, so after a refusal the player's next press asks again.
+let screenLock = null, keepAwake = false, lockRefused = false;
 let wakeChange = Promise.resolve();
 function updateWakeLock() {
   const { phase } = document.body.dataset;
   const wanted = !document.hidden && !!phase && !['home', 'lobby', 'ended'].includes(phase);
   if (wanted === keepAwake || !navigator.wakeLock) return;
   keepAwake = wanted;
+  lockRefused = false;
   // Queue changes behind any pending request so a late lock is released when play stops.
   wakeChange = wakeChange.then(async () => {
     if (keepAwake && (!screenLock || screenLock.released)) {
@@ -2018,14 +2020,22 @@ function updateWakeLock() {
       await screenLock.release();
       screenLock = null;
     }
-  }).catch(() => {}); // The browser can decline, for example on low battery.
+  }).catch(() => { lockRefused = keepAwake; }); // for example on low battery
+}
+function askWakeLockAgain() {
+  if (!lockRefused) return;
+  keepAwake = false;
+  updateWakeLock();
 }
 
 // A game's page is on the design system (class ds) on its welcome screen and in the lobby. A running
 // game has its own look until it moves over (class ds-game on its page); the games set data-phase
 // just before they call setHome.
 const isGamePage = document.body.matches('.ds:not(.hub)');
-if (isGamePage) document.addEventListener('visibilitychange', updateWakeLock);
+if (isGamePage) {
+  document.addEventListener('visibilitychange', updateWakeLock);
+  for (const press of ['pointerup', 'keydown']) document.addEventListener(press, askWakeLockAgain, { capture: true, passive: true });
+}
 Site.look = function look() {
   if (!isGamePage) return;
   updateWakeLock();
