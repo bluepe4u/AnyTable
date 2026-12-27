@@ -181,7 +181,8 @@ test('friends open the Activity and play Mafia without a form', { timeout: 24000
     assert.ok(calm < 100, 'the game got stuck');
     if (!pressed) await ann.waitForTimeout(100);
   }
-  for (const p of all) assert.equal(await p.inGame(() => state.phase), 'ended');
+  // the news reaches each player in their own time
+  for (const p of all) for (let i = 0; await p.inGame(() => state.phase) !== 'ended'; i++) { assert.ok(i < 100, 'not everyone saw the end'); await p.waitForTimeout(50); }
   noErrors([...all, eve, late]);
   await close([...all, eve, late]);
 });
