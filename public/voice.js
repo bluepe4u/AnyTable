@@ -26,6 +26,7 @@ const Voice = (() => {
   let cfg = null; // { socket, route(from, to), channel(), transcripts(), clipMeta(), glow(), sink() }
   let joined = false;
   let joining = false;
+  let visits = 0; // how often this tab has come in: an answer to an earlier visit doesn't count
   let conn = 0; // this visit's number from the server; 0 while it doesn't know we're here
   let relay = false; // connect through the relay only (the table is open to strangers)
   let mic = null; // { stream, track }; null: only listening
@@ -219,17 +220,28 @@ const Voice = (() => {
     serverStt = !!res.stt;
   }
 
+  // My address stays hidden from the others at a table open to strangers, and always for a streamer:
+  // through our relay or not at all.
+  const hidden = () => relay || store.get('mafia.streamer') === 'on';
+  const hasRelay = () => ice.servers.some(s => [].concat(s.urls).some(u => u.startsWith('turn')));
+
   // tell the server we're here; every connection from before belongs to the past
   function enter() {
     dropAll();
     conn = 0;
-    const here = room;
-    cfg.socket.emit('voice:join', { mic: !!mic }, res => {
-      if (!joined || room !== here || !res) return;
+    const visit = ++visits;
+    cfg.socket.emit('voice:join', { mic: !!mic }, async res => {
+      if (!joined || visit !== visits || !res) return;
       if (!res.ok) { toast(t(res.error.key)); return leave(); }
-      conn = res.conn;
       relay = !!res.relay;
-      onPeers(res);
+      present = res.peers;
+      if (hidden() && !hasRelay()) {
+        await loadIce(); // the list of servers may have failed to load
+        if (!joined || visit !== visits) return;
+        if (!hasRelay()) { toast(t('voice.noRelay')); return leave(); }
+      }
+      conn = res.conn;
+      onPeers({ peers: present });
     });
   }
 
@@ -255,10 +267,7 @@ const Voice = (() => {
   // Of each pair one browser leads: it makes the offers, the other answers. So they never collide.
   function connect({ id: pid, conn: theirs }) {
     dropPeer(pid);
-    const hasRelay = ice.servers.some(s => [].concat(s.urls).some(u => u.startsWith('turn')));
-    // hide my address from the others: at a table open to strangers, and always for a streamer
-    const hide = hasRelay && (relay || store.get('mafia.streamer') === 'on');
-    const pc = new RTCPeerConnection({ iceServers: ice.servers, iceTransportPolicy: hide ? 'relay' : 'all', bundlePolicy: 'max-bundle' });
+    const pc = new RTCPeerConnection({ iceServers: ice.servers, iceTransportPolicy: hidden() ? 'relay' : 'all', bundlePolicy: 'max-bundle' });
     const audio = new Audio();
     audio.autoplay = true;
     const p = { pid, conn: theirs, pc, audio, sender: null, sent: null, lead: String(me()) > String(pid), queue: Promise.resolve(), tries: 0, timer: null, lost: false };
@@ -336,8 +345,9 @@ const Voice = (() => {
     });
   }
 
-  function onPeers({ peers: list }) {
+  function onPeers({ peers: list, relay: strangers = relay }) {
     present = list || [];
+    relay = strangers; // before connecting to anyone new: the table may have been opened to strangers
     if (joined && conn) {
       for (const p of present) if (p.id !== me() && peers.get(p.id)?.conn !== p.conn) connect(p);
       for (const pid of [...peers.keys()]) if (!present.some(p => p.id === pid)) dropPeer(pid);
@@ -522,7 +532,7 @@ const Voice = (() => {
         if (!(r && r.moved)) present = [];
         render();
       });
-      socket.on('disconnect', () => { if (!joined) return; conn = 0; dropAll(); applyMic(); render(); });
+      socket.on('disconnect', () => { if (!joined) return; visits += 1; conn = 0; dropAll(); applyMic(); render(); });
       // in the room again after a lost connection (the server has forgotten us), or in a new one
       socket.on('session', () => { if (joined) enter(); });
     },

@@ -114,6 +114,22 @@ test('voice hub: where strangers meet, browsers are told to use the relay only',
   assert.strictEqual(join(b).relay, false);
 });
 
+test('voice hub: a table opened to strangers while its players talk needs the relay from the next one who joins', () => {
+  const { nsp, connect, sent } = fakeNsp();
+  let open = false;
+  const hub = createVoiceHub(nsp, { strangers: () => open });
+  const [a, b, c] = ['pa', 'pb', 'pc'].map((pid, i) => connect(`s${i}`, 'ROOM', pid));
+  for (const x of [a, b, c]) hub.attach(x.s, x.ctx);
+  assert.strictEqual(join(a).relay, false);
+  open = true;
+  assert.strictEqual(join(b).relay, true);
+  assert.strictEqual(sent.at(-1).data.relay, true); // and so does everyone already in it
+  open = false; // the stranger is still there
+  assert.strictEqual(join(c).relay, true);
+  for (const x of [a, b, c]) x.s.fire('voice:leave');
+  assert.strictEqual(join(a).relay, false);
+});
+
 test('voice hub: a message without its fields is ignored', () => {
   const { nsp, connect } = fakeNsp();
   const hub = createVoiceHub(nsp);

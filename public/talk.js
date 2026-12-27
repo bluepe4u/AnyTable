@@ -78,7 +78,7 @@ const Talk = (() => {
   btn.onclick = () => { if (held) { held = false; return; } open(!isOpen()); };
 
   document.addEventListener('pointerdown', e => { if (isOpen() && !e.target.closest('#talkPop, #talkBtn')) open(false); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen()) { open(false); btn.focus(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen()) { if (document.activeElement !== document.body) btn.focus(); open(false); } }); // back to the button only for someone moving with Tab
   window.addEventListener('resize', () => { if (isOpen()) place(); });
   document.addEventListener('voice:change', () => { if (cfg) { paintButton(); if (isOpen()) place(); } });
 

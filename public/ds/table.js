@@ -139,4 +139,4 @@ async function start() {
 update();
 start();
 // the running game's own letters, so they don't swap in under the players when it starts
-addEventListener('load', () => setTimeout(() => document.fonts.load('15px Geist', 'aя'), 2000));
+setTimeout(() => document.fonts.load('15px Geist', 'aя').catch(() => {}), 2000); // left the page meanwhile: no matter

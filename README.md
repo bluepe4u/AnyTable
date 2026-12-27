@@ -91,6 +91,10 @@ added once on start and then edited in the admin panel like any other. Set `INDE
 letters/digits) in `/etc/mafia.env` to have Bing, Yandex and others notified the moment an article is
 published. To see search traffic, verify the domain in Google Search Console and Yandex Webmaster
 (a DNS TXT record) and submit `https://houseruled.com/sitemap.xml` there.
+`npm test` checks the articles in `content/blog` for filler text and compares their numbers with the
+games' rules; `node tools/blog/check.js` lists the problems with their lines. The numbers themselves come
+from the simulations next to it (`mafia-odds.js`, `house-rules.js`, `poker-night.js`).
+`tools/blog/STYLE.md` says how the articles are written and in what order to work.
 
 **Fonts** are served from the site itself (`public/fonts`, SIL Open Font License), each with Latin
 and Cyrillic: Geist and Geist Mono for text, Oranienbaum for headings (Cormorant for their italics),
@@ -155,7 +159,7 @@ whole site in the admin panel (Функции / Features); each room's own setti
 
 Each phone simply doesn't send audio to anyone not allowed to hear it. At public tables, and for
 anyone in streamer mode, the sound goes through our relay only, so players don't learn each other's
-IP address. The installer sets up that TURN relay (coturn, ports 3478 and 49160–50359/udp), which
+IP address; without a relay the voice chat stays off there. The installer sets up that TURN relay (coturn, ports 3478 and 49160–50359/udp), which
 also carries the sound for networks that block direct connections;
 its secret lives in `/etc/mafia.env`.
 
@@ -188,7 +192,7 @@ The site also hosts Tycoon, a property-trading board game, at `/tycoon/` (switch
 accounts, photos and decency status with Mafia, and keeps its own stats and leaderboard.
 
 - For 2–8 players: a town of our own, 40 squares whose street names fit their colour, colours that run
-  from cold (cheap) to hot (expensive), our own prices and rents in ₽ (`src/monopoly/board.js`), 15 Rumours and 15 Post cards, salary at Start,
+  from cold (cheap) to hot (expensive), our own prices and rents, shown in $ in English and ₽ in Russian (`src/monopoly/board.js`), 15 Rumours and 15 Post cards, salary at Start,
   doubles and three-doubles-to-the-Queue, the Queue (a fee, a pass, or doubles within three turns),
   buying or auctioning, colour sets with double rent, even building with the bank's 32 houses and 12
   towers, mortgages (+10% to lift), trades (10% interest on mortgaged property), debts and bankruptcy.
@@ -310,19 +314,19 @@ house rules sheet: Witch, Thief, Magician, King, Abbot, Merchant, Architect, Dip
 
 ## Rules as implemented
 
-**Roles:** Citizen, Mafia, Cop, Doctor, Hooker (Cop/Doctor/Hooker are on the town side).
+**Roles:** Citizen, Mafia, Cop, Doctor, Singer (Cop/Doctor/Singer are on the town side; the Singer is `hooker` in the code).
 Default counts by player count (host can override in the lobby):
 
-| Players | Mafia | Cop | Doctor | Hooker |
+| Players | Mafia | Cop | Doctor | Singer |
 |---|---|---|---|---|
 | 4 | 1 | 1 | – | – |
-| 5 | 1 | 1 | 1 | – |
-| 6–8 | 2 | 1 | 1 | – |
-| 9–11 | 3 | 1 | 1 | 1 |
-| 12 | 4 | 1 | 1 | 1 |
+| 5–7 | 1 | 1 | 1 | – |
+| 8 | 2 | 1 | 1 | – |
+| 9–11 | 2 | 1 | 1 | 1 |
+| 12 | 3 | 1 | 1 | 1 |
 
 **Night** (game starts with Night 1; the host can turn off the Mafia kill on Night 1 so the Mafia only meet — other roles still act). All night roles pick a target at the same time; the night resolves once all have picked (or the host forces it):
-1. **Hooker** visits a player — that player's night action is cancelled. Visiting any Mafia member cancels the Mafia kill for that night, even when several Mafia are alive.
+1. **Singer** visits a player — that player's night action is cancelled. Visiting any Mafia member cancels the Mafia kill for that night, even when several Mafia are alive.
 2. **Mafia** each pick a target or "nobody" (they see each other's picks). Most votes wins; a tie or a "nobody" majority means no kill.
 3. **Doctor** protects a player or nobody: never the same player two nights in a row, and themself only once per game (a blocked attempt still counts).
 4. **Cop** learns whether their target is Mafia (private note).
@@ -380,11 +384,17 @@ the score sheet. Who may be heard goes through `Room.floor()` and is kept by the
   that game has moved too (`ds-game` on its body, as Tycoon and Kingdoms have). A running game borrows the page's 3D
   through `duringGame()` in `table.js`, or in `switch3d.js` with a 3D switch in the settings menu. `/design/` shows every part. The pieces are made with
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
-- `public/` — the games' scripts, styles and pictures, served as they are (vanilla JS, no build
-  step); `public/common.js` holds what all the games
-  share: login, avatars and cosmetics, sounds and turn alerts, the profile window (stats for every
-  game, wardrobe, account), the admin panel (who's online, rooms, decency, gifts, renames,
+- `public/` — the games' scripts, styles and pictures (vanilla JS, no build step); `public/common.js`
+  holds what all the games share: login, avatars and cosmetics, sounds and turn alerts, the profile
+  window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, decency, gifts, renames,
   password resets), gifts and the "back to my game" banner
+- `src/assets.js` — how a page gets to the browser fast. While sending, it puts a version on the address
+  of every file a page, a style or a script names (`/ds/ds.css?v=…`), so browsers keep the file for
+  good and a changed one has a new address; it sends scripts, styles and models compressed; and it
+  fills the pages' `data-i18n` texts in the visitor's language, so nothing is empty until the scripts
+  have run. Two things to keep: a script that puts a file's name together writes it as one template
+  string that starts with the folder (`` `/kingdoms/models/${name}.glb` ``), and a page's 3D goes into
+  `modules` and `early` of `Page.astro`, which load after the first screen (`public/ds/late.js`)
 - `public/results.js` with `components/Results.astro` — the window at the end of every game;
   `public/talk.js` — the button in the top bar with the voice chat (`voice.js`) and the reactions.
   Each game only says what goes into them (`Results.use()`, `Talk.use()`)

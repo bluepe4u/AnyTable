@@ -2,11 +2,15 @@
 // The shell of the home page and the games: head, top bar, <main>, the shared scripts.
 // Slots: head, backdrop, main (default), dialogs (after main).
 // Scripts are plain files in public/, in the order given; the site's Content-Security-Policy
-// allows only those, never inline ones. `modules` are ES modules, loaded after them.
+// allows only those, never inline ones. `modules` are ES modules: the 3D, with the files it needs in
+// `early`. Nobody misses it while a still picture shows the same, so it waits in a <template> until
+// the first screen is complete (public/ds/late.js); loaded at once it held the page itself up.
+// The server puts the texts, and a version on every address, into the page (src/assets.js); a tag
+// with data-lang is only for that language.
 // `gameColor` is the browser bar's colour while a game runs (Site.look in common.js).
 // A page on the design system passes css ['/ds/ds.css'] and `ds` in bodyClass (see /design/).
 import Topbar from '../components/Topbar.astro';
-const { path, color, gameColor, title, description, ogTitle = title, ogDescription = description, image, icon, css = [], bodyClass, current, rules, scripts, modules = [], fonts = ['/fonts/geist-latin-wght-normal.woff2', '/fonts/geist-cyrillic-wght-normal.woff2'] } = Astro.props;
+const { path, color, gameColor, title, description, ogTitle = title, ogDescription = description, image, icon, css = [], bodyClass, current, rules, scripts, modules = [], early = { modules: [], pieces: [] }, fonts = ['/fonts/geist-latin-wght-normal.woff2', '/fonts/geist-cyrillic-wght-normal.woff2'] } = Astro.props;
 const url = new URL(path, Astro.site).href;
 ---
 <!doctype html>
@@ -32,7 +36,7 @@ const url = new URL(path, Astro.site).href;
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" href={icon}>
-  {fonts.map(href => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin>)}
+  {fonts.map(href => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin data-lang={href.includes('cyrillic') ? 'ru' : undefined}>)}
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/style.css">
   {css.map(href => <link rel="stylesheet" href={href}>)}
@@ -52,7 +56,12 @@ const url = new URL(path, Astro.site).href;
   <slot name="dialogs" />
 
   <div id="toast" class="toast hidden"></div>
-  {['/socket.io/socket.io.js', '/i18n.js', ...scripts].map(src => <script is:inline src={src}></script>)}
-  {modules.map(src => <script is:inline type="module" src={src}></script>)}
+  {['/socket.io.min.js', '/i18n.js', ...scripts].map(src => <script is:inline src={src}></script>)}
+  {modules.length > 0 && <template id="late">
+    {early.modules.map(href => <link rel="modulepreload" href={href}>)}
+    {early.pieces.map(href => <link rel="preload" href={href} as="fetch" crossorigin>)}
+    {modules.map(src => <script is:inline type="module" src={src}></script>)}
+  </template>}
+  {modules.length > 0 && <script is:inline type="module" src="/ds/late.js"></script>}
 </body>
 </html>

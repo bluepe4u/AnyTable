@@ -5,6 +5,7 @@
 // doesn't need one.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const { chromium } = require('playwright');
 const { startServer, guest, clearDialogs } = require('./helpers');
 
@@ -217,6 +218,84 @@ test('spy: who watches a round is not heard at the table', { skip: !SOUND }, asy
   await talk(host, true);
   assert.deepEqual(await Promise.all([hears(player, watcher), hears(player, host), hears(watcher, host)]), [false, true, true]);
   await close(pages);
+});
+
+test('a streamer connects through the relay or not at all', { skip: !SOUND }, async () => {
+  const { pages } = await lobby('mafia', 2);
+  const [a, b] = pages;
+  await joinVoice(a);
+  await b.evaluate(() => {
+    localStorage.setItem('mafia.streamer', 'on');
+    const Real = RTCPeerConnection;
+    window.policies = [];
+    window.RTCPeerConnection = function (config) { window.policies.push(config.iceTransportPolicy); return new Real(config); };
+  });
+  // this server has no relay
+  await b.locator('.voice-join').click();
+  await b.getByText('without showing your IP address').waitFor();
+  assert.deepEqual(await b.evaluate(() => [Voice.joined, window.policies]), [false, []]);
+
+  // the list of servers fails to load at first, then it names a relay
+  await b.reload();
+  await b.locator('#lobby').waitFor();
+  await b.evaluate(() => {
+    const Real = RTCPeerConnection;
+    window.policies = [];
+    window.RTCPeerConnection = function (config) { window.policies.push(config.iceTransportPolicy); return new Real(config); };
+  });
+  let asked = 0;
+  await b.route('**/api/voice/ice', route => (++asked === 1 ? route.abort() : route.fulfill({ json: { ok: true, iceServers: [{ urls: ['turn:127.0.0.1:9?transport=udp'], username: 'u', credential: 'c' }] } })));
+  await b.locator('.voice-join').click();
+  await b.waitForFunction(() => window.policies.length > 0);
+  assert.deepEqual(await b.evaluate(() => [Voice.joined, window.policies]), [true, ['relay']]);
+  assert.equal(asked, 2);
+  await close(pages);
+});
+
+test('a table opened to strangers while its players talk: whoever comes next is reached through the relay', { skip: !SOUND }, async () => {
+  const names = ['Ann', 'Bob', 'Cid'];
+  const own = await startServer({ files: {
+    'users.json': {
+      users: Object.fromEntries(names.map(n => [`u${n}`, { id: `u${n}`, username: n, likes: 0, dislikes: 0, createdAt: 1 }])),
+      sessions: Object.fromEntries(names.map(n => [createHash('sha256').update(`token${n}`).digest('hex'), `u${n}`])),
+      invites: {}, ratingLog: [], features: {},
+    },
+    'tables.json': { tables: { ABCDEFGH: { id: 'ABCDEFGH', name: 'Friends', ownerId: 'uAnn', members: ['uAnn', 'uBob'], createdAt: 1, current: null, history: [] } } },
+  } });
+  try {
+    const [ann, bob, cid] = await Promise.all(names.map(async n => {
+      const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce' });
+      await context.addInitScript(token => {
+        localStorage.setItem('mafia.auth', token);
+        const Real = RTCPeerConnection;
+        window.policies = [];
+        window.RTCPeerConnection = function (config) { window.policies.push(config.iceTransportPolicy); return new Real(config); };
+      }, `token${n}`);
+      await context.route('**/api/voice/ice', route => route.fulfill({ json: { ok: true, iceServers: [{ urls: ['turn:127.0.0.1:9?transport=udp'], username: 'u', credential: 'c' }] } }));
+      const page = await context.newPage();
+      page.errors = [];
+      page.on('pageerror', e => page.errors.push(e.message));
+      await page.goto(`${own.url}/mafia/`);
+      await page.locator('#createBtn').waitFor();
+      return page;
+    }));
+    const { code } = await ann.evaluate(() => api('tables/start', { id: 'ABCDEFGH', game: 'mafia' }));
+    const enter = async page => {
+      await page.goto(`${own.url}/mafia/?room=${code}&join=1`);
+      await page.locator('#lobby').waitFor();
+      await clearDialogs(page);
+      await joinVoice(page);
+    };
+    const policies = (page, n) => page.waitForFunction(k => window.policies.length >= k && window.policies, n).then(h => h.jsonValue());
+    await enter(ann);
+    await enter(bob);
+    assert.deepEqual([await policies(ann, 1), await policies(bob, 1)], [['all'], ['all']]);
+    await ann.evaluate(() => api('tables/visibility', { id: 'ABCDEFGH', public: true }));
+    await cid.evaluate(() => api('tables/join', { id: 'ABCDEFGH' }));
+    await enter(cid);
+    assert.deepEqual([await policies(ann, 2), await policies(bob, 2), await policies(cid, 2)], [['all', 'relay'], ['all', 'relay'], ['relay', 'relay']]);
+    await close([ann, bob, cid]);
+  } finally { await own.stop(); }
 });
 
 test('on a phone the button stays in reach while a window is open, and bots alone need no voice chat', async () => {
