@@ -551,7 +551,10 @@ for (const size of Object.keys(SIZES)) {
     await wholeBoard(page);
     assert.ok(Math.abs((await look(7)).size - before.size) < .005, 'the whole board is back');
 
+    const tab = async n => { if (size === 'phone') await page.locator('.game-tabs button').nth(n).click(); };
+    await tab(1); // the streets
     await page.click('#buildBox [data-build="1"]');
+    await tab(0);
     await settled(1);
     await wholeBoard(page);
     await g.close();

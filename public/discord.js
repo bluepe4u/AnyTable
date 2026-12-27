@@ -60,7 +60,7 @@
   // results offer another game.
   function furnish() {
     const $ = id => document.getElementById(id);
-    document.body.classList.add('dc');
+    document.body.classList.add('dc', 'fit');
     outer.shaped?.();
     const say = (el, key) => { el.dataset.i18n = key; el.textContent = t(key); return el; };
     const home = say($('homeBtn'), 'dc.games'), title = document.querySelector('.lobby-head h1'), invite = say($('copyLink'), 'dc.invite');
@@ -76,7 +76,11 @@
     // the page fills the foot again and again
     new MutationObserver(() => { if (another.parentNode !== foot) foot.prepend(another); }).observe(foot, { childList: true });
     panels($, say);
-    tabs($, say);
+    if (typeof GameTabs !== 'undefined' && GameTabs) { // (ds/tabs.js)
+      title.after(GameTabs.nav);
+      const chat = GameTabs.nav.querySelector('[data-i18n="tab.chat"]');
+      if (chat) say(chat, 'dc.notes'); // people talk in Discord, this is for the log
+    }
     for (const box of document.querySelectorAll('.sheet-body, .rules-body, #sqCard, .lobby-players, .side-more, .tab-panel, .chat-list, .sp-panel, #privateLog, .action-panel, .cit-side .log')) Pages.add(box);
   }
 
@@ -126,61 +130,12 @@
     more.prepend(city);
     show(chosen?.game === state.gameId && rows[chosen.at] ? chosen.at : 0);
   }
-  // On a phone a table doesn't fit in one screen, so its parts are tabs: at the bottom, or in the bar when
-  // the phone lies on its side (discord.css). On a computer everything stays side by side.
-  // game: what asks its player for something, then each tab's name, its parts, and what is news there.
-  const TABS = {
-    'on-mafia': ['#table .seat > button:not(:disabled), .pp-acts .primary', ['dc.table', '.table-wrap'], ['ui.yourRole', '.role-box, #clubPanel, #privateBox', '#privateLog li'], ['dc.notes', '.tabs-card', '.badge:not(.hidden)'], ['dc.host', '#hostPanel']],
-    mono: ['#turnPanel.mine, #turnPanel .primary', ['dc.board', '.player-list, .board-area, .turn-panel'], ['mono.streets.title', '.side-more', '#buildBox:not(.hidden) button:not(:disabled), #dealsBox .deal-card'], ['dc.news', '.news']],
-    spyfall: ['.sp-pick button, .sp-vote button, #nextBtn', ['dc.table', '.sp-left'], ['spy.locations', '.sp-tabbed']],
-    cit: ['#actionPanel.mine', ['dc.table', '.char-track, .action-panel, .my-board'], ['dc.cities', '.opponents'], ['dc.notes', '.log-card']],
-  };
-  function tabs($, say) {
-    const game = Object.keys(TABS).find(c => document.body.classList.contains(c));
-    if (!game) return;
-    const [asks, ...parts] = TABS[game], page = $('game'), nav = document.createElement('div');
-    nav.className = 'dc-tabs';
-    nav.setAttribute('role', 'tablist');
-    const show = at => {
-      page.dataset.at = at;
-      [...nav.children].forEach((b, i) => { b.setAttribute('aria-selected', i === at); b.classList.toggle('active', i === at); if (i === at) b.classList.remove('new'); });
-      dispatchEvent(new Event('resize')); // the game measures what it draws
-    };
-    parts.forEach(([key, what], i) => {
-      const b = say(document.createElement('button'), key);
-      b.type = 'button';
-      b.setAttribute('role', 'tab');
-      b.onclick = () => show(i);
-      nav.append(b);
-      for (const el of page.querySelectorAll(what)) el.dataset.of = i;
-    });
-    document.querySelector('.topbar .dc-title').after(nav);
-    show(0);
-    // your turn: back to the table, unless you're writing. News on another tab: a dot on it
-    let asked = false, due = false;
-    const had = parts.map(() => 0);
-    const look = () => {
-      due = false;
-      parts.forEach(([, , news], i) => {
-        const n = news ? page.querySelectorAll(news).length : 0;
-        const dot = nav.children[i].classList;
-        if (n > had[i] && page.dataset.at !== String(i)) dot.add('new');
-        else if (!n && dot.contains('new')) dot.remove('new'); // (removing nothing would count as a change, too)
-        had[i] = n;
-      });
-      const now = !!page.querySelector(asks);
-      if (now && !asked && page.dataset.at !== '0') { if (document.activeElement?.matches('input, textarea')) nav.firstChild.classList.add('new'); else show(0); }
-      asked = now;
-    };
-    new MutationObserver(() => { if (!due) { due = true; setTimeout(look); } }).observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled'] });
-    new MutationObserver(() => { if (document.body.dataset.phase === 'lobby') show(0); }).observe(document.body, { attributes: true, attributeFilter: ['data-phase'] });
-  }
 
   // The words that differ in Discord, put into the site's dictionary as soon as it is there and
   // before the page's own scripts read it. No voice of ours in Discord: the talk button is for reactions.
   function words() {
-    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'dc.table': 'Table', 'dc.board': 'Board', 'dc.cities': 'Cities', 'dc.notes': 'Log', 'dc.news': 'News', 'dc.host': 'Host', 'dc.pageBack': 'Previous page', 'dc.pageNext': 'Next page', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
-    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'dc.table': 'Стол', 'dc.board': 'Поле', 'dc.cities': 'Города', 'dc.notes': 'Записи', 'dc.news': 'Новости', 'dc.host': 'Ведущий', 'dc.pageBack': 'Предыдущая страница', 'dc.pageNext': 'Следующая страница', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
+    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'dc.notes': 'Log', 'dc.pageBack': 'Previous page', 'dc.pageNext': 'Next page', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
+    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'dc.notes': 'Записи', 'dc.pageBack': 'Предыдущая страница', 'dc.pageNext': 'Следующая страница', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
   }
 
   // ---------- the page Discord opens ----------

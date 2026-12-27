@@ -1,7 +1,7 @@
 'use strict';
 
-// Nobody scrolls for what they need: on a computer a lobby and a running game are one screen, on a
-// phone the players come before the rules. And what a press aims at stays where it is.
+// Nobody scrolls for what they need: a running game is one screen on a computer and on a phone, a lobby on
+// a computer; on a phone its players come before the rules. And what a press aims at stays where it is.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
@@ -88,6 +88,195 @@ for (const [game, bots, needed] of [['spy', 11, '.sp-acts button, #nameBtn, .sp-
     await host.context().close();
   });
 }
+
+// on a phone the parts of a table are tabs (public/ds/tabs.js): each is one screen, and what is pressed lies above the bar
+const outOfSight = page => page.evaluate(() => {
+  const tabs = document.querySelector('.game-tabs'), top = tabs.getBoundingClientRect().top;
+  const floor = getComputedStyle(tabs).position === 'fixed' && top > innerHeight / 2 ? top : innerHeight;
+  return [...document.querySelectorAll('#game :is(button, input, .seat, .dcard, .pcard)')]
+    .filter(e => e.checkVisibility() && e.offsetHeight && !e.closest('.pk-side-body, .tab-panel, .side-more, .overlay'))
+    .filter(e => { const r = e.getBoundingClientRect(); return r.bottom > floor + 2 || r.right > innerWidth + 2 || r.left < -2; })
+    .map(e => e.id || e.className || e.textContent)
+    .concat([['.seat > button', '.seat'], ['.seat > .meta', '.seat'], ['#myBoard .card-btn', '#myBoard'], ['.mboard', '.board-area']].flatMap(([what, where]) => [...document.querySelectorAll(what)]
+      .map(e => [e, e.getBoundingClientRect().bottom - e.closest(where).getBoundingClientRect().bottom]).filter(([e, over]) => e.checkVisibility() && e.offsetHeight && over > 1)
+      .map(([e, over]) => `${what} is ${Math.round(over)}px lower than its ${where} "${e.closest(where).innerText.replace(/\s+/g, ' ').slice(0, 60)}", ${document.body.dataset.phase}, the panel ${document.querySelector('.phase-panel')?.offsetHeight}`)));
+});
+const settled = async (page, what) => { let out; for (let i = 0; i < 20; i++) { out = await outOfSight(page); const over = await tooLong(page); if (over > 1) out.push(`the page is ${over}px too long`); if (!out.length) return; await page.waitForTimeout(100); } assert.deepEqual(out, [], what); };
+test('tycoon: on a phone every kind of turn is one screen', { timeout: 90000 }, async () => {
+  await Promise.all([3, 5, 7].map(async bots => {
+    const host = await running('tycoon', bots, PHONE, 'ru-RU');
+    await host.evaluate(() => {
+      socket.disconnect();
+      for (const el of document.querySelectorAll('.toast, .overlay')) el.classList.add('hidden');
+      window.start = JSON.stringify(state.game);
+    });
+    for (const [width, height] of [[844, 340], [667, 331], [375, 553], [390, 664]]) {
+      await host.setViewportSize({ width, height });
+      for (const kind of ['roll', 'jail', 'buy', 'auction', 'debt', 'end']) {
+        await host.evaluate(kind => {
+          const g = state.game = JSON.parse(window.start), me = state.me.id, other = g.order.find(pid => pid !== me);
+          const longest = BOARD.squares.map((s, i) => i).filter(i => BOARD.squares[i].price).sort((a, b) => sqName(b).length - sqName(a).length)[0];
+          Object.assign(g.turn, { pid: me, dice: [6, 5], rolled: !['roll', 'jail'].includes(kind), stage: kind === 'jail' ? 'roll' : kind === 'buy' ? 'buy' : kind === 'roll' ? 'roll' : 'end' });
+          if (kind === 'jail') Object.assign(gp(me), { inJail: true, jailCards: 1, jailTurns: 1 });
+          if (kind === 'buy') { g.turn.offer = longest; gp(me).cash = 5; } // and what is missing
+          if (kind === 'auction') g.auction = { square: longest, bid: 1110, bidder: other, min: 10, endsAt: Date.now() + 60000 };
+          if (kind === 'debt') g.debts = [{ pid: me, amount: 1250, to: other }];
+          if (kind === 'end') g.turn.mrPending = true;
+          renderGame();
+        }, kind);
+        await settled(host, `${bots + 1} players, ${width} x ${height}, ${kind}`);
+      }
+      // everybody's money, five digits of it, and the windows of a trade: whole
+      assert.deepEqual(await host.evaluate(async () => {
+        const g = state.game = JSON.parse(window.start), me = state.me.id, other = g.order.find(pid => pid !== me), faults = [];
+        for (const pid of g.order) gp(pid).cash = 12480;
+        const sold = BOARD.squares.map((s, i) => i).filter(i => BOARD.squares[i].price && !g.props[i]).slice(0, 12);
+        sold.forEach((sq, k) => { g.props[sq] = { owner: k % 2 ? me : other, houses: 0, mortgaged: false }; });
+        const mine = key => ({ props: sold.filter((sq, k) => k % 2 === key).slice(0, 4), cash: 150, cards: 0 });
+        Object.assign(g.turn, { pid: me, stage: 'roll', rolled: false });
+        g.trades = [{ id: 'offer', from: other, to: me, give: mine(0), take: mine(1), endsAt: Date.now() + 60000 }];
+        renderGame();
+        openTrade(other);
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+        for (const el of document.querySelectorAll('.pcard')) {
+          const text = document.createRange();
+          text.selectNodeContents(el.querySelector('.pc-cash'));
+          if (text.getBoundingClientRect().right > el.getBoundingClientRect().right - 2) faults.push(`${el.textContent.trim()}: money is cut`);
+        }
+        for (const el of document.querySelectorAll('#tradeBody, #dealSheet')) {
+          const foot = el.querySelector('#sendTrade, [data-deal="accept"]').getBoundingClientRect();
+          if (foot.bottom > innerHeight || foot.right > innerWidth) faults.push(`${el.id}: the button is outside the screen`);
+          if (innerHeight > 600 && el.scrollHeight > el.clientHeight + 2) faults.push(`${el.id} scrolls by ${el.scrollHeight - el.clientHeight}px`);
+        }
+        closeTrade();
+        return faults;
+      }), [], `${bots + 1} players, ${width} x ${height}, a trade`);
+    }
+    await host.context().close();
+  }));
+});
+test('kingdoms: every turn and every choice is in sight, on a phone and on a laptop', { timeout: 90000 }, async () => {
+  const host = await running('kingdoms', 7, PHONE, 'ru-RU');
+  const [code, id] = await host.evaluate(() => [state.code, state.me.id]);
+  await server.room(code, (room, id) => {
+    room.gp(id).hand.push(...room.draw(4));
+    for (const pid of room.g.order) { room.gp(pid).gold = 12; room.gp(pid).city.push(...room.draw(4)); } // the deck lasts for four each
+    room.onChange(room);
+  }, id);
+  await host.waitForFunction(() => full.game.me.hand.length >= 8);
+  await host.evaluate(() => { socket.disconnect(); window.start = JSON.stringify(full); });
+  // a turn of this character, and what is pressed in it; then what a player can't see
+  const turn = (stage, char, act) => host.evaluate(async ([stage, char, act]) => {
+    for (const el of document.querySelectorAll('.toast, .overlay')) el.classList.add('hidden');
+    full = state = JSON.parse(window.start);
+    const g = full.game;
+    g.players[full.me.id].city = ['laboratory.0', 'smithy.0', 'castle.0', 'temple.0'];
+    // the three with the most to say
+    const wonders = Object.keys(CARDS.districts).filter(kind => CARDS.districts[kind].color === 'unique').sort((a, b) => t(`d.${b}.text`).length - t(`d.${a}.text`).length).map(kind => `${kind}.0`);
+    g.stage = 'turns';
+    delete g.sel.options;
+    g.turn = { pid: full.me.id, char, stage, limit: 1, built: 0, used: {}, endsAt: Date.now() + 60000, drawn: stage === 'draw' ? wonders.slice(0, 3) : undefined };
+    g.me.income = 3;
+    targeting = null;
+    render();
+    GameTabs.open(document.querySelector('#actionPanel'));
+    if (act) document.querySelector(`#actionPanel [data-act="${act}"]`).click();
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const open = document.querySelector('.overlay:not(.hidden) .sheet-body') || document.querySelector('#actionPanel');
+    const faults = open.scrollHeight > open.clientHeight + 2 && open.checkVisibility() ? [`${open.scrollHeight - open.clientHeight}px hidden in ${open.id || open.className}`] : [];
+    return faults.concat([...open.querySelectorAll('button')].filter(b => b.checkVisibility() && b.getBoundingClientRect().bottom > innerHeight).map(b => `${b.textContent.trim()} below the screen`));
+  }, [stage, char, act]);
+  for (const [width, height] of [[844, 340], [375, 553], [390, 664], [1366, 660]]) {
+    await host.setViewportSize({ width, height });
+    await host.waitForFunction(phone => document.body.classList.contains('fit') === phone, width < 900);
+    for (const [stage, char, act] of [['gather', 'king'], ['draw', 'king'], ['main', 'magician'], ['main', 'warlord'], ['main', 'assassin', 'kill'], ['main', 'thief', 'rob'], ['main', 'magician', 'swapHands'], ['main', 'magician', 'redraw']]) {
+      assert.deepEqual(await turn(stage, char, act), [], `${width} x ${height}, ${char}, ${act || stage}`);
+    }
+    // whose building to destroy: the cities come up by themselves, and the table comes back after the choice
+    await turn('main', 'warlord', 'destroy');
+    const target = host.locator('#cities .can-target:visible').first();
+    await target.waitFor();
+    await target.evaluate(el => el.click());
+    assert.equal(await host.locator('#actionPanel').isVisible(), true);
+  }
+  await host.context().close();
+});
+for (const [game, few, many] of [['mafia', 7, 11], ['poker', 3, 5], ['tycoon', 3, 7], ['spy', 4, 11], ['kingdoms', 3, 7]]) {
+  test(`${game}: on a phone every part of the table is one screen`, { timeout: 90000 }, async () => {
+    await Promise.all([few, many].map(async bots => {
+      const host = await running(game, bots, PHONE, 'ru-RU');
+      if (game === 'mafia') { await host.locator('#revealCard').click(); await host.locator('#revealDone').click(); }
+      for (const [width, height] of [[844, 340], [375, 553], [390, 664]]) {
+        await host.setViewportSize({ width, height });
+        await host.waitForFunction(() => document.body.classList.contains('fit'));
+        const names = await host.locator('.game-tabs button').allTextContents();
+        for (const [i, name] of names.entries()) {
+          await host.evaluate(i => { for (const o of document.querySelectorAll('.overlay')) o.classList.add('hidden'); document.querySelectorAll('.game-tabs button')[i].click(); }, i);
+          await settled(host, `${bots + 1} players, ${width} x ${height}, ${name}`);
+        }
+        await host.evaluate(() => document.querySelector('.game-tabs button').click());
+      }
+      // too low for a table and its buttons, or a computer: an ordinary page without tabs
+      for (const size of [{ width: 390, height: 420 }, LAPTOP]) {
+        await host.setViewportSize(size);
+        await host.waitForFunction(() => !document.body.classList.contains('fit'));
+        assert.equal(await host.locator('.game-tabs').isVisible(), false);
+      }
+      await host.context().close();
+    }));
+  });
+}
+
+test("mafia: on a phone a night and a vote leave every player's button whole", { timeout: 90000 }, async () => {
+  await Promise.all([5, 7, 11].map(async bots => {
+    const host = await running('mafia', bots, PHONE, 'ru-RU');
+    await host.locator('#revealCard').click();
+    await host.locator('#revealDone').click();
+    await host.evaluate(() => { socket.disconnect(); for (const el of document.querySelectorAll('.toast, .overlay')) el.classList.add('hidden'); });
+    // the fullest seats: a partner's choice, a check, a mark with a note, votes for everybody
+    const scene = name => host.evaluate(name => {
+      const me = state.me, others = state.players.filter(p => p.id !== me.id), [first, second, third] = others;
+      for (const p of state.players) { p.alive = true; delete p.role; }
+      state.votes = {};
+      state.phase = name === 'vote' ? 'vote' : 'night';
+      me.role = name === 'vote' ? 'cop' : name;
+      notes.marks = { [second.id]: 'black' };
+      notes.notes = { [second.id]: 'молчит второй день' };
+      if (name === 'mafia') first.role = 'mafia';
+      if (name === 'vote') { third.alive = false; third.role = 'citizen'; state.votes = Object.fromEntries(others.filter(p => p.alive).map((p, i, all) => [p.id, all[(i + 1) % all.length].id])); }
+      else state.night = { hasAction: true, mafiaKills: true, validTargets: (name === 'doctor' ? state.players : others).filter(p => p.role !== 'mafia').map(p => p.id), myTarget: name === 'mafia' ? second.id : 'none', ...(name === 'mafia' && { mafiaVotes: { [me.id]: second.id, [first.id]: 'none' } }) };
+      render();
+    }, name);
+    for (const [width, height] of [[844, 340], [375, 553], [390, 664]]) {
+      await host.setViewportSize({ width, height });
+      for (const name of ['mafia', 'doctor', 'cop', 'vote']) {
+        await scene(name);
+        await settled(host, `${bots + 1} players, ${width} x ${height}, ${name}`);
+        assert.ok(await host.locator('#table .seat > button:not(.mark-btn)').count() >= bots - 1, `${name}: a button for each`);
+      }
+    }
+    await host.context().close();
+  }));
+});
+
+test('on a phone your turn leads back to the table, but never away from what you are writing', async () => {
+  const host = await running('tycoon', 1, PHONE);
+  const at = () => host.evaluate(() => document.querySelector('#game').dataset.at);
+  await host.locator('#turnPanel .primary').first().waitFor(); // the host begins or the bot has had its turn
+  await host.locator('.game-tabs button').last().click();
+  assert.equal(await at(), '2');
+  // the question is gone and comes again
+  const ask = on => host.evaluate(on => { const p = document.querySelector('#turnPanel'); if (on) p.innerHTML = p.was; else { p.was = p.innerHTML; p.innerHTML = ''; } p.classList.toggle('mine', on); }, on);
+  const frame = () => host.waitForTimeout(60);
+  await ask(false); await frame(); await ask(true); await frame();
+  assert.equal(await at(), '0', 'the table is back');
+  await host.locator('.game-tabs button').last().click();
+  await host.evaluate(() => { const i = document.createElement('input'); i.id = 'note'; document.querySelector('.news').append(i); i.focus(); });
+  await ask(false); await frame(); await ask(true); await frame();
+  assert.equal(await at(), '2', 'the player goes on writing');
+  assert.ok(await host.locator('.game-tabs button').first().evaluate(b => b.classList.contains('new')), 'a dot says that the table waits');
+  await host.context().close();
+});
 
 test("spy: the points come up when a round is over, and the locations are back for the next one", async () => {
   const host = await running('spy', 3, LAPTOP);

@@ -695,7 +695,7 @@ function renderSeats() {
     }
 
     const showRole = secret || state.club ? publicRole(p) : p.id !== me.id || roleShown || state.phase === 'ended';
-    const checked = p.name in checks && !p.role ? `<span class="tag ${checks[p.name] ? 'mafia' : 'town'}">${esc(t('seat.checked', { result: t(checks[p.name] ? 'cop.mafia' : 'cop.town') }))}</span>` : '';
+    const checked = p.name in checks && !p.role ? `<span class="tag ${checks[p.name] ? 'mafia' : 'town'}"><small>${esc(t('seat.checked', { result: '' }))}</small>${esc(t(checks[p.name] ? 'cop.mafia' : 'cop.town'))}</span>` : '';
     const voted = state.phase === 'vote' && state.votes[p.id] ? `<span class="voted" title="${esc(t('seat.voted'))}">${ICONS.check}</span>` : '';
     const markBtn = p.id !== me.id
       ? `<button class="mark-btn ${mark || ''}" data-mark="${p.id}" aria-label="${esc(t('mark.title', { name: p.name }))}"></button>`
@@ -719,9 +719,11 @@ function renderSeats() {
   }).join('');
   $('#table').insertAdjacentHTML('beforeend', html + (skips ? `<span class="skip-tag" data-n="${skips}">${esc(t('vote.skip'))} · ${skips}</span>` : ''));
   $('#table').classList.toggle('many', state.players.length > 8);
+  $('#table').classList.toggle('close', state.players.length > 6 || innerHeight < 740); // a phone's seats are low
   layoutSeats();
   if (window.MafiaTable) window.MafiaTable.draw();
 
+  for (const v of $$('#table .votes')) v.onclick = () => { if (v.scrollWidth > v.clientWidth || v.scrollHeight > v.clientHeight + 2) toast(v.title); }; // cut on a phone
   for (const b of $$('[data-night]')) b.onclick = () => send('nightAction', { targetId: b.dataset.night });
   for (const b of $$('[data-vote]')) b.onclick = () => send('vote', { targetId: b.dataset.vote });
   for (const b of $$('[data-mark]')) {
