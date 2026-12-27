@@ -415,6 +415,20 @@ test('cutting in costs a foul, the third one the next speech, and there is no fo
   assert.equal(g.s.muted[g.seat(5).id], undefined); // only that one speech
 });
 
+test('two cut-ins close together: each ends for the whole room after its own five seconds', t => {
+  const heard = [], g = table(t, { extra: { onChange: room => room.club && heard.push(room.club.floor()?.ids) } });
+  firstDay(g);
+  const ids = (...seats) => seats.map(n => g.seat(n).id);
+  g.move(5, 'cutIn');
+  g.pass(4);
+  g.move(6, 'cutIn');
+  assert.deepEqual(heard.at(-1), ids(1, 5, 6));
+  g.pass(1.5);
+  assert.deepEqual(heard.at(-1), ids(1, 6)); // what the pages were last told, not what they'd get if they asked
+  g.pass(4);
+  assert.deepEqual(heard.at(-1), ids(1));
+});
+
 test('nobody cuts into last words or a vote', t => {
   const g = table(t);
   firstDay(g);
@@ -423,6 +437,29 @@ test('nobody cuts into last words or a vote', t => {
   g.votes({ 5: [1, 2, 3, 4, 7, 8] });
   g.to('words');
   assert.throws(() => g.move(9, 'cutIn'), /err\.clubNoCutIn/);
+});
+
+test('a player who leaves after being shot at has left, and nobody is killed that night', t => {
+  for (const stage of ['shot', 'checks']) {
+    const g = table(t);
+    quietDay(g, {});
+    g.to('speech');
+    g.speeches();
+    g.to('shot');
+    for (const n of [1, 2, 3]) g.move(n, 'shoot', 5);
+    g.to(stage);
+    const id = g.seat(5).id;
+    g.room.leave(id);
+    if (stage === 'shot') assert.equal(g.view(1).club.shot, null); // there's still time to pick someone else
+    g.to('news');
+    assert.deepEqual([g.s.news.kind, g.s.nights.at(-1).killed], ['miss', null], stage);
+    assert.equal(g.s.out[id].how, 'left');
+    g.to('speech');
+    assert.equal(g.s.quiet, 1, 'someone left, so the row of quiet nights starts again');
+    g.room.club.finish('town');
+    assert.equal(g.ended[0].find(r => r.seat === 4).points, 0); // gone: no points for the win
+    t.mock.timers.reset();
+  }
 });
 
 test('with four players left a lost speech is half a speech', t => {

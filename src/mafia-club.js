@@ -399,6 +399,9 @@ class ClubGame {
     this.player(id).alive = false;
     s.out[id] = { day: s.day, how };
     s.leftSince = true;
+    s.cutIns = s.cutIns.filter(c => c.pid !== id);
+    // the Mafia can still pick someone else tonight
+    if (s.stage === 'shot') for (const by of Object.keys(s.shots)) if (s.shots[by] === id) delete s.shots[by];
     if (s.motion && [s.motion.target, s.motion.by].includes(id)) this.dropMotion();
   }
 
@@ -450,7 +453,8 @@ class ClubGame {
   dawn() {
     const s = this.s;
     const picks = this.alive().filter(isMafia).map(p => s.shots[p.id] || null);
-    const killed = picks[0] && picks.every(x => x === picks[0]) ? picks[0] : null;
+    const agreed = picks[0] && picks.every(x => x === picks[0]) ? this.player(picks[0]) : null;
+    const killed = agreed?.alive ? agreed.id : null; // they may have left the game since the shot
     s.nights.push({ day: s.day, shots: { ...s.shots }, killed });
     if (killed) {
       s.quiet = 0;
@@ -510,12 +514,20 @@ class ClubGame {
     if (s.fouls[pid] === MAX_FOULS) s.muted[pid] = true;
     s.cutIns.push({ pid, until: now + SECONDS.cutIn * 1000 });
     this.log('club.log.foul', { ...this.tag(pid), fouls: s.fouls[pid], max: MAX_FOULS });
+    this.armCutIns();
+    this.table.changed();
+  }
+
+  // the pages go by what they were last told, so they hear of the end of each cut-in, not only of the last
+  armCutIns() {
+    const s = this.s;
     this.clear('cutIn');
+    if (!s.cutIns.length) return;
     this.timers.cutIn = this.table.setTimer(() => {
       s.cutIns = s.cutIns.filter(c => c.until > Date.now());
+      this.armCutIns();
       this.table.changed();
-    }, SECONDS.cutIn * 1000 + 50);
-    this.table.changed();
+    }, Math.max(0, Math.min(...s.cutIns.map(c => c.until)) - Date.now()) + 50);
   }
 
   // The site can't judge what people say, so the table can: more than half of the living players
