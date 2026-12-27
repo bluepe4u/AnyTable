@@ -85,15 +85,46 @@
     // Tycoon: the bank stands with the 3D switch, ending turns by itself and giving up in the settings menu
     if ($('bankInfo')) document.querySelector('.tools').prepend($('bankInfo'));
     // the results: who won on the left, what happened on the right
-    const body = $('resultsBody'), more = document.createElement('div');
-    more.className = 'res-more';
-    Pages.add(more);
+    const body = $('resultsBody'), [who, more] = ['res-list', 'res-more'].map(name => { const e = document.createElement('div'); e.className = name; Pages.add(e); return e; });
     new MutationObserver(() => {
-      const list = body.querySelector(':scope > .results'), rest = [...body.children].filter(e => e !== list && e !== more && !e.classList.contains('dc-pages'));
-      if (!list || !rest.length) { if (!rest.length && more.parentNode === body && !more.children.length) more.remove(); return; }
+      const list = body.querySelector(':scope > .results'); // there only when results.js has just filled the window
+      const rest = [...body.children].filter(e => e !== list && !e.classList.contains('dc-pages'));
+      if (!list || !rest.length) return;
+      who.replaceChildren(list);
       more.replaceChildren(...rest);
-      list.after(more);
+      cities(list, more);
+      body.replaceChildren(who, more);
     }).observe(body, { childList: true });
+  }
+
+  // Kingdoms: eight whole cities don't fit under each other. The list keeps a line for each player, and a
+  // press on one shows that player's city and points beside it; the winner's at first.
+  let chosen = null; // { game, at }: the line pressed last
+  function cities(list, more) {
+    const rows = [...list.children].filter(li => li.querySelector('.result-city'));
+    if (!rows.length) return;
+    const city = document.createElement('section');
+    city.className = 'res-city';
+    city.setAttribute('role', 'tabpanel');
+    list.setAttribute('role', 'tablist');
+    const show = at => {
+      chosen = { game: state.gameId, at };
+      rows.forEach((li, i) => { li.setAttribute('aria-selected', i === at); li.tabIndex = i === at ? 0 : -1; });
+      city.replaceChildren(...[...rows[at].querySelector('.res-who').children].map(e => e.cloneNode(true)));
+    };
+    rows.forEach((li, i) => {
+      li.setAttribute('role', 'tab');
+      li.onclick = () => show(i);
+      li.onkeydown = e => {
+        const to = { Enter: i, ' ': i, ArrowDown: i + 1, ArrowUp: i - 1 }[e.key];
+        if (to === undefined || !rows[to]) return;
+        e.preventDefault();
+        show(to);
+        rows[to].focus();
+      };
+    });
+    more.prepend(city);
+    show(chosen?.game === state.gameId && rows[chosen.at] ? chosen.at : 0);
   }
   // On a phone a table doesn't fit in one screen, so its parts are tabs: at the bottom, or in the bar when
   // the phone lies on its side (discord.css). On a computer everything stays side by side.

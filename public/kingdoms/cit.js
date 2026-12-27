@@ -638,14 +638,25 @@ function fitTable() {
     lowHand = hand.classList.contains('compact');
     for (const img of hand.querySelectorAll('.card-pic')) { const src = picSrc(kindOf(img.closest('[data-hand]').dataset.hand), lowHand); if (img.getAttribute('src') !== src) img.src = src; }
   }
+  for (const row of $$('#myBoard :is(.city-row, .hand)')) {
+    if (!fitted.has(row)) fitting.observe(row);
+    fitted.set(row, sizeOf(row));
+  }
 }
 // small cards drop their name and get shorter: fit again with that shape
 function fitRow2(row, n) {
   fitRow(row, n, { aspect: 0.92, min: 26, max: 62 });
   row.classList.add('tiny');
 }
+// My rows are watched, too: a late font or the row beside them takes their room, and the board keeps its size.
+const fitted = new WeakMap(); // row -> its size after fitting, which is no reason to fit again
+const sizeOf = e => `${e.clientWidth} ${e.clientHeight}`;
 // in the next frame: fitting changes the size it watches, which the browser reports as an error
-const fitting = new ResizeObserver(() => requestAnimationFrame(() => { if (state && state.game && !$('#game').classList.contains('hidden')) fitTable(); }));
+const fitting = new ResizeObserver(entries => {
+  for (const { target } of entries) if (!target.isConnected) fitting.unobserve(target); // each render draws new rows
+  if (!entries.some(({ target }) => target.isConnected && fitted.get(target) !== sizeOf(target))) return;
+  requestAnimationFrame(() => { if (state && state.game && !$('#game').classList.contains('hidden')) fitTable(); });
+});
 fitting.observe(document.body);
 fitting.observe($('#myBoard')); // on a phone in Discord it gives way when the panel under it grows, by a picture that comes later, too
 fitsScreen.addEventListener('change', () => fitTable());
