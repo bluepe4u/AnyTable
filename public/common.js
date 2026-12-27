@@ -2041,27 +2041,29 @@ Site.setHome = function setHome(home) {
 };
 
 // The screen stays on while a game runs in view, also for those who only watch. One request at a time:
-// Safari grants it only just after a press, so after a refusal the player's next press asks again.
-let screenLock = null, keepAwake = false, lockRefused = false;
+// Safari grants it only just after a press, and a browser may take the lock back, for example on low
+// battery. In both cases the player's next press asks again.
+let screenLock = null, keepAwake = false, lockMissing = false;
 let wakeChange = Promise.resolve();
 function updateWakeLock() {
   const { phase } = document.body.dataset;
   const wanted = !document.hidden && !!phase && !['home', 'lobby', 'ended'].includes(phase);
   if (wanted === keepAwake || !navigator.wakeLock) return;
   keepAwake = wanted;
-  lockRefused = false;
+  lockMissing = false;
   // Queue changes behind any pending request so a late lock is released when play stops.
   wakeChange = wakeChange.then(async () => {
     if (keepAwake && (!screenLock || screenLock.released)) {
       screenLock = await navigator.wakeLock.request('screen');
+      screenLock.addEventListener('release', () => { lockMissing = keepAwake; });
     } else if (!keepAwake && screenLock) {
       await screenLock.release();
       screenLock = null;
     }
-  }).catch(() => { lockRefused = keepAwake; }); // for example on low battery
+  }).catch(() => { lockMissing = keepAwake; });
 }
 function askWakeLockAgain() {
-  if (!lockRefused) return;
+  if (!lockMissing) return;
   keepAwake = false;
   updateWakeLock();
 }

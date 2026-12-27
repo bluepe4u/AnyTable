@@ -21,9 +21,10 @@ function fakeWakeLock(mode) {
   window.wake = {
     releases: 0,
     status: () => ({ requests, held: locks.size }),
+    drop: () => { for (const lock of locks) lock.release(); },
     hide(value) {
       hidden = value;
-      if (hidden) for (const lock of locks) lock.release();
+      if (hidden) wake.drop();
       document.dispatchEvent(new Event('visibilitychange'));
     },
   };
@@ -96,7 +97,7 @@ test('Mafia spectators keep one lock through night, speech and vote, then leave'
   await check(page, 'home', 1, 0);
 });
 
-test('Tycoon renews a dropped lock only when returning to a running game', async t => {
+test('Tycoon renews a dropped lock when the player returns to a running game or presses something', async t => {
   const page = await lobby(t, 'tycoon');
   await page.click('#addBot');
   await page.click('#startBtn');
@@ -107,10 +108,18 @@ test('Tycoon renews a dropped lock only when returning to a running game', async
   await check(page, 'playing', 1, 0);
   await page.evaluate(() => wake.hide(false));
   await check(page, 'playing', 2, 1);
+  // the browser takes it back while the game is in view: the next press asks once more
+  await page.evaluate(() => { wake.drop(); render(); });
+  await check(page, 'playing', 2, 0);
+  await press(page);
+  await check(page, 'playing', 3, 1);
+  await press(page);
+  await check(page, 'playing', 3, 1);
   await page.evaluate(() => send('resign'));
-  await check(page, 'ended', 2, 0);
+  await check(page, 'ended', 3, 0);
   await page.evaluate(() => { wake.hide(true); wake.hide(false); });
-  await check(page, 'ended', 2, 0);
+  await press(page);
+  await check(page, 'ended', 3, 0);
 });
 
 test('Tycoon asks again on the next press if the lock needs one, as in Safari', async t => {
