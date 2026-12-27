@@ -91,17 +91,19 @@ test('one person plays each game with bots', { concurrency: true, timeout: 20000
       p.socket.close();
     }),
     t.test('Tycoon for a few rounds', async () => { const p = await open('mono'); await p.play(v => v.game.round >= 4 || ended(v)); p.socket.close(); }),
-    t.test('Poker for a few hands, and again with bots that lost their chips', async () => {
-      const p = await open('poker');
+    t.test('Poker for a few hands, and again with bots that lost their chips', async t => {
+      // A guest has 600 chips, enough for all three hands even if they lose two stacks.
+      const p = await open('poker', { startStack: 200 });
+      t.after(() => p.socket.close());
       await p.play(v => v.game.handN >= 3);
       assert.equal((await p.send('finish')).ok, true, p.refused.at(-1));
       await p.play(ended);
-      await p.send('restart');
+      assert.equal(p.view.game.handN, 3);
+      assert.equal((await p.send('restart')).ok, true, p.refused.at(-1));
       await until('back in the lobby', () => p.view.phase === 'lobby');
-      await p.send('settings', { startStack: 590 }); // more than any bot that lost has left
+      assert.equal((await p.send('settings', { startStack: 590 })).ok, true, p.refused.at(-1));
       const enough = x => x.id === p.view.me.id || (x.ready && x.chips >= 590);
       await until('every bot can pay', () => p.view.players.length === 6 && p.view.players.every(enough));
-      p.socket.close();
     }),
   ]);
   // everyone has gone: the bots leave and the rooms are closed, also in the middle of a game

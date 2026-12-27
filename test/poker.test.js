@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { PokerRoom } = require('../src/poker/game');
 const PH = require('../src/poker/hand');
+const { nextMoves } = require('../src/bots/moves');
 
 function seeded(seed) {
   return () => {
@@ -323,6 +324,24 @@ test('no rebuy while the all-in is still running', () => {
   while (h(room).stage === 'runout') room.onDeadline();
   room.rebuy(other);
   assert.strictEqual(room.g.seats[other].stack, 500);
+});
+
+test('a busted bot only tries a rebuy it can afford, unless the table plays for free', () => {
+  const { room, by: { Ann, Bob } } = setup(2);
+  rig(room, { [Ann]: ['Ks', 'Kd'], [Bob]: ['As', 'Ad'] }, ['2c', '7h', '9d', '3s', '4h']);
+  room.act(Ann, 'allin');
+  room.act(Bob, 'call');
+  while (h(room).stage === 'runout') room.onDeadline();
+  assert.strictEqual(stack(room, Ann), 0);
+
+  const moves = () => nextMoves('poker', room.viewFor(Ann));
+  room.profileOf = () => ({ chips: 100 }); // a guest after the first 500-chip buy-in
+  assert.deepStrictEqual(moves(), []);
+  room.profileOf = () => ({ chips: room.settings.startStack });
+  assert.deepStrictEqual(moves(), [['rebuy']]);
+  room.player(Bob).bot = 1; // the site's own bots play without wallets
+  room.profileOf = () => null;
+  assert.deepStrictEqual(moves(), [['rebuy']]);
 });
 
 test('the rabbit hunt and showing cards still work while the next hand is played', () => {
