@@ -21,15 +21,13 @@ const { TableStore } = require('./src/tables');
 const { Archive } = require('./src/archive');
 const { Pledges } = require('./src/pledges');
 const { createVoiceHub, iceServers } = require('./src/voice');
-const insights = require('./src/insights');
-const { SttQueue } = require('./src/stt');
 const { Stats } = require('./src/stats');
 const { roomStore } = require('./src/db');
 const { createKv, MemoryKv, limit } = require('./src/kv');
 const { createMailer } = require('./src/mail');
 const { createAssets } = require('./src/assets');
 const { createDiscord } = require('./src/discord');
-const { createForget, namesNow } = require('./src/forget');
+const { createForget, forgetSpeech } = require('./src/forget');
 const blogLib = require('./src/blog');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -350,14 +348,13 @@ app.post('/api/admin/gift', api(req => {
   for (const sock of allSockets()) if (sock.data.userId === u.id) sock.emit('gift', { itemId: req.body.itemId });
   return { user: users.adminView(u) };
 }));
-// site-wide feature switches (family mode, voice chat, transcripts)
+// site-wide feature switches (sign-up, family mode, voice chat)
 app.get('/api/features', (_req, res) => res.json({ ok: true, features: users.features }));
 app.post('/api/admin/features', api(req => {
   adminUser(req);
   const f = users.setFeatures(req.body);
   for (const room of rooms.values()) {
     if (!f.family) room.settings.family = false;
-    if (!f.voice || !f.transcripts) room.settings.transcripts = false;
     if (!f.voice) voiceHub.closeRoom(room.code); // the room's own choice stays for when it's back on
     room.touch();
   }
@@ -542,78 +539,8 @@ app.post('/api/tables/start', api(req => {
   return call;
 }));
 
-// ---------- voice transcripts: clips -> text -> round notes -> the game's analysis ----------
-const AI_LANG = process.env.INSIGHTS_LANG || 'ru';
-const stt = new SttQueue({
-  onText: (job, text) => {
-    const room = rooms.get(job.code);
-    if (!room || room.gameId !== job.gameId) return;
-    try { room.addTranscript(job.pid, job.names({ text }).text, { phase: job.phase, day: job.day }); } catch {}
-  },
-});
-// wait until a room's clips (for one day, or all) are transcribed, at most two minutes
-async function drained(code, day) {
-  for (let i = 0; i < 60 && stt.pending(code, day); i++) await new Promise(r => setTimeout(r, 2000));
-}
-// everyone a clip or a note may name, for when one of them deletes the account before it's back
-const namesIn = room => namesNow([...room.players, ...room.spectators, ...room.formerly]);
-const roundJobs = new Map(); // room code -> the latest round note in progress
-function noteRound(room, day) {
-  if (!room.settings.transcripts || !insights.enabled()) return;
-  const { code, gameId } = room;
-  const job = (roundJobs.get(code) || Promise.resolve()).then(async () => {
-    await drained(code, day);
-    if (room.gameId !== gameId) return;
-    const input = room.roundInput(day);
-    if (!input.lines.length) return; // nothing was said (or transcribed) that day
-    const names = namesIn(room);
-    const note = await insights.analyzeRound(input, AI_LANG);
-    if (note) room.addRoundNote(gameId, day, names(note));
-  }).catch(e => console.error('Round note failed:', e.message));
-  roundJobs.set(code, job);
-}
-// after a game: wait for the last clips and round notes, then the AI's read of the whole game
-async function finishMafiaGame(game, record) {
-  const room = rooms.get(record.code);
-  if (!room || !room.settings.transcripts) return;
-  await drained(record.code);
-  await roundJobs.get(record.code);
-  if (room.gameId === record.gameId) {
-    game.transcript = room.transcript.map(({ name, text, at, phase, day, channel }) => ({ name, text, at, phase, day, channel })).slice(-1500);
-    game.named = room.alsoNamed();
-    game.roundNotes = room.roundNotes;
-    archive.save();
-  }
-  if (!insights.enabled() || game.transcript.length < 3) return;
-  const names = namesNow([...game.players, ...game.named]);
-  const ins = names(await insights.analyzeMafia(game, AI_LANG));
-  if (!ins) return;
-  archive.setInsights(game.id, ins);
-  rooms.get(record.code)?.setInsights(record.gameId, ins);
-}
-// one push-to-talk clip from a player's own microphone (audio is dropped once transcribed)
-app.post('/api/voice/clip', express.raw({ type: () => true, limit: '3mb' }), api(req => {
-  const user = currentUser(req);
-  if (!stt.enabled()) throw new GameError('err.sttOff');
-  const room = rooms.get(String(req.query.code || '').toUpperCase());
-  const member = room && room.byUser(user.id);
-  if (!member) throw new GameError('err.notInRoom');
-  if (!room.settings.transcripts || !voiceAllowed(room) || !users.features.transcripts) throw new GameError('err.transcriptsOff');
-  const phase = String(req.query.phase || '');
-  const day = Number(req.query.day);
-  if (!['night', 'speech', 'vote'].includes(phase) || !Number.isInteger(day) || day < room.day - 1 || day > room.day) throw new GameError('err.gameNotRunning');
-  if (!Buffer.isBuffer(req.body) || req.body.length < 1500) return {}; // a click, not speech
-  const names = [...room.players, ...room.spectators].map(p => p.name).join(', ');
-  stt.add({
-    names: namesIn(room), // the text may come after one of them deleted their account
-    code: room.code, gameId: room.gameId, pid: member.id, phase, day, audio: req.body, mime: req.get('content-type') || 'audio/webm',
-    lang: AI_LANG, prompt: `Игра «Мафия», игроки: ${names}. Мафия, мирный житель, комиссар, доктор, путана, голосую, пропускаю, ночь, день, подозреваю.`,
-  });
-  return {};
-}));
-
 // ---------- voice: STUN/TURN servers for the browser-to-browser audio ----------
-app.get('/api/voice/ice', api(req => ({ iceServers: iceServers(currentUser(req).id), insights: insights.enabled(), stt: stt.enabled() })));
+app.get('/api/voice/ice', api(req => ({ iceServers: iceServers(currentUser(req).id) })));
 
 // ---------- unpaid settlements from before USDT tables went: each only to its two players ----------
 const pledgeView = p => ({ ...p, kind: p.kind || 'lot', address: p.address || users.users[p.to]?.usdt?.address || null, network: p.network || users.users[p.to]?.usdt?.network || null, fromName: users.users[p.from]?.username || p.fromName || '?', toName: users.users[p.to]?.username || p.toName || '?' });
@@ -826,11 +753,7 @@ const roomOptions = () => ({
   onChange: onRoomChange,
   profileOf: userId => users.publicProfile(users.users[userId]),
   onGameEnd: results => users.recordGame(results),
-  onArchive: record => {
-    const game = archive.add({ ...record, transcript: record.transcript.slice(-1500) });
-    if (game) finishMafiaGame(game, record).catch(e => console.error('Insights failed:', e.message));
-  },
-  onRound: (room, day) => noteRound(room, day),
+  onArchive: record => archive.add(record),
   onClubEnd: (room, results) => (room.tableId ? tables.addScores(room.tableId, results) : null),
   onStart: room => { stats.game('mafia', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mafia', room.settings); discord.started('mafia', room); },
   features: () => users.features,
@@ -1015,7 +938,7 @@ io.on('connection', socket => {
     attach(room, player);
   });
 
-  voiceHub.attach(socket, ctx, { onTranscript: (room, pid, text) => room.addTranscript(pid, text), allowed: voiceAllowed });
+  voiceHub.attach(socket, ctx, { allowed: voiceAllowed });
 
   on('leave', () => {
     const { room, pid } = ctx();
@@ -1078,6 +1001,7 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000).unref();
 
+try { forgetSpeech({ dataDir: DATA_DIR, archive, rooms: savedRooms }); } catch (e) { console.error('Removing old speech transcripts failed:', e.message); }
 loadRooms();
 // guests nobody saved are removed after a month of quiet (unless they're still at a table or in a room)
 function pruneGuests() {

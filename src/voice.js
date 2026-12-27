@@ -52,7 +52,7 @@ function createVoiceHub(nsp, { strangers = () => false } = {}) {
   }
 
   // ctx() -> { room, pid } for the socket's current room (throws when not in one)
-  function attach(socket, ctx, { onTranscript, allowed = () => true } = {}) {
+  function attach(socket, ctx, { allowed = () => true } = {}) {
     let window = { start: Date.now(), n: 0 };
     const quietAck = ack => typeof ack === 'function' && ack({ ok: true });
     socket.on('voice:join', (payload, ack) => {
@@ -104,18 +104,6 @@ function createVoiceHub(nsp, { strangers = () => false } = {}) {
       if (!me || !them || them.conn !== conn) return;
       nsp.sockets.get(them.sid)?.emit('voice:signal', { from: socket.data.voicePid, conn: me.conn, data });
     });
-    if (onTranscript) {
-      socket.on('voice:transcript', (payload, ack) => {
-        try {
-          const { text } = payload || {};
-          const { room, pid } = ctx();
-          onTranscript(room, pid, text);
-          quietAck(ack);
-        } catch (e) {
-          if (typeof ack === 'function') ack({ ok: false, quiet: true, error: { key: e.key || 'err.server', params: {} } });
-        }
-      });
-    }
     socket.on('disconnect', () => leave(socket));
   }
 

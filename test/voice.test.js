@@ -5,7 +5,6 @@ const assert = require('node:assert');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { createVoiceHub, iceServers } = require('../src/voice');
-const insights = require('../src/insights');
 
 // a tiny stand-in for a Socket.IO namespace and its sockets
 function fakeNsp() {
@@ -134,10 +133,10 @@ test('voice hub: a message without its fields is ignored', () => {
   const { nsp, connect } = fakeNsp();
   const hub = createVoiceHub(nsp);
   const a = connect('s1', 'ROOM', 'pa');
-  hub.attach(a.s, a.ctx, { onTranscript: (_room, _pid, text) => { assert.strictEqual(text, undefined); } });
+  hub.attach(a.s, a.ctx);
   for (const joined of [false, true]) {
     if (joined) a.s.fire('voice:join', null);
-    for (const ev of ['voice:signal', 'voice:transcript', 'voice:peers', 'voice:mic', 'voice:leave']) for (const payload of [null, undefined, 1, 'x']) assert.doesNotThrow(() => a.s.fire(ev, payload));
+    for (const ev of ['voice:signal', 'voice:peers', 'voice:mic', 'voice:leave']) for (const payload of [null, undefined, 1, 'x']) assert.doesNotThrow(() => a.s.fire(ev, payload));
   }
 });
 
@@ -151,59 +150,4 @@ test('ice servers: STUN always; TURN with time-limited credentials when configur
   assert.strictEqual(turn.credential, crypto.createHmac('sha1', 'shh').update(turn.username).digest('base64'));
   delete process.env.TURN_SECRET;
   delete process.env.TURN_HOST;
-});
-
-test('insights: off without a key; with one, the reply is parsed and trimmed to real names', async () => {
-  const record = {
-    winner: 'town', timeline: [{ type: 'vote', day: 1, out: 'Ann' }],
-    players: [{ name: 'Ann', role: 'mafia', survived: false }, { name: 'Bob', role: 'cop', survived: true }],
-    transcript: [1, 2, 3].map(i => ({ name: 'Bob', text: `line ${i}`, phase: 'speech', day: 1, channel: 'town' })),
-  };
-  delete process.env.ANTHROPIC_API_KEY;
-  assert.strictEqual(await insights.analyzeMafia(record), null);
-  process.env.ANTHROPIC_API_KEY = 'test-key';
-  const realFetch = global.fetch;
-  let sentBody = null;
-  global.fetch = async (url, opts) => {
-    sentBody = JSON.parse(opts.body);
-    const reply = { summary: 'Bob found her.', moments: ['m1'], players: [{ name: 'Bob', line: 'sharp', accused: ['Ann', 'Ghost'] }, { name: 'Ghost', line: 'x' }], mvp: 'Bob', bestBluff: 'Nobody' };
-    return { ok: true, json: async () => ({ content: [{ type: 'text', text: 'Here: ' + JSON.stringify(reply) }] }) };
-  };
-  try {
-    const ins = await insights.analyzeMafia(record, 'en');
-    assert.strictEqual(ins.summary, 'Bob found her.');
-    assert.deepStrictEqual(ins.players, [{ name: 'Bob', line: 'sharp', accused: ['Ann'] }]);
-    assert.strictEqual(ins.mvp, 'Bob');
-    assert.strictEqual(ins.bestBluff, null);
-    assert.match(sentBody.messages[0].content, /Bob: line 2/);
-  } finally {
-    global.fetch = realFetch;
-    delete process.env.ANTHROPIC_API_KEY;
-  }
-});
-
-test('round note: parsed and kept to real names of players in that day', async () => {
-  process.env.ANTHROPIC_API_KEY = 'test-key';
-  const realFetch = global.fetch;
-  let sent = '';
-  global.fetch = async (url, opts) => {
-    sent = JSON.parse(opts.body).messages[0].content;
-    const reply = {
-      summary: 'C pushed A.', accusations: [{ from: 'C', to: 'A', strength: 7, why: 'quiet' }, { from: 'C', to: 'Ghost', strength: 1 }, { from: 'A', to: 'A', strength: 1 }],
-      defenses: [{ from: 'B', to: 'A' }], alliances: [{ players: ['A', 'B'], why: 'backed each other' }, { players: ['A'] }],
-      suspects: [{ name: 'A', by: ['C', 'Ghost'] }], quotes: [{ name: 'A', text: 'это не я' }],
-    };
-    return { ok: true, json: async () => ({ content: [{ type: 'text', text: JSON.stringify(reply) }] }) };
-  };
-  try {
-    const note = await insights.analyzeRound({ day: 1, alive: ['A', 'B', 'C'], morning: null, earlier: [], lines: [{ name: 'C', text: 'подозреваю А' }], votes: [['C', 'A']], out: 'A' });
-    assert.deepStrictEqual(note.accusations, [{ from: 'C', to: 'A', strength: 3, why: 'quiet' }]);
-    assert.deepStrictEqual(note.alliances, [{ players: ['A', 'B'], why: 'backed each other' }]);
-    assert.deepStrictEqual(note.suspects, [{ name: 'A', by: ['C'] }]);
-    assert.match(sent, /C: подозреваю А/);
-    assert.match(sent, /do NOT know anyone's role/);
-  } finally {
-    global.fetch = realFetch;
-    delete process.env.ANTHROPIC_API_KEY;
-  }
 });

@@ -91,9 +91,9 @@
 .ds.on-mafia .badge { background: var(--red); color: var(--ink); font-weight: 800; }
 .ds.on-mafia .tab-panel { scrollbar-color: auto; }
 .ds.on-mafia .note-pad { background: #fffbe9; border: 2px solid var(--ink); }
-.ds.on-mafia .vote-day-head, .ds.on-mafia :is(.round-note h4, .rn-label) { text-transform: none; letter-spacing: 0; font-size: var(--t-small); font-weight: 700; color: var(--ink); }
+.ds.on-mafia .vote-day-head, .ds.on-mafia .rn-label { text-transform: none; letter-spacing: 0; font-size: var(--t-small); font-weight: 700; color: var(--ink); }
 .ds.on-mafia .vote-row { font-size: var(--t-small); } .ds.on-mafia .vote-target b { font: 800 var(--t-small) var(--text-font); color: var(--ink); background: var(--yellow); border-radius: 99px; padding: 0 8px; } .ds.on-mafia .vote-row.out { background: #ffdfd8; box-shadow: none; }
-.ds.on-mafia :is(.round-note, .vote-pairs) { border: 0; } .ds.on-mafia .rn-dots { color: var(--danger); } .ds.on-mafia .rn-retro { background: #efe6ff; }
+.ds.on-mafia .vote-pairs { border: 0; }
 .ds.on-mafia .host-panel { background: var(--white); } .ds.on-mafia .host-panel h3 { color: var(--ink); } .ds.on-mafia .host-panel p { margin-bottom: 10px; }
 .ds.on-mafia #privateLog { max-height: 130px; }
 
@@ -129,7 +129,6 @@
 .ds.on-mafia .recap-step { background: var(--surface-2); border: 0; border-radius: var(--r-2); } .ds.on-mafia .recap-step.night { background: #e2e0ff; } .ds.on-mafia .recap-step h4 { font-size: 1rem; } .ds.on-mafia .recap-step h4 svg { color: var(--ink); }
 .ds.on-mafia .recap-step ul { color: var(--ink); font-size: .9375rem; } .ds.on-mafia .recap-step li.r-cop::before { background: #2b6bff; } .ds.on-mafia .recap-step li.r-hooker::before { background: #d6408a; } .ds.on-mafia .recap-step li.r-mafia::before { background: var(--red); }
 .ds.on-mafia .recap-result { font-size: .9375rem; font-weight: 700; } .ds.on-mafia .recap-result.bad { color: #a3200c; } .ds.on-mafia .recap-result.good { color: #0d5c31; }
-.ds.on-mafia .insights { background: #efe6ff; border: 0; } .ds.on-mafia .transcript { border: 0; }
 
 /* ---------- 6. narrow screens: the table on top, the seats as cards under it ---------- */
 @media (max-width: 1100px) {
@@ -165,7 +164,7 @@
 
 /* ---------- 8. the competitive game (club.js): the judge's card holds every move ---------- */
 .game-mode .seg { display: grid; grid-template-columns: 1fr 1fr; } .game-mode .seg button { min-height: 48px; font-size: var(--t-body); font-weight: 700; } .game-mode .seg button:disabled { opacity: .6; } .game-mode p { margin: 8px 2px 14px; }
-.ds.on-mafia.club .casual-only, .ds.on-mafia.club [data-tab="rounds"] { display: none; } .ds.on-mafia.club .settings-rest { grid-template-columns: 1fr; } .ds.on-mafia.club #hostSettings:not(.hidden) + .summary { display: flex; margin-top: 16px; }
+.ds.on-mafia.club .casual-only { display: none; } .ds.on-mafia.club .settings-rest { grid-template-columns: 1fr; } .ds.on-mafia.club #hostSettings:not(.hidden) + .summary { display: flex; margin-top: 16px; }
 /* the seats: here a player is their number */
 .ds.on-mafia.club .seat .num { display: grid; place-items: center; order: -1; min-width: 28px; height: 28px; padding: 0 5px; border-radius: 99px; background: var(--ink); color: #fff; font: 800 1rem/1 var(--text-font); } .ds.on-mafia.club .seat.me .num { color: #fff; } .ds.on-mafia.club .seat.dead .num { background: #8f89ab; }
 .ds.on-mafia.club .seat .voted { display: none; } /* the number is there */

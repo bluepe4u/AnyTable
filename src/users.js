@@ -18,7 +18,7 @@ const MAX_AVATAR_BYTES = 1024 * 1024;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 10;
 // signup: anyone may create an account (off: only with an invite from the admin)
-const DEFAULT_FEATURES = { family: false, voice: true, transcripts: true, signup: true };
+const DEFAULT_FEATURES = { family: false, voice: true, signup: true };
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const normEmail = e => String(e || '').trim().toLowerCase();
 const MAX_TITLE = 32;
@@ -93,7 +93,7 @@ class UserStore {
     this.users = data.users || {};
     this.sessions = data.sessions || {};
     this.invites = data.invites || {};
-    this.features = { ...DEFAULT_FEATURES, ...data.features };
+    for (const k of Object.keys(DEFAULT_FEATURES)) if (data.features?.[k] !== undefined) this.features[k] = data.features[k]; // and no switch from an older version
   }
 
   // saves at once, and throws if it can't
