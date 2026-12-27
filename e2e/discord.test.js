@@ -1,93 +1,26 @@
 'use strict';
 
-// Houseruled as a Discord Activity, with a stand-in for Discord: a page at https://discord.com that
-// frames https://<id>.discordsays.com and answers Discord's own SDK, and a proxy that passes that
-// address on to our server under /discord, as the root mapping in Discord's portal does. Real names
-// and TLS, so the browser applies the real framing rules. It can't show how Discord itself behaves.
+// Signing in, playing and retrying inside the Discord Activity. See discord-visit.test.js for layouts.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const http = require('node:http');
-const https = require('node:https');
-const net = require('node:net');
-const os = require('node:os');
-const path = require('node:path');
 const { chromium } = require('playwright');
+const stand = require('./discord-stand-in');
 
-const ID = '123456789012345678';
-process.env.DISCORD_CLIENT_ID = ID;
-process.env.DISCORD_CLIENT_SECRET = 'test-secret';
-process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} --require "${path.join(__dirname, 'discord-preload.js')}"`.trim();
+stand.prepare();
 const { startServer, clearDialogs } = require('./helpers');
 
-// Discord's side of the SDK's messages: [opcode, payload]
-const DISCORD_PAGE = `<!doctype html><title>Discord</title><style>html,body{margin:0;height:100%;background:#313338}iframe{border:0;width:100%;height:100%}</style>
-<iframe id="activity" allow="autoplay; fullscreen; clipboard-write"></iframe><script>
-const q = new URLSearchParams(location.search);
-const frame = document.getElementById('activity');
-const app = 'https://${ID}.discordsays.com';
-window.asked = [];
-const hex = s => Array.from(new TextEncoder().encode(s), b => b.toString(16).padStart(2, '0')).join(''); // codes are plain ASCII
-let n = 0;
-addEventListener('message', e => {
-  if (e.origin !== app || !Array.isArray(e.data)) return;
-  const [op, m] = e.data;
-  const reply = p => e.source.postMessage([1, p], app);
-  if (op === 0) return reply({ cmd: 'DISPATCH', evt: 'READY', nonce: null, data: { v: 1, config: { api_endpoint: '//discord.com/api', environment: 'production' } } });
-  if (op !== 1) return;
-  asked.push({ cmd: m.cmd, args: m.args });
-  const no = message => reply({ cmd: m.cmd, evt: 'ERROR', nonce: m.nonce, data: { code: 4006, message } });
-  if (m.cmd === 'AUTHORIZE' && q.get('deny') && n++ === 0) return no('denied');
-  const data = { AUTHORIZE: { code: 'code-' + q.get('user') + '-' + hex(q.get('name')) + '-' + crypto.randomUUID() }, OPEN_EXTERNAL_LINK: { opened: true }, OPEN_INVITE_DIALOG: null }[m.cmd];
-  data === undefined ? no('not here') : reply({ cmd: m.cmd, evt: null, nonce: m.nonce, data });
-});
-frame.src = app + '/?instance_id=' + q.get('instance') + '&frame_id=f-1&platform=' + (q.get('platform') || 'desktop') + '&guild_id=1&channel_id=2';
-</script>`;
-
-let browser, server, discord, tunnel, dir;
+let browser, server, discord;
 test.before(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'discord-tls-'));
-  const [key, cert] = ['key.pem', 'cert.pem'].map(f => path.join(dir, f));
-  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=discord.com', '-keyout', key, '-out', cert], { stdio: 'ignore' });
-  [browser, server] = await Promise.all([chromium.launch(), startServer()]);
-  const target = new URL(server.url);
-  const onward = req => ({ host: target.hostname, port: target.port, method: req.method, path: `/discord${req.url}`, headers: { ...req.headers, host: 'houseruled.com' } });
-  discord = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, (req, res) => {
-    if (req.headers.host === 'discord.com') return res.setHeader('Content-Type', 'text/html').end(req.url.startsWith('/channels') ? DISCORD_PAGE : '');
-    if (req.headers.host === 'stranger.example') return res.setHeader('Content-Type', 'text/html').end(`<!doctype html><iframe src="https://${ID}.discordsays.com/mafia/"></iframe>`);
-    req.pipe(http.request(onward(req), r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }).on('error', () => res.destroy()));
-  });
-  discord.on('upgrade', (req, socket, head) => {
-    const up = http.request(onward(req));
-    up.on('upgrade', (r, s) => {
-      socket.write(`HTTP/1.1 101 Switching Protocols\r\n${Object.entries(r.headers).map(([k, v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n`);
-      if (head.length) s.write(head);
-      s.pipe(socket).pipe(s);
-      for (const x of [s, socket]) x.on('error', () => {}).on('close', () => { s.destroy(); socket.destroy(); });
-    });
-    up.on('error', () => socket.destroy());
-    up.end();
-  });
-  await new Promise(r => discord.listen(0, '127.0.0.1', r));
-  // every address the browser asks for ends up at the stand-in
-  tunnel = http.createServer().on('connect', (_req, socket) => {
-    const s = net.connect(discord.address().port, '127.0.0.1', () => { socket.write('HTTP/1.1 200 OK\r\n\r\n'); s.pipe(socket).pipe(s); });
-    for (const x of [s, socket]) x.on('error', () => {}).on('close', () => { s.destroy(); socket.destroy(); });
-  });
-  await new Promise(r => tunnel.listen(0, '127.0.0.1', r));
+  server = await startServer();
+  discord = await stand.startDiscord(server);
+  browser = await chromium.launch();
 });
-test.after(async () => {
-  await browser?.close();
-  for (const s of [tunnel, discord]) { s?.closeAllConnections(); s?.close(); }
-  await server?.stop();
-  fs.rmSync(dir, { recursive: true, force: true });
-});
+test.after(async () => { await browser?.close(); discord?.stop(); await server?.stop(); });
 
 let ids = 0;
 async function visitor({ phone = false, ...options } = {}) {
   const context = await browser.newContext({
-    ignoreHTTPSErrors: true, proxy: { server: `http://127.0.0.1:${tunnel.address().port}` }, locale: 'en-US', reducedMotion: 'reduce',
+    ignoreHTTPSErrors: true, proxy: discord.proxy, locale: 'en-US', reducedMotion: 'reduce',
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: phone, ...options,
   });
   return { context, page: await context.newPage() };
@@ -98,7 +31,7 @@ async function player(name, instance, { query = '', slow, ...options } = {}) {
   if (slow) await page.route(slow.address, async route => { await new Promise(r => setTimeout(r, slow.ms)); await route.continue().catch(() => {}); });
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
-  page.opens = who => page.goto(`https://discord.com/channels/1/2?user=${ID.slice(0, 14)}${1000 + ++ids}&name=${encodeURIComponent(who)}&instance=${instance}${options.phone ? '&platform=mobile' : ''}${query}`);
+  page.opens = who => page.goto(`https://discord.com/channels/1/2?user=${stand.ID.slice(0, 14)}${1000 + ++ids}&name=${encodeURIComponent(who)}&instance=${instance}${options.phone ? '&platform=mobile' : ''}${query}`);
   await page.opens(name);
   page.shell = page.frameLocator('#activity');
   page.game = page.shell.frameLocator('#game iframe');
@@ -217,7 +150,7 @@ test('something of ours shows at once, says what it waits for, and offers anothe
     await page.route(address, route => (stuck ? waiting.push(route) : route.continue()));
     await page.route('**/*.css*', async route => { await new Promise(r => setTimeout(r, 3000)); await route.continue().catch(() => {}); });
     const began = Date.now();
-    const loaded = page.goto(`https://discord.com/channels/1/2?user=${ID.slice(0, 14)}${1000 + ++ids}&name=Kim&instance=${instance}`);
+    const loaded = page.goto(`https://discord.com/channels/1/2?user=${stand.ID.slice(0, 14)}${1000 + ++ids}&name=Kim&instance=${instance}`);
     const shell = page.frameLocator('#activity');
     if (address.includes('/api/me')) await shell.locator('[data-game="mono"]').click();
     await shell.locator('#step', { hasText: words }).waitFor();
