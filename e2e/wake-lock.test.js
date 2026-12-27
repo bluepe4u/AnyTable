@@ -21,6 +21,7 @@ function fakeWakeLock(mode) {
   window.wake = {
     releases: 0,
     status: () => ({ requests, held: locks.size }),
+    pressed: () => pressed,
     drop: () => { for (const lock of locks) lock.release(); },
     hide(value) {
       hidden = value;
@@ -126,6 +127,7 @@ test('Tycoon asks again on the next press if the lock needs one, as in Safari', 
   const host = await lobby(t, 'tycoon');
   const page = await lobby(t, 'tycoon', 'pressed', await host.evaluate(() => state.code));
   await press(page);
+  await page.waitForFunction(() => !wake.pressed()); // a slow browser may still count that press
   await host.click('#startBtn');
   await check(page, 'playing', 1, 0); // the game began without a press on this phone
   await press(page);
