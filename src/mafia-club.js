@@ -104,8 +104,7 @@ class ClubGame {
     s.cutIns = [];
     if (s.stage === 'over') return game;
     s.away = Object.fromEntries(table.players.filter(p => !p.bot).map(p => [p.id, now]));
-    s.endsAt = Math.max(s.endsAt, now + SECONDS.away * 1000);
-    game.arm();
+    game.grace();
     if (s.motion) game.armMotion();
     return game;
   }
@@ -169,6 +168,15 @@ class ClubGame {
     }, Math.max(0, this.s.endsAt - Date.now()));
   }
 
+  // Time for the pages to come back after a restart or a room without anybody. It counts as the step's
+  // own time, so the speaker's return doesn't cut it short.
+  grace() {
+    const s = this.s;
+    s.endsAt = Math.max(s.endsAt, Date.now() + SECONDS.away * 1000);
+    s.at = Math.max(s.at, s.endsAt - s.seconds * 1000);
+    this.arm();
+  }
+
   // the connection of a player came back or was lost
   presence(p) {
     const s = this.s;
@@ -178,8 +186,8 @@ class ClubGame {
     else s.away[p.id] ||= now;
     if (s.held && p.connected) {
       s.held = false;
-      s.endsAt = now + SECONDS.away * 1000;
-      this.arm();
+      for (const id of Object.keys(s.away)) s.away[id] = now; // nobody was here, so nobody is late yet
+      this.grace();
     } else if (s.turn === p.id) {
       const full = s.at + s.seconds * 1000;
       s.endsAt = p.connected ? Math.max(full, now + 1000) : Math.min(full, now + SECONDS.away * 1000);

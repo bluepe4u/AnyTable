@@ -645,6 +645,55 @@ test('a group keeps its points from game to game, also after a restart of the si
   assert.deepEqual(rows()[0], [winners[2], 2, 2, 2]);
 });
 
+test('after a restart the speaker comes back to the time they were given, not to one second', t => {
+  const left = g => (g.s.endsAt - Date.now()) / 1000;
+  const restarted = (seconds, away) => {
+    const g = table(t);
+    firstDay(g);
+    g.pass(seconds);
+    const saved = JSON.parse(JSON.stringify(g.room.toJSON()));
+    g.room.club.dispose();
+    t.mock.timers.tick(away * 1000);
+    g.room = Room.restore(saved, options());
+    return g;
+  };
+  // back up after the speech should have ended
+  let g = restarted(50, 60);
+  g.pass(3);
+  g.room.setConnected(g.seat(1).id, true);
+  g.is('speech', 1);
+  assert.equal(Math.round(left(g)), SECONDS.away - 3);
+  t.mock.timers.reset();
+  // nobody was back in that time, and someone else comes first
+  g = restarted(50, 60);
+  g.pass(SECONDS.away + 5);
+  assert.equal(g.s.held, true);
+  g.room.setConnected(g.seat(9).id, true);
+  g.pass(3);
+  g.room.setConnected(g.seat(1).id, true);
+  g.is('speech', 1);
+  assert.equal(Math.round(left(g)), SECONDS.away - 3);
+  t.mock.timers.reset();
+  // back up at once: the rest of the speech, no more
+  g = restarted(20, 5);
+  g.room.setConnected(g.seat(1).id, true);
+  assert.equal(Math.round(left(g)), SECONDS.speech - 25);
+});
+
+test('when the connection was down for everybody, the first one back does not cost the others their seats', t => {
+  const g = table(t);
+  firstDay(g);
+  for (let n = 1; n <= 10; n++) g.room.setConnected(g.seat(n).id, false);
+  g.pass(600);
+  assert.equal(g.s.held, true);
+  g.room.setConnected(g.seat(9).id, true);
+  g.pass(40); // two turns went by
+  for (let n = 1; n <= 9; n++) g.room.setConnected(g.seat(n).id, true);
+  assert.ok(g.room.players.every(p => p.alive));
+  g.pass(SECONDS.gone); // whoever never came back is out as usual
+  assert.deepEqual(g.room.players.filter(p => !p.alive).map(p => p.seat + 1), [10]);
+});
+
 test('a restart of the site: the game waits for the first one back and goes on', t => {
   const g = table(t);
   firstDay(g);
