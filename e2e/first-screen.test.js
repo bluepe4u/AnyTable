@@ -196,8 +196,7 @@ for (const three of [false, true]) for (const locale of ['en-US', 'ru-RU']) {
     });
     for (const width of [360, 390]) {
       await host.setViewportSize({ width, height: width === 360 ? 640 : 844 });
-      const counts = three ? [7, 8, 9, 10] : Array.from({ length: 10 }, (_, i) => i + 3);
-      for (const n of counts) {
+      for (let n = 3; n <= (three ? 10 : 12); n++) {
         await host.evaluate(async ids => {
           state.game.order = ids;
           state.game.round.asker = ids[1];
@@ -223,6 +222,7 @@ for (const three of [false, true]) for (const locale of ['en-US', 'ru-RU']) {
           return tags.filter((el, i) => {
             const b = el.querySelector('b'), a = boxes[i];
             return !a.width || !a.height || b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 ||
+              (three && n <= 6 && b.clientHeight > parseFloat(getComputedStyle(b).lineHeight) + 1) ||
               a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight ||
               (three && (a.top < status.bottom || a.bottom > actions.top)) ||
               boxes.some((r, j) => j !== i && a.left < r.right && a.right > r.left && a.top < r.bottom && a.bottom > r.top);
