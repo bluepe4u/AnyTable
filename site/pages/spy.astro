@@ -54,7 +54,7 @@ const game = {
   </Fragment>
 
     <!-- lobby -->
-    <Lobby id="spy" t={{ players: 'ui.players', setup: 'ui.gameSetup', start: 'spy.start' }} listClass="mono-list">
+    <Lobby id="spy" t={{ players: 'ui.players', start: 'spy.start' }} listClass="mono-list">
       <div id="hostSettings" class="hidden">
         <div class="grid2">
           <label class="field"><span data-i18n="spy.rounds"></span> <input type="number" min="1" max="10" id="roundsInput"></label>
@@ -68,7 +68,6 @@ const game = {
           <label class="check"><input type="checkbox" class="switch" id="voiceOn"> <span data-i18n="ui.voice"></span></label>
         </div>
       </div>
-      <ul id="setupSummary" class="summary"></ul>
     </Lobby>
 
     <!-- game: the table on the left, your card and the locations on the right. On a phone they

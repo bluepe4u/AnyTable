@@ -57,13 +57,10 @@ const game = {
         <button id="homeBoard" class="ghost home-board"><span class="trophy">🏆</span> <span data-i18n="board.title"></span></button>
   </Fragment>
 
-    <Lobby id="mafia" t={{ players: 'ui.players', setup: 'ui.gameSetup', start: 'ui.startGame' }} share>
+    <Lobby id="mafia" t={{ players: 'ui.players', start: 'ui.startGame' }} share>
       <div class="react-slot" slot="pieces"><div id="reactBar" class="react-bar"></div></div>
-      <div class="card lobby-chat" slot="chat">
-        <div class="card-head"><h2 data-i18n="tab.chat"></h2></div>
-        <div id="lobbyChatSlot" class="chat-slot"></div>
-      </div>
-      <div id="gameMode" class="game-mode">
+      <div id="lobbyChatSlot" class="chat-slot" slot="chat"></div>
+      <div id="gameMode" class="game-mode" slot="setup">
         <div class="seg">
           <button type="button" data-mode="casual" data-i18n="club.mode.casual"></button>
           <button type="button" data-mode="club" data-i18n="club.mode.club"></button>
@@ -93,7 +90,6 @@ const game = {
           </div>
         </div>
       </div>
-      <ul id="setupSummary" class="summary"></ul>
     </Lobby>
 
     <section id="game" class="screen hidden">

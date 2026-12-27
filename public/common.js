@@ -397,6 +397,18 @@ for (const h of document.querySelectorAll('#lobby .card-head')) {
 }
 for (const b of document.querySelectorAll('.rules-link')) b.onclick = () => openRules();
 
+// ---------- the lobby (site/components/Lobby.astro): all its rules in a window of their own ----------
+if ($('#houseRules')) {
+  const box = $('#houseRules'), open = $('#openRules');
+  const shut = () => { if (box.classList.contains('hidden')) return; closeOverlay('houseRules'); if (open.offsetParent) open.focus(); };
+  open.onclick = () => { box.classList.remove('hidden'); $('#houseClose').focus(); };
+  $('#houseClose').onclick = shut;
+  box.addEventListener('pointerdown', e => { if (e.target === box) shut(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+  // the game has begun, or the room is gone
+  new MutationObserver(() => { if (document.body.dataset.phase !== 'lobby') box.classList.add('hidden'); }).observe(document.body, { attributes: true, attributeFilter: ['data-phase'] });
+}
+
 // ---------- accounts ----------
 let account = null; // the logged-in user's profile (see UserStore.publicProfile)
 let authMode = 'login';

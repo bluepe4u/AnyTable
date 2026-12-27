@@ -233,7 +233,15 @@ function renderSettings() {
     ${voiceOk ? `<label class="check"><input type="checkbox" class="switch" data-bool="voice" ${s.voice !== false ? 'checked' : ''} ${host ? '' : 'disabled'}> <span><b>${esc(t('ui.voice'))}</b></span></label>` : ''}
   </div>`;
   const sum = t(Bots.withBots() ? 'pk.set.sumBots' : 'pk.set.sum', { stack: fmtRaw(s.startStack), sb: fmtRaw(s.smallBlind), bb: fmtRaw(s.bigBlind), n: Math.round(s.startStack / s.bigBlind) });
-  box.innerHTML = `<div class="pk-set-sum"><span>${esc(sum)}</span></div>${nums}${toggles}`;
+  $('#buyIn').textContent = sum;
+  $('#setupSummary').innerHTML = [
+    ...['ante', 'levelHands', 'turnSeconds'].filter(k => s[k] || k === 'turnSeconds').map(k => `${t('pk.set.' + k)}: ${ro(k)}`),
+    ...BOOLS.filter(k => s[k]).map(k => t('pk.set.' + k)),
+    voiceOk && s.voice === false ? t('sum.voiceOff') : '',
+  ].filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('');
+  $('#openRules').dataset.i18n = host ? 'ui.houseRules.change' : 'ui.houseRules.all';
+  $('#openRules').textContent = t($('#openRules').dataset.i18n);
+  box.innerHTML = `${nums}${toggles}`;
   if (!host) return;
   for (const inp of $$('#settingsBox [data-num]')) inp.onchange = () => send('settings', { [inp.dataset.num]: parseInt(inp.value, 10) || 0 }).then(res => { if (!res.ok) { settingsKey = ''; renderSettings(); } });
   for (const inp of $$('#settingsBox [data-bool]')) inp.onchange = () => send('settings', { [inp.dataset.bool]: inp.checked });

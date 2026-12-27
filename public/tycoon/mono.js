@@ -246,7 +246,7 @@ function renderLobby() {
     s.family ? t('ui.family') : '',
     state.features && state.features.voice ? t(s.voice !== false ? 'sum.voiceOn' : 'sum.voiceOff') : '',
   ].filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('');
-  $('#hostSettings').classList.toggle('hidden', !isHost());
+  for (const id of ['#hostSettings', '#gameLength']) $(id).classList.toggle('hidden', !isHost());
   $('#startBtn').classList.toggle('hidden', !isHost());
   $('#waitHost').classList.toggle('hidden', isHost());
   $('#startBtn').disabled = state.players.length < state.minPlayers;
