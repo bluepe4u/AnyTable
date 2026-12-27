@@ -533,7 +533,10 @@ $('#authUser').addEventListener('input', () => { readyName = null; });
 // the first press on a ready-made name selects all of it, so typing replaces it; the next one puts the cursor
 let selectName = false;
 $('#authUser').addEventListener('focus', e => { selectName = !!readyName; if (selectName) e.target.select(); });
-$('#authUser').addEventListener('click', e => { if (selectName && e.target.selectionStart === e.target.selectionEnd) e.target.select(); selectName = false; });
+$('#authUser').addEventListener('click', ({ target }) => {
+  if (selectName) setTimeout(() => { if (readyName && target.selectionStart === target.selectionEnd) target.select(); }); // Safari puts the cursor there after the click
+  selectName = false;
+});
 $('#forgotBtn').onclick = () => { authMode = authMode === 'login' ? 'forgot' : 'login'; renderAuthMode(); };
 $('#codeBtn').onclick = () => { authMode = 'recover'; renderAuthMode(); };
 for (const b of $$('[data-auth-mode]')) b.onclick = () => { authMode = b.dataset.authMode; renderAuthMode(); };
