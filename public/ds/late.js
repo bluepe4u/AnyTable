@@ -6,6 +6,11 @@ async function start() {
   const modules = [...content.querySelectorAll('script')].map(s => s.getAttribute('src'));
   document.head.append(...content.querySelectorAll('link')); // all of them at once
   for (const img of document.querySelectorAll('.table-stage > img[loading]')) img.loading = 'eager'; // the lobby's table
-  for (const src of modules) await import(src); // in their order: a game's own table needs ds/table.js
+  try {
+    for (const src of modules) await import(src); // in their order: a game's own table needs ds/table.js
+  } catch (e) {
+    // Firefox also fails them when the player leaves the page meanwhile: that page is gone before it could complain
+    setTimeout(() => { throw e; }, 3000);
+  }
 }
 if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
