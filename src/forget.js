@@ -17,10 +17,9 @@ const { dbFor, Saved } = require('./db');
 const DELETED = 'Deleted player'; // the pages show it in the reader's language (esc in public/common.js)
 
 // ---------- names ----------
-// Where finished games and a room's log, chat and notes hold a player's name (alone or in a list)...
-const NAMES = new Set(['name', 'players', 'winners', 'from', 'to', 'by', 'out', 'killed', 'spy', 'accused', 'mvp', 'bestBluff', 'tally', 'owner', 'thief', 'king', 'other']);
-// ...and where people or the AI's notes may mention one
-const TEXTS = new Set(['text', 'summary', 'note', 'why', 'line', 'moments']);
+// Where finished games and a room's log and chat hold a player's name (alone or in a list); a chat
+// message's `text` may mention one
+const NAMES = new Set(['name', 'players', 'winners', 'from', 'to', 'by', 'out', 'killed', 'spy', 'accused', 'tally', 'owner', 'thief', 'king', 'other']);
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
 // One player's name in a text. `others`: the names around it, as "Max" must leave "Max 2" alone. The
@@ -33,7 +32,7 @@ function renameInText(text, name, label, others = []) {
 
 // the same everywhere in a record; changes it in place
 function rename(value, name, label, others = [], key = '') {
-  if (typeof value === 'string') return TEXTS.has(key) ? renameInText(value, name, label, others) : NAMES.has(key) && value === name ? label : value;
+  if (typeof value === 'string') return key === 'text' ? renameInText(value, name, label, others) : NAMES.has(key) && value === name ? label : value;
   if (Array.isArray(value)) value.forEach((x, i) => { value[i] = rename(x, name, label, others, key); });
   else if (value && typeof value === 'object') {
     for (const k of Object.keys(value)) value[k] = rename(value[k], name, label, others, k);
@@ -51,23 +50,11 @@ const namesOf = (user, theirs, others) => [...new Set([...theirs, user.username]
 function labelFor(user, games, rooms) {
   const taken = new Set();
   const note = people => { if (people.some(p => p.userId === user.id)) for (const p of people) taken.add(p.name); };
-  for (const g of games) note([...g.players, ...(g.named || [])]);
+  for (const g of games) note(g.players);
   for (const r of rooms) note([...r.players, ...(r.spectators || [])]);
   let label = DELETED;
   for (let n = 2; taken.has(label); n++) label = `${DELETED} ${n}`;
   return label;
-}
-
-// The AI's notes and the last voice clips arrive a while after they were asked for: names deleted in
-// the meantime are replaced in them too. Call it when asking, with everyone the answer may name, and
-// the result on what arrives.
-const forgotten = new Map(); // account id -> its label, since the server started
-function namesNow(players) {
-  const then = players.map(p => ({ userId: p.userId, name: p.name }));
-  return value => {
-    for (const p of then) if (forgotten.has(p.userId)) rename(value, p.name, forgotten.get(p.userId), then.filter(x => x !== p).map(x => x.name));
-    return value;
-  };
 }
 
 // ---------- the parts, as they are saved ----------
@@ -93,13 +80,9 @@ function forgetInUsers({ users = {}, sessions = {}, invites = {}, ratingLog }, {
 
 function forgetInGames(games, user, label) {
   for (const game of games) {
-    const people = [...game.players, ...(game.named || [])];
-    const theirs = people.filter(p => p.userId === user.id).map(p => p.name);
-    const others = people.filter(p => p.userId !== user.id).map(p => p.name);
-    // a transcript from before games noted who else it names: a voice that isn't a player's. Two accounts
-    // never have one name at a time, so in a game since this account exists it's this player
-    const heard = !theirs.length && (game.startedAt || game.endedAt) >= user.createdAt && (game.transcript || []).some(l => l.name === user.username);
-    if (!theirs.length && !heard) continue;
+    const theirs = game.players.filter(p => p.userId === user.id).map(p => p.name);
+    const others = game.players.filter(p => p.userId !== user.id).map(p => p.name);
+    if (!theirs.length) continue;
     for (const name of namesOf(user, theirs, others)) {
       rename(game, name, label, others);
       if (game.game !== 'mafia' && game.winner) game.winner = renameInText(game.winner, name, label, others); // "Max, Anna"
@@ -147,9 +130,9 @@ function forgetInRoom(room, user, label) {
   const mine = [...(me ? [me] : []), ...formerly.filter(p => p.userId === user.id)];
   const ids = new Set(mine.map(p => p.id));
   const theirs = name => name === user.username && !others.includes(name);
-  const said = [...Object.values(room.chat || {}).flat(), ...(room.transcript || [])].filter(l => ids.has(l.from) || ids.has(l.pid) || theirs(l.name));
+  const said = Object.values(room.chat || {}).flat().filter(l => ids.has(l.from) || theirs(l.name));
   if (!mine.length && !said.length && !(room.log || []).some(e => theirs(e.params?.name))) return false;
-  const written = [room.log, room.privateLog, room.chat, room.transcript, room.roundNotes, room.insights, room.g?.log, room.g?.fairLog];
+  const written = [room.log, room.privateLog, room.chat, room.g?.log, room.g?.fairLog];
   const around = [...others, ...formerly.filter(p => p.userId !== user.id).map(p => p.name)];
   for (const name of namesOf(user, [...mine, ...said].map(x => x.name), others)) for (const part of written) rename(part, name, label, around);
   for (const l of said) l.name = label;
@@ -157,6 +140,42 @@ function forgetInRoom(room, user, label) {
   // the token is what a browser takes its seat back with
   if (me) Object.assign(me, { name: label, userId: null, token: crypto.randomBytes(16).toString('hex') });
   return true;
+}
+
+// The JSON files from before the database are never read again, but they are still there (and in every
+// backup): `change` those with one of these words in them.
+function changeOldFiles(dataDir, words, change) {
+  for (const file of fs.readdirSync(dataDir).filter(f => f.endsWith('.json.migrated'))) {
+    const full = path.join(dataDir, file);
+    const text = fs.readFileSync(full, 'utf8');
+    if (!words.some(w => text.includes(w))) continue;
+    const data = JSON.parse(text);
+    change(data);
+    fs.writeFileSync(`${full}.tmp`, JSON.stringify(data), { mode: 0o600 });
+    fs.renameSync(`${full}.tmp`, full);
+  }
+}
+
+// ---------- speech transcripts ----------
+// Until December 2026 a Mafia table could have its talk turned into text, with notes an AI made of it.
+// The owner had that removed, and what was saved of it goes too: at every start, as an older backup may
+// have been restored. Finished games and rooms keep everything else.
+const SPEECH = ['transcript', 'roundNotes', 'insights', 'named']; // named: who else the transcript mentions
+function dropSpeech(records) {
+  let found = false;
+  for (const r of records) for (const k of SPEECH) if (k in r) { delete r[k]; found = true; }
+  return found;
+}
+
+// `rooms`: the store of Mafia's saved rooms (roomStore in src/db.js), before they are opened
+function forgetSpeech({ dataDir, archive, rooms }) {
+  const saved = rooms.load();
+  const inRooms = dropSpeech(saved);
+  const inGames = dropSpeech(archive.games);
+  if (inRooms) rooms.save(saved);
+  if (inGames) archive.write();
+  changeOldFiles(dataDir, SPEECH.map(k => `"${k}":`), data => dropSpeech(Array.isArray(data) ? data : data.games || []));
+  if (inRooms || inGames) dbFor(dataDir).compact();
 }
 
 // ---------- on the running site ----------
@@ -217,22 +236,15 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, l
     }
   }
 
-  // The JSON files from before the database are never read again, but they are still there (and in
-  // every backup). Those that know the account forget it as well.
+  // the old files that know the account forget it as well
   function forgetInOldFiles(user, label) {
-    for (const file of fs.readdirSync(dataDir).filter(f => f.endsWith('.json.migrated'))) {
-      const full = path.join(dataDir, file);
-      const text = fs.readFileSync(full, 'utf8');
-      if (!text.includes(user.id) && !text.includes(JSON.stringify(user.username))) continue;
-      const data = JSON.parse(text);
+    changeOldFiles(dataDir, [user.id, JSON.stringify(user.username)], data => {
       if (Array.isArray(data)) for (const room of data) forgetInRoom(room, user, label);
       if (data.users) forgetInUsers(data, user);
       if (data.games) forgetInGames(data.games, user, label);
       if (data.tables) forgetInTables(data.tables, user, label);
       if (data.pledges) data.pledges = data.pledges.filter(p => p.from !== user.id && p.to !== user.id); // unpaid ones are kept where they're read
-      fs.writeFileSync(`${full}.tmp`, JSON.stringify(data), { mode: 0o600 });
-      fs.renameSync(`${full}.tmp`, full);
-    }
+    });
   }
 
   // Who rated whom, from when games had likes: still stored, though the users' store doesn't read it.
@@ -263,7 +275,6 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, l
     if (lastAdmin(user)) throw new GameError('err.delete.lastAdmin');
     if (seated(user.id).length) throw new GameError('err.delete.playing');
     const label = labelFor(user, archive.games, games.flatMap(g => [...g.rooms.values()]));
-    forgotten.set(user.id, label);
     const news = [];
     for (const g of games) { news.push(...signOut(g, user)); leaveRooms(g, user, label); g.saveRooms(); }
     forgetInGames(archive.games, user, label);
@@ -289,4 +300,4 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, l
   return { preview, forget };
 }
 
-module.exports = { createForget, namesNow, forgetInUsers, forgetInGames, forgetInTables, forgetInPledges, forgetInRoom, labelFor, DELETED };
+module.exports = { createForget, forgetSpeech, forgetInUsers, forgetInGames, forgetInTables, forgetInPledges, forgetInRoom, labelFor, DELETED };

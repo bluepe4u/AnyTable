@@ -48,7 +48,7 @@ class PokerRoom {
     code, rng = Math.random, onChange = () => {}, setTimer = setTimeout, clearTimer = clearTimeout,
     profileOf = () => null, onGameEnd = () => {}, onStart = () => {}, onArchive = () => {}, onSettle = () => {}, tableId = null,
     wallet = OPEN_WALLET, fair = null,
-    features = () => ({ family: true, voice: true, transcripts: true }),
+    features = () => ({ family: true, voice: true }),
   } = {}) {
     this.onSettle = onSettle; // who owes whom after a USDT session from before those tables went (see restore)
     this.fair = fair; // provably fair decks (src/poker/fair.js); without it the deck comes from rng

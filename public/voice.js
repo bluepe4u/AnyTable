@@ -5,8 +5,6 @@
 // sends its audio to people allowed to hear it, only while its player talks, and mutes anyone it
 // shouldn't hear. Without a live connection to the server nobody is heard: the page wouldn't know
 // that the night has begun. Someone without a microphone can listen.
-// With the room's transcripts on, each phone also turns its own player's speech into text
-// (the browser's speech recognition) and sends the lines to the server.
 
 const Voice = (() => {
   const MODE_KEY = 'voice.mode';
@@ -20,10 +18,9 @@ const Voice = (() => {
   const MIC_OFF = '<path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.7-1.3"/><path d="M19 11a7 7 0 0 1-11.3 5.5M5 11a7 7 0 0 0 .5 2.6M12 18v3M3 3l18 18"/>';
   const SOUND = '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>';
   const SOUND_OFF = '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>';
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const keyboard = matchMedia('(hover: hover) and (pointer: fine)');
 
-  let cfg = null; // { socket, route(from, to), channel(), transcripts(), clipMeta(), glow(), sink() }
+  let cfg = null; // { socket, route(from, to), channel(), glow(), sink() }
   let joined = false;
   let joining = false;
   let visits = 0; // how often this tab has come in: an answer to an earlier visit doesn't count
@@ -38,9 +35,6 @@ const Voice = (() => {
   let pttHeld = false;
   let openMuted = false;
   let channel = 'all';
-  let recog = null;
-  let recogWanted = false;
-  let serverStt = false; // the server transcribes uploaded clips (better than the browser's recognition)
   const muted = new Set((() => { try { return JSON.parse(store.get(MUTED_KEY)) || []; } catch { return []; } })());
   const peers = new Map(); // pid -> { pid, conn, pc, sender, sent, audio, lead, queue, tries, timer, lost }
   const levels = new Map(); // pid -> analyser for the "speaking" glow
@@ -83,7 +77,6 @@ const Voice = (() => {
     const name = floorNames();
     const alone = !present.some(p => p.id !== me());
     put('.voice-ch', esc(alone ? t('voice.alone') : t('voice.ch.' + channel, { name })), `voice-ch ch-${channel}`);
-    put('.voice-rec', cfg.transcripts() ? `● ${esc(t('voice.rec'))}` : null).title = t('voice.recHint');
     const label = !mic ? 'voice.micOn' : silent ? 'voice.silent.' + channel : mode === PTT ? 'voice.hold' : openMuted ? 'voice.unmute' : 'voice.mute';
     const talk = put('.voice-talk', `${svgIcon(!mic || (mode === OPEN && openMuted) ? MIC_OFF : MIC)}<span>${esc(t(label, { name }))}</span>`,
       `voice-talk ${mic ? mode : ''} ${api.live ? 'live' : ''}`);
@@ -111,7 +104,7 @@ const Voice = (() => {
   }
   function buildIn() {
     dock.innerHTML = `<div class="voice-row"><span class="voice-ch" aria-live="polite"></span><button class="ghost small voice-leave" type="button">×</button></div>
-      <span class="voice-rec"></span><button class="voice-talk" type="button"></button><span class="voice-key"></span>
+      <button class="voice-talk" type="button"></button><span class="voice-key"></span>
       <div class="voice-modes"><button data-vmode="ptt" type="button"></button><button data-vmode="open" type="button"></button></div><ul class="voice-people"></ul>`;
     dock.querySelector('.voice-leave').onclick = () => leave();
     for (const b of dock.querySelectorAll('[data-vmode]')) b.onclick = () => { mode = b.dataset.vmode; store.set(MODE_KEY, mode); openMuted = false; applyMic(); render(); };
@@ -217,7 +210,6 @@ const Voice = (() => {
     const res = await fetch('/api/voice/ice', { headers: { Authorization: `Bearer ${store.get(AUTH_KEY)}` } }).then(r => r.json()).catch(() => null);
     if (!res || !res.ok) { ice ||= { servers: [{ urls: 'stun:stun.l.google.com:19302' }], at: 0 }; return; }
     ice = { servers: res.iceServers, at: Date.now() };
-    serverStt = !!res.stt;
   }
 
   // My address stays hidden from the others at a table open to strangers, and always for a streamer:
@@ -250,8 +242,6 @@ const Voice = (() => {
     joined = false;
     pttHeld = false;
     applyMic();
-    stopRecognition();
-    finishClip();
     if (tell) cfg.socket.emit('voice:leave');
     conn = 0;
     dropAll();
@@ -390,80 +380,6 @@ const Voice = (() => {
     talking = !!(joined && conn && mic && !SILENT.includes(channel) && (mode === PTT ? pttHeld : !openMuted));
     if (mic) mic.track.enabled = talking;
     routeAll();
-    const transcribe = talking && cfg.transcripts();
-    if (serverStt) { if (transcribe) resumeClip(); else pauseClip(); } else if (transcribe) startRecognition(); else stopRecognition();
-  }
-
-  // ---------- transcripts, preferred way: record my own speech, the server transcribes it ----------
-  // One recording spans several presses close together (paused in between), so short replies
-  // share one clip: fewer requests to the speech-to-text service, and silence is never recorded.
-  const CLIP_GAP_MS = 12000; // a longer pause sends the clip
-  const CLIP_MAX_MS = 45000;
-  let clip = null; // { rec, chunks, meta, startedAt, idle }
-  function resumeClip() {
-    const meta = cfg.clipMeta && cfg.clipMeta();
-    if (!meta || !mic || !window.MediaRecorder) return;
-    if (clip && (clip.meta.phase !== meta.phase || clip.meta.day !== meta.day || Date.now() - clip.startedAt > CLIP_MAX_MS)) finishClip();
-    if (clip) {
-      clearTimeout(clip.idle);
-      if (clip.rec.state === 'paused') clip.rec.resume();
-      return;
-    }
-    const type = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
-    const rec = new MediaRecorder(mic.stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 24000 });
-    const c = { rec, chunks: [], meta, startedAt: Date.now(), idle: null };
-    rec.ondataavailable = e => { if (e.data.size) c.chunks.push(e.data); };
-    rec.onstop = () => upload(c);
-    rec.start();
-    clip = c;
-  }
-  function pauseClip() {
-    if (!clip || clip.rec.state !== 'recording') return;
-    clip.rec.pause();
-    clearTimeout(clip.idle);
-    clip.idle = setTimeout(finishClip, CLIP_GAP_MS);
-  }
-  function finishClip() {
-    if (!clip) return;
-    clearTimeout(clip.idle);
-    if (clip.rec.state !== 'inactive') clip.rec.stop();
-    clip = null;
-  }
-  async function upload(c) {
-    const blob = new Blob(c.chunks, { type: c.rec.mimeType || 'audio/webm' });
-    if (blob.size < 1500) return;
-    const q = new URLSearchParams({ code: c.meta.code, phase: c.meta.phase, day: String(c.meta.day) });
-    try {
-      await fetch('/api/voice/clip?' + q, { method: 'POST', headers: { 'Content-Type': blob.type, Authorization: `Bearer ${store.get(AUTH_KEY)}` }, body: blob });
-    } catch {}
-  }
-
-  // ---------- transcripts: this phone's own speech, as text ----------
-  function startRecognition() {
-    recogWanted = true;
-    if (!Recognition || recog) return;
-    recog = new Recognition();
-    recog.lang = lang === 'ru' ? 'ru-RU' : 'en-US';
-    recog.continuous = true;
-    recog.interimResults = false;
-    recog.onresult = e => {
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal && r[0].transcript.trim()) cfg.socket.emit('voice:transcript', { text: r[0].transcript.trim() }, () => {});
-      }
-    };
-    recog.onend = () => {
-      recog = null;
-      if (recogWanted && talking) startRecognition(); // the browser stops after a pause: keep going
-    };
-    recog.onerror = () => {};
-    try { recog.start(); } catch { recog = null; }
-  }
-
-  function stopRecognition() {
-    recogWanted = false;
-    // let it finish the last phrase (push-to-talk release), then it ends on its own
-    if (recog) try { recog.stop(); } catch {}
   }
 
   // ---------- the "speaking" glow on avatars ----------
@@ -524,7 +440,7 @@ const Voice = (() => {
   const api = {
     // options: what this game does differently
     init(options) {
-      cfg = { route: () => true, channel: () => 'all', transcripts: () => false, ...options };
+      cfg = { route: () => true, channel: () => 'all', ...options };
       const { socket } = cfg;
       socket.on('voice:peers', onPeers);
       socket.on('voice:signal', onSignal);

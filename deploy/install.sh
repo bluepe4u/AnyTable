@@ -78,8 +78,7 @@ chown -R "$APP_USER:$APP_USER" "$APP_DIR"
 APP_USER="$APP_USER" "$UPDATE_DIR/build.sh" runtime "$APP_DIR"
 
 # --- Secrets (not in git): /etc/mafia.env --------------------------------------
-# TURN_SECRET / TURN_HOST: the voice relay. Add ANTHROPIC_API_KEY=... here yourself to turn on
-# the AI read of Mafia games with voice transcripts (then: systemctl restart mafia).
+# TURN_SECRET / TURN_HOST: the voice relay.
 ENV_FILE="/etc/${SERVICE}.env"
 if [[ ! -f $ENV_FILE ]]; then
   ( umask 077; printf '# Secrets for the %s service (kept out of git)\n' "$SERVICE" > "$ENV_FILE" )

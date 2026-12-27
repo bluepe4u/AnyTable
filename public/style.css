@@ -1095,8 +1095,6 @@ body[data-theme="mono"]:not(.halloween) { --accent: #9ca3af; --accent-soft: rgba
 .voice-row { display: flex; align-items: center; gap: 6px; }
 .voice-ch { flex: 1; min-width: 0; font-size: .78rem; font-weight: 600; color: #a1a1aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .voice-ch.ch-mafia { color: #f87171; } .voice-ch.ch-out { color: #a78bfa; } .voice-ch.ch-night { color: #71717a; }
-.voice-rec { font-size: .7rem; color: #f87171; white-space: nowrap; margin-top: -4px; animation: rec-blink 1.6s ease-in-out infinite; }
-@keyframes rec-blink { 50% { opacity: .45; } }
 .voice-leave { padding: 2px 8px; }
 .voice-talk { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 10px; border-radius: 14px; font-weight: 600; user-select: none; -webkit-user-select: none; touch-action: none;
   background: var(--surface-2); border: 1px solid var(--border-strong); color: #f4f4f5; }
@@ -1109,33 +1107,16 @@ body[data-theme="mono"]:not(.halloween) { --accent: #9ca3af; --accent-soft: rgba
 .speaking .avatar, .speaking.token, .speaking .pc-wrap .avatar { box-shadow: 0 0 0 3px #22c55e, 0 0 16px rgba(34, 197, 94, .8) !important; transition: box-shadow .1s; }
 @media (max-width: 720px) { .voice-dock { right: 10px; bottom: 10px; width: 190px; } }
 
-/* ---------- insights and transcript ---------- */
-.insights { margin-top: 14px; padding: 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(139, 92, 246, .14), var(--surface-2)); border: 1px solid rgba(139, 92, 246, .35); display: flex; flex-direction: column; gap: 8px; }
-.insights h3 { margin: 0; }
-.insights p { margin: 0; line-height: 1.5; }
-.insight-moments, .insight-players { margin: 0; padding-left: 18px; line-height: 1.55; font-size: .9rem; }
-.transcript { margin-top: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
-.transcript summary { padding: 10px 14px; cursor: pointer; font-weight: 600; }
-.tr-lines { list-style: none; margin: 0; padding: 0 14px 12px; max-height: 50vh; overflow-y: auto; font-size: .86rem; line-height: 1.5; display: flex; flex-direction: column; gap: 3px; }
-.tr-sep { margin-top: 8px; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .voice-talk svg { width: 24px !important; height: 24px !important; }
 .voice-talk span { line-height: 1.25; }
 .voice-key { text-align: center; margin-top: -4px; font-size: .72rem; }
 .feature-list .check { flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--border); }
 
-/* ---------- Mafia rounds: live AI notes, voting together ---------- */
-.rounds-panel { display: flex; flex-direction: column; gap: 12px; }
-.round-note { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
-.round-note h4 { margin: 0; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-.round-note p { margin: 0; line-height: 1.5; font-size: .9rem; }
+/* ---------- Mafia: voting together ---------- */
 .rn-block { display: flex; flex-direction: column; gap: 4px; }
 .rn-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .rn-block ul { margin: 0; padding-left: 16px; font-size: .86rem; line-height: 1.55; }
-.rn-dots { color: #f87171; font-size: .7rem; letter-spacing: 1px; }
-.rn-quotes blockquote { margin: 0; padding: 4px 0 4px 10px; border-left: 3px solid var(--border-strong); font-size: .86rem; font-style: italic; }
-.rn-retro { padding: 8px 10px; border-radius: 10px; background: rgba(139, 92, 246, .12); font-size: .86rem; }
 .vote-pairs { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px dashed var(--border-strong); }
-.rounds-list { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
 
 /* ---------- streamer mode ---------- */
 body.streamer #joinCode { -webkit-text-security: disc; }
