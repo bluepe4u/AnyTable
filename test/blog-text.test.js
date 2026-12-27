@@ -25,8 +25,9 @@ test('articles: no filler text', () => {
   assert.deepStrictEqual(checkAll().map(p => `${p.file}:${p.line} ${p.what} ${p.quote}`), []);
 });
 
-test('articles: the check catches filler text in both languages', () => {
+test('articles: the check catches filler text in both languages', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-text-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bad = (lang, body) => {
     const file = path.join(dir, `${lang}.md`);
     fs.writeFileSync(file, `---\nlang: ${lang}\ntitle: Some title\ndescription: ${'A plain description of the page. '.repeat(3)}\n---\n${body}\n`);

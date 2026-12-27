@@ -2,15 +2,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+const { tempStore } = require('./temp-store');
 const { Pledges } = require('../src/pledges');
 
 const TX = 'ab'.repeat(32);
 
-test('USDT debts: marked paid with a hash, confirmed or disputed; nothing is enforced', () => {
-  const store = new Pledges(fs.mkdtempSync(path.join(os.tmpdir(), 'pledges-')));
+test('USDT debts: marked paid with a hash, confirmed or disputed; nothing is enforced', t => {
+  const store = tempStore(t, 'pledges-').open(Pledges);
   store.add([{ kind: 'usdt', from: 'bob', to: 'ann', cents: 1250 }]);
   const p = store.list[0];
   assert.throws(() => store.mark(p.id, 'ann', 'sent', TX), /invalidTarget/); // only the payer marks it paid
@@ -26,9 +24,9 @@ test('USDT debts: marked paid with a hash, confirmed or disputed; nothing is enf
   assert.throws(() => store.mark(p.id, 'ann', 'disputed'), /invalidTarget/);
 });
 
-test('only unpaid settlements show, only to their two players, and none is deleted', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pledges-'));
-  const store = new Pledges(dir);
+test('only unpaid settlements show, only to their two players, and none is deleted', t => {
+  const { open } = tempStore(t, 'pledges-');
+  const store = open(Pledges);
   store.add([{ kind: 'usdt', from: 'bob', to: 'ann', cents: 1250 }, { kind: 'usdt', from: 'cid', to: 'ann', cents: 300 }, { from: 'bob', to: 'cid', title: 'a pizza' }]);
   const [p, q] = store.list;
   const cents = id => store.open(id).map(x => x.cents || x.title).sort();
@@ -44,5 +42,5 @@ test('only unpaid settlements show, only to their two players, and none is delet
   p.doneAt -= 365 * 24 * 60 * 60 * 1000;
   store.add([{ kind: 'usdt', from: 'bob', to: 'ann', cents: 1 }]);
   store.saveNow();
-  assert.strictEqual(new Pledges(dir).list.length, 4);
+  assert.strictEqual(open(Pledges).list.length, 4);
 });

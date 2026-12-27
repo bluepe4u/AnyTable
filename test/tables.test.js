@@ -2,17 +2,14 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+const { tempStore } = require('./temp-store');
 const { TableStore } = require('../src/tables');
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mafia-tables-'));
 const ann = { id: 'a' }, bob = { id: 'b' }, cid = { id: 'c' }, admin = { id: 'z', admin: true };
 
-test('tables: create, join by link, owner powers, leaving hands it over, saved to disk', () => {
-  const dir = tmp();
-  const store = new TableStore(dir);
+test('tables: create, join by link, owner powers, leaving hands it over, saved to disk', t => {
+  const { open } = tempStore(t, 'mafia-tables-');
+  const store = open(TableStore);
   const table = store.create(ann, '  Friday   crew ');
   assert.strictEqual(table.name, 'Friday crew');
   assert.match(table.id, /^[A-Z2-9]{8}$/);
@@ -30,14 +27,14 @@ test('tables: create, join by link, owner powers, leaving hands it over, saved t
   store.leave(table.id, ann);
   assert.strictEqual(table.ownerId, 'b');
   store.saveNow();
-  const again = new TableStore(dir);
+  const again = open(TableStore);
   assert.strictEqual(again.get(table.id).history.length, 1);
   again.leave(table.id, bob);
   assert.throws(() => again.get(table.id), /err\.tableNotFound/);
 });
 
-test('tables: pruning removes deleted accounts and empty tables', () => {
-  const store = new TableStore(tmp());
+test('tables: pruning removes deleted accounts and empty tables', t => {
+  const store = tempStore(t, 'mafia-tables-').open(TableStore);
   const t1 = store.create(ann, 'One');
   store.join(t1.id, bob);
   const t2 = store.create(cid, 'Two');
@@ -47,9 +44,9 @@ test('tables: pruning removes deleted accounts and empty tables', () => {
   assert.throws(() => store.get(t2.id), /err\.tableNotFound/);
 });
 
-test('tables: private by default, the owner makes one public, saved', () => {
-  const dir = tmp();
-  const store = new TableStore(dir);
+test('tables: private by default, the owner makes one public, saved', t => {
+  const { open } = tempStore(t, 'mafia-tables-');
+  const store = open(TableStore);
   const tb = store.create(ann, 'Пятничный покер');
   assert.deepStrictEqual(store.publicList(), []);
   assert.throws(() => store.setPublic(tb.id, bob, true), /err\.tableOwnerOnly/);
@@ -57,15 +54,15 @@ test('tables: private by default, the owner makes one public, saved', () => {
   assert.deepStrictEqual(store.publicList().map(t => t.id), [tb.id]);
   store.join(tb.id, bob);
   store.saveNow();
-  const back = new TableStore(dir);
+  const back = open(TableStore);
   assert.strictEqual(back.publicList()[0].members.length, 2);
   back.setPublic(tb.id, admin, false);
   assert.deepStrictEqual(back.publicList(), []);
 });
 
-test('tables: competitive Mafia adds up the points of every room, saved, without deleted accounts', () => {
-  const dir = tmp();
-  const store = new TableStore(dir);
+test('tables: competitive Mafia adds up the points of every room, saved, without deleted accounts', t => {
+  const { open } = tempStore(t, 'mafia-tables-');
+  const store = open(TableStore);
   const tb = store.create(ann, 'Club');
   const game = (a, b) => [{ userId: 'a', name: 'Ann', won: a > 0, points: a }, { userId: 'b', name: 'Bob', won: b > 0, points: b }];
   store.addScores(tb.id, game(1, 0));
@@ -74,7 +71,7 @@ test('tables: competitive Mafia adds up the points of every room, saved, without
   assert.deepStrictEqual(standings.map(x => [x.name, x.games, x.wins, x.points]), [['Bob', 3, 2, 2], ['Ann', 3, 2, 1.25]]);
   assert.strictEqual(store.addScores('NOTABLE1', game(1, 0)), null);
   store.saveNow();
-  const back = new TableStore(dir);
+  const back = open(TableStore);
   assert.deepStrictEqual(back.get(tb.id).standings, standings);
   back.prune(['a']);
   assert.deepStrictEqual(back.get(tb.id).standings.map(x => x.name), ['Ann']);
