@@ -1871,14 +1871,15 @@ async function joinPendingTable() {
 // what the page was opened with; in streamer mode the room comes from keepRoomLink(), and leaves the address
 const qs = new URLSearchParams(location.search);
 if (streamerOn()) {
+  const named = qs.has('room') || qs.has('table'); // an address with a room of its own, such as an invitation, wins
   try {
     const link = JSON.parse(store.get(ROOM_LINK_KEY));
     if (link && link.path === location.pathname) {
       store.set(ROOM_LINK_KEY, null);
-      if (Date.now() - link.at < 60000) for (const [k, v] of new URLSearchParams(link.search)) qs.set(k, v); // an old one was never followed
+      if (!named && Date.now() - link.at < 20000) for (const [k, v] of new URLSearchParams(link.search)) qs.set(k, v); // an older one was never followed
     }
   } catch {}
-  if (['room', 'table'].some(k => new URLSearchParams(location.search).has(k))) history.replaceState(null, '', location.pathname);
+  if (named) history.replaceState(null, '', location.pathname);
 }
 // an invite link (?invite=…) opens the registration form with the code filled in
 if (qs.get('invite')) {

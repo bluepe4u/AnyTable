@@ -315,7 +315,7 @@ test('no room code on the pages before a game: an invitation, and the way back t
   for (const game of ['', 'mafia/', 'tycoon/']) {
     if (game === 'tycoon/') await page.evaluate(() => sessionStorage.clear());
     await page.goto(`${server.url}/${game}`);
-    if (game === 'tycoon/') { await page.locator('#game').waitFor(); await page.evaluate(() => { homeView = true; render(); }); }
+    if (game === 'tycoon/') { await page.locator('#game').waitFor(); await page.waitForFunction(() => autoJoinDone); await page.evaluate(() => { homeView = true; render(); }); } // before that, the page goes straight back into the game
     await page.locator('[data-active]').waitFor();
     await clearDialogs(page);
     assert.equal(await page.evaluate(c => shows(c), code), '', `no room code on /${game}`);
@@ -339,10 +339,11 @@ test('no room code on the pages before a game: an invitation, and the way back t
 
   // a link to the room that is opened in a new tab (the middle button) leads there too, once
   await other.goto(`${server.url}/mafia/`);
-  await other.evaluate(c => {
-    document.body.insertAdjacentHTML('beforeend', `<a ${roomLink('mono', `room=${c}`)}>go</a>`);
+  const press = () => other.evaluate(c => {
+    document.body.insertAdjacentHTML('beforeend', `<a ${roomLink('mono', `room=${c}&join=1`)}>go</a>`);
     document.body.lastElementChild.dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true }));
   }, code);
+  await press();
   const tab = await context.newPage();
   await tab.goto(`${server.url}/tycoon/`);
   await tab.locator('#inviteBanner').waitFor();
@@ -350,6 +351,11 @@ test('no room code on the pages before a game: an invitation, and the way back t
   await tab.reload();
   await tab.locator('#authCard').waitFor();
   assert.equal(await tab.evaluate(() => inviteCode()), '');
+  // an address with another room is opened as it is
+  await press();
+  await tab.goto(`${server.url}/tycoon/?room=ZZZZ`);
+  await tab.locator('#authCard').waitFor();
+  assert.deepEqual(await tab.evaluate(() => [qs.get('room'), qs.get('join')]), ['ZZZZ', null]);
   await tab.close();
   await other.goto(`${server.url}/tycoon/?room=${code}`);
   await other.locator('#inviteBanner').waitFor();
