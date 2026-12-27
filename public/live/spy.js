@@ -44,13 +44,6 @@ const SpyPicture = (() => {
     };
   }
 
-  // a voter: their photo, or the first letter of the name, in their colour
-  function chip(seat) {
-    const p = view.players.find(x => x.seat === seat), e = paint(el('span', 'chip face', p.avatar ? '' : [...p.name][0].toUpperCase()), seat);
-    if (p.avatar) e.append(picture(p.avatar));
-    return e;
-  }
-
   // The magnifying glass points at whoever it's about, the short way round. At the end of a round the
   // place lies where it was.
   let turn = -40;
@@ -97,7 +90,7 @@ const SpyPicture = (() => {
   }
 
   return {
-    token: GLASS, colours, banner, seat, chip, middle, aside, moments,
+    token: GLASS, colours, banner, seat, chip: seat => faceChip(seat), middle, aside, moments,
     plate: (p, { score }) => [[], score ? [el('span', score[0] === '+' ? 'score up' : 'score', score)] : []],
     story: () => (view.phase === 'ended' ? view.story : []).map(h => [t('spy.round', { n: h.round }), t(h.winner === 'spy' ? 'live.spy.won' : 'live.spy.caught', { place: placeOf(h), name: nameOf(h.spy) })]),
   };
