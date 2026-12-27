@@ -186,7 +186,7 @@ const KingdomsPicture = (() => {
   function deed({ key, params }) {
     const p = { ...params };
     if (p.char) p.char = heroName(p.char);
-    for (const k of ['card', 'mine', 'theirs', 'necropolis']) if (p[k]) p[k] = placeName(p[k]);
+    for (const k of ['card', 'mine', 'theirs', 'necropolis']) if (typeof p[k] === 'string') p[k] = placeName(p[k]); // the Conjurer's are numbers of cards
     return t(key, p).replace(/\.$/, '');
   }
   const ART = { // what is worth a moment, and its picture

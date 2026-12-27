@@ -9,6 +9,7 @@ const { chromium } = require('playwright');
 const { startServer, clearDialogs, guest } = require('./helpers');
 const { LOCATIONS } = require('../src/spyfall/locations');
 const { DISTRICTS } = require('../src/citadels/cards');
+const { seeded, table, wholeGame } = require('../test/play-kingdoms');
 
 let browser, server;
 before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
@@ -521,6 +522,27 @@ for (const game of ['mafia', 'spy', 'poker', 'tycoon', 'kingdoms']) {
 // the longest names, a full table and every vote on one player, in the sizes OBS is used with
 const LONG = ['Александра Великая', 'WWWWWWWWWWWWWWWWWWWW', 'Mo', 'Maximilian the Third', 'Bo', 'Константин Невский', 'Eva', 'Christopher Robinson', 'Ян', 'Wilhelmina Winterbottom'.slice(0, 20), 'Li', 'Аполлинария Иванова'];
 const face = seat => `/bots/${seat % 11 + 1}.svg`;
+// the other tests make up what happened; here every event is as the game itself writes it
+for (const lang of ['en', 'ru']) {
+  test(`Kingdoms: every picture of whole games can be drawn, ${lang}`, async () => {
+    const page = await obs(`${server.url}/live/?lang=${lang}#wrong`), told = new Set();
+    await page.locator('#stage[data-phase="gone"]').waitFor();
+    for (const [n, chars] of [[3], [8], [4, { 1: 'assassin', 5: 'bishop', 8: 'warlord' }], [7, { 1: 'assassin', 5: 'bishop', 8: 'warlord' }]]) {
+      const { room, seen } = table(n, { uniqueCount: 29, startGold: 6, ...(chars && { chars }) });
+      wholeGame(room, seen, seeded(n * 31));
+      for (const { story } of seen) for (const e of story || []) told.add(e.key.split('.')[2]);
+      const wrong = await page.evaluate(pictures => pictures.flatMap((now, i) => {
+        try { take(now); } catch (e) { return [`${now.phase} ${i}: ${e.message}`]; }
+        return /[{}]|undefined|NaN|\[object|(cit|char|live)\.\w/.test(stage.innerText) ? [`${now.phase} ${i}: ${stage.innerText}`] : [];
+      }).slice(0, 3), JSON.parse(JSON.stringify(seen)));
+      assert.deepEqual(wrong, [], `${n} players`);
+    }
+    for (const key of ['kill', 'skipKilled', 'heir', 'bewitch', 'rob', 'robbed', 'crown', 'swapHands', 'tithe', 'exchange', 'destroy', 'armory', 'build', 'complete']) assert.ok(told.has(key), `${key} was played`);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+}
+
 async function measure(page, next) { // draws this picture and says where things are
   return page.evaluate(async now => {
     view = { until: Date.now() + 200000, ...now };
