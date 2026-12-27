@@ -320,7 +320,7 @@ app.post('/api/live', api(async req => {
   return { link: `${siteUrl(req)}/live/?lang=${langOf(req)}#${key}`, open: live.isOpen(user.id) };
 }));
 
-// ---------- admin: decency and gifts ----------
+// ---------- admin: players and gifts ----------
 const adminUser = req => {
   const user = currentUser(req);
   if (!user.admin) throw new GameError('err.adminOnly');
@@ -339,13 +339,6 @@ app.get('/api/admin/users', api(req => {
   adminUser(req);
   return { users: Object.values(users.users).map(u => users.adminView(u)).sort((a, b) => a.username.localeCompare(b.username)) };
 }));
-app.post('/api/admin/karma', api(req => {
-  adminUser(req);
-  const u = targetUser(req);
-  users.setKarma(u, req.body);
-  refreshUser(u.id);
-  return { user: users.adminView(u) };
-}));
 app.post('/api/admin/gift', api(req => {
   adminUser(req);
   const u = targetUser(req);
@@ -363,7 +356,7 @@ app.post('/api/admin/features', api(req => {
   for (const room of rooms.values()) {
     if (!f.family) room.settings.family = false;
     if (!f.voice || !f.transcripts) room.settings.transcripts = false;
-    if (!f.voice) { room.settings.voice = false; voiceHub.closeRoom(room.code); }
+    if (!f.voice) voiceHub.closeRoom(room.code); // the room's own choice stays for when it's back on
     room.touch();
   }
   mono.applyFeatures(f);
@@ -749,31 +742,33 @@ const server = http.createServer(app);
 const io = new Server(server);
 discord.listen(server); // after socket.io, which puts its own listeners first
 
+// people who don't know each other can meet in the room of a public table (src/voice.js)
+const strangers = room => !!(room.tableId && tables.tables[room.tableId]?.public);
 const rooms = new Map(); // code -> Room
 const bots = new Bots({ game: 'mafia', max: MAX_PLAYERS, isOpen: room => rooms.get(room.code) === room });
 // Monopoly: its own namespace and rooms, same accounts; room codes are unique across both games
 const mono = attachMonopoly({
-  io, app, users, api, currentUser, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || spy.has(code) || cit.has(code) || poker.has(code),
+  io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || spy.has(code) || cit.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
   onStart: room => { stats.game('mono', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mono', room.settings); },
 });
 
-const voiceHub = createVoiceHub(io.of('/'));
+const voiceHub = createVoiceHub(io.of('/'), { strangers });
 const voiceAllowed = room => users.features.voice && room.settings.voice !== false;
 // Spyfall and Citadels: their own namespaces and rooms too; codes are unique across all the games
 const spy = attachSpyfall({
-  io, app, users, api, currentUser, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || cit.has(code) || poker.has(code),
+  io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || cit.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
   onStart: room => { stats.game('spy', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'spy', room.settings); },
 });
 const cit = attachCitadels({
-  io, app, users, api, currentUser, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || spy.has(code) || poker.has(code),
+  io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || spy.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
   onStart: room => { stats.game('cit', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'cit', room.settings); },
 });
 // Poker (Texas hold'em): chips only
 const poker = attachPoker({
-  io, app, users, api, currentUser, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || spy.has(code) || cit.has(code),
+  io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || spy.has(code) || cit.has(code),
   onArchive: record => archive.add(record),
   // a USDT session cut off by the update that removed those tables: who pays whom, and where
   onSettle: ({ code, transfers, buyIn }) => pledges.add(transfers.map(x => ({
@@ -802,7 +797,7 @@ function newCode() {
   return code;
 }
 
-// rooms show each player's avatar and decency status: re-send them when a profile changes
+// rooms show each player's avatar and title: re-send them when a profile changes
 function refreshUser(userId) {
   for (const room of rooms.values()) if (room.byUser(userId)) broadcast(room);
   mono.refreshUser(userId);
@@ -827,10 +822,6 @@ const roomOptions = () => ({
   onRound: (room, day) => noteRound(room, day),
   onStart: room => { stats.game('mafia', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mafia', room.settings); },
   features: () => users.features,
-  onRate: (targetUserId, oldValue, newValue, fromUserId) => {
-    users.applyRating(targetUserId, oldValue, newValue, fromUserId);
-    refreshUser(targetUserId);
-  },
 });
 
 function broadcast(room) {
@@ -1014,12 +1005,6 @@ io.on('connection', socket => {
   on('cancelCountdown', () => { const { room, pid } = ctx(); room.cancelCountdown(pid); });
   on('react', ({ emoji }) => { const { room, pid } = ctx(); io.to(room.code).emit('reaction', room.react(pid, emoji)); });
   on('revealRole', () => { const { room, pid } = ctx(); room.revealRole(pid); });
-  on('rate', ({ targetId, value }) => {
-    const { room, pid } = ctx();
-    // ratings are between registered players only
-    if ([pid, targetId].some(id => users.users[room.player(id)?.userId]?.guest)) throw new GameError('err.rateAccounts');
-    room.rate(pid, targetId, Number(value));
-  });
   on('skipToVote', () => { const { room, pid } = ctx(); room.skipToVote(pid); });
   on('vote', ({ targetId }) => { const { room, pid } = ctx(); room.vote(pid, targetId); });
   on('forceEndVote', () => { const { room, pid } = ctx(); room.forceEndVote(pid); });
