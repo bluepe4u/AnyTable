@@ -35,11 +35,15 @@ const nameOf = seat => view.players.find(p => p.seat === seat)?.name || '';
 const who = seat => clubName({ n: seat + 1, name: nameOf(seat) });
 const say = (e, text) => e.replaceChildren(...text.split(/\uE000(\d+)\uE001([^\uE002]*)\uE002/).map((part, i) => (i % 3 === 1 ? chip(part - 1) : i % 3 === 2 && part ? ` ${part}` : part)));
 const short = list => (list.length > 1 ? list.map(x => ({ n: x.n, name: '' })) : list); // several players at once: only their numbers
-// a longer text gets smaller letters, and only then an ellipsis
+// A longer text gets smaller letters, and only then an ellipsis. Letters don't shrink evenly on every
+// machine (hinting rounds their widths), so it's measured again after each step.
 function fit(e, room, least = .6) {
   e.style.fontSize = '';
-  const k = room / e.scrollWidth;
-  if (k < 1) e.style.fontSize = `${Math.max(least, k * .99) * parseFloat(getComputedStyle(e).fontSize)}px`;
+  const size = parseFloat(getComputedStyle(e).fontSize);
+  for (let k = 1; k > least && e.scrollWidth > room;) {
+    k = Math.max(least, k * room / e.scrollWidth * .99);
+    e.style.fontSize = `${k * size}px`;
+  }
 }
 
 // ---------- what is going on ----------
@@ -72,7 +76,7 @@ function drawBanner() {
   const [title, sub] = banner();
   say($('#title'), title);
   say($('#sub'), sub);
-  for (const id of ['#title', '#sub']) fit($(id), $('.banner > div:last-child').clientWidth, .5);
+  for (const id of ['#title', '#sub']) fit($(id), $('.banner > div:last-child').clientWidth, .4);
   tick();
 }
 
@@ -253,8 +257,11 @@ function draw(was) {
   drawStory();
   if (was) moments(was);
 }
-addEventListener('resize', () => { if (view) { place(); drawBanner(); drawStory(); } });
-document.fonts.ready.then(() => { if (view) { place(); drawBanner(); drawStory(); } });
+// the texts are fitted again when the picture or their letters change: a font loads when a text first needs it
+const refit = () => { if (view) { place(); drawBanner(); drawStory(); } };
+addEventListener('resize', refit);
+document.fonts.ready.then(refit);
+document.fonts.addEventListener('loadingdone', refit);
 
 // ---------- the connection ----------
 const socket = io('/live', { auth: { key: location.hash.slice(1) }, transports: ['websocket', 'polling'] });

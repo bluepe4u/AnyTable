@@ -202,7 +202,7 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [800, 600]]) {
     test(`a full table is readable at ${width}x${height}, ${lang}`, async () => {
       const page = await obs(`${server.url}/live/?lang=${lang}#wrong`, { width, height });
       await page.locator('#stage[data-phase="gone"]').waitFor();
-      const show = change => page.evaluate(({ change: c }) => {
+      const show = change => page.evaluate(async ({ change: c }) => {
         const names = ['Александра Великая', 'WWWWWWWWWWWWWWWWWWWW', 'Mo', 'Maximilian the Third', 'Bo', 'Константин Невский', 'Eva', 'Christopher Robinson', 'Ян', 'Wilhelmina Winterbottom'.slice(0, 20), 'Li', 'Аполлинария Иванова'];
         view = {
           game: 'mafia', phase: 'vote', day: 3, family: false, until: Date.now() + 200000, seconds: 360, winner: null,
@@ -211,6 +211,8 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [800, 600]]) {
           votes: names.map((_, from) => ({ from, to: from === 9 ? 1 : 9 })), ...c,
         };
         draw(null);
+        await document.fonts.ready; // measured in the page's own letters, which load when a text first needs them
+        refit();
         const box = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, text: e.innerText }; };
         return {
           plates: [...document.querySelectorAll('.plate')].map(box), size: Math.min(...[...document.querySelectorAll('.name')].map(e => parseFloat(getComputedStyle(e).fontSize))),
