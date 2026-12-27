@@ -350,3 +350,25 @@ test('an address that leads nowhere shows the way back, in the language of the b
   assert.equal(api.status, 404);
   assert.doesNotMatch(await api.text(), /at this table/);
 });
+test('the end of a game on a phone: everybody\'s points are in sight without scrolling', { timeout: 90000 }, async () => {
+  await Promise.all(['mafia', 'spy', 'poker', 'tycoon'].map(async game => {
+    const host = await running(game, 5, PHONE, 'ru-RU');
+    await server.room(await host.evaluate(() => state.code), room => {
+      if (room.endGame) { room.endGame(room.players[0].id); room.touch(); return; }
+      for (const p of room.players) if (p.role === 'mafia') p.alive = false; // Mafia's room
+      room.checkWin();
+    });
+    await host.locator('#results').waitFor();
+    for (const [width, height] of [[390, 664], [844, 340]]) {
+      await host.setViewportSize({ width, height });
+      assert.deepEqual(await host.evaluate(async () => {
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const box = document.querySelector('#resultsBody').getBoundingClientRect(), lines = [...document.querySelectorAll('#resultsBody .results li')];
+        const foot = document.querySelector('#resultsFoot').getBoundingClientRect();
+        return [...(lines.length === 6 ? [] : [`${lines.length} lines`]), ...(foot.bottom > innerHeight ? ['the button is below the screen'] : []),
+          ...lines.filter(li => li.lastElementChild.getBoundingClientRect().bottom > box.bottom).map(li => `${li.textContent.trim()} is out of sight`)];
+      }), [], `${game}, ${width} x ${height}`);
+    }
+    await host.context().close();
+  }));
+});
