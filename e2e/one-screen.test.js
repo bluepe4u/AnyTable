@@ -41,7 +41,7 @@ const bottom = async (page, selector) => page.locator(selector).last().evaluate(
 
 for (const game of GAMES) {
   test(`${game}: the lobby is one screen on a laptop, with everybody in reach`, async () => {
-    const host = await lobby(game, 5, LAPTOP);
+    const host = await lobby(game, 5, LAPTOP, 'ru-RU');
     const over = await tooLong(host);
     assert.ok(over <= 12, `${over}px below the screen`);
     assert.ok(await bottom(host, '#lobby [data-kick]') <= LAPTOP.height, 'the last player can be removed without scrolling');
@@ -49,6 +49,20 @@ for (const game of GAMES) {
     // all the rules are one press away, and Escape leads back
     await host.click('#openRules');
     await host.locator('#houseRules .sheet').waitFor();
+    // and each of its pages shows every setting, none over another
+    const pages = await host.locator('#houseRules .tabs button').count();
+    for (let page = 0; page < Math.max(pages, 1); page++) {
+      if (pages) await host.locator('#houseRules .tabs button').nth(page).click();
+      const faults = await host.evaluate(() => {
+        const body = document.querySelector('#houseRules .sheet-body'), found = body.scrollHeight - body.clientHeight > 2 ? [`scrolls ${body.scrollHeight - body.clientHeight}px`] : [];
+        const all = [...body.querySelectorAll('input, select, button, label')].filter(e => e.checkVisibility() && e.offsetHeight).map(e => [e, e.getBoundingClientRect()]);
+        for (const [a, p] of all) for (const [b, q] of all) {
+          if (a !== b && !a.contains(b) && !b.contains(a) && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) found.push(`${a.textContent || a.id} lies over ${b.textContent || b.id}`);
+        }
+        return found;
+      });
+      assert.deepEqual(faults, [], `the rules, page ${page + 1}`);
+    }
     await host.keyboard.press('Escape');
     await host.locator('#houseRules').waitFor({ state: 'hidden' });
     await host.context().close();
