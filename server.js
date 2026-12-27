@@ -547,7 +547,7 @@ const stt = new SttQueue({
   onText: (job, text) => {
     const room = rooms.get(job.code);
     if (!room || room.gameId !== job.gameId) return;
-    try { room.addTranscript(job.pid, text, { phase: job.phase, day: job.day }); } catch {}
+    try { room.addTranscript(job.pid, job.names({ text }).text, { phase: job.phase, day: job.day }); } catch {}
   },
 });
 // wait until a room's clips (for one day, or all) are transcribed, at most two minutes
@@ -601,8 +601,10 @@ app.post('/api/voice/clip', express.raw({ type: () => true, limit: '3mb' }), api
   const day = Number(req.query.day);
   if (!['night', 'speech', 'vote'].includes(phase) || !Number.isInteger(day) || day < room.day - 1 || day > room.day) throw new GameError('err.gameNotRunning');
   if (!Buffer.isBuffer(req.body) || req.body.length < 1500) return {}; // a click, not speech
-  const names = [...room.players, ...room.spectators].map(p => p.name).join(', ');
+  const people = [...room.players, ...room.spectators];
+  const names = people.map(p => p.name).join(', ');
   stt.add({
+    names: namesNow(people), // the text may come after one of them deleted their account
     code: room.code, gameId: room.gameId, pid: member.id, phase, day, audio: req.body, mime: req.get('content-type') || 'audio/webm',
     lang: AI_LANG, prompt: `Игра «Мафия», игроки: ${names}. Мафия, мирный житель, комиссар, доктор, путана, голосую, пропускаю, ночь, день, подозреваю.`,
   });

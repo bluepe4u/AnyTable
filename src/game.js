@@ -247,8 +247,8 @@ class Room {
   }
 
   // Log entries are { key, params }; the client renders them in the viewer's language.
-  addPublic(key, params = {}) {
-    this.log.push({ day: this.day, phase: this.phase, key, params });
+  addPublic(key, params = {}, by = {}) {
+    this.log.push({ day: this.day, phase: this.phase, key, params, ...by });
   }
 
   addPrivate(pid, key, params = {}) {
@@ -344,7 +344,8 @@ class Room {
     this.countdownEndsAt = null;
     this.cancelTimer();
     if (pid !== undefined) {
-      this.addPublic('log.countdownCancelled', { name: this.member(pid).name });
+      const { name, userId } = this.member(pid);
+      this.addPublic('log.countdownCancelled', { name }, { userId }); // they may leave the lobby, and it stays
       this.touch();
     }
   }

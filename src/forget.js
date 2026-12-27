@@ -58,12 +58,14 @@ function labelFor(user, games, rooms) {
   return label;
 }
 
-// The AI's notes and the last voice clips arrive a while after a game: names that were deleted in
-// the meantime are replaced in them too. Call it at the start, and the result on what arrives.
+// The AI's notes and the last voice clips arrive a while after they were asked for: names deleted in
+// the meantime are replaced in them too. Call it when asking, and the result on what arrives. It goes
+// by the account's id, as somebody may have left the room before they deleted it.
+const forgotten = new Map(); // account id -> its label, since the server started
 function namesNow(players) {
-  const before = players.map(p => [p, p.name]);
+  const then = players.map(p => ({ userId: p.userId, name: p.name }));
   return value => {
-    for (const [p, was] of before) if (p.name !== was) rename(value, was, p.name, before.filter(([x]) => x !== p).map(([, n]) => n));
+    for (const p of then) if (forgotten.has(p.userId)) rename(value, p.name, forgotten.get(p.userId), then.filter(x => x !== p).map(x => x.name));
     return value;
   };
 }
@@ -138,14 +140,17 @@ function forgetInRoom(room, user, label) {
   const people = [...room.players, ...(room.spectators || [])];
   const me = people.find(p => p.userId === user.id);
   const others = people.filter(p => p !== me).map(p => p.name);
+  const byThem = (x, name) => x.userId === user.id || (name === user.username && !others.includes(name));
   const lines = [...Object.values(room.chat || {}).flat(), ...(room.transcript || [])];
   // what they said, here or before they left (the host may have called them something else then)
-  const said = lines.filter(l => (me && (l.from === me.id || l.pid === me.id)) || l.userId === user.id || (l.name === user.username && !others.includes(l.name)));
-  if (!me && !said.length) return false;
+  const said = lines.filter(l => (me && (l.from === me.id || l.pid === me.id)) || byThem(l, l.name));
+  // what they did: a log also names people who left without a word
+  const did = [...(room.log || []), ...(room.g?.log || [])].filter(e => byThem(e, e.params?.name));
+  if (!me && !said.length && !did.length) return false;
   const written = [room.log, room.privateLog, room.chat, room.transcript, room.roundNotes, room.insights, room.g?.log, room.g?.fairLog];
-  for (const name of namesOf(user, [...(me ? [me.name] : []), ...said.map(l => l.name)], others)) for (const part of written) rename(part, name, label, others);
+  for (const name of namesOf(user, [...(me ? [me.name] : []), ...said.map(l => l.name), ...did.map(e => e.params.name)], others)) for (const part of written) rename(part, name, label, others);
   for (const l of said) l.name = label;
-  unlink(said, user.id);
+  unlink([said, did], user.id);
   // the token is what a browser takes its seat back with
   if (me) Object.assign(me, { name: label, userId: null, token: crypto.randomBytes(16).toString('hex') });
   return true;
@@ -246,6 +251,7 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, k
     if (lastAdmin(user)) throw new GameError('err.delete.lastAdmin');
     if (seated(user.id).length) throw new GameError('err.delete.playing');
     const label = labelFor(user, archive.games, games.flatMap(g => [...g.rooms.values()]));
+    forgotten.set(user.id, label);
     for (const g of games) { signOut(g, user); leaveRooms(g, user, label); g.saveRooms(); }
     forgetInGames(archive.games, user, label);
     archive.write();

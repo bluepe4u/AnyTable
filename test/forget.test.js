@@ -366,12 +366,43 @@ test('the password, or the name for an account without one; wrong ones run out',
   assert.throws(() => users.login('Big Max', 'secret1'), /tooManyLogins/, 'one count for both');
 });
 
-test('notes the AI is still writing come back without the name', () => {
-  const players = [{ name: 'Max' }, { name: 'Max 2' }];
-  const now = namesNow(players);
-  const notes = () => ({ summary: 'Max fooled Max 2.', mvp: 'Max', players: [{ name: 'Max', line: 'max shone', accused: ['Max 2'] }] });
+test('what the AI is still writing, or transcribing, comes back without the name', async () => {
+  const s = site();
+  const max = member(s, 'Max');
+  const wil = member(s, 'Wil');
+  const room = s.mafia.add('LATE');
+  Object.assign(room.settings, { transcripts: true });
+  const seats = [s.join(room, max), s.join(room, member(s, 'Max 2'))];
+  const watcher = s.join(room, wil, { spectate: true });
+  const now = namesNow([...room.players, ...room.spectators]);
+  const notes = () => ({ summary: 'Max fooled Max 2, says Wil.', mvp: 'Max', players: [{ name: 'Max', line: 'max shone', accused: ['Max 2'] }] });
   assert.deepStrictEqual(now(notes()), notes());
-  players[0].name = 'Deleted player';
-  assert.deepStrictEqual(now(notes()), { summary: 'Deleted player fooled Max 2.', mvp: 'Deleted player', players: [{ name: 'Deleted player', line: 'Deleted player shone', accused: ['Max 2'] }] });
+  room.phase = 'ended';
+  await s.forget(max);
+  // a clip somebody sent before that: its text reaches the room, and is saved with it
+  room.addTranscript(seats[0].id, now({ text: 'Max here' }).text);
+  assert.deepStrictEqual([room.transcript[0].name, room.transcript[0].text], ['Deleted player', 'Deleted player here']);
+  room.leave(watcher.id); // the room knows nothing of them any more when they delete their account
+  await s.forget(wil);
+  assert.deepStrictEqual(now(notes()), { summary: 'Deleted player fooled Max 2, says Deleted player.', mvp: 'Deleted player', players: [{ name: 'Deleted player', line: 'Deleted player shone', accused: ['Max 2'] }] });
   assert.strictEqual(now(null), null);
+});
+
+test('the log of a lobby forgets who stopped the start and left without a word', async () => {
+  const s = site();
+  const host = member(s, 'Ann');
+  const user = member(s, 'Zorander');
+  const room = s.mafia.add('STOP');
+  const owner = s.join(room, host);
+  const me = s.join(room, user);
+  for (const name of ['Bo', 'Cy', 'Di']) room.join(name);
+  const stop = () => { room.startCountdown(owner.id); room.cancelCountdown(me.id); };
+  stop();
+  delete room.log[0].userId; // as saved before the log noted whose word it was
+  room.rename(owner.id, me.id, 'Zed'); // the host may call them something else
+  stop();
+  room.leave(me.id);
+  await s.forget(user);
+  assert.deepStrictEqual(room.log.map(e => [e.params.name, e.userId ?? null]), [['Deleted player', null], ['Deleted player', null]]);
+  assert.deepStrictEqual(leftovers(s.dir, ['zorander', 'zed', user.id]), []);
 });
