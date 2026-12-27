@@ -166,13 +166,16 @@ test('kingdoms: every turn and every choice is in sight, on a phone and on a lap
   await host.waitForFunction(() => full.game.me.hand.length >= 8);
   await host.evaluate(() => { socket.disconnect(); window.start = JSON.stringify(full); });
   // a turn of this character, and what is pressed in it; then what a player can't see
-  const turn = (stage, char, act) => host.evaluate(async ([stage, char, act]) => {
+  const turn = (stage, char, act, cards = 8) => host.evaluate(async ([stage, char, act, cards]) => {
     for (const el of document.querySelectorAll('.toast, .overlay')) el.classList.add('hidden');
     full = state = JSON.parse(window.start);
     const g = full.game;
     g.players[full.me.id].city = ['laboratory.0', 'smithy.0', 'museum.0', 'armory.0']; // each has a button
     // the three with the most to say
     const wonders = Object.keys(CARDS.districts).filter(kind => CARDS.districts[kind].color === 'unique').sort((a, b) => t(`d.${b}.text`).length - t(`d.${a}.text`).length).map(kind => `${kind}.0`);
+    // and the hand that needs the most room: eight different ones, the wordiest first
+    const words = kind => t(`d.${kind}`).length * 3 + (CARDS.districts[kind].color === 'unique' ? t(`d.${kind}.text`).length : 0);
+    g.me.hand = Object.keys(CARDS.districts).sort((a, b) => words(b) - words(a)).slice(0, cards).map((kind, i) => `${kind}.${i}`);
     g.stage = 'turns';
     delete g.sel.options;
     g.turn = { pid: full.me.id, char, stage, limit: 1, built: 0, used: {}, endsAt: Date.now() + 60000, drawn: stage === 'draw' ? wonders.slice(0, 3) : undefined };
@@ -187,13 +190,16 @@ test('kingdoms: every turn and every choice is in sight, on a phone and on a lap
     const board = document.querySelector('.my-board').getBoundingClientRect();
     if ([...document.querySelectorAll('.my-board .dcard')].some(c => c.checkVisibility() && c.getBoundingClientRect().bottom > board.bottom + 1)) faults.push('the hand or the city hangs out of its board');
     return faults.concat([...open.querySelectorAll('button')].filter(b => b.checkVisibility() && b.getBoundingClientRect().bottom > innerHeight).map(b => `${b.textContent.trim()} below the screen`));
-  }, [stage, char, act]);
+  }, [stage, char, act, cards]);
   for (const [width, height] of [[844, 340], [375, 553], [390, 664], [1366, 660]]) {
     await host.setViewportSize({ width, height });
     await host.waitForFunction(phone => document.body.classList.contains('fit') === phone, width < 900);
     for (const [stage, char, act] of [['gather', 'king'], ['draw', 'king'], ['main', 'magician'], ['main', 'king'], ['main', 'warlord'], ['main', 'assassin', 'kill'], ['main', 'thief', 'rob'], ['main', 'magician', 'swapHands'], ['main', 'magician', 'redraw']]) {
       assert.deepEqual(await turn(stage, char, act), [], `${width} x ${height}, ${char}, ${act || stage}`);
     }
+    // a hand of fifteen may scroll, its button doesn't leave the screen
+    await turn('main', 'magician', 'redraw', 15);
+    assert.ok(await host.locator('#chooserOk').evaluate(b => b.getBoundingClientRect().bottom <= innerHeight), `${width} x ${height}, fifteen cards to discard`);
     // whose building to destroy: the cities come up by themselves, and the table comes back after the choice
     await turn('main', 'warlord', 'destroy');
     const target = host.locator('#cities .can-target:visible').first();
