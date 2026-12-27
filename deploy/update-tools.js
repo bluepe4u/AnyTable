@@ -5,6 +5,9 @@
 //   node update-tools.js notify <subject> <text> mails the admins who confirmed their email
 //   node update-tools.js admins                  writes confirmed addresses to a private file via stdout
 //   node update-tools.js notify-backup ...       uses the list on stdin only if the DB can't be read
+//   node update-tools.js verify <dir>            reads every record and picture of a restored copy
+//   node update-tools.js plain                   takes the encryption off again (the site is stopped)
+// Encrypted records are read with the data key: DATA_KEY_FILE, or the place encryption.sh puts it.
 
 const fs = require('fs');
 const path = require('path');
@@ -13,13 +16,52 @@ const { DatabaseSync } = require('node:sqlite');
 
 const IDLE_MS = 60 * 60 * 1000; // a game nobody touched for an hour doesn't hold an update back
 
+const KEY_FILE = () => process.env.DATA_KEY_FILE || '/etc/mafia-data.key';
+const appFile = name => require(path.join(process.env.APP_DIR || '/opt/mafia', 'src', name));
+
+// reads stored values; the key is only looked for when something is encrypted
+function reader() {
+  let sealer;
+  return (name, value) => typeof value === 'string' ? value : (sealer ||= appFile('seal').sealerFrom(KEY_FILE())).open(name, value);
+}
+
 function records(dataDir, where, param) {
   const db = new DatabaseSync(path.join(dataDir, 'site.db'), { readOnly: true });
+  const read = reader();
   try {
-    return db.prepare(`SELECT data FROM records WHERE part ${where}`).all(param).map(r => JSON.parse(r.data));
+    return db.prepare(`SELECT part, id, data FROM records WHERE part ${where}`).all(param)
+      .map(r => JSON.parse(read(`records/${r.part}/${r.id}`, r.data)));
   } finally {
     db.close();
   }
+}
+
+function verify(dataDir) {
+  const db = new DatabaseSync(path.join(dataDir, 'site.db'), { readOnly: true });
+  const read = reader();
+  try {
+    const state = db.prepare('PRAGMA integrity_check').get().integrity_check;
+    if (state !== 'ok') throw new Error(`the database is damaged: ${state}`);
+    for (const r of db.prepare('SELECT key, value FROM kv').all()) JSON.parse(read(`kv/${r.key}`, r.value));
+  } finally {
+    db.close();
+  }
+  const dir = path.join(dataDir, 'avatars');
+  const pictures = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+  for (const name of pictures) {
+    const data = fs.readFileSync(path.join(dir, name));
+    if (data.toString('latin1', 0, 4) === 'HRS1') read(`avatars/${name}`, data);
+  }
+  const all = records(dataDir, 'LIKE ?', '%').length;
+  return `${all} records (${records(dataDir, '= ?', 'users.users').length} accounts) and ${pictures.length} pictures can be read`;
+}
+
+function plain(dataDir) {
+  process.env.DATA_KEY_FILE = KEY_FILE();
+  const db = appFile('db').dbFor(dataDir);
+  appFile('seal').sealFiles(path.join(dataDir, 'avatars'), db.sealer, { plain: true });
+  db.convert(false);
+  db.close();
 }
 
 // Games with bots don't count: they wait for their player and go on after the restart.
@@ -66,7 +108,7 @@ async function notify(dataDir, appDir, subject, text, useBackup = false) {
   }
 }
 
-module.exports = { gamesRunning, adminEmails, notify };
+module.exports = { gamesRunning, adminEmails, notify, verify };
 
 if (require.main === module) {
   const dataDir = process.env.DATA_DIR || '/var/lib/mafia';
@@ -75,10 +117,12 @@ if (require.main === module) {
     .then(() => {
       if (cmd === 'games') return console.log(gamesRunning(dataDir));
       if (cmd === 'admins') return process.stdout.write(JSON.stringify(adminEmails(dataDir)));
+      if (cmd === 'verify') return console.log(verify(args[0]));
+      if (cmd === 'plain') return plain(dataDir);
       if (cmd === 'notify' || cmd === 'notify-backup') {
         return notify(dataDir, process.env.APP_DIR || '/opt/mafia', args[0], args[1], cmd === 'notify-backup');
       }
-      throw new Error('usage: update-tools.js games | admins | notify[-backup] <subject> <text>');
+      throw new Error('usage: update-tools.js games | admins | verify <dir> | plain | notify[-backup] <subject> <text>');
     })
     .catch(e => {
       console.error(cmd === 'notify-backup' ? backupMailError(e) : e.message);

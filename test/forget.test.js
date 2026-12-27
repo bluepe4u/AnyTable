@@ -6,8 +6,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
+const { tempStore } = require('./temp-store');
 const { Room } = require('../src/game');
 const { MonoRoom } = require('../src/monopoly/game');
 const { SpyRoom } = require('../src/spyfall/game');
@@ -23,15 +23,15 @@ const { roomStore, dbFor } = require('../src/db');
 const { createForget, namesNow } = require('../src/forget');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8)]);
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'forget-'));
 const copy = x => JSON.parse(JSON.stringify(x));
 // no game moves on by itself here, and everyone can pay for a seat
 const options = { setTimer: () => 0, clearTimer: () => {}, wallet: { balance: () => 1e6, take: () => true, give() {} } };
 
 // the site's stores and rooms as the server puts them together, read from `dir`
-function site(dir = tmp()) {
-  const users = new UserStore(dir);
-  const s = { dir, users, tables: new TableStore(dir), archive: new Archive(dir), pledges: new Pledges(dir), blog: new BlogStore(dir), kv: new MemoryKv(), sockets: [], closed: [] };
+function site(t, data = tempStore(t, 'forget-')) {
+  const { dir, open } = data;
+  const users = open(UserStore);
+  const s = { dir, users, tables: open(TableStore), archive: open(Archive), pledges: open(Pledges), blog: open(BlogStore), kv: new MemoryKv(), sockets: [], closed: [] };
   s.games = [['mafia', Room], ['mono', MonoRoom], ['spy', SpyRoom], ['cit', CitRoom], ['poker', PokerRoom]].map(([game, Kind]) => {
     const saved = roomStore(dir, game, `${game}-rooms.json`);
     const rooms = new Map(saved.load().map(d => [d.code, Kind.restore(d, options)]));
@@ -42,7 +42,7 @@ function site(dir = tmp()) {
   Object.assign(s, createForget({ dataDir: dir, ...s, live: { close: id => s.closed.push(id) }, kv: () => s.kv }));
   s.save = () => { for (const x of [s.users, s.tables, s.archive, s.pledges, s.blog]) x.write(); for (const g of s.games) g.saveRooms(); };
   s.join = (room, user, how) => room.join(user.username, { userId: user.id, ...how });
-  s.restart = () => { for (const g of s.games) for (const r of g.rooms.values()) r.dispose(); dbFor(dir).close(); return site(dir); };
+  s.restart = () => { for (const g of s.games) for (const r of g.rooms.values()) r.dispose(); data.close(); return site(t, data); };
   return s;
 }
 const socket = (game, userId, room, playerId) => {
@@ -54,8 +54,13 @@ const member = (s, name, email = `${name.toLowerCase().replace(/\W/g, '')}@examp
 // Everything the site saved, searched for words: each record of the database, the bytes of every
 // file (that's where what was deleted could still be read) and the files' names.
 function leftovers(dir, words) {
-  const db = dbFor(dir).sql;
-  const rows = [...db.prepare('SELECT part || id || data AS x FROM records').all(), ...db.prepare('SELECT key || value AS x FROM kv').all(), ...db.prepare('SELECT key || value AS x FROM meta').all()].map(r => r.x);
+  const db = dbFor(dir);
+  const { sql } = db;
+  const rows = [
+    ...sql.prepare('SELECT part, id, data FROM records').all().map(r => r.part + r.id + db.unwrap(`records/${r.part}/${r.id}`, r.data)),
+    ...sql.prepare('SELECT key, value FROM kv').all().map(r => r.key + db.unwrap(`kv/${r.key}`, r.value)),
+    ...sql.prepare('SELECT key || value AS x FROM meta').all().map(r => r.x),
+  ];
   const files = fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => f.name + fs.readFileSync(path.join(f.parentPath, f.name), 'utf8'));
   const all = [...rows, ...files].join('\n').toLowerCase();
   return words.filter(w => all.includes(String(w).toLowerCase()));
@@ -133,8 +138,8 @@ for (const [kind, make] of [
   ['a guest', s => s.users.createGuest('Zorander').user],
   ['a Discord account', s => { const u = s.users.createGuest('Zorander').user; delete u.guest; u.discordId = '876543210987654321'; return u; }],
 ]) {
-  test(`${kind}: nothing saved names it after a restart, and the others keep what's theirs`, async () => {
-    const s = site();
+  test(`${kind}: nothing saved names it after a restart, and the others keep what's theirs`, async t => {
+    const s = site(t);
     const user = make(s);
     const was = kind === 'a website account' ? 'Quibble' : undefined;
     const b = busy(s, user, { was });
@@ -167,7 +172,7 @@ for (const [kind, make] of [
     rest[b.ann.id].badges[0].by = null;
     rest[b.ann.id].chipLog.find(x => x.from).from = null;
     assert.deepStrictEqual(now.users.users, rest);
-    assert.deepStrictEqual(JSON.parse(dbFor(s.dir).q.get.get('users.ratingLog').value), [{ from: b.ann.id, to: b.bea.id }]);
+    assert.deepStrictEqual(JSON.parse(dbFor(s.dir).unwrap('kv/users.ratingLog', dbFor(s.dir).q.get.get('users.ratingLog').value)), [{ from: b.ann.id, to: b.bea.id }]);
     // the same games, with another name in one place each
     const name = was || user.username;
     const swap = x => JSON.parse(JSON.stringify(x).replaceAll(user.id, '?').replace(new RegExp(name, 'gi'), 'Deleted player').replaceAll('"?"', 'null'));
@@ -198,8 +203,8 @@ for (const [kind, make] of [
   });
 }
 
-test('only the names of the player who left change, however alike the others are called', async () => {
-  const s = site();
+test('only the names of the player who left change, however alike the others are called', async t => {
+  const s = site(t);
   const max = member(s, 'Max');
   const max2 = member(s, 'Max 2');
   const player = member(s, 'Player');
@@ -224,8 +229,8 @@ test('only the names of the player who left change, however alike the others are
   assert.strictEqual(poker.winner, 'Deleted player 3, Deleted player');
 });
 
-test('someone who only watched is taken out of the transcript, whether they talked or were talked about', async () => {
-  const s = site();
+test('someone who only watched is taken out of the transcript, whether they talked or were talked about', async t => {
+  const s = site(t);
   const [ann, wil, zoe] = ['Ann', 'Wil', 'Zoe'].map(n => member(s, n));
   const room = s.mafia.add('TALK');
   Object.assign(room.settings, { transcripts: true });
@@ -253,8 +258,8 @@ test('someone who only watched is taken out of the transcript, whether they talk
   assert.deepStrictEqual([room.formerly, room.alsoNamed(), game.named.filter(p => p.userId)], [[], [], []]);
 });
 
-test('a running game holds the account until its player leaves; the game goes on without them', async () => {
-  const s = site();
+test('a running game holds the account until its player leaves; the game goes on without them', async t => {
+  const s = site(t);
   const people = ['Ann', 'Belinda', 'Cid', 'Dot', 'Eve'].map(n => member(s, n));
   const [ann, bea] = people;
   for (const [game, code] of [[s.mafia, 'MAFI'], [s.mono, 'MONO'], [s.spy, 'SPYS'], [s.cit, 'CITY'], [s.poker, 'POKR']]) {
@@ -287,8 +292,8 @@ test('a running game holds the account until its player leaves; the game goes on
   assert.strictEqual(now.mono.rooms.get('MONO').byToken(token), undefined, 'the seat is nobody’s');
 });
 
-test('competitive Mafia: the points, the log and the archive forget a player, during a game and after it', async () => {
-  const s = site();
+test('competitive Mafia: the points, the log and the archive forget a player, during a game and after it', async t => {
+  const s = site(t);
   const people = ['Ann', 'Belinda', 'Cid', 'Dot', 'Eve', 'Fay', 'Gus', 'Hal', 'Ida', 'Zorander'].map(n => member(s, n));
   const [ann, bea] = people, zor = people.at(-1);
   const group = s.tables.create(ann, 'Club night');
@@ -330,8 +335,8 @@ test('competitive Mafia: the points, the log and the archive forget a player, du
   assert.deepStrictEqual(leftovers(s.dir, ['Belinda', bea.id]), []);
 });
 
-test('every page they have open is signed out, and nobody else’s', async () => {
-  const s = site();
+test('every page they have open is signed out, and nobody else’s', async t => {
+  const s = site(t);
   const [ann, bea] = ['Ann', 'Bea'].map(n => member(s, n));
   const room = s.mafia.add('LOBB');
   const [a, b] = [s.join(room, ann), s.join(room, bea)];
@@ -351,8 +356,8 @@ test('every page they have open is signed out, and nobody else’s', async () =>
   assert.throws(() => s.users.setAvatar(bea, PNG), /loginRequired/);
 });
 
-test('stopped halfway, the account is still there, and deleting it again finishes the job', async () => {
-  const s = site();
+test('stopped halfway, the account is still there, and deleting it again finishes the job', async t => {
+  const s = site(t);
   const user = member(s, 'Zorander', 'secret.person@example.com');
   busy(s, user);
   s.save();
@@ -372,8 +377,8 @@ test('stopped halfway, the account is still there, and deleting it again finishe
   assert.deepStrictEqual(now.archive.games[0].players.map(p => p.name), ['Deleted player', 'Ann', 'Dot']);
 });
 
-test('an unpaid settlement keeps the name for the other player until it is settled', async () => {
-  const s = site();
+test('an unpaid settlement keeps the name for the other player until it is settled', async t => {
+  const s = site(t);
   const [ann, bea] = ['Ann', 'Bea'].map(n => member(s, n));
   bea.usdt = { network: 'ton', address: 'EQbea' };
   s.pledges.add([
@@ -399,8 +404,8 @@ test('an unpaid settlement keeps the name for the other player until it is settl
   assert.deepStrictEqual(pledges.list, [], 'then it goes');
 });
 
-test('an unpaid settlement between two deleted players goes with the second', async () => {
-  const s = site();
+test('an unpaid settlement between two deleted players goes with the second', async t => {
+  const s = site(t);
   const [ann, bea] = ['Ann', 'Bea'].map(n => member(s, n));
   s.pledges.add([{ kind: 'lot', from: ann.id, to: bea.id, title: 'a pizza' }]);
   await s.forget(bea);
@@ -408,8 +413,8 @@ test('an unpaid settlement between two deleted players goes with the second', as
   assert.deepStrictEqual(s.pledges.list, []);
 });
 
-test('the password, or the name for an account without one; wrong ones run out', () => {
-  const { users } = site();
+test('the password, or the name for an account without one; wrong ones run out', t => {
+  const { users } = site(t);
   const user = users.register('Big Max', 'secret1', null, { email: 'max@example.com' }).user;
   const guest = users.createGuest('Gus').user;
   assert.strictEqual(users.selfProfile(user).hasPassword, true);
@@ -424,8 +429,8 @@ test('the password, or the name for an account without one; wrong ones run out',
   assert.throws(() => users.login('Big Max', 'secret1'), /tooManyLogins/, 'one count for both');
 });
 
-test('what the AI is still writing, or transcribing, comes back without the name', async () => {
-  const s = site();
+test('what the AI is still writing, or transcribing, comes back without the name', async t => {
+  const s = site(t);
   const max = member(s, 'Max');
   const wil = member(s, 'Wil');
   const room = s.mafia.add('LATE');
@@ -446,9 +451,9 @@ test('what the AI is still writing, or transcribing, comes back without the name
   assert.strictEqual(now(null), null);
 });
 
-test('a lobby forgets who was there and left, whatever the host called them', async () => {
+test('a lobby forgets who was there and left, whatever the host called them', async t => {
   for (const saved of ['now', 'before rooms noted who left']) {
-    const s = site();
+    const s = site(t);
     const user = member(s, 'Zorander');
     const room = s.mafia.add('LEFT');
     const owner = s.join(room, member(s, 'Ann'));

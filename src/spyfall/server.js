@@ -15,7 +15,7 @@ const { Bots, people, personHere } = require('../bots');
 
 const ROOM_IDLE_MS = 60 * 60 * 1000;
 
-function attachSpyfall({ io, app, users, api, currentUser, dataDir, codeTaken, strangers, onArchive = () => {}, onStart = () => {} }) {
+function attachSpyfall({ io, app, users, api, currentUser, dataDir, codeTaken, strangers, onArchive = () => {}, onStart = () => {}, onRoom = () => {} }) {
   const voiceAllowed = room => users.features.voice && room.settings.voice !== false;
   const nsp = io.of('/spyfall');
   const voice = createVoiceHub(nsp, { strangers });
@@ -43,8 +43,16 @@ function attachSpyfall({ io, app, users, api, currentUser, dataDir, codeTaken, s
     }
   }
 
+  // onRoom: `room` changed, or without one: a room is gone (the stream picture follows, src/live.js)
+  function dropRoom(room) {
+    room.dispose();
+    rooms.delete(room.code);
+    onRoom();
+    scheduleSave();
+  }
+
   const roomOptions = () => ({
-    onChange: room => { broadcast(room); bots.update(room); scheduleSave(); },
+    onChange: room => { broadcast(room); onRoom(room); bots.update(room); scheduleSave(); },
     profileOf: userId => users.publicProfile(users.users[userId]),
     onGameEnd: results => users.recordSpyGame(results),
     onArchive,
@@ -81,7 +89,18 @@ function attachSpyfall({ io, app, users, api, currentUser, dataDir, codeTaken, s
       if (!user) throw new GameError('err.loginRequired');
       return user;
     };
+    // This page is no longer at its seat: the player is away, unless another page of theirs (a second
+    // tab, a phone) is still there.
+    const leaveSeat = () => {
+      const room = rooms.get(socket.data.roomCode), pid = socket.data.playerId;
+      if (!room || !pid) return;
+      socket.leave(room.code);
+      const stillHere = [...(nsp.adapter.rooms.get(room.code) || [])].some(s => nsp.sockets.get(s)?.data.playerId === pid);
+      if (!stillHere) room.setConnected(pid, false);
+    };
     const attach = (room, member) => {
+      // coming from another room (Home, then a new one): its news must not reach this page any more
+      if (socket.data.roomCode !== room.code) { voice.leave(socket); leaveSeat(); }
       socket.data.roomCode = room.code;
       socket.data.playerId = member.id;
       socket.join(room.code);
@@ -135,7 +154,7 @@ function attachSpyfall({ io, app, users, api, currentUser, dataDir, codeTaken, s
       socket.data.playerId = null;
       room.leave(pid);
       // nobody can miss a room where only bots are left
-      if (room.withBots() && !people(room).some(p => p.id !== pid)) { room.dispose(); rooms.delete(room.code); scheduleSave(); }
+      if (room.withBots() && !people(room).some(p => p.id !== pid)) dropRoom(room);
     });
     on('addBot', ({ lang }) => { const { room, pid } = ctx(); bots.add(room, pid, lang); });
     on('kick', ({ playerId }) => {
@@ -172,13 +191,7 @@ function attachSpyfall({ io, app, users, api, currentUser, dataDir, codeTaken, s
       nsp.to(room.code).emit('reaction', { from: pid, emoji });
     });
 
-    socket.on('disconnect', () => {
-      const room = rooms.get(socket.data.roomCode);
-      if (!room || !socket.data.playerId) return;
-      const pid = socket.data.playerId;
-      const stillHere = [...(nsp.adapter.rooms.get(room.code) || [])].some(s => nsp.sockets.get(s)?.data.playerId === pid);
-      if (!stillHere) room.setConnected(pid, false);
-    });
+    socket.on('disconnect', leaveSeat);
   });
 
   // the locations, for the client to show (names and roles in both languages)
@@ -186,9 +199,7 @@ function attachSpyfall({ io, app, users, api, currentUser, dataDir, codeTaken, s
 
   setInterval(() => {
     const now = Date.now();
-    for (const [code, room] of rooms) {
-      if (!personHere(room) && now - room.lastActivity > ROOM_IDLE_MS) { room.dispose(); rooms.delete(code); scheduleSave(); }
-    }
+    for (const room of rooms.values()) if (!personHere(room) && now - room.lastActivity > ROOM_IDLE_MS) dropRoom(room);
   }, 30 * 1000).unref();
 
   // a room as the admin and the "back to my game" button see it
@@ -231,9 +242,7 @@ function attachSpyfall({ io, app, users, api, currentUser, dataDir, codeTaken, s
         sock.leave(code);
         sock.emit('kicked', { closed: true });
       }
-      room.dispose();
-      rooms.delete(code);
-      scheduleSave();
+      dropRoom(room);
       return true;
     },
     refreshUser: userId => { for (const room of rooms.values()) if (room.byUser(userId)) broadcast(room); },

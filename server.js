@@ -16,7 +16,7 @@ const { attachCitadels } = require('./src/citadels/server');
 const { attachPoker } = require('./src/poker/server');
 const { Bots, people, personHere } = require('./src/bots');
 const { limitSocket } = require('./src/ratelimit');
-const { createLive } = require('./src/live');
+const { createLive, mafiaView, spyView } = require('./src/live');
 const { TableStore } = require('./src/tables');
 const { Archive } = require('./src/archive');
 const { Pledges } = require('./src/pledges');
@@ -123,6 +123,13 @@ app.use(assets.sendPage);
 // what's left: addresses of folders without their last slash
 for (const dir of [PAGES_DIR, path.join(__dirname, 'public')]) {
   app.use(express.static(dir, { setHeaders: res => res.setHeader('Cache-Control', 'no-cache') }));
+}
+if (users.sealer) {
+  app.get('/avatars/:file', (req, res, next) => {
+    const picture = users.openAvatar(req.params.file);
+    if (!picture) return next();
+    res.type(path.extname(req.params.file)).set('Cache-Control', 'public, max-age=2592000, immutable').send(picture);
+  });
 }
 app.use('/avatars', express.static(users.avatarDir, { maxAge: '30d', immutable: true, index: false }));
 app.get('/health', (_req, res) => res.send('ok'));
@@ -607,7 +614,7 @@ app.post('/api/voice/clip', express.raw({ type: () => true, limit: '3mb' }), api
   stt.add({
     names: namesIn(room), // the text may come after one of them deleted their account
     code: room.code, gameId: room.gameId, pid: member.id, phase, day, audio: req.body, mime: req.get('content-type') || 'audio/webm',
-    lang: AI_LANG, prompt: `Игра «Мафия», игроки: ${names}. Мафия, мирный житель, комиссар, доктор, путана, голосую, пропускаю, ночь, день, подозреваю.`,
+    lang: AI_LANG, prompt: `Игра «Мафия», игроки: ${names}. Мафия, мирный житель, комиссар, доктор, ночная бабочка, голосую, пропускаю, ночь, день, подозреваю.`,
   });
   return {};
 }));
@@ -769,6 +776,7 @@ const spy = attachSpyfall({
   io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || cit.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
   onStart: room => { stats.game('spy', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'spy', room.settings); discord.started('spy', room); },
+  onRoom: room => live.update(room),
 });
 const cit = attachCitadels({
   io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || spy.has(code) || poker.has(code),
@@ -816,9 +824,10 @@ function refreshUser(userId) {
 }
 
 const live = createLive({
-  io, users, rooms,
+  io, users, games: [{ rooms, view: mafiaView }, { rooms: spy.rooms, view: spyView }],
   tell: (userId, open) => { for (const sock of allSockets()) if (sock.data.userId === userId) sock.emit('live', { open }); },
 });
+for (const game of ['/', '/spyfall']) io.of(game).on('connection', socket => { if (live.isOpen(socket.data.userId)) socket.emit('live', { open: true }); });
 
 const roomOptions = () => ({
   onChange: onRoomChange,
@@ -937,7 +946,6 @@ io.use((socket, next) => {
 
 io.on('connection', socket => {
   limitSocket(socket);
-  if (live.isOpen(socket.data.userId)) socket.emit('live', { open: true });
   const me = () => {
     const user = users.users[socket.data.userId];
     if (!user) throw new GameError('err.loginRequired');

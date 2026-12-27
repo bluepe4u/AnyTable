@@ -72,6 +72,24 @@ Google sign-in, and the server only gets access to the files it creates):
 bash deploy/connect-gdrive.sh root@<server>
 ```
 
+**Encryption** (optional, off until switched on): `deploy/encryption.sh` encrypts the backups, then the
+stored data. Make a key pair once on your own computer with `age-keygen` (`brew install age`). The
+public key, `age1...`, goes to the server. Keep the private one, `AGE-SECRET-KEY-1...`, in two places
+that aren't the server: **without it nobody can open the backups**.
+
+```sh
+sudo /opt/mafia/deploy/encryption.sh backups age1...                 # every backup from now on is a .tar.gz.age
+sudo /opt/mafia/deploy/restore.sh --check mafia-<date>.tar.gz.age    # asks for the private key: does it open?
+sudo /opt/mafia/deploy/encryption.sh old-backups                     # the earlier ones too, here and on Google Drive
+sudo /opt/mafia/deploy/encryption.sh data on                         # the database and the photos (a short restart)
+```
+
+The database's own key is made on the server (`/etc/mafia-data.key`; `DATA_KEY_FILE` in
+`/etc/mafia.env`) and goes into every encrypted backup, so a new server needs only a backup file and
+the private key. The running site has to read its own data, so that key stays on the server: it protects
+copies of the database and the photos, not the data from someone who controls the server. `data off`
+undoes the last step, `status` shows where things stand.
+
 **Watchdog:** systemd restarts the app if it crashes; a timer also checks `/health` every two minutes
 and restarts it if it hangs (`deploy/watchdog.sh`).
 
@@ -101,7 +119,8 @@ and Cyrillic: Geist and Geist Mono for text, Oranienbaum for headings (Cormorant
 Rubik Wet Paint for the Halloween theme. Nothing loads from Google.
 
 Back up now: `sudo /opt/mafia/deploy/backup.sh` · list / restore: `sudo /opt/mafia/deploy/restore.sh [latest | <file>]`
-(the current data is moved aside, not deleted).
+(the current data is moved aside, not deleted) · only see if a backup opens, on any computer with Node:
+`deploy/restore.sh --check <file>`.
 
 **Accounts:** username, email and password (or just a name, as a guest; see above). Anyone can sign up while "Open sign-up" is on in the
 admin panel (Функции / Features); turned off, registration needs an invite again. Accounts made
@@ -213,17 +232,20 @@ The switch, the codes and the window are in `public/streamer.js`. A game page ke
 in `full` and draws `state = seen(full)`, a copy without the player's secrets. The window finds the game
 page again after a reload (`public/secret.js`).
 
-**Stream picture (Mafia, gear menu):** for streamers with OBS or a similar program. They play in the
-normal page, and the viewers get a page of their own, `/live/`, added once as a browser source
-(1920 x 1080). It shows the table, who speaks, the votes, what happened so far and, at the end, the
-roles; the bottom right corner is free for a camera. The link is private to the account, follows it from
-room to room, and can be replaced in the same window. In a competitive game a vote is shown once its call
-is over, as at the table.
-- `src/live.js` lists what a picture may hold, and the link takes no moves: no room code, chat, role or
-  night move ever reaches it. A new game needs a view of its own there and `picture: true` in its
-  `Streamer.use()`.
-- `public/live/` draws it. OBS 30 has Chromium 103, so newer CSS and JavaScript don't work there, and OBS
-  makes the page's `body` see-through.
+**Stream picture (Mafia and Find the spy, gear menu):** for streamers with OBS or a similar
+program. They play in the normal page, and the viewers get a page of their own, `/live/`, added once as a
+browser source (1920 x 1080). The bottom right corner is free for a camera. The link is private to the account, follows
+it from room to room and from game to game, and can be replaced in the same window.
+- Mafia: the table, who speaks, the votes, what happened so far and, at the end, the roles. In a
+  competitive game a vote is shown once its call is over, as at the table.
+- Find the spy: who asks, accusations and votes, the places in play (the ones already played are crossed
+  out), the score and, at the end of each round, the spy, the place and who voted for whom.
+- `src/live.js` lists what a picture may hold, and the link takes no moves: no room code, chat, role,
+  card or secret move ever reaches it. A new game needs a view of its own there, its rooms in
+  `createLive()` (server.js), a file in `public/live/` and `picture: true` in its `Streamer.use()`.
+- `public/live/` draws it: `live.js` what is the same for every game, `mafia.js` and `spy.js` the rest.
+  OBS 30 has Chromium 103, so newer CSS and JavaScript don't work there, and OBS makes the page's `body`
+  see-through.
 
 ## Магнат (Tycoon)
 

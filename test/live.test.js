@@ -4,14 +4,14 @@
 // receives ends up on a stream, so these tests are about what must never be in there.
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('fs');
 const http = require('http');
-const os = require('os');
 const path = require('path');
 const { Server } = require('socket.io');
+const { tempStore } = require('./temp-store');
 const { UserStore } = require('../src/users');
 const { Room } = require('../src/game');
-const { createLive } = require('../src/live');
+const { SpyRoom } = require('../src/spyfall/game');
+const { createLive, mafiaView, spyView } = require('../src/live');
 // the client the pages load
 const { io: connect } = require(path.join(path.dirname(require.resolve('socket.io')), '..', 'client-dist', 'socket.io.js'));
 
@@ -19,24 +19,29 @@ const NAMES = ['Ann', 'Ben', 'Cid', 'Dee', 'Eva', 'Fay'];
 const DEAL = ['mafia', 'cop', 'doctor', 'hooker', 'citizen', 'citizen'];
 
 async function site(t) {
-  const users = new UserStore(fs.mkdtempSync(path.join(os.tmpdir(), 'live-')));
-  const rooms = new Map(), told = [];
-  const server = http.createServer(), io = new Server(server);
-  const live = createLive({ io, users, rooms, tell: (userId, open) => told.push([userId, open]) });
+  const server = http.createServer(), io = new Server(server), clients = [];
+  t.after(async () => {
+    for (const c of clients) c.disconnect();
+    await io.close();
+  });
+
+  const users = tempStore(t, 'live-').open(UserStore);
+  const rooms = new Map(), spyRooms = new Map(), told = [];
+  const live = createLive({ io, users, games: [{ rooms, view: mafiaView }, { rooms: spyRooms, view: spyView }], tell: (userId, open) => told.push([userId, open]) });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
-  const url = `http://127.0.0.1:${server.address().port}`, clients = [];
-  t.after(() => { for (const c of clients) c.disconnect(); io.close(); clearTimeout(users.saveTimer); });
+  const url = `http://127.0.0.1:${server.address().port}`;
 
   return {
-    users, rooms, live, told, url,
+    users, rooms, spyRooms, live, told, url,
     user: name => users.createGuest(name).user,
     // a room with these players; the first one is the streamer
-    room(people, code = 'WXYZ') {
-      const room = new Room({ code, setTimer: () => 0, clearTimer: () => {}, rng: () => 0, onChange: r => live.update(r), profileOf: id => users.publicProfile(users.users[id]) });
-      rooms.set(code, room);
+    room(people, code = 'WXYZ', [Kind, list] = [Room, rooms]) {
+      const room = new Kind({ code, setTimer: () => 0, clearTimer: () => {}, rng: () => 0, onChange: r => live.update(r), profileOf: id => users.publicProfile(users.users[id]) });
+      list.set(code, room);
       for (const u of people) room.join(u.username, { userId: u.id });
       return room;
     },
+    spyRoom(people, code = 'SPYS') { return this.room(people, code, [SpyRoom, spyRooms]); },
     // a streaming program with this link: `seen` has every picture it got
     async obs(key) {
       const socket = connect(`${url}/live`, { auth: { key }, transports: ['websocket'], forceNew: true, reconnection: false });
@@ -328,4 +333,109 @@ test('the player hears when the picture opens and when the last one closes', asy
   assert.deepStrictEqual(s.told, [[user.id, true], [user.id, false]]);
   const many = await Promise.all(Array.from({ length: 12 }, () => s.obs(key)));
   assert.strictEqual(many.filter(o => o.error === 'full').length, 2);
+});
+
+// ---------- Find the spy ----------
+// `spy` (whose turn in the order it is) and `place` instead of what was drawn, as a new deal would be
+function dealSpy(room, spy, place) {
+  const { g } = room, r = g.round;
+  g.used = [place];
+  Object.assign(r, { spy: g.order[spy], location: place, roles: Object.fromEntries(g.order.filter((_, i) => i !== spy).map((id, i) => [id, (i + spy) % 6])) });
+}
+const OPEN = ['end', 'votes', 'winners']; // only once a round is over
+
+test('Find the spy, a whole game: nothing says who the spy is or where they are before the round is over', async t => {
+  const s = await site(t), people = NAMES.map(s.user), room = s.spyRoom(people);
+  room.join('Watcher', { userId: s.user('Watcher').id, spectate: true });
+  const obs = await s.obs(s.users.liveKey(people[0]));
+  assert.deepStrictEqual([obs.last().game, obs.last().phase, obs.last().players.map(p => p.streamer)], ['spy', 'lobby', [true, false, false, false, false, false]]);
+  room.updateSettings(room.players[0].id, { rounds: 2, verdict: 'majority' });
+  room.start(room.players[0].id);
+  const { order, deck } = room.g, [a, b, c, d, e, f] = order, seat = id => room.players.findIndex(p => p.id === id);
+  dealSpy(room, 3, deck[0]);
+  await settle();
+  assert.deepStrictEqual(obs.last().players.map(p => p.seat), order.map(seat), 'as they sit at the table');
+  assert.strictEqual(obs.last().places.length, 30);
+  assert.ok(obs.last().places.every(p => !p.played), 'the place of this round is not marked');
+
+  room.ask(a, b);
+  room.accuse(b, c);
+  room.voteAccusation(a, true);
+  await settle();
+  assert.deepStrictEqual([obs.last().accused, obs.last().by, obs.last().answers], [seat(c), seat(b), [{ from: seat(b), yes: true }, { from: seat(a), yes: true }]]);
+  for (const id of [d, e, f]) room.voteAccusation(id, false);
+  await settle();
+  assert.deepStrictEqual([obs.last().phase, obs.last().asker, obs.last().before, obs.last().letGo], ['talk', seat(b), seat(a), { by: seat(b), target: seat(c), yes: 2, of: 5 }]);
+  room.startFinal();
+  room.finalVote(a, d);
+  await settle();
+  assert.deepStrictEqual([obs.last().phase, obs.last().voted], ['final', [seat(a)]]);
+  const sent = obs.events.length;
+  room.finalVote(a, e);
+  await settle();
+  assert.strictEqual(obs.events.length, sent, 'a changed vote sends nothing');
+  for (const id of [b, c, e, f]) room.finalVote(id, d);
+  await settle();
+  for (const view of obs.seen) for (const key of OPEN) assert.ok(!view[key], `${key} before the round is over`);
+
+  room.finalVote(d, a);
+  await settle();
+  const { end, votes, places } = obs.last(), at = place => place && [place.en, place.ru];
+  assert.deepStrictEqual([end.spy, end.winner, votes.length, end.roles.length], [seat(d), 'town', 6, 5]);
+  assert.deepStrictEqual(places.filter(p => p.played).map(at), [at(end)]);
+  room.next(room.players[0].id);
+  await settle();
+  assert.ok(OPEN.every(key => !obs.last()[key]), 'closed again in the next round');
+  assert.strictEqual(obs.last().places.filter(p => p.played).length, 1, 'and only the place that was played is marked');
+  room.spyGuess(room.round.spy, room.round.location);
+  room.next(room.players[0].id);
+  await settle();
+  assert.strictEqual(obs.last().phase, 'ended');
+  assert.deepStrictEqual(obs.last().winners, room.g.winners.map(seat));
+  assert.strictEqual(obs.last().story.length, 2);
+
+  const all = JSON.stringify(obs.seen);
+  for (const text of [room.code, 'Watcher', room.gameId, ...[...room.players, ...room.spectators].flatMap(p => [p.id, p.token, p.userId])]) assert.ok(text && !all.includes(text), `${text} is not in the picture`);
+  assert.deepStrictEqual(new Set(obs.events), new Set(['picture']));
+});
+
+test('Find the spy: two deals that look the same at the table give the same pictures', async t => {
+  const pictures = [];
+  for (const [spy, place] of [[0, 3], [4, 11]]) {
+    const s = await site(t), room = s.spyRoom(NAMES.map(s.user)), obs = await s.obs(s.users.liveKey(s.users.users[room.players[0].userId]));
+    room.start(room.players[0].id);
+    const { order, deck } = room.g;
+    dealSpy(room, spy, deck[place]);
+    room.ask(order[0], order[1]);
+    room.accuse(order[2], order[3]);
+    for (const id of [order[0], order[1], order[4], order[5]]) room.voteAccusation(id, id !== order[1]);
+    room.startFinal();
+    for (const id of order.slice(1)) room.finalVote(id, order[0]);
+    await settle();
+    pictures.push(obs.seen.map(v => ({ ...v, until: !!v.until }))); // the clocks run from when each game started
+  }
+  assert.strictEqual(pictures[0].at(-1).voted.length, 5);
+  assert.deepStrictEqual(pictures[0], pictures[1]);
+});
+
+test('one link for every game: the picture follows the player from Mafia to Find the spy and back', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const s = await site(t), [ann, ben] = ['Ann', 'Ben'].map(s.user), obs = await s.obs(s.users.liveKey(ann));
+  const mafia = s.room([ann, ben]);
+  await settle();
+  assert.strictEqual(obs.last().game, 'mafia');
+  t.mock.timers.tick(1000);
+  mafia.setConnected(mafia.byUser(ann.id).id, false);
+  const spy = s.spyRoom([ben, ann]);
+  spy.setConnected(spy.byUser(ann.id).id, true);
+  await settle();
+  assert.strictEqual(obs.last().game, 'spy');
+  t.mock.timers.tick(1000);
+  mafia.setConnected(mafia.byUser(ann.id).id, true);
+  await settle();
+  assert.strictEqual(obs.last().game, 'mafia', 'the one they came to last');
+  s.rooms.clear();
+  s.live.update();
+  await settle();
+  assert.strictEqual(obs.last().game, 'spy');
 });

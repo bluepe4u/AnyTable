@@ -79,6 +79,7 @@ function seen(s) {
 }
 let naming = null; // the spy names the place in the secret window: true while choosing, then its id
 Streamer.use({
+  picture: true,
   room: () => state && state.me && state.code,
   render: () => { if (state) state = seen(full); render(); },
   secrets: () => !!(state && state.me && state.phase === 'playing' && full.game.card),
@@ -328,7 +329,7 @@ function renderStage(stage) {
     talk: () => [r.asker === me ? t('spy.yourQuestion') : t('spy.asking', { name: nameOf(r.asker) }),
       !(member(r.asker) || {}).connected ? t('spy.askerAway', { name: nameOf(r.asker) })
         : r.passedFrom ? t('spy.passedOn', { name: nameOf(r.passedFrom), to: nameOf(r.asker) })
-          : failed || (r.lastAsker ? t('spy.askedBy', { name: nameOf(r.lastAsker), to: nameOf(r.asker) }) : t('spy.dealerStarts')), t('spy.untilVote')],
+          : failed || (r.lastAsker ? t(r.asker === me ? 'spy.askedYou' : r.lastAsker === me ? 'spy.youAsked' : 'spy.askedBy', { name: nameOf(r.lastAsker), to: nameOf(r.asker) }) : t('spy.dealerStarts')), t('spy.untilVote')],
     accuse: () => [t('spy.accuses', { by: nameOf(r.accusation.by), target: nameOf(r.accusation.target) }),
       vote(state.players.filter(p => p.id !== r.accusation.target && r.accusation.votes[p.id] !== undefined).length), t('spy.toVote')],
     final: () => [t('spy.finalTitle'), vote(r.final.voted.length), t('spy.toVote')],

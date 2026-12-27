@@ -25,6 +25,8 @@ jobs:
           node-version: '22.23.4'
           cache: npm
       - run: npm ci
+      # the tests of encrypted backups are skipped without it
+      - run: sudo apt-get install -y --no-install-recommends age
       - run: npm test
 
   browser:
