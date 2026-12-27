@@ -46,6 +46,14 @@ test('stars: only from those who played a game that has ended, and only one to f
   assert.deepStrictEqual(Object.values(fb.answers).map(({ line, lang }) => ({ line, lang })), [{ line: '', lang: 'en' }]);
 });
 
+test('stars: the admin sees the latest lines, also of a day with many', t => {
+  const { open } = tempStore(t, 'feedback-');
+  const fb = open(Feedback);
+  for (let i = 0; i < 60; i++) fb.give(room({ gameId: `g${i}` }), 'spy', 'ann', { stars: 5, line: `line ${i}` });
+  const latest = Array.from({ length: 50 }, (_, i) => `line ${59 - i}`);
+  for (const store of [fb, open(Feedback)]) assert.deepStrictEqual(store.summary().lines.map(a => a.line), latest);
+});
+
 test('stars: answers go after 90 days', t => {
   const { open } = tempStore(t, 'feedback-');
   let now = Date.parse('2026-12-27T10:00:00Z');

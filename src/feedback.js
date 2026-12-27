@@ -53,7 +53,7 @@ class Feedback {
   // the admin's view: the average for each game, those with bots apart, and the latest lines
   summary() {
     this.prune();
-    const all = Object.values(this.answers).sort((a, b) => b.at - a.at);
+    const all = Object.values(this.answers).reverse().sort((a, b) => b.at - a.at); // they are kept in the order they came
     const games = {};
     for (const { game, bots, stars } of all) {
       const g = (games[`${game}:${bots}`] ||= { game, bots, count: 0, stars: 0 });
