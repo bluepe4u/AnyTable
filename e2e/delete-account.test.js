@@ -24,6 +24,8 @@ const files = {
   'tables.json': { tables: { TTTTTTTT: { id: 'TTTTTTTT', name: 'Fridays', ownerId: IDS.rob, members: [IDS.rob, IDS.cleo], createdAt: 1, current: null, history: [] } } },
 };
 
+// Flat pages: these tests leave pages early, and WebKit reports a 3D file cut off that way as a script error.
+process.env.TEST_SOFTWARE_WEBGL = '1';
 let browser, server;
 test.before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer({ files })]); });
 test.after(async () => { await browser?.close(); await server?.stop(); });
