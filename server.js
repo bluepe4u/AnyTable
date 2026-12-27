@@ -607,7 +607,7 @@ app.post('/api/voice/clip', express.raw({ type: () => true, limit: '3mb' }), api
   stt.add({
     names: namesIn(room), // the text may come after one of them deleted their account
     code: room.code, gameId: room.gameId, pid: member.id, phase, day, audio: req.body, mime: req.get('content-type') || 'audio/webm',
-    lang: AI_LANG, prompt: `Игра «Мафия», игроки: ${names}. Мафия, мирный житель, комиссар, доктор, путана, голосую, пропускаю, ночь, день, подозреваю.`,
+    lang: AI_LANG, prompt: `Игра «Мафия», игроки: ${names}. Мафия, мирный житель, комиссар, доктор, ночная бабочка, голосую, пропускаю, ночь, день, подозреваю.`,
   });
   return {};
 }));
