@@ -68,7 +68,7 @@ async function site(t, { fetch = discordSays(), env: e = env } = {}) {
     refreshUser: id => refreshed.push(id),
     gameInfo: (game, code) => rooms.get(`${game}:${code}`) || null,
     hasSeat: (game, code, userId) => !!rooms.get(`${game}:${code}`)?.seats?.includes(userId),
-    createRoom: game => { const code = `R${rooms.size}`; rooms.set(`${game}:${code}`, { phase: 'lobby', players: [] }); return code; },
+    createRoom: (game, rules) => { const code = `R${rooms.size}`; rooms.set(`${game}:${code}`, { phase: 'lobby', players: [], rules }); return code; },
   });
   const server = http.createServer(app);
   discord.listen(server);
@@ -80,7 +80,7 @@ async function site(t, { fetch = discordSays(), env: e = env } = {}) {
     method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   })).json();
-  return { users, rooms, refreshed, kv, get, call };
+  return { users, rooms, refreshed, kv, get, call, started: discord.started };
 }
 
 test('without its keys Discord is off, and the site answers as before', async t => {
@@ -228,7 +228,7 @@ test('an Activity shares one room, also when two people pick at once', async t =
   const [a, b] = await Promise.all([call('room', token, { instance, game: 'mafia' }), call('room', eve, { instance, game: 'spy' })]);
   assert.strictEqual(a.room.code, b.room.code);
   assert.strictEqual(rooms.size, 1);
-  assert.ok(![...kv.map.keys()].some(k => /5678|9012/.test(k) && !/^discord:room:[0-9a-f]{64}$/.test(k)), "the server's and the channel's numbers are not kept");
+  assert.ok(![...kv.map.keys()].some(k => /5678|9012/.test(k) && !/^discord:(room|rules):[0-9a-f]{64}$/.test(k)), "the server's and the channel's numbers are not kept");
   assert.strictEqual((await call(`room?instance=${instance}`, eve)).room.code, a.room.code);
   assert.strictEqual((await call('login', null, { code: 'code-222222222222222222-Eve', instance })).room.code, a.room.code, 'the sign-in already tells');
   assert.deepStrictEqual(await Promise.all([token, eve].map(async who => (await call(`room?instance=${instance}`, who)).room.wait)), [false, true], 'whoever picked the game sits down first and is the host');
@@ -254,4 +254,25 @@ test('an Activity shares one room, also when two people pick at once', async t =
   assert.strictEqual((await call('room', token, { instance, game: 'cit', was: a.room.code })).room.code, next.code);
   rooms.clear();
   assert.strictEqual((await call(`room?instance=${instance}`, token)).room, null, 'a room that is gone is forgotten');
+});
+
+test("a channel gets its house rules back in its next Activity, another channel doesn't", async t => {
+  const { rooms, kv, call, started } = await site(t);
+  const { token } = await call('login', null, { code: 'code-111111111111111111-Dana' });
+  const pick = async (instance, game, was) => (await call('room', token, { instance, game, was })).room;
+  const rules = room => rooms.get(`${room.game}:${room.code}`).rules;
+  const first = await pick('i-1-gc-5678-9012', 'mono');
+  assert.deepStrictEqual([first.kept, rules(first)], [false, undefined]);
+  await started('mono', { code: first.code, settings: { startCash: 2000 } });
+  await started('mono', { code: 'WEB1', settings: { startCash: 1 } }); // a room of the website
+  // a new Activity in the same channel, and another game there
+  const again = await pick('i-2-gc-5678-9012', 'mono');
+  assert.deepStrictEqual([again.kept, rules(again)], [true, { startCash: 2000 }]);
+  const other = await pick('i-2-gc-5678-9012', 'spy', again.code);
+  assert.deepStrictEqual([other.kept, rules(other)], [false, undefined]);
+  await started('spy', { code: other.code, settings: { rounds: 3 } });
+  assert.deepStrictEqual(rules(await pick('i-3-gc-5678-9012', 'mono')), { startCash: 2000 }, 'each game keeps its own');
+  assert.strictEqual((await pick('i-4-gc-5678-9013', 'mono')).kept, false);
+  assert.strictEqual((await pick('i-odd-instance', 'mono')).kept, false);
+  assert.ok(![...kv.map].some(e => /gc-|"?5678-9012/.test(JSON.stringify(e))), "the channel's number is not kept");
 });

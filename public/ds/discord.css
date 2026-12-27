@@ -100,6 +100,8 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .ds .dc-games-btn { width: 44px; padding: 0; font-size: 0; } .ds .dc-games-btn::before { content: '←'; font-size: 1.15rem; }
   .ds .dc-title { font-size: 1.4rem; margin-right: auto; } .ds[data-phase="lobby"] .topbar .spacer { display: none; }
 }
+/* the channel's house rules are back */
+.ds #lobby .card-head:has(> small) { flex-wrap: wrap; row-gap: 2px; } .ds #lobby .card-head > small { order: 9; flex: 0 0 100%; font: 600 var(--t-small)/1.2 var(--text-font); color: var(--ink-2); }
 /* our own voice chat can't work in Discord, so there's nothing to switch */
 .ds #lobby label:has(> :is([data-rule="voice"], #voiceOn, #voiceEnabled)) { display: none; }
 

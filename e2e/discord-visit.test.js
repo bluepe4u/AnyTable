@@ -193,6 +193,20 @@ async function finishSpy(pages) {
   assert.fail(`the round of Spy never ended: ${JSON.stringify(await host.inGame(() => ({ r: state.game.round, players: state.players.map(p => [p.id, p.name, p.connected, p.left]) }))).slice(0, 700)}`);
 }
 
+test('the next evening in the same channel starts with its house rules', { timeout: 60000 }, async () => {
+  const ann = await visit('Ann', 'i-1001-gc-70-80');
+  await pick(ann, 'mono');
+  assert.equal(await ann.game.locator('[data-i18n="dc.kept"]').count(), 0);
+  await ann.inGame(() => send('settings', { startingCash: 2500 }));
+  await begin(ann, 1);
+  await done(ann); // everybody has gone, and Discord ends the Activity
+  const ben = await visit('Ben', 'i-2002-gc-70-80');
+  await pick(ben, 'mono');
+  assert.deepEqual(await ben.inGame(() => [state.settings.startingCash, state.settings.voice]), [2500, false]);
+  assert.equal(await ben.game.locator('[data-i18n="dc.kept"]').innerText(), 'House rules from last time');
+  await done(ben);
+});
+
 test('alone with bots: another game is asked about, then the table changes', { timeout: 60000 }, async () => {
   const ann = await visit('Ann', 'i-alone-1');
   await pick(ann, 'mono');
