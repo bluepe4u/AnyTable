@@ -31,10 +31,20 @@ async function model(name) {
   return { g, size: new T.Box3().setFromObject(g).getSize(new T.Vector3()) };
 }
 const pieces = {};
-await Promise.all(['houses', 'wall', 'bridge', 'gate', 'fountain'].map(async name => {
-  const { g, size } = await model(name), one = new T.Group().add(g); one.scale.setScalar(1 / size.x);
-  pieces[name] = partsOf(one);
-}));
+let ready = false, broken = false;
+// The town's pieces are half a megabyte: loaded once you are in a room, not with the welcome screen.
+const inRoom = new MutationObserver(prepare);
+async function prepare() {
+  if (document.body.dataset.phase === 'home') return;
+  inRoom.disconnect();
+  try {
+    await Promise.all(['houses', 'wall', 'bridge', 'gate', 'fountain'].map(async name => {
+      const { g, size } = await model(name), one = new T.Group().add(g); one.scale.setScalar(1 / size.x);
+      pieces[name] = partsOf(one);
+    }));
+    ready = true; sync();
+  } catch (e) { console.warn('No 3D town, the cards stay:', e); broken = true; if (canvas) leave(); }
+}
 const kinds = new Map(); // kind -> its building; null while it loads, false if it didn't
 async function fetchKind(kind) {
   kinds.set(kind, null);
@@ -153,7 +163,7 @@ function passCrown(first) {
 
 // ---------- after every change on the page ----------
 function sync() {
-  if (!canvas || !canvas.clientWidth || root.offsetParent === null) return;
+  if (!ready || !canvas || !canvas.clientWidth || root.offsetParent === null) return;
   const slots = [...root.querySelectorAll('[data-city][data-card]')];
   const missing = [...new Set(slots.map(e => e.dataset.kind))].filter(k => !kinds.has(k));
   if (missing.length) Promise.all(missing.map(fetchKind)).then(sync);
@@ -184,7 +194,10 @@ function sync() {
   }
   for (const [card, h] of [...houses]) if (!seen.has(card)) raze(card, h);
   passCrown(first);
-  settled = true;
+  if (settled) return;
+  settled = true; // the flat cards make way once the whole table is drawn
+  onFrame.push(function once() { onFrame.splice(onFrame.indexOf(once), 1); requestAnimationFrame(() => canvas && root.classList.add('has-3d')); });
+  touch();
 }
 
 // under the mouse a building stands up a little
@@ -198,11 +211,10 @@ document.addEventListener('cit:table', sync);
 new ResizeObserver(sync).observe(root);
 duringGame({
   show(el) {
+    if (broken) return;
     canvas = el; canvas.classList.add('cities-3d'); root.prepend(canvas);
     if (!crown) { crown = piece('crown'); crown.rotation.y = .3; all.add(crown); }
     scene.add(all); laid = ''; crownAt = null; sync();
-    onFrame.push(function once() { onFrame.splice(onFrame.indexOf(once), 1); requestAnimationFrame(() => canvas && root.classList.add('has-3d')); });
-    touch();
   },
   hide() {
     scene.remove(all); leave(); settled = false;
@@ -213,3 +225,5 @@ duringGame({
   },
   fail: leave,
 });
+inRoom.observe(document.body, { attributes: true, attributeFilter: ['data-phase'] });
+prepare();
