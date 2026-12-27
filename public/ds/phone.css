@@ -1,0 +1,307 @@
+/* A running game on a phone is one screen: a table's parts are tabs (tabs.js), at the bottom of an upright
+   phone and in the bar of one on its side. [data-of] says which tab a part belongs to. On the website the
+   body is .fit only while a game runs; inside Discord it always is, and this file comes after discord.css. */
+.game-tabs { display: none; }
+@media (max-width: 900px), (max-height: 500px) {
+  html:has(> .ds.fit:not([data-phase="home"])) { overflow: hidden; }
+  .ds.fit:not([data-phase="home"]) { height: 100dvh; overflow: clip; }
+  .fit .game-tabs { display: flex; gap: 4px; } .fit:is([data-phase="lobby"], [data-phase="home"]) .game-tabs { display: none; }
+  .fit .game-tabs button { position: relative; min-height: 44px; border-radius: 14px; background: none; color: var(--ink); font-weight: 800; box-shadow: none; line-height: 1.1; }
+  .fit .game-tabs button.active { background: var(--ink); color: #fff; } .fit .game-tabs button.new::after { content: ''; position: absolute; top: 5px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+  .fit:has(#hostPanel.hidden) .game-tabs button:nth-child(4) { display: none; }
+  .fit #game[data-at="0"] [data-of]:not([data-of="0"]), .fit #game[data-at="1"] [data-of]:not([data-of="1"]), .fit #game[data-at="2"] [data-of]:not([data-of="2"]), .fit #game[data-at="3"] [data-of]:not([data-of="3"]) { display: none; }
+  .ds.fit:is(.mono, .cit, .spyfall, .on-mafia) #game { --foot: 58px; height: calc(100dvh - 60px - var(--foot)); padding: 2px 12px 10px; }
+  .ds.fit #game > :is(.game-grid, .mono-layout, .sp-layout, .cit-layout) { height: 100%; min-height: 0; margin: 0; padding: 0; gap: 10px; }
+  .fit #game :is(.log, .tab-panel, .side-more, .feed) { max-height: none; }
+
+  .fit .overlay { padding: 10px; } .fit .sheet { max-height: calc(100dvh - 20px); } .fit .sheet-head { padding: 10px 14px; gap: 8px; } .ds.fit .sheet-head h2 { flex: 1 1 0; min-width: 0; font-size: 1.15rem; } .ds.fit .sheet-head > button { min-height: 38px; padding: 5px 11px; font-size: var(--t-small); } .fit .sheet-body { padding: 14px; }
+  .ds.fit #toast { top: 62px; bottom: auto; } /* the buttons are below */
+
+  /* the windows */
+  .fit .res-foot { padding-block: 10px; }
+  .fit .rules-body > :first-child { margin-top: 0; }
+
+  /* Mafia */
+  .fit.on-mafia .game-grid { display: flex; flex-direction: column; }
+  .fit.on-mafia .table-wrap { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; } .fit.on-mafia .phase-panel { flex: none; min-height: 0; }
+  .ds.on-mafia.fit .table { --n: 2; flex: 1 1 0; height: auto; min-height: 0; margin: 0; padding: 0; gap: 9px 8px; align-content: start; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-auto-rows: minmax(0, 116px); } .ds.on-mafia.fit .table:has(> :nth-child(9 of .seat)) { --n: 3; }
+  .ds.on-mafia.fit:is(.dc, .club) :is(.table-3d, .seat-tags) { display: none; } /* the figures need a room the names don't leave; on the website: at the end */
+  .ds.on-mafia.fit .seat { min-height: 0; padding: 7px 8px; gap: 4px; justify-content: flex-start; overflow: hidden; } .ds.on-mafia.fit .table .seat > button { min-width: 0; min-height: 32px; padding: 4px 6px; }
+  .ds.on-mafia.fit .seat .name { font-size: .8125rem; } .ds.on-mafia.fit .seat .meta { font-size: var(--t-min); gap: 3px; } .ds.on-mafia.fit .table .seat .votes { flex: none; padding: 0 5px; font-size: .6875rem; line-height: 1.3; max-height: none; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .ds.on-mafia.fit:not(.club) .table:has(> :nth-child(9 of .seat)) .seat { padding: 5px 7px; gap: 2px; } .ds.on-mafia.fit .table:has(> :nth-child(9 of .seat)) .seat .votes { -webkit-line-clamp: 1; } .ds.on-mafia.fit .table:has(> :nth-child(9 of .seat)) .seat > button { min-height: 28px; }
+  .ds.on-mafia.fit .table:has(> :nth-child(9 of .seat)) .seat .avatar { width: 26px; height: 26px; } .ds.on-mafia.fit .table:has(> :nth-child(9 of .seat)) .seat .mark-btn { position: absolute; bottom: 12px; right: 6px; width: 22px !important; height: 22px; } .ds.on-mafia.fit .table:has(> :nth-child(9 of .seat)) .seat:not(.me) > :is(button, .meta) { width: auto; margin-right: 26px; }
+  .ds.on-mafia.fit:not(.club) .seat .num { position: absolute; left: 4px; top: 4px; z-index: 1; min-width: 17px; padding: 2px 4px; border-radius: 99px; background: var(--ink); color: #fff !important; font-size: .6875rem; line-height: 1.1; text-align: center; }
+  .ds.on-mafia.fit .seat .tag small { display: none; } /* "checked" */
+  .ds.on-mafia.fit:not(.club) :is(.seat.dead > .meta, .seat.me > .meta:has(> .tag ~ .tag), .seat.me:has(> button:not(.mark-btn)) > .meta) { font-size: 0; } .ds.on-mafia.fit .seat > .meta > * { font-size: var(--t-min); } .ds.on-mafia.fit:not(.club) .seat.me > .meta { flex-wrap: nowrap; white-space: nowrap; } .ds.on-mafia.fit .seat.me > .meta > * { padding-inline: 7px; } /* a grey seat with its name struck out says "dead" already */
+  .ds.on-mafia.fit .seat-note { display: none; } /* under the tab with the notes */
+  .ds.on-mafia.fit .phase-panel { padding: 11px 14px; gap: 8px 12px; } .fit.on-mafia:not(.club) .phase-panel :is(.order, .bar-track ~ .muted.small-text) { display: none; } .fit.on-mafia .phase-panel .waiting-for { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds.on-mafia.fit .phase-panel .timer { font-size: .875rem; } .ds.on-mafia.fit .phase-panel .pp-acts button { min-height: 42px; }
+  .ds.on-mafia.fit .phase-panel :is(.timer-wrap, .timer-ring) { width: 54px; height: 54px; } .ds.on-mafia.fit .phase-panel .phase-icon { width: 46px; height: 46px; } .ds.on-mafia.fit .phase-panel :is(.big, .winner) { font-size: 1.0625rem; } .ds.on-mafia.fit:not(.club) .phase-panel .pp-day { display: none; }
+  /* the competitive game: a seat is a line, because the judge's card holds the moves; a yellow number is on the ballot */
+  .ds.on-mafia.club.fit .table.table { --n: 2 !important; gap: 7px; grid-auto-rows: minmax(0, 46px); } .ds.on-mafia.club.fit .table .seat { flex-direction: row; align-items: center; padding: 3px 8px; } .ds.on-mafia.club.fit .seat .seat-head { flex: 1 1 0; min-width: 0; } .ds.on-mafia.club.fit .seat .num { min-width: 24px; height: 24px; font-size: .875rem; } .ds.on-mafia.club.fit .seat:has(.club-named) .num { background: var(--yellow); color: var(--ink) !important; }
+  .ds.on-mafia.club.fit .table .seat .mark-btn { position: static; } .ds.on-mafia.club.fit .table .seat .meta { flex: none; margin: 0; } .ds.on-mafia.club.fit .seat :is(.club-named, .tag.you), .ds.on-mafia.club.fit .seat .votes { display: none; } .fit.club .phase-panel .club-pad { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .ds.fit .club-pad button { min-height: 44px; padding-block: 2px; } .fit.club .phase-panel .prompt { font-size: var(--t-small); line-height: 1.3; } .fit.club .club-ask { min-height: 0; }
+  .ds.on-mafia.fit .sidebar { flex: 1 1 0; height: auto; gap: 10px; } .ds.on-mafia.fit #game[data-at="0"] .sidebar { display: none; }
+  .ds.on-mafia.fit .sidebar > .grow { flex: 1 1 0; min-height: 0; } .ds.on-mafia .tabs-card .tab-panel[data-panel="chat"] { height: auto; } .ds.on-mafia.fit #privateBox { flex: 1 1 0; } .fit #privateLog { flex: 1 1 0; }
+  .ds.on-mafia.fit .chat-channels button { flex: 1 1 auto; min-width: 0; padding-inline: 4px; font-size: .75rem; gap: 4px; }
+  .ds.on-mafia.fit .tabs-card { display: flex; flex-direction: column; } .ds.on-mafia.fit .tabs-card > .tab-panel:not(.hidden) { flex: 1 1 0; min-height: 0; } .ds.on-mafia.fit .role-card { min-height: 150px; }
+  .ds.on-mafia.fit .table:has(> :nth-child(9 of .seat)) .seat > button { font: 800 .75rem/1.1 var(--text-font); padding-inline: 2px; }
+  .ds.on-mafia.fit .host-panel { padding: 16px; } .ds.on-mafia.fit .host-panel :is(h3, p) { display: block; } .ds.on-mafia.fit #hostButtons { flex-wrap: wrap; } .ds.on-mafia.fit #hostButtons button { flex: 1 1 100%; min-height: 50px; }
+
+  /* Tycoon: whoever plays stands in one or two rows, all in sight */
+  .fit.mono .player-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 7px 6px; padding: 2px 0 4px; margin: 0; overflow: visible; } .fit.mono .player-list:has(> :nth-child(5)):not(:has(> :nth-child(7))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fit.mono[data-phase="ended"] .actions { flex-flow: row wrap; } .fit.mono[data-phase="ended"] .actions > * { flex: 1 1 40%; min-width: 0; }
+  .fit.mono .pcard { min-width: 0; } .fit.mono .turn-panel { position: static; }
+  .fit.mono .deal-with { flex-wrap: nowrap; overflow: visible; gap: 5px; } .fit.mono .deal-with > span:first-child { font-size: var(--t-min); } .fit.mono .deal-with-btn { flex: 0 1 auto; min-width: 0; min-height: 40px; padding: 3px; font-size: 0; gap: 0; border-radius: 50%; }
+  .fit.mono #game.watching[data-at="0"] .side-more { display: flex; flex: none; } .fit.mono:has(#game.watching) .game-tabs button:nth-child(2) { display: none; } /* no streets of their own, only a line that says so */
+  .fit.mono .side-more { display: flex; flex-direction: column; gap: 10px; flex: 1 1 0; min-height: 0; } .fit.mono .side-more > * { flex: none; } .fit.mono :is(.news, .feed) { max-height: none; } .fit.mono .news { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; } .fit.mono .news .feed { flex: 1 1 0; min-height: 0; flex-flow: column wrap; overflow: hidden; } .fit.mono .news .feed li { display: flex; width: 100%; }
+
+  /* Spy: the card is always there */
+  .fit.spyfall .sp-layout { display: flex; flex-direction: column; } .fit.spyfall #game .card { padding: 12px 14px; }
+  .fit.spyfall .sp-left { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; } .fit.spyfall .sp-left > .card { flex: none; } .fit.spyfall .sp-table { flex: 1 1 0; height: auto; min-height: 0; margin: 8px 0 0; }
+  .fit.spyfall .sp-right { display: flex; flex-direction: column-reverse; gap: 10px; flex: none; } .fit.spyfall #game[data-at="1"] .sp-right { flex: 1 1 0; min-height: 0; } .fit.spyfall .sp-tabbed { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; } .fit.spyfall .sp-tabs { flex: none; } .fit.spyfall .sp-panel { flex: 1 1 0; min-height: 0; }
+  .fit.spyfall #game:not(.watching) .spy-card-box { position: relative; z-index: 2; flex: none; left: auto; right: auto; bottom: auto; padding: 8px; border-radius: var(--r-2); box-shadow: 0 4px 0 var(--edge-ink); }
+  .fit.spyfall .spy-card { min-height: 48px; padding: 6px 12px; } .fit.spyfall .sp-name-it { min-height: 48px; padding: 4px 8px; }
+  .fit.spyfall .sp-pick:has(> :nth-child(8)) { --n: 4; } .fit.spyfall .sp-note:has(~ .sp-pick > :nth-child(8)), .fit.spyfall .sp-left:has(.sp-pick > :nth-child(8)) .sp-say p { display: none; } .fit.spyfall .sp-acts { display: flex; flex-direction: column; gap: 9px; } .fit.spyfall .sp-acts > * { margin: 0; } .fit.spyfall .sp-acts > .btn { min-height: 42px; }
+  .fit.spyfall #game .sp-table { min-height: 0; margin: 8px 0 0; } .fit.spyfall #game[data-stage="talk"] .sp-left:has(.many) .sp-say p { display: none; }
+  .fit.spyfall .sp-pick { grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 9px 7px; } .fit.spyfall .sp-pick button { min-height: 38px; padding: 4px 5px; font-size: var(--t-small); line-height: 1.1; }
+  .fit.spyfall [data-show="places"] .sp-places { display: flex; flex-direction: column; } .fit.spyfall .sp-places > * { flex: none; }
+  .fit.spyfall .sp-places .loc-grid { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 5px; margin: 0; } .fit.spyfall .loc-grid button { min-height: 0; padding: 2px 6px; font-size: var(--t-min); line-height: 1.1; }
+
+  /* Kingdoms: what you do stands under your city and your hand */
+  .fit.cit .cit-layout { display: flex; flex-direction: column; } .fit.cit .cit-main { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; } .fit.cit .cit-side { flex: none; display: flex; flex-direction: column; min-height: 0; } .fit.cit #game[data-at="1"] .cit-side { display: none; } .fit.cit #game[data-at="2"] .cit-main { display: none; } .fit.cit #game[data-at="2"] .cit-side { flex: 1 1 0; }
+  .fit.cit .char-track { flex: none; margin: 0; } .fit.cit .cities { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  /* somebody watching has no city of their own: the cities are the table */
+  .fit.cit #game:has(.my-board.hidden)[data-at="0"] .opponents { display: grid; } .fit.cit:has(.my-board.hidden) .game-tabs button:nth-child(2) { display: none; }
+  .fit.cit .my-board { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 9px 12px 10px; } .fit.cit .mb-section { flex: 1 1 0; min-height: 0; margin: 0; display: flex; flex-direction: column; } .fit.cit .mb-section:has(.hand) { flex-grow: 1.3; }
+  .fit.cit :is(.city-row, .hand) { flex: 1 1 0; min-height: 0; } .fit.cit .mb-section h3 { font-size: var(--t-small); margin: 0 0 3px; } .fit.cit .mb-stats { margin: 0; }
+  .fit.cit .opponents { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 10px; } .fit.cit .opponents:has(> :nth-child(4)) { --cols: 2; }
+  .fit.cit .opp { min-height: 0; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; } .fit.cit .opp .city-head .tag { display: none; } .fit.cit .opp .city-head { margin: 0; } .fit.cit .opp .empty-city { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fit.cit .my-board > .mb-section { order: 0; } .fit.cit .mb-section:not(:has(.dcard, .town)), .fit.cit .mb-section:not(:has(.dcard, .town)) :is(.city-row, .hand) { flex: none; } .fit.cit .mb-head { flex-wrap: nowrap; } .fit.cit .mb-head .tag.now, .fit.cit .mb-stats .stat-chip:not(.size) { display: none; }
+  .fit.cit .action-panel { gap: 7px; padding: 10px 13px; } .fit.cit .action-panel .big { font-size: 1.125rem; } .fit.cit .act-grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; } .fit.cit .act-grid button { min-height: 42px; padding: 5px 10px; font-size: var(--t-small); line-height: 1.15; } .fit.cit .action-panel .big-btn { min-height: 48px; } .fit.cit .log-card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  /* the characters to choose from: small pictures, so that the words of all of them are on one page or two */
+  /* choosing somebody or something while the clock runs: every choice in sight. What a character does: a press on its picture above */
+  .fit .chooser-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 9px; padding: 3px; } .fit .chooser-body .choose-item { margin: 0; } .fit .chooser-body:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+  .fit .chooser-body .ccard.full { width: 100%; min-height: 132px; padding: 10px 12px 12px 118px; } .fit .chooser-body .ccard.full .cc-art { position: absolute; left: 8px; top: 8px; width: 98px; height: 116px; border-radius: 12px; } .fit .chooser-body .ccard.full :is(.cc-name, .cc-text, .cc-income) { margin-inline: 0; }
+  .fit .chooser-body .ccard.full.choice { min-height: 84px; justify-content: center; padding: 6px 5px 6px 70px; } .fit .chooser-body .ccard.choice .cc-art { left: 6px; top: 6px; width: 58px; height: calc(100% - 12px); } .fit .chooser-body .ccard.choice .cc-rank { left: 11px; top: 8px; font-size: 1.3rem; } .fit .chooser-body .ccard.choice .cc-name { margin: 0; font: 700 .875rem/1.15 var(--text-font); overflow-wrap: anywhere; } .fit .chooser-body .ccard.choice :is(.cc-text, .cc-income) { display: none; }
+  .fit .chooser-body:has(.dcard) { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 9px 8px; } .fit .chooser-body .dcard.md { --w: 72px; width: 100%; min-height: 0; } .fit .chooser-body .dcard.md .dc-text { display: none; } .fit .chooser-body .dcard.md .dc-name { font-size: .6875rem; overflow-wrap: anywhere; }
+  .fit .pick-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; } .fit .pick-grid .ccard:is(.full, .strip) { min-height: 74px; padding: 7px 10px 8px 72px; font-size: var(--t-min); line-height: 1.25; } .fit .pick-grid .ccard .cc-art { position: absolute; left: 6px; top: 6px; width: 58px; height: calc(100% - 12px); max-height: 76px; border-radius: 10px; }
+  .fit .pick-grid .ccard .cc-rank { left: 11px; top: 8px; font-size: 1.3rem; } .fit .pick-grid .ccard .cc-name { font-size: 1rem; margin: 0 0 2px; } .fit .pick-grid .ccard :is(.cc-text, .cc-income) { margin: 0; font-size: var(--t-min); line-height: 1.25; } .fit #pickBody { padding-block: 10px; }
+  /* the cards to choose from: a line each, with what a purple one does */
+  .fit.cit .action-panel .drawn { flex-direction: column; gap: 9px; padding: 3px 0 5px; } .fit.cit .drawn .card-btn { width: 100%; }
+  .ds.fit.cit .drawn .dcard.md { width: 100%; height: auto; min-height: 58px; padding: 7px 40px 7px 78px; align-items: flex-start; justify-content: center; text-align: left; border-radius: 12px; background: var(--ivory); box-shadow: inset 0 0 0 3px var(--cc), 0 3px 0 var(--ink); }
+  .ds.fit.cit .drawn .dcard.md .dc-art { position: absolute; inset: 3px auto 3px 3px; width: 66px; height: auto; aspect-ratio: auto; border-radius: 9px; } .fit.cit .drawn .dc-art img { width: 100%; height: 100%; object-fit: cover; }
+  .ds.fit.cit .drawn .dcard.md .dc-cost { top: 6px; left: 6px; min-width: 26px; height: 26px; font-size: 1rem; } .ds.fit.cit .drawn .dcard.md .dc-ico { top: calc(50% - 12px); right: 10px; width: 24px; height: 24px; font-size: 14px; }
+  .ds.fit.cit .drawn .dcard.md :is(.dc-name, .dc-text) { width: auto; padding: 0; background: none; font-size: 1rem; } .ds.fit.cit .drawn .dcard.md .dc-text { flex: none; font-size: var(--t-min); line-height: 1.2; }
+  .fit.cit .mb-gold span { display: none; } .fit.cit .hand.tight { gap: 6px; }
+  .fit.cit .action-panel.mine > [data-act="endTurn"] { position: static; width: auto; margin: 0; outline: 0; }
+}
+/* upright */
+@media (max-width: 639px), (max-width: 900px) and (min-height: 501px) {
+  .fit .game-tabs { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; padding: 7px 10px; background: var(--white); box-shadow: 0 -3px 0 var(--edge-ink); }
+  .fit .game-tabs button { flex: 1 1 0; min-width: 0; padding: 4px 6px; font-size: var(--t-small); }
+  .fit.mono .mono-layout { position: relative; display: flex; flex-direction: column; align-items: stretch; } .fit.mono .side-col { position: static; width: auto; min-height: 0; } .fit.mono #game[data-at="1"] .side-col { flex: 1 1 0; display: flex; flex-direction: column; } .fit.mono #game { --k: 340px; } .fit.mono #game:has(.player-list > :nth-child(5)) { --k: 390px; }
+  .fit.mono .card-show { width: min(320px, 100vw - 40px); } /* as wide as the screen, however small the board */
+  .fit.mono .board-area { flex: 1 1 0; min-height: 0; margin: 0; width: 100%; display: flex; align-items: safe center; justify-content: center; container-type: size; } .fit.mono .mboard { flex: none;  width: min(100%, 100dvh - var(--k), 100cqh); } .fit.mono.board-3d .mboard { width: min(100%, (100dvh - var(--k)) * 1.06, 100cqh * 1.057); }
+  .fit.mono .turn-panel { flex: none; z-index: 3; }
+}
+/* on its side */
+@media (min-width: 640px) and (max-height: 500px) {
+  .ds.fit:is(.mono, .cit, .spyfall, .on-mafia) #game { --foot: 0px; }
+  .fit .game-tabs { background: var(--white); border-radius: 14px; } .fit .game-tabs button { padding: 4px 12px; font-size: var(--t-small); white-space: nowrap; }
+  .ds.fit:not([data-phase="lobby"], [data-phase="home"]) .topbar :is(.brand, .phase-chip, #profileBtn) { display: none; }
+  .fit .rules-body :is(li, p) { break-inside: avoid; } .fit .rules-body h3 { break-after: avoid; }
+  .fit .res-foot { padding-block: 7px; }
+  /* Mafia: what goes on stands beside the players */
+  .ds.on-mafia.fit:not(.club) .phase-panel :is(.prompt, .choice, .small-text) { font-size: var(--t-min); line-height: 1.2; } .ds.on-mafia.fit:not(.club) .phase-panel { gap: 6px 12px; } .ds.on-mafia.fit:not(.club) .phase-panel .prompt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  .ds.on-mafia.fit .table .seat .votes { -webkit-line-clamp: 1; }
+  .fit.on-mafia .table-wrap { flex-direction: row; } .ds.on-mafia.fit .phase-panel { width: 224px; height: 100%; align-content: flex-start; } .ds.on-mafia.fit .phase-panel .pp-text { flex: 1 1 130px; } .ds.on-mafia.fit .phase-panel .pp-acts { flex: 1 1 100%; margin: 0; } .ds.on-mafia.fit .phase-panel .pp-acts button { flex: 1 1 100%; }
+  .ds.on-mafia.fit .seat .avatar { width: 28px; height: 28px; } .ds.on-mafia.fit .seat .mark-btn { position: absolute; bottom: 12px; right: 6px; width: 22px !important; height: 22px; } .ds.on-mafia.fit .table .seat:not(.me) > :is(button, .meta) { width: auto; margin-right: 26px; } .ds.on-mafia.fit .seat .seat-head { gap: 5px; } .ds.on-mafia.fit .table .seat > button { font: 800 .75rem/1.1 var(--text-font); padding-inline: 2px; } .ds.on-mafia.fit .table { --n: 4; grid-auto-rows: minmax(0, 1fr); } .ds.on-mafia.fit .table:has(> :nth-child(9 of .seat)) { --n: 4; }
+  .ds.on-mafia.club.fit .phase-panel { width: 304px; gap: 6px 12px; } .fit .club-below { gap: 5px; } .ds.on-mafia.club.fit .table.table { grid-auto-rows: minmax(0, 1fr); } .ds.fit .phase-panel .club-pad button { min-height: 32px; } .fit .phase-panel .club-pad span { display: none; }
+  .ds.on-mafia.fit .sidebar { flex-direction: row; } .ds.on-mafia.fit .sidebar > :not(.hidden) { flex: 1 1 0; min-height: 0; }
+  /* Tycoon: the board stays, the tabs are for what stands beside it */
+  .fit.mono .mono-layout { display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); } .fit.mono .board-area { grid-area: 1 / 1 / 3 / 2; container-type: normal; } .fit.mono .turn-panel { gap: 7px; padding: 8px 12px; } .fit.mono .turn-panel .md-text { padding-top: 3px; } .fit.mono .turn-panel .md-set { padding-bottom: 4px; } .fit.mono .big-roll { min-height: 50px; } .fit.mono .players-col:has(.player-list > :nth-child(5)) ~ .side-col .turn-text small { display: none; } .fit.mono .players-col:has(.player-list > :nth-child(5)) ~ .side-col .turn-panel { gap: 5px; padding-block: 6px; } .fit.mono #game .board-area[data-of] { display: block; }
+  .fit.mono .card-show { width: 286px; padding: 12px 46px 14px 14px; } .fit.mono .card-show .card-text { font-size: .875rem; line-height: 1.3; }
+  .fit.mono .mboard { width: calc(100dvh - 76px); } .fit.mono.board-3d .mboard { width: calc((100dvh - 76px) * 1.06); }
+  .fit.mono .player-list { grid-area: 1 / 2; } .fit.mono .player-list:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .fit.mono .player-list:has(> :nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* two rows of players leave the turn little room: lower cards, and what's missing to buy takes the place of "Your turn" */
+  .fit.mono .player-list:has(> :nth-child(5)) .pcard { padding: 1px 7px 4px 12px; max-width: none; } .fit.mono .player-list:has(> :nth-child(5)) .pc-name { font-size: .75rem; line-height: 1.15; } .fit.mono .player-list:has(> :nth-child(5)) .pc-cash { font-size: .8125rem; line-height: 1.15; } .fit.mono .player-list:has(> :nth-child(5)) .pc-timer { height: 2px; }
+  .fit.mono .side-col .turn-panel { position: relative; } .fit.mono .short { position: absolute; top: 8px; left: 54px; right: 78px; min-height: 32px; margin: 0; display: grid; align-items: center; font-size: .75rem; line-height: 1.2; } .fit.mono .turn-panel:has(.short) .turn-text { visibility: hidden; }
+  .fit.mono .actions .row > button { min-height: 44px; padding-block: 6px; } .fit.mono .turn-panel :is(.debt p, .mr-hint) { font-size: var(--t-min); line-height: 1.2; } .fit.mono .turn-panel .mr-hint { padding-block: 4px; }
+  .fit.mono .side-col { grid-area: 2 / 2; align-self: stretch; position: static; min-height: 0; display: flex; flex-direction: column; } .fit.mono #game:not([data-at="0"]) :is(.side-col, .news) { grid-area: 1 / 2 / 3 / 3; align-self: stretch; } .fit.mono #game[data-at="2"] .side-col { display: none; }
+  /* Spy: the table on the left, words, buttons and your card on the right */
+  .fit.spyfall .sp-layout { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; } .fit.spyfall :is(.sp-left, .sp-right) { display: contents; }
+  .fit.spyfall .sp-table { grid-area: 1 / 1 / 3 / 2; margin-top: 8px; } .fit.spyfall .sp-status { grid-area: 1 / 2; } .fit.spyfall .sp-acts { grid-area: 2 / 2 / 4 / 3; align-self: start; } .fit.spyfall .spy-card-box { grid-area: 3 / 1; } .fit.spyfall .sp-tabbed { grid-area: 1 / 1 / 4 / 3; }
+  .fit.spyfall #game:not([data-stage="ended"], [data-stage="reveal"]) .sp-say p, .fit.spyfall .sp-note:has(~ .sp-pick) { display: none; } .fit.spyfall #game[data-at="1"] .spy-card-box { display: none; }
+  .fit.spyfall .sp-places .loc-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .fit.spyfall .loc-grid button { font-size: .6875rem; padding-inline: 5px; }
+  .fit .pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Kingdoms: your turn on the left, your cards on the right */
+  .fit.cit .cit-layout { flex-direction: row-reverse; } .fit.cit #game[data-at="0"] .cit-side { width: 262px; } .fit.cit .action-panel .big { font-size: 1.0625rem; line-height: 1.1; } .fit.cit .action-panel p.muted { font-size: var(--t-min); line-height: 1.2; } .fit.cit .ap-head { flex-wrap: nowrap; } .fit.cit .ap-head .eyebrow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fit.cit .ccard.tile .mark { position: absolute; right: -3px; top: 22px; width: 20px; height: 20px; padding: 0; border-radius: 50%; font-size: 0; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; } .fit.cit .mark::before { font-size: 12px; } .fit.cit .m-kill::before { content: '✕'; } .fit.cit .m-rob::before { content: '−'; } .fit.cit .m-witch::before { content: '★'; } .fit.cit .action-panel { max-height: 100%; }
+  .fit.cit .ccard.tile { min-height: 0; height: 54px; padding: 4px 3px; } .fit.cit .ccard.tile .cc-art { inset: 0; border-radius: 10px; } .fit.cit .ccard.tile .cc-name { display: none; } .fit.cit .cc-who { font-size: 0; } .fit.cit .cc-who:has(.avatar) { left: auto; right: 4px; top: 5px; } .fit.cit .cc-who .avatar { width: 20px; height: 20px; font-size: .5rem; }
+  .fit.cit .mb-section:not(:has(.dcard, .town)):has(~ .mb-section .dcard) { display: none; } .fit.cit .mb-section:not(:has(.dcard, .town)) ~ .mb-section { grid-column: 1 / -1; }
+  .fit.cit .action-panel .ccard.strip { display: none; } .fit.cit .act-grid button { min-height: 38px; } .fit.cit .my-board { padding: 7px 12px 8px; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, var(--hand-share, 1.25fr)); gap: 4px 14px; } .fit.cit .mb-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; } .fit.cit .mb-top .mb-head { flex: 1; min-width: 0; margin: 0; } .fit.cit .mb-stats .pips { display: none; }
+  .fit.spyfall .sp-facts dd { font-size: 1rem; } .fit.spyfall .sp-pick:has(> :nth-child(8)) { gap: 8px 5px; } .fit.spyfall .sp-pick:has(> :nth-child(8)) button { min-height: 34px; padding: 3px 4px; font-size: var(--t-min); } .fit.spyfall .sp-facts { gap: 8px; } .fit.spyfall .sp-facts > div { padding: 7px 12px; } .fit.spyfall .sp-note { font-size: var(--t-small); line-height: 1.25; } .fit.spyfall .sp-acts > .primary { min-height: 44px; } .fit.spyfall .sp-acts { gap: 7px; } .fit.spyfall #game .sp-acts { padding-block: 10px; } .fit.cit .opponents { --cols: 2; } .fit.cit .opponents:has(> :nth-child(5)) { --cols: 3; } .fit.cit .opponents:has(> :nth-child(7)) { --cols: 4; }
+}
+
+/* a full table on an upright phone, or a low screen (.close, app.js): the votes stand under the name, beside the picture, so the Vote button keeps its place */
+@media (max-width: 639px) {
+  .ds.on-mafia.fit:not(.club) .table.close .seat { position: relative; }
+  .ds.on-mafia.fit:not(.club) .table.close .seat:has(> .votes) .seat-head { align-items: flex-start; } .ds.on-mafia.fit:not(.club) .table.close .seat:has(> .votes) .name { -webkit-line-clamp: 1; }
+  .ds.on-mafia.fit:not(.club) .table.close .seat > .votes { position: absolute; top: 23px; left: 41px; right: 5px; margin: 0; padding: 0 4px; display: block; white-space: nowrap; text-overflow: ellipsis; }
+  .ds.on-mafia.fit:not(.club) .table:not(:has(> :nth-child(9 of .seat))).close .seat > .votes { left: 48px; right: 36px; }
+  /* what is known of a player stands beside the button */
+  .ds.on-mafia.fit:not(.club) .table:not(:has(> :nth-child(9 of .seat))).close .seat:has(> .meta):has(> button:not(.mark-btn)) { flex-flow: row wrap; align-items: center; align-content: flex-start; }
+  .ds.on-mafia.fit:not(.club) .table:not(:has(> :nth-child(9 of .seat))).close .seat:has(> .meta):has(> button:not(.mark-btn)) > .seat-head { flex: 0 0 100%; } .ds.on-mafia.fit:not(.club) .table:not(:has(> :nth-child(9 of .seat))).close .seat:has(> .meta):has(> button:not(.mark-btn)) > button:not(.mark-btn) { flex: 1 1 60px; width: auto; padding-inline: 4px; font: 800 .75rem/1.1 var(--text-font); }
+}
+/* nine and more: it stands under the name, and leaves that place to the votes */
+@media (max-width: 900px), (max-height: 500px) {
+  .ds.on-mafia.fit:not(.club) .table:has(> :nth-child(9 of .seat)) .seat:has(> button:not(.mark-btn)) { position: relative; }
+  .ds.on-mafia.fit:not(.club) .table:has(> :nth-child(9 of .seat)) .seat > .meta > * { font-size: .6875rem; padding: 2px 7px; }
+  .ds.on-mafia.fit:not(.club) .table:has(> :nth-child(9 of .seat)) .seat:has(> .meta):has(> button:not(.mark-btn)) .seat-head { align-items: flex-start; } .ds.on-mafia.fit:not(.club) .table:has(> :nth-child(9 of .seat)) .seat:has(> .meta):has(> button:not(.mark-btn)) .name { -webkit-line-clamp: 1; }
+  .ds.on-mafia.fit:not(.club) .table:has(> :nth-child(9 of .seat)) .seat:has(> button:not(.mark-btn)) > .meta { position: absolute; top: 21px; left: 40px; right: 5px; margin: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; font-size: .6875rem; }
+}
+@media (max-width: 639px) { .ds.on-mafia.fit:not(.club) .table:has(> :nth-child(9 of .seat)) .seat:has(> .votes) > .meta { display: none; } }
+@media (max-width: 639px) { .fit.cit .action-panel .ccard.strip { display: none; } } /* what a character does: a press on its picture */
+/* all but the longest phones */
+@media (max-width: 639px) and (max-height: 740px) {
+  .ds.on-mafia.fit:not(.club) .pp-text { min-height: 48px; } .ds.on-mafia.fit:not(.club) .phase-panel .pp-acts { margin-top: 7px; } .ds.on-mafia.fit:not(.club) .phase-panel .prompt { font-size: var(--t-min); line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .ds.on-mafia.fit:not(.club) .pp-text > .small-text { font-size: var(--t-min); line-height: 1.2; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ds.on-mafia.fit .phase-panel .choice { display: none; } /* the seat you chose is marked */
+  .fit.on-mafia .phase-panel .waiting-for { display: none; } /* a tick stands on everybody who has voted */
+  /* Kingdoms: your hand stands beside your city, or it would be too small to read */
+  .fit.cit .mb-section:has(.dcard) h3, .fit.cit .mb-stats .pips { display: none; }
+  .fit.cit .mb-top { display: flex; align-items: center; gap: 9px; } .fit.cit .mb-top .mb-head { flex: 1; min-width: 0; margin: 0; } .fit.cit .mb-stats { flex: none; flex-flow: column; align-items: flex-end; gap: 1px; font-size: var(--t-min); }
+  .fit.cit .my-board { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, var(--hand-share, 1.5fr)); gap: 4px 10px; } .fit.cit .mb-section:not(:has(.dcard)):has(~ .mb-section .dcard) { display: none; } .fit.cit .mb-section:not(:has(.dcard)) ~ .mb-section { grid-column: 1 / -1; } .fit.cit .mb-top { grid-column: 1 / -1; }
+  .fit.cit .ccard.tile { min-height: 62px; height: 62px; }
+}
+/* a short phone */
+@media (max-width: 639px) and (max-height: 640px) {
+  .ds.on-mafia.fit:not(.club) .phase-panel { padding: 8px 12px; gap: 6px 10px; } .ds.on-mafia.fit:not(.club) .phase-panel :is(.timer-wrap, .timer-ring, .phase-icon) { width: 42px; height: 42px; font-size: .75rem; } .ds.on-mafia.fit:not(.club) .phase-panel .timer { font-size: .75rem; } .ds.on-mafia.fit:not(.club) .pp-text { min-height: 40px; } .ds.on-mafia.fit:not(.club) .phase-panel .prompt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .ds.on-mafia.fit:not(.club) .phase-panel .pp-acts button { min-height: 36px; padding-block: 4px; }
+  .ds.on-mafia.fit .table:has(> :nth-child(9 of .seat)) .seat > button { min-height: 22px; font-size: .6875rem; letter-spacing: -.02em; } .ds.on-mafia.fit:not(.club) .table:has(> :nth-child(9 of .seat)) .seat > .meta { max-height: 22px; overflow: hidden; }
+  .ds.on-mafia.club.fit .table.table { gap: 5px; grid-auto-rows: minmax(0, 34px); } .ds.fit .phase-panel .club-pad button { min-height: 36px; } .fit .phase-panel .club-pad span { display: none; }
+  .ds.on-mafia.fit .seat { padding: 5px 7px; gap: 2px; } .ds.on-mafia.fit .seat .avatar { width: 26px; height: 26px; } .ds.on-mafia.fit .table .seat > button { height: 27px; min-height: 20px; flex-shrink: 1; padding: 2px 6px; } .ds.on-mafia.fit .phase-panel { padding: 9px 12px; } .ds.on-mafia.fit .phase-panel .big { font-size: 1rem; }
+  .fit.spyfall #game:not([data-stage="ended"], [data-stage="reveal"]) .sp-say p, .fit.spyfall .sp-note:has(~ .sp-pick) { display: none; }
+  .fit.cit .gather-btn .ic { display: none; } .ds.fit.cit .gather-btn { padding: 9px 6px; }
+  .fit.cit .ccard.tile { min-height: 58px; height: 58px; } .fit.cit .action-panel p.muted, .fit.cit .mb-stats { display: none; } .fit.spyfall .loc-grid button { font-size: .6875rem; padding-inline: 5px; }
+  .fit.cit .action-panel { gap: 6px; padding-block: 8px; } .fit.cit .action-panel .big { font-size: 1rem; }
+}
+
+/* ---------- the website: a tab with more than a screen of its own scrolls (in Discord it turns pages) ---------- */
+@media (max-width: 900px), (max-height: 500px) {
+  .fit:not(.dc) .site-footer { display: none; }
+  .fit:not(.dc) #game :is(.side-more, .tab-panel, .chat-list, .sp-panel, #privateLog, .action-panel, .cit-side .log, .pk-side-body) { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  /* the votes: all the names where no button needs the room (a press shows them elsewhere, app.js) */
+  .ds.on-mafia.fit:not(.club) .table .seat:not(:has(> button:not(.mark-btn))) > .votes.votes { position: static; margin: 0; white-space: normal; -webkit-line-clamp: none; display: block; overflow-y: auto; scrollbar-width: none; }
+  /* Tycoon: up to four players are as wide as their names */
+  .fit.mono .player-list:not(:has(> :nth-child(5))) { display: flex; } .fit.mono .player-list:not(:has(> :nth-child(5))) .pcard { flex: 1 1 auto; min-width: 77px; max-width: none; } .fit.mono .player-list:has(> :nth-child(4)) .pcard { padding-left: 10px; padding-right: 4px; } .fit.mono .player-list:has(> :nth-child(4)) .pc-cash { letter-spacing: -.03em; } .fit.mono .player-list:has(> :nth-child(4)):not(:has(> :nth-child(5))) .pc-cash { font-size: clamp(.8125rem, 3.9vw, 1rem); }
+  /* Poker: the table and your buttons take the whole screen, so the way to the hands stands in the table's corner */
+  .ds.fit.poker #game { height: calc(100dvh - 60px); overflow: hidden; } .fit.poker .pk-layout { height: 100%; } .fit.poker .pk-table { min-height: 0; }
+  .ds.fit.poker #game[data-at="1"] { padding: 0 12px 12px; } .fit.poker .pk-side { flex: 1 1 0; min-height: 0; padding: 52px 0 0; } .ds.fit.poker .pk-side-card { max-height: none; }
+  .fit.poker .game-tabs { position: fixed; inset: 64px 12px auto auto; z-index: 5; padding: 0; background: none; box-shadow: none; } .fit.poker .game-tabs button.active { display: none; }
+  .fit.poker .game-tabs button { flex: none; padding: 4px 14px; font-size: var(--t-small); background: var(--white); box-shadow: 0 3px 0 var(--edge-ink); }
+}
+@media (min-width: 640px) and (max-height: 500px) {
+  .ds.fit:not(.dc) .topbar :is(.brand-switch, #topRoom) { display: none; }
+  .fit.poker .game-tabs { position: static; } .fit.poker .pk-side { padding-top: 0; } .fit.poker .game-tabs button { box-shadow: none; background: var(--floor); }
+}
+/* an iPhone's notch and the line at its bottom */
+@media (max-width: 639px), (max-width: 900px) and (min-height: 501px) {
+  .fit:not(.dc, .poker) .game-tabs { padding-bottom: max(7px, env(safe-area-inset-bottom)); }
+  .ds.fit:not(.dc, .poker) #game { --foot: calc(51px + max(7px, env(safe-area-inset-bottom))); }
+}
+@media (min-width: 640px) and (max-height: 500px) {
+  .ds.fit:not(.dc) .topbar { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .ds.fit:not(.dc) #game { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .ds.fit:not(.dc, .poker) #game { --foot: max(0px, env(safe-area-inset-bottom) - 8px); }
+  .fit.mono:not(.dc) .mboard { width: calc(100dvh - 76px - max(0px, env(safe-area-inset-bottom) - 8px)); } .fit.mono.board-3d:not(.dc) .mboard { width: calc((100dvh - 76px - max(0px, env(safe-area-inset-bottom) - 8px)) * 1.06); }
+}
+/* Mafia's figures stand above the players where there is room for both */
+@media (min-width: 640px) and (max-width: 900px) and (min-height: 700px) {
+  .ds.on-mafia.fit:not(.dc, .club) .table.has-3d { padding-top: clamp(200px, 32svh, 430px); }
+}
+@media (max-width: 639px) and (min-height: 741px) {
+  .ds.on-mafia.fit:not(.dc, .club) .table.has-3d:not(:has(> :nth-child(7 of .seat))) { padding-top: clamp(150px, 26svh, 240px); }
+  .ds.on-mafia.fit:not(.dc, .club) .table.has-3d .table-3d { height: calc(clamp(150px, 26svh, 240px) + 46px); }
+  .ds.on-mafia.fit .table:has(> :nth-child(7 of .seat)) :is(.table-3d, .seat-tags) { display: none; }
+}
+@media (max-height: 699px), (max-width: 639px) and (max-height: 740px) { .ds.on-mafia.fit :is(.table-3d, .seat-tags) { display: none; } }
+/* Spy: where a face over each name doesn't fit, the names alone go round the table, whole. With no room even
+   for that the player is choosing somebody, and the buttons have the names. */
+@container (max-height: 169px) { .fit .sp-seats { --sp-face: none; --sp-rim: 13px; --sp-name: .6875rem; } }
+@container (max-height: 239px) { .fit .many { --sp-face: none; --sp-rim: 13px; --sp-name: .6875rem; } }
+@container (max-height: 319px) { .fit .many:has(> :nth-child(9)) { --sp-face: none; --sp-rim: 13px; --sp-name: .6875rem; } }
+@container (max-height: 399px) { .fit .many:has(> :nth-child(11)) { --sp-face: none; --sp-rim: 13px; --sp-name: .6875rem; } }
+@container (max-height: 47px) { .fit .sp-seats { display: none; } }
+@container (max-height: 67px) { .fit .many { display: none; } }
+@container (max-height: 83px) { .fit .many:has(> :nth-child(9)) { display: none; } }
+@container (max-height: 99px) { .fit .many:has(> :nth-child(11)) { display: none; } }
+@media (max-width: 639px), (max-height: 500px) {
+  .fit.spyfall .sp-table:not(.has-3d) .many .sp-seat { transform: translate(-50%, -50%) translate(calc(var(--phone-x) * 33cqw), calc(var(--phone-y) * (50cqh - var(--sp-rim, 39px)))); }
+  .fit.spyfall .sp-table:not(.has-3d) .sp-face { display: var(--sp-face, block); }
+  .fit.spyfall .sp-tag { max-width: min(124px, 33cqw); font-size: var(--sp-name, var(--t-min)); }
+  .fit.spyfall .many .sp-tag { max-width: min(112px, 33cqw); padding: 2px 5px 3px; line-height: 1.1; } .fit.spyfall .many .sp-tag:has(i) { max-width: min(126px, 37cqw); }
+  .fit.spyfall .sp-acts { position: relative; } .fit.spyfall .sp-acts > .ghost { position: absolute; top: 7px; right: 12px; min-height: 38px; padding-block: 4px; } .fit.spyfall .sp-acts > h2 { padding-right: 110px; min-height: 26px; }
+  .fit.spyfall #game .sp-note:has(~ .sp-pick) { font-size: var(--t-min); line-height: 1.25; }
+  .fit.spyfall .sp-pick button { text-wrap: balance; } .fit.spyfall .sp-pick:not(:has(> :nth-child(8))) button { padding-inline: 2px; font-size: var(--t-min); letter-spacing: -.01em; }
+}
+@media (max-width: 639px) and (max-height: 740px) { .fit.spyfall #game[data-stage="talk"] .sp-say p { display: none; } }
+@media (max-width: 639px) { .fit.spyfall #game .sp-table { --rx: 33cqw; } .fit.spyfall .sp-seats:not(.many) .sp-tag:has(i) { max-width: 122px; } }
+@media (max-height: 500px) { .fit.spyfall .sp-table { --rx: 34cqw; --ry: 34cqh; } .fit.spyfall .sp-seats:not(.many) .sp-tag { max-width: 142px; } .fit.spyfall .sp-pick button { padding-inline: 2px; font-size: .75rem; } }
+@container (max-height: 169px) {
+  .fit .sp-seats .sp-tag { padding: 2px 5px 3px; line-height: 1.1; white-space: nowrap; }
+  .fit .sp-table .sp-seat { --reach: 0px !important; left: 50%; top: 50%; padding: 0; transform: translate(-50%, -50%) translate(calc(var(--phone-x) * 33cqw), calc(var(--phone-y) * (50cqh - 13px))) !important; }
+}
+/* on its side the camera sees the table from so near that names above the pawns would leave the screen */
+@media (max-height: 500px) {
+  .fit .has-3d > .sp-seats { --sp-name: .6875rem; } .fit .has-3d > .sp-seats .sp-tag { padding: 2px 5px 3px; line-height: 1.1; white-space: nowrap; }
+  .fit .has-3d > .sp-seats .sp-seat { --reach: 0px !important; left: 50%; top: 50%; padding: 0; transform: translate(-50%, -50%) translate(calc(var(--phone-x) * 33cqw), calc(var(--phone-y) * (50cqh - 13px))) !important; }
+}
+/* Kingdoms on a phone on its side: the panel is narrow and low, its last button stays in sight */
+@media (min-width: 640px) and (max-height: 500px) {
+  .fit.cit .action-panel { gap: 6px; padding: 8px 12px; } .fit.cit .action-panel:has(> .big-btn) > .big, .fit.cit .action-panel > .big-btn ~ p, .fit.cit .action-panel:has(.drawn) > p { display: none; } .fit.cit .action-panel .big-btn { min-height: 44px; }
+  .fit.cit .act-grid:has(> :nth-child(5)) .ic { display: none; } .fit.cit .act-grid.act-grid:has(> :nth-child(5)) button { min-height: 34px; padding: 3px 7px; font-size: .6875rem; margin-bottom: 3px; } .fit.cit .action-panel:has(.act-grid > :nth-child(5)) { padding-block: 6px 8px; gap: 5px; } .fit.cit .action-panel:has(.act-grid > :nth-child(5)) .big-btn { min-height: 40px; }
+  .fit.cit .action-panel:has(.act-grid > :nth-child(3)) > p { display: none; } .fit.cit .act-grid:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .fit.cit .act-grid:has(> :nth-child(4)) button { padding: 4px 7px; font-size: .75rem; }
+  .fit.cit .action-panel:has(.drawn > :nth-child(3)) > .big { display: none; } .ds.fit.cit .drawn .dcard.md { min-height: 46px; padding: 3px 6px 4px 48px; } .ds.fit.cit .drawn .dcard.md .dc-art { width: 40px; } .ds.fit.cit .drawn .dcard.md .dc-ico { display: none; } .ds.fit.cit .drawn .dcard.md .dc-name { font-size: .875rem; line-height: 1.15; } .ds.fit.cit .drawn .dcard.md .dc-text { font-size: .6875rem; line-height: 1.15; } .fit.cit .action-panel .drawn { gap: 6px; }
+}
+/* and upright: a turn with three buttons and more leaves its words out, or the hand would lie over them */
+@media (max-width: 639px) {
+  .fit.cit .action-panel:has(.act-grid > :nth-child(3)) > :is(.big, p) { display: none; } .fit.cit .action-panel:has(.act-grid > :nth-child(4)) { gap: 5px; padding-block: 6px 8px; } .fit.cit .action-panel:has(.act-grid > :nth-child(4)) .big-btn { min-height: 42px; margin: 0; }
+  .fit.cit .act-grid:has(> :nth-child(4)) { gap: 5px; } .fit.cit .act-grid:has(> :nth-child(4)) .ic { display: none; } .fit.cit .act-grid.act-grid:has(> :nth-child(4)) button { min-height: 38px; margin-bottom: 3px; padding: 3px 7px; font-size: .75rem; }
+  .fit.cit .act-grid:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fit.cit .act-grid.act-grid:has(> :nth-child(5)) button { font-size: .6875rem; }
+}
+@media (max-width: 639px) and (max-height: 740px) {
+  .fit.cit .action-panel:has(.drawn > :nth-child(3)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; padding-block: 7px 9px; } .fit.cit .action-panel:has(.drawn > :nth-child(3)) > .big { grid-area: 1 / 1; } .fit.cit .action-panel:has(.drawn > :nth-child(3)) > .ap-head { grid-area: 1 / 2; } .fit.cit .action-panel:has(.drawn > :nth-child(3)) .eyebrow { display: none; } .fit.cit .action-panel > .drawn:has(> :nth-child(3)) { grid-column: 1 / -1; } .fit.cit .action-panel:has(.drawn > :nth-child(3)) > p { display: none; } .fit.cit .action-panel:has(.drawn > :nth-child(3)) > .big { font-size: 1rem; } .fit.cit .drawn:has(> :nth-child(3)) { gap: 5px; }
+  .ds.fit.cit .drawn:has(> :nth-child(3)) .dcard.md { min-height: 46px; padding: 3px 34px 4px 56px; } .ds.fit.cit .drawn:has(> :nth-child(3)) .dcard.md .dc-art { width: 48px; } .ds.fit.cit .drawn:has(> :nth-child(3)) .dcard.md .dc-name { font-size: .875rem; line-height: 1.15; } .ds.fit.cit .drawn:has(> :nth-child(3)) .dcard.md .dc-text { font-size: .6875rem; line-height: 1.15; }
+}
+@media (max-width: 639px) and (max-height: 640px) { .fit.cit .action-panel:has(.drawn > :nth-child(3)) { padding-block: 4px 7px; gap: 4px; } .fit.cit .drawn:has(> :nth-child(3)) { gap: 4px; } .fit.cit:has(.act-grid > :nth-child(4), .drawn > :nth-child(2)) .my-board :is(.avatar, .avatar-wrap) { width: 30px; height: 30px; } .ds.fit.cit:has(.act-grid > :nth-child(4), .drawn > :nth-child(2)) .mb-gold { min-height: 0; padding-block: 0; font-size: 1rem; } .ds.fit.cit:has(.act-grid > :nth-child(4), .drawn > :nth-child(2)) .mb-gold b { font-size: 1.15rem; } }
+.fit.cit .action-panel:has(.targeting-bar) .act-grid { display: none; }
+/* Tycoon's windows: both sides of a trade next to each other, the button always in sight */
+@media (max-width: 900px), (max-height: 500px) {
+  .fit.mono .trade-body { gap: 0; padding: 8px 8px 0; } .fit.mono .trade-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .fit.mono .trade-side { gap: 7px; padding: 9px; }
+  .fit.mono .trade-side h4 { font-size: .9375rem; } .fit.mono .trade-side .side-value { padding-inline: 7px; } .fit.mono .side-who { flex-wrap: wrap; gap: 0 6px; font-size: var(--t-small); line-height: 1.2; } .fit.mono .side-who > .pc-ring { display: none; }
+  .fit.mono .deed-grid { gap: 5px; } .fit.mono .deed-tile { flex-direction: row; gap: 6px; min-height: 36px; padding: 0 7px 0 0; font-size: .75rem; text-align: left; } .fit.mono .deed-tile.on { transform: none; }
+  .fit.mono .dt-strip { flex: none; width: 10px; height: auto; margin: 0; } .fit.mono .dt-name { flex: 1 1 0; min-width: 0; } .fit.mono .dt-price { margin: 0; white-space: nowrap; }
+  .fit.mono .tcash { flex-direction: row; align-items: center; gap: 7px; } .fit.mono .tcash :is(.cash-field, input) { flex: 1 1 0; min-width: 0; } .ds.fit.mono .trade-side input { height: 40px; min-height: 40px; padding-block: 4px; } .fit.mono .cash-chips { flex-wrap: nowrap; gap: 4px; } .fit.mono .cash-chips .ghost { font-size: 0; } .fit.mono .cash-chips .ghost::before { content: '✕'; font-size: .8125rem; } .fit.mono .cash-chips .chip { flex: 1 1 auto; min-height: 36px; padding: 3px 4px; } .fit.mono .cash-chips .chip:not(.ghost) { font-size: .75rem; }
+  .fit.mono .trade-foot { flex-wrap: nowrap; margin: 8px -8px 0; padding: 8px 12px 10px; background: var(--white); } .fit.mono:not(.dc) .trade-foot { position: sticky; bottom: 0; z-index: 1; } .fit.mono .trade-notes { flex: 1 1 0; font-size: .75rem; line-height: 1.2; } .fit.mono .trade-foot #tradeWhen { font-size: .75rem; line-height: 1.2; } .fit.mono #tradeFair:not(:empty) ~ #tradeWhen:not(.warn) { display: none; } .fit.mono #sendTrade { flex: none; min-height: 46px; padding: 6px 14px; font-size: .9375rem; }
+  .fit.mono .deal-sheet .deal-card { flex-flow: row wrap; gap: 8px; padding: 12px; } .fit.mono .deal-sheet .deal-card > * { flex: 1 1 100%; } .fit.mono .deal-sheet .deal-card > .deal-side { flex: 1 1 40%; padding: 8px; } .fit.mono .deal-sheet .deal-arrow { display: none; }
+  .fit.mono .deal-sheet .deal-items { gap: 5px; } .fit.mono .deal-sheet .deal-who { flex-wrap: wrap; gap: 3px 6px; } .fit.mono .deal-sheet .deal-prop { font-size: .75rem; }
+  .fit.mono .deal-sheet:not(.hidden) { max-height: calc(100dvh - 12px); }
+}
+@media (max-width: 639px) { .fit.mono .deed-grid { grid-template-columns: minmax(0, 1fr); } .fit.mono #tradeWhen:not(.warn) { display: none; } .fit.mono #sendTrade { flex: 1 1 0; } .fit .sq-card .rent-table td { padding: 3px 0; } .fit .sq-head { padding: 13px 16px; } }
+@media (min-width: 640px) and (max-height: 500px) {
+  .fit .sq-card { display: grid; grid-template-columns: 1fr 1fr; align-content: start; width: min(640px, 100%); max-height: calc(100dvh - 20px); padding-bottom: 12px; } .fit .sq-card > * { grid-column: 2; } .fit .sq-card > .sq-head { grid-column: 1 / -1; padding: 10px; } .fit .sq-card > .rent-table { grid-column: 1; grid-row: 2 / span 9; align-self: start; font-size: .8125rem; } .fit .sq-card .rent-table td { padding: 2px 0; } .fit .sq-card:not(:has(.rent-table)) > * { grid-column: 1 / -1; }
+  .fit .sq-card #sqClose { justify-self: center; }
+  .fit .sheet-head { padding-block: 5px; } .fit.mono .trade-body { padding-top: 5px; } .fit.mono .trade-side { padding-block: 6px; }
+  .fit.mono .deed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fit.mono .deed-tile { display: grid; grid-template: auto auto / 10px minmax(0, 1fr); gap: 0 6px; align-content: center; font-size: .6875rem; } .fit.mono .dt-strip { grid-row: 1 / 3; align-self: stretch; margin-block: -20px; } .fit.mono .dt-price { line-height: 1.15; } .fit.mono .trade-side { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: 6px 10px; } .fit.mono .trade-side > * { grid-column: 1 / -1; }
+  .fit.mono .trade-side > .side-head { grid-column: 1; } .fit.mono .trade-side > .side-who { grid-column: 2; grid-row: 1; justify-content: flex-end; } .fit.mono .trade-side > .tcash { grid-column: 1; } .fit.mono .trade-side > .tcash .cash-field { width: 104px; } .fit.mono .trade-side > .cash-chips { grid-column: 2; } .fit.mono .trade-foot { margin-top: 0; padding-block: 4px 8px; } .fit.mono #sendTrade { min-height: 42px; }
+}
+/* the end of a game: lower lines, and on its side two columns, with the stars beside the button */
+@media (max-width: 900px), (max-height: 500px) {
+  .fit:not(.dc) #resultsBody .results { gap: 5px; } .fit:not(.dc) #resultsBody .results li { padding-block: 5px; } .fit:not(.dc) #resultsBody { padding-block: 10px; }
+  .fit.cit:not(.dc) .result-city { gap: 3px; margin: 2px 0 4px -46px; } .fit.cit:not(.dc) .result-city .dcard.sm { --w: 33px; height: 33px; } .fit.cit:not(.dc) .result-city .dcard.sm :is(.dc-name, .dc-cost) { display: none; } /* small pictures, so everybody's points are near */
+  .fit #resultsTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+}
+@media (min-width: 640px) and (max-height: 500px) {
+  .fit:not(.dc) .results-sheet { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; } .fit:not(.dc) .results-sheet > :is(.sheet-head, .sheet-body, .stars.hidden + .res-foot) { grid-column: 1 / -1; }
+  .fit:not(.dc) .results-sheet .res-over { display: none; } .fit:not(.dc) .stars { flex-wrap: wrap; justify-content: flex-start; padding-block: 4px; } .fit:not(.dc) .stars-more { flex: 1 1 100%; }
+  .fit:not(.dc) #resultsBody .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .fit #resultsTitle { -webkit-line-clamp: 1; }
+}

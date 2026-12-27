@@ -165,17 +165,22 @@ test('kingdoms: in 3D a city is a town, its districts can be pressed, and switch
     const { T, scene, lands } = await import(document.querySelector('[href^="/ds/stage.js"]').href), canvas = document.querySelector('.cities-3d').getBoundingClientRect(), grounds = [];
     scene.updateMatrixWorld();
     scene.traverse(o => { if (o.geometry?.type === 'PlaneGeometry' && o.material.map?.isCanvasTexture) grounds.push(lands(new T.Vector3().setFromMatrixPosition(o.matrixWorld))); });
-    return [...document.querySelectorAll('.city-row')].map(row => {
+    return [...document.querySelectorAll('.city-row')].filter(row => row.checkVisibility()).map(row => {
       const r = row.getBoundingClientRect(), x = r.left + r.width / 2 - canvas.left, y = r.top + r.height / 2 - canvas.top;
       return Math.round(Math.min(...grounds.map(g => Math.hypot(g[0] - x, g[1] - y))));
     });
   });
   assert.ok(Math.max(...await astray()) < 6, `towns off their cards by ${await astray()} px`);
+  await page.locator('.game-tabs button').nth(1).click(); // the others' cities
+  await page.waitForTimeout(300);
+  assert.equal((await astray()).length, pages.length - 1);
+  assert.ok(Math.max(...await astray()) < 6, `the others' towns are off their cards by ${await astray()} px`);
   await page.evaluate(() => { const last = [...document.querySelectorAll('#cities [data-pid]')].filter(e => e.offsetParent).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).at(-1).dataset.pid; state.game.players[last].city = ['tavern.2', 'castle.2', 'harbor.2', 'keep.2', 'market.2', 'temple.2', 'manor.2']; render(); });
   await page.waitForFunction(() => [...document.querySelectorAll('.city-row.town')].some(r => r.querySelectorAll('.dcard').length === 7));
   await page.waitForTimeout(1500); // the new models load
   assert.ok(Math.max(...await astray()) < 6, `after a city grew, towns are off their cards by ${await astray()} px`);
-  await page.locator(`${town} .dcard .dc-name`).first().click();
+  await page.locator('.game-tabs button').first().click();
+  await page.locator(`${town} .dcard`).first().click();
   await page.locator('#cardModal').waitFor();
   await clearDialogs(page);
   await page.evaluate(() => document.getElementById('table3dSwitch').click());

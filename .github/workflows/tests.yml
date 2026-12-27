@@ -30,12 +30,19 @@ jobs:
       - run: npm test
 
   browser:
+    name: browser (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        # WebKit takes twice as long as the others, so it runs in two halves: what the pattern names, and
+        # everything else. A new test is in the second half by itself.
+        include:
+          - { name: chromium, browser: chromium }
+          - { name: firefox, browser: firefox }
+          - { name: webkit-1, browser: webkit, only: '--grep "tycoon.spec|live.test|discord"' }
+          - { name: webkit-2, browser: webkit, only: '--grep-invert "tycoon.spec|live.test|discord"' }
     steps:
       - uses: actions/checkout@v6
         with:
@@ -49,7 +56,7 @@ jobs:
       # A single game can already have ten player windows rendering at once.
       - name: Run browser tests
         if: matrix.browser != 'firefox'
-        run: npm run test:browser -- --project=${{ matrix.browser }} --workers=1
+        run: npm run test:browser -- --project=${{ matrix.browser }} --workers=1 ${{ matrix.only }}
       - name: Run Firefox tests with a display
         if: matrix.browser == 'firefox'
         run: |
@@ -63,7 +70,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: browser-failures-${{ matrix.browser }}
+          name: browser-failures-${{ matrix.name }}
           path: e2e/test-results/**/*.png
           if-no-files-found: ignore
           retention-days: 7

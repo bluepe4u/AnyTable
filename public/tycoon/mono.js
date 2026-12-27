@@ -1064,6 +1064,7 @@ function renderStreets() {
   const playing = state.phase === 'playing' && gp(me) && !gp(me).bankrupt;
   const watching = state.phase === 'playing' && state.me.spectator;
   box.classList.toggle('hidden', !playing && !watching);
+  $('#game').classList.toggle('watching', watching);
   if (!playing) return setHtml(box, watching ? `<p class="muted small-text">${esc(t('ui.watchingGame'))}</p>` : '');
   const mine = owned(me);
   setHtml(box, `<div class="panel-head"><h3>${esc(t('mono.streets.title'))}</h3><span class="muted small-text">${esc(mine.length ? t('mono.streets.hint') : '')}</span></div>

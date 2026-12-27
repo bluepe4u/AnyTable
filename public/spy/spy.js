@@ -429,7 +429,7 @@ function phoneSeat(i, n) {
   if (step === Math.floor(n / 2)) return [n % 2 ? side / 2 : 0, -1];
   const rows = Math.ceil(n / 2) - 1;
   const reach = rows === 3 ? .9 : .95;
-  return [side, reach * (1 - 2 * (step - 1) / (rows - 1))];
+  return [side, rows > 1 ? reach * (1 - 2 * (step - 1) / (rows - 1)) : 0];
 }
 function renderSeats(stage) {
   const g = state.game;
@@ -454,11 +454,9 @@ function renderSeats(stage) {
     el.style.setProperty('--x', Math.cos(a).toFixed(4));
     el.style.setProperty('--y', Math.sin(a).toFixed(4));
     el.style.setProperty('--v', (Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.75).toFixed(4)); // the flat table: more room between the seats at the sides
-    if (n > 6) {
-      const [x, y] = phoneSeat(seatOf(pid), n);
-      el.style.setProperty('--phone-x', x);
-      el.style.setProperty('--phone-y', y);
-    }
+    const [x, y] = phoneSeat(seatOf(pid), n);
+    el.style.setProperty('--phone-x', x);
+    el.style.setProperty('--phone-y', y);
     const vote = stage === 'accuse' ? r.accusation.votes[pid] : undefined;
     const mark = stage === 'talk' && r.asker === pid ? '?'
       : vote !== undefined ? (vote ? '✓' : '✗')

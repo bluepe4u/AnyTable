@@ -169,7 +169,7 @@ Discord asks. If Discord refuses our app the permission, players get in without 
 (`Discord status`).
 
 Discord shows the games in a small wide box, so their pages look different there: `public/ds/discord.css`
-holds everything that differs, and `public/discord.js` draws the choice of games. On a computer a page is
+holds what differs, and `public/discord.js` draws the choice of games. On a computer a page is
 always laid out about 1320 by 740 and scaled to the box; a small box gets the layout of a phone held
 sideways; a phone gets the page as it is. After a change to a game's page look at it in Discord's sizes
 too: `node tools/rehearsal/run.js tycoon,laptop` plays a visit and takes pictures
@@ -452,7 +452,9 @@ the score sheet. Who may be heard goes through `Room.floor()` and is kept by the
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
 - On a computer every lobby and every running game is one screen, on a laptop's 1366 × 660 too: the lobby
   names the rules in short, and `#houseRules` in `components/Lobby.astro` is the window with all of them.
-  A new setting goes into that window, a new panel into a tab; `e2e/one-screen.test.js` measures it
+  A new setting goes into that window, a new panel into a tab; `e2e/one-screen.test.js` measures it.
+  On a phone the parts of a running game's table are tabs, `public/ds/tabs.js` with `ds/phone.css`, on
+  the website and in Discord: a new part of a table needs a place in one of them
 - `public/` — the games' scripts, styles and pictures (vanilla JS, no build step); `public/common.js`
   holds what all the games share: login, avatars and cosmetics, turn alerts, the profile
   window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, gifts, renames,
