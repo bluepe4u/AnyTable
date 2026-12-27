@@ -174,6 +174,20 @@ for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['s
       await fitsNow(ann, `${game}: a high panel`);
       await grown('');
     }
+    // the longest card of Tycoon, over the small board
+    if (game === 'mono') for (const box of boxes) {
+      await ann.turn(box);
+      await ann.waitForTimeout(200);
+      const [top, right, bottom, left] = await ann.inGame(() => {
+        const cards = Object.keys(DICT.en).filter(k => k.startsWith('mono.card.') && k !== 'mono.card.close').sort((a, b) => DICT.en[b].length - DICT.en[a].length);
+        showCard({ deck: 'chest', card: cards[0].slice('mono.card.'.length) });
+        const bar = document.querySelector('.dc-tabs'), r = document.querySelector('#cardShow').getBoundingClientRect();
+        const low = getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().top : innerHeight;
+        hideCard();
+        return [r.top, innerWidth - r.right, low - r.bottom, r.left].map(Math.round);
+      });
+      assert.ok(Math.min(top, right, bottom, left) >= 0, `mono: a long card on a ${box} is ${JSON.stringify({ top, right, bottom, left })} from the edges`);
+    }
     if (game === 'mafia' && boxes.length) await ann.inGame(() => document.querySelectorAll('.dc-tabs button')[2].click());
     if (game === 'mafia') for (const tab of ['log', 'votes', 'rounds', 'notes', 'chat']) { await ann.inGame(name => document.querySelector(`[data-tab="${name}"]`).click(), tab); await fitsNow(ann, `mafia: ${tab}`); }
     if (game === 'spy' && boxes.length) await ann.inGame(() => document.querySelectorAll('.dc-tabs button')[1].click());
