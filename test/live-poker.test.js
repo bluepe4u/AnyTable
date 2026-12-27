@@ -62,7 +62,7 @@ test('whole sessions: every card in the picture lies open on the table, and noth
       }
       const o = option(room);
       if (x < .25 && !o.canCheck) room.act(h.toAct, 'fold');
-      else if (x > .93) room.act(h.toAct, 'allin');
+      else if (x > .93 && (o.canRaise || !o.canCheck)) room.act(h.toAct, 'allin'); // the others may be all in already
       else if (x > .75 && o.canRaise) room.act(h.toAct, 'raise', o.minTo);
       else passive(room);
     }
