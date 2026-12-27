@@ -84,6 +84,10 @@ function busy(s, user, { was } = {}) {
   const owned = s.tables.create(user, `${user.username}'s table`);
   s.tables.join(owned.id, ann);
   s.tables.setCurrent(owned, 'spy', 'ABCD', user.id);
+  const left = s.tables.create(user, `${user.username} & co`); // theirs once: they started a game there and left
+  s.tables.join(left.id, bea);
+  s.tables.setCurrent(left, 'spy', 'EFGH', user.id);
+  s.tables.leave(left.id, user);
   const joined = s.tables.create(bea, 'Fridays');
   s.tables.join(joined.id, user);
   const alone = s.tables.create(user, 'Alone');
@@ -121,7 +125,7 @@ function busy(s, user, { was } = {}) {
     { kind: 'lot', from: user.id, to: bea.id, title: 'long done', status: 'received' },
     { kind: 'lot', from: ann.id, to: bea.id, title: 'theirs' },
   ]);
-  return { ann, bea, open, half, owned, joined, alone, lobby, ended, watched, past };
+  return { ann, bea, open, half, owned, left, joined, alone, lobby, ended, watched, past };
 }
 
 for (const [kind, make] of [
@@ -164,7 +168,8 @@ for (const [kind, make] of [
     assert.deepStrictEqual(now.archive.games, swap(before.games));
     assert.deepStrictEqual(Object.keys(now.archive.games[1].worth[0].w), ['Ann', 'Deleted player'], "in the graph's order");
     // tables: Ann has the shared one, the empty one is gone
-    assert.deepStrictEqual(Object.keys(now.tables.tables).sort(), [b.owned.id, b.joined.id].sort());
+    assert.deepStrictEqual(Object.keys(now.tables.tables).sort(), [b.owned.id, b.left.id, b.joined.id].sort());
+    assert.strictEqual(now.tables.get(b.left.id).name, 'Deleted player & co');
     assert.deepStrictEqual(now.tables.get(b.owned.id), { ...copy(before.tables[b.owned.id]), name: "Deleted player's table", ownerId: b.ann.id, members: [b.ann.id], current: { ...before.tables[b.owned.id].current, by: null }, history: [{ ...before.tables[b.owned.id].history[0], by: null }] });
     assert.deepStrictEqual(now.tables.get(b.joined.id).members, [b.bea.id]);
     // invites of theirs let nobody in
@@ -304,6 +309,15 @@ test('stopped halfway, the account is still there, and deleting it again finishe
   assert.deepStrictEqual(now.archive.games[0].players.map(p => p.name), ['Deleted player', 'Ann', 'Dot']);
 });
 
+test('ratings go too, also when nothing reads them any more', async () => {
+  const s = site();
+  const [ann, bea, cid] = ['Ann', 'Bea', 'Cid'].map(n => member(s, n));
+  s.save();
+  dbFor(s.dir).q.set.run('users.ratingLog', JSON.stringify([{ from: bea.id, to: ann.id }, { from: ann.id, to: bea.id }, { from: ann.id, to: cid.id }]));
+  await s.forget(bea);
+  assert.deepStrictEqual(JSON.parse(dbFor(s.dir).q.get.get('users.ratingLog').value), [{ from: ann.id, to: cid.id }]);
+});
+
 test('an unpaid settlement keeps the name for the other player until it is settled', async () => {
   const s = site();
   const [ann, bea] = ['Ann', 'Bea'].map(n => member(s, n));
@@ -311,8 +325,9 @@ test('an unpaid settlement keeps the name for the other player until it is settl
   s.pledges.add([
     { kind: 'usdt', from: ann.id, to: bea.id, cents: 500 }, { kind: 'lot', from: bea.id, to: ann.id, title: 'a pizza' },
     { kind: 'lot', from: bea.id, to: ann.id, title: 'eaten', status: 'received' },
+    { kind: 'lot', from: ann.id, to: bea.id, title: 'brought, not confirmed', status: 'sent' },
   ]);
-  assert.strictEqual(s.preview(bea).unpaid, 2);
+  assert.strictEqual(s.preview(bea).unpaid, 3);
   await s.forget(bea);
   const { pledges } = s.restart();
   assert.deepStrictEqual(pledges.list.map(({ id, at, doneAt, ...p }) => p), [

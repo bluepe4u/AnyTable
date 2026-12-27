@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { GameError } = require('./game');
-const { dbFor } = require('./db');
+const { dbFor, Saved } = require('./db');
 
 const DELETED = 'Deleted player'; // the pages show it in the reader's language (esc in public/common.js)
 
@@ -108,22 +108,24 @@ function forgetInGames(games, user, label) {
 
 function forgetInTables(tables, user, label) {
   for (const table of Object.values(tables)) {
-    const member = table.members.includes(user.id);
+    const knows = JSON.stringify(table).includes(user.id); // a member, or once: whoever started a game there
     for (const [k, v] of Object.entries(table)) if (Array.isArray(v)) table[k] = v.filter(x => x !== user.id && x?.userId !== user.id);
     if (!table.members.length) { delete tables[table.id]; continue; }
     if (table.ownerId === user.id) table.ownerId = table.members[0]; // as when they leave it
-    if (member) table.name = renameInText(table.name, user.username, label); // "Max's table"
+    if (knows) table.name = renameInText(table.name, user.username, label); // "Max's table"
     unlink(table, user.id);
   }
 }
 
-// What's settled goes. What isn't keeps the name, and where to pay, for the other player alone.
+// What's settled goes, also what was paid to this player and waited only for their word. The rest
+// keeps the name, and where to pay, for the other player alone.
 function forgetInPledges(list, user) {
   for (let i = list.length - 1; i >= 0; i--) {
     const p = list[i];
     const side = p.from === user.id ? 'from' : p.to === user.id ? 'to' : null;
     if (!side) continue;
-    if (!['owed', 'sent'].includes(p.status) || !p[side === 'from' ? 'to' : 'from']) { list.splice(i, 1); continue; }
+    const waiting = p.status === 'owed' || (p.status === 'sent' && side === 'from');
+    if (!waiting || !p[side === 'from' ? 'to' : 'from']) { list.splice(i, 1); continue; }
     if (side === 'to') { p.address ||= user.usdt?.address || null; p.network ||= user.usdt?.network || null; }
     p[side] = null;
     p[`${side}Name`] = user.username;
@@ -222,6 +224,13 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, k
     }
   }
 
+  // Who rated whom. Cleaned where it's stored, as the users' store may not read it (any more).
+  function forgetRatings({ id }) {
+    const saved = new Saved(dataDir, 'users', { ratingLog: 'value' });
+    const { ratingLog } = saved.load();
+    if (ratingLog) saved.save({ ratingLog: ratingLog.filter(r => r.from !== id && r.to !== id) });
+  }
+
   // Email links and the counters of rate limits that name the account or its address. The links are
   // dead without the account already; this is so nothing of it stays.
   async function forgetLinks({ id, email, username }) {
@@ -248,6 +257,7 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, k
     for (const post of Object.values(blog.posts)) if (post.author === user.id) post.author = 'deleted';
     blog.write();
     forgetInOldFiles(user, label);
+    forgetRatings(user);
     users.remove(user);
     console.log(`Account deleted: ${user.id}`);
     // a database file keeps what was deleted or replaced until its space is used again

@@ -583,7 +583,8 @@ async function finishMafiaGame(game, record) {
     archive.save();
   }
   if (!insights.enabled() || game.transcript.length < 3) return;
-  const ins = current(await insights.analyzeMafia(game, AI_LANG));
+  const written = namesNow([...game.players, ...game.watchers]);
+  const ins = written(await insights.analyzeMafia(game, AI_LANG));
   if (!ins) return;
   archive.setInsights(game.id, ins);
   rooms.get(record.code)?.setInsights(record.gameId, ins);
