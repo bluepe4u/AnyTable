@@ -239,7 +239,7 @@ function updateTurnAlert(need) {
 
 // ---------- site switcher (top-left menu) ----------
 $('#brandBtn').onclick = e => { e.stopPropagation(); $('#siteMenu').classList.toggle('hidden'); };
-document.addEventListener('pointerdown', e => { if (!e.target.closest('.brand-switch')) $('#siteMenu').classList.add('hidden'); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('.brand-switch')) $('#siteMenu').classList.add('hidden'); }); // in Firefox the target can be the document itself
 
 // ---------- shared windows: profile, admin, gift ----------
 document.body.insertAdjacentHTML('beforeend', `
@@ -373,7 +373,7 @@ function showRecoveryCode(code, key) {
   }
   $('#settingsBtn').innerHTML = COMMON_ICONS.gear;
   $('#settingsBtn').onclick = e => { e.stopPropagation(); menu.classList.toggle('hidden'); };
-  document.addEventListener('pointerdown', e => { if (!e.target.closest('.settings-wrap')) menu.classList.add('hidden'); });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest?.('.settings-wrap')) menu.classList.add('hidden'); });
   $('#rulesBtn').onclick = () => { menu.classList.add('hidden'); openRules(); };
   void top;
 })();

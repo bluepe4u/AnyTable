@@ -179,12 +179,15 @@ test('competitive Mafia: its ten seats can be filled from the lobby, and the lit
   });
   await until(ann, () => state.club.stage === 'plan' && state.me.role === 'don', 'the Mafia never met');
   await quiet(ann);
-  const card = () => ann.inGame(() => ({ secret: document.querySelector('#phasePanel').textContent.includes(t('club.plan.title')), buttons: [...document.querySelectorAll('button')].filter(b => b.checkVisibility()).length }));
+  const card = () => ann.inGame(() => ({ secret: document.querySelector('#phasePanel').textContent.includes(t('club.plan.title')), buttons: [...document.querySelectorAll('button')].filter(b => b.checkVisibility()).map(b => b.outerHTML.slice(0, 120)) }));
   assert.equal((await card()).secret, true);
   await ann.evaluate(() => setLayout(1));
   await ann.setViewportSize(stand.BOXES.floating);
   await ann.game.locator('.topbar').waitFor({ state: 'hidden' });
-  assert.deepEqual(await card(), { secret: false, buttons: 0 });
+  let now = await card();
+  assert.equal(now.secret, false);
+  for (let i = 0; i < 20 && now.buttons.length; i++) { await ann.waitForTimeout(100); now = await card(); } // the window is still shrinking
+  assert.deepEqual(now, { secret: false, buttons: [] });
   await done(ann);
 });
 

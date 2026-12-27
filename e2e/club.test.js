@@ -15,6 +15,17 @@ test.after(async () => { await browser?.close(); await server?.stop(); });
 const fits = async (page, where) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${where}: nothing sticks out sideways`);
 const step = page => page.evaluate(() => [state.club.stage, state.club.day, state.club.turn, state.club.vote ? `${state.club.vote.round}.${state.club.vote.index}` : ''].join(':'));
 
+// On a busy machine Firefox's driver sometimes reports a press that never reached the page
+// (issue 152). So what counts is the page's answer, and without one the press is repeated.
+const press = async (p, sel, answered) => {
+  let error = null;
+  for (let i = 0; i < 6; i++) {
+    error = await p.click(sel, { timeout: 5000 }).then(() => null, e => e.message);
+    if (await p.waitForFunction(answered, null, { timeout: 2000 }).then(() => true, () => false)) return;
+  }
+  assert.fail(`${sel} was pressed again and again without an answer${error ? `: ${error}` : ''}`);
+};
+
 // What a player would press next, or null. The Don names the players 1 to 5 who aren't Mafia and
 // shoots them in that order; both people nominate and check bots only, so they stay in the game.
 const nextPress = () => {
@@ -36,8 +47,9 @@ const looks = [
   { name: 'computer and phone, in English', first: 'desktop', second: 'phone', locale: 'en-US', button: 'Competitive table for ten', winner: /wins!|draw/i },
   { name: 'phone and computer, in Russian', first: 'phone', second: 'desktop', locale: 'ru-RU', button: 'Спортивный стол на десятерых', winner: /Победа|Ничья/ },
 ];
-test('competitive Mafia', { concurrency: true }, async t => {
-  await Promise.all(looks.map(look => t.test(look.name, { timeout: 240000 }, async () => {
+test('competitive Mafia', async t => {
+  // one after the other: with six windows at once they take the focus from each other, and what's held is let go
+  for (const look of looks) await t.test(look.name, { timeout: 240000 }, async () => {
     const tag = look.locale.slice(0, 2);
     const [don, sheriff, watcher] = await Promise.all([['Ann', look.first], ['Ben', look.second], ['Wes', 'desktop']]
       .map(([n, size]) => guest(browser, server, n + tag, size, { reducedMotion: 'reduce', locale: look.locale })));
@@ -78,7 +90,10 @@ test('competitive Mafia', { concurrency: true }, async t => {
     });
     await don.waitForFunction(() => state.me.role === 'don');
     await sheriff.waitForFunction(() => state.me.role === 'sheriff');
-    for (const p of [don, sheriff]) { await p.click('#revealCard'); await p.click('#revealDone'); }
+    for (const p of [don, sheriff]) {
+      await press(p, '#revealCard', () => document.querySelector('#revealCard').classList.contains('flipped'));
+      await press(p, '#revealDone', () => document.querySelector('#reveal').classList.contains('hidden'));
+    }
 
     // whose roles a page knows, in the data and on the seats
     const known = p => p.evaluate(() => ({
@@ -99,11 +114,16 @@ test('competitive Mafia', { concurrency: true }, async t => {
     // the role card, and the answer of a check, tell only while they're held
     const held = async (p, sel, look) => {
       const closed = await look();
-      await p.hover(sel); // waits until it stands still
-      await p.mouse.down();
-      const open = await look();
-      await p.mouse.up();
-      return [closed, open, await look()];
+      // here too the page's answer counts, and it can take a moment
+      const until = async (open, act) => {
+        for (let i = 0; i < 4 && !!(await look()) !== open; i++) {
+          await act();
+          for (let j = 0; j < 20 && !!(await look()) !== open; j++) await p.waitForTimeout(50);
+        }
+        return look();
+      };
+      const open = await until(true, async () => { await p.hover(sel); await p.mouse.up(); await p.mouse.down(); }); // hover waits until it stands still
+      return [closed, open, await until(false, () => p.mouse.up())];
     };
     await secret('the deal');
     const mates = await held(don, '#roleCard', () => don.locator('#roleCard .allies .club-no').count());
@@ -125,10 +145,12 @@ test('competitive Mafia', { concurrency: true }, async t => {
         const sel = await p.evaluate(nextPress);
         if (!sel) continue;
         busy = true;
-        // a step can end by its clock just before the press; six pages at once take their time on a slow machine
-        const error = await p.click(sel, { timeout: 8000 }).then(() => null, e => e.message), done = !error;
+        // a step can end by its clock just before the press; three pages at once take their time on a slow machine
+        const error = await p.click(sel, { timeout: 8000 }).then(() => null, e => e.message);
         if (error && await step(don) === now) assert.fail(`${sel} can't be pressed during ${now}: ${error}`);
-        if (done && sel.includes('"check"') && !pressed.has('check')) {
+        const check = sel.includes('"check"');
+        const done = !error && (!check || await p.locator('#phasePanel [data-peek]').waitFor({ timeout: 3000 }).then(() => true, () => false)); // no answer: the next round presses again
+        if (done && check && !pressed.has('check')) {
           const answer = await held(p, '#phasePanel [data-peek]', () => p.locator('#phasePanel [data-peek] b').isVisible());
           assert.deepEqual(answer, [false, true, false], 'the answer of a check shows while it is held');
           assert.deepEqual(await held(p, '#roleCard', () => p.locator('#roleCard .club-notes li').count()), [0, 1, 0], 'and stays on the role card');
@@ -164,5 +186,5 @@ test('competitive Mafia', { concurrency: true }, async t => {
     assert.equal(await sheriff.locator('#gameMode [data-mode="club"]').getAttribute('aria-pressed'), 'true');
     assert.deepEqual(everyone.flatMap(p => p.errors), [], 'script errors on the page');
     await Promise.all(everyone.map(p => p.context().close()));
-  })));
+  });
 });
