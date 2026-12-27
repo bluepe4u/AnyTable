@@ -47,7 +47,20 @@ let skipAnim = false;
 const wait = ms => new Promise(r => setTimeout(r, skipAnim ? 0 : ms));
 
 // ---------- board data ----------
-fetch('/api/mono/board').then(r => r.json()).then(d => { BOARD = d; buildBoard(); render(); });
+async function loadBoard() {
+  for (const delay of [0, 500, 1000, 2000]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    // Navigation can cancel either the request or the read of its body.
+    const data = await fetch('/api/mono/board').then(r => r.ok ? r.json() : null).catch(() => null);
+    if (!data?.ok || !Array.isArray(data.squares) || data.squares.length !== 40 || !data.groups || !data.railwayRent) continue;
+    BOARD = data;
+    buildBoard();
+    render();
+    return;
+  }
+  toast(t('err.server'));
+}
+loadBoard();
 // full names (title deeds, log) and short ones (drawn on the board)
 const sqName = i => (BOARD ? (lang === 'ru' ? BOARD.squares[i].name : BOARD.squares[i].en) : `#${i}`);
 const sqShort = i => (BOARD ? (lang === 'ru' ? BOARD.squares[i].short : BOARD.squares[i].shortEn) : `#${i}`);
