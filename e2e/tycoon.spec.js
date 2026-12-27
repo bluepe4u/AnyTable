@@ -351,6 +351,20 @@ test('someone leaving doesn\'t take away the roll of whoever is to move', async 
   await g.close();
 });
 
+test('Leave the game still asks for confirmation when the host leaves during the press', async ({ play }) => {
+  const g = await play({ count: 3 });
+  const [host, , third] = g.pages;
+  await host.click('#leaveBtn');
+  await third.hover('#resignBtn');
+  await third.mouse.down();
+  await host.click('#askBox button.danger');
+  // Release at the same spot once this player has seen the host leave.
+  await visible(third, '#playerList .pcard.out');
+  await third.mouse.up();
+  assert.equal(await third.locator('#askBox button.danger').isVisible(), true, 'the press opens the confirmation');
+  await g.close();
+});
+
 test('the host leaves mid-game: whoever stays can go back to the lobby, and no windows are left over', async ({ play, server }) => {
   const g = await play({ count: 3 });
   const [host, second, third] = g.pages;
