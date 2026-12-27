@@ -19,7 +19,7 @@ const nextMove = () => {
   const card = [...document.querySelectorAll('#cardModal:not(.hidden) [data-build="gold"]:not(:disabled)')].length;
   if (card) return { press: '#cardActions [data-build="gold"]' };
   const g = state.game;
-  if (g.stage === 'select') return { press: on('#pickBody [data-pick]') };
+  if (g.stage === 'select') return { press: on('#pickBody [data-pick]') || on('#actionPanel [data-act="openPick"]') };
   if (!g.turn || g.turn.pid !== state.me.id) return {};
   const poor = !g.me.hand.some(c => !g.me.buildProblems[c]);
   const affordable = g.me.hand.find(c => !g.me.buildProblems[c] && g.me.buildCosts[c] <= g.players[state.me.id].gold);
@@ -68,7 +68,13 @@ test('whole games of Kingdoms', { concurrency: 2 }, async t => {
     for (let over = false; !over;) {
       const now = await pages[0].evaluate(() => JSON.stringify([state.phase, state.game.round, state.game.stage, state.game.sel && state.game.sel.step, state.game.turn, state.game.log.at(-1)]));
       if (now !== seen) { seen = now; since = Date.now(); assert.equal(await pages[1].evaluate(sticksOut), null); }
-      assert.ok(Date.now() - since < 60000, `the game got stuck: ${now}`);
+      if (Date.now() - since >= 60000) {
+        const players = await Promise.all(pages.map(p => p.evaluate(() => ({
+          id: state.me.id, sel: state.game.sel, pickDismissed,
+          pickHidden: document.querySelector('#pickModal').classList.contains('hidden'),
+        }))));
+        assert.fail(`the game got stuck: ${now} players: ${JSON.stringify(players)}`);
+      }
       for (const page of pages) {
         const move = await page.evaluate(nextMove);
         if (move.over) { over = true; break; }
