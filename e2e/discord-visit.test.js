@@ -109,6 +109,8 @@ const scrolling = () => {
     const s = getComputedStyle(e), y = e.scrollHeight - e.clientHeight, x = e.scrollWidth - e.clientWidth;
     if (e === document.scrollingElement ? y > 1 : (/auto|scroll/.test(s.overflowY) && y > 2) || (/auto|scroll/.test(s.overflowX) && x > 2)) out.push(`${name(e)} scrolls, ${y} px down, ${x} aside`);
     if (e.matches('.dc-fit') && !e.querySelector(':scope > .dc-fit') && (y > 2 || x > 2) && !e.parentElement.querySelector(':scope > .dc-pages')) out.push(`${name(e)} is cut and has no arrows`);
+    // a box that leaves the turning to one inside it still has to show everything else
+    if (e.matches('.dc-fit:not(.paged)') && e.querySelector(':scope > .dc-fit')) for (const c of e.children) if (c.checkVisibility() && c.getBoundingClientRect().bottom > e.getBoundingClientRect().bottom + 1) out.push(`${name(c)} is cut in ${name(e)}`);
   }
   return out;
 };
@@ -199,6 +201,14 @@ for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['s
     await ann.keyboard.press('Escape');
     // the game is over: everybody's result and the way on
     await server.room(await ann.inGame(() => state.code), room => {
+      // (Kingdoms shows whole cities: seven districts each, one fewer from the fifth player on)
+      const city = ['manor', 'watchtower', 'tradingPost', 'temple', 'dragonGate', 'hauntedQuarter', 'statue'].map(kind => `${kind}.0`);
+      // and the first one gets points for everything and has the longest name, which takes the most text
+      if (room.g?.players?.[room.g.order[0]]?.city) {
+        room.g.crown = room.g.firstComplete = room.g.order[0];
+        room.players.find(p => p.id === room.g.order[0]).name = 'Maximilian the Great';
+        room.g.order.forEach((id, i) => { room.gp(id).city = city.slice(0, i < 4 ? 7 : 6); room.g.who[room.g.chars[i]] = id; });
+      }
       if (room.finishByRounds) room.finishByRounds();
       else if (room.g?.round) { room.g.roundN = room.settings.rounds; room.endGame(); }
       else if (room.g) room.endGame();
@@ -207,6 +217,19 @@ for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['s
     });
     await ann.game.locator('#results').waitFor();
     await fitsNow(ann, `${game}: the results`);
+    assert.equal(await ann.inGame(() => document.querySelectorAll('#results .results li').length), bots + 1, `${game}: everybody is in the results`);
+    // a press on a player shows their city, in the same page
+    if (game === 'cit') for (const [box, at] of (boxes.length ? boxes : ['']).flatMap(box => [[box, 7], [box, 0]])) {
+      if (box) { await ann.turn(box); await until(ann, `innerWidth < innerHeight === ${stand.BOXES[box].width < stand.BOXES[box].height}`, 'never turned'); }
+      await ann.game.locator('#results .results li').nth(at).click();
+      const seen = await ann.inGame(async n => {
+        await new Promise(done => setTimeout(done, 120)); // arrows come a frame later
+        const li = document.querySelectorAll('#results .results li')[n], low = document.querySelector('#resultsBody').getBoundingClientRect().bottom;
+        return { selected: [...document.querySelectorAll('#results [aria-selected="true"]')].map(e => e === li), city: state.game.scores[n].pid && gp(state.game.scores[n].pid).city.length, cards: [...document.querySelectorAll('.res-city .dcard')].filter(c => c.checkVisibility() && c.getBoundingClientRect().bottom <= low + 1).length, arrows: document.querySelectorAll('#results .dc-pages').length };
+      }, at);
+      assert.deepEqual(seen, { selected: [true], city: seen.city, cards: seen.city, arrows: 0 }, `the city of player ${at + 1} ${box}`);
+      assert.ok(seen.city >= 6, 'a whole city');
+    }
     await done(ann);
   }));
 });
