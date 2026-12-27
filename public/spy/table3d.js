@@ -113,14 +113,54 @@ function showCard(text) {
 
 // the names stand over the pieces, and move up where they would cover each other
 const at = new T.Vector3();
+const phone = matchMedia('(max-width: 639px)');
+// Make room beside the middle pawns before stacking labels over the outer ones.
+function phoneTags(all) {
+  const many = all.length > 6;
+  const middle = seatsEl.clientWidth / 2;
+  const column = Math.max(...all.map(a => 2 * a.w)) + 5;
+  const inset = (seatsEl.clientHeight - box.clientHeight) / 2;
+  const top = inset - 8;
+  const bottom = inset + box.clientHeight - (many ? 0 : 10); // small tables tuck under the action panel
+  const overlaps = (a, b) => Math.abs(a.x - b.x) < a.w + b.w + 4;
+  for (const [i, a] of all.entries()) {
+    // Below the two front corners the labels leave both rows of pawns visible.
+    if (many && (i === 1 || i === 2)) {
+      a.reach = a.foot - a.y + 5;
+      a.y = a.foot + a.h + 5;
+    }
+    a.y = Math.min(a.y, bottom);
+    const dx = a.x - middle;
+    // At the far end an odd table has two seats instead of three.
+    const pair = all.length % 2 && i >= all.length - 2;
+    const offset = pair ? column / 2 : many ? column : 0;
+    const edge = (box.clientWidth / 2) - a.w;
+    if (Math.abs(dx) > 1) a.x = middle + Math.sign(dx) * Math.min(edge, Math.max(Math.abs(dx), offset));
+    for (const b of all.slice(0, i)) {
+      if (overlaps(a, b)) a.y = Math.min(a.y, b.y - b.h - 3);
+    }
+  }
+  // Move each stack just far enough down to clear the status card.
+  for (const a of all.reverse()) {
+    a.y = Math.max(a.y, top + a.h);
+    for (const b of all) {
+      if (a === b) break;
+      if (overlaps(a, b)) a.y = Math.max(a.y, b.y + a.h + 3);
+    }
+  }
+}
+
 function place() {
   if (!on) return;
   const all = [...pawns.values()].map(({ obj, el }) => {
     at.copy(obj.position); const [, foot] = project(at); at.y += 1.95; const [x, y] = project(at);
     const tag = el.lastChild; return { el, x, y, foot, w: tag.offsetWidth / 2, h: tag.offsetHeight + 2 };
   }).sort((a, b) => b.y - a.y);
-  all.forEach((a, i) => { for (const b of all.slice(0, i)) if (Math.abs(a.x - b.x) < a.w + b.w + 2 && Math.abs(a.y - b.y) < a.h) a.y = b.y - a.h; });
-  for (const { el, x, y, foot, h } of all) {
+  if (phone.matches && !document.body.classList.contains('dc')) phoneTags(all);
+  else all.forEach((a, i) => { for (const b of all.slice(0, i)) if (Math.abs(a.x - b.x) < a.w + b.w + 2 && Math.abs(a.y - b.y) < a.h) a.y = b.y - a.h; });
+  for (const { el, x, y, foot, h, reach = 0 } of all) {
+    // Keep the pawn in the tap target when its label sits underneath.
+    el.style.setProperty('--reach', `${reach}px`);
     el.style.setProperty('--piece', `${Math.max(0, foot - y)}px`);
     el.style.transform = `translate(${x}px, ${y - h}px) translateX(-50%)`; el.classList.add('placed');
   }

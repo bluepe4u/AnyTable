@@ -7,22 +7,22 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { startServer, guest, clearDialogs } = require('./helpers');
 
-let browser, server;
+let browser, browser3d, server;
 before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
-after(async () => { await browser?.close(); await server?.stop(); });
+after(async () => { await browser3d?.close(); await browser?.close(); await server?.stop(); });
 
 const SMALL = { width: 390, height: 664 }; // what a phone's browser leaves of the screen
 const adult = page => page.context().addInitScript(() => localStorage.setItem('pk.age18', '1'));
 
 /** A player with an open room; `bots` join it and the game starts. */
-async function table(game, { bots = 0, flat = false, button = '#createBtn', ...options } = {}) {
-  const host = await guest(browser, server, 'Danil', 'phone', { viewport: SMALL, reducedMotion: 'reduce', ...options });
+async function table(game, { bots = 0, flat = false, three = false, button = '#createBtn', ...options } = {}) {
+  const host = await guest(three ? browser3d : browser, server, 'Danil', 'phone', { viewport: SMALL, reducedMotion: 'reduce', ...options });
   await adult(host);
   if (flat) await host.addInitScript(() => { // a device that draws no 3D
     const { getContext } = HTMLCanvasElement.prototype;
     HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return type === 'webgl2' ? null : getContext.call(this, type, ...rest); };
   });
-  await host.goto(`${server.url}/${game}/`);
+  await host.goto(`${server.url}/${game}/${three ? '?3d' : ''}`);
   await host.locator(button).waitFor();
   await clearDialogs(host);
   await host.click(button);
@@ -183,6 +183,57 @@ test('poker: at the showdown the names of the hands leave the cards uncovered on
   for (const { name, height } of covered) assert.ok(height <= 8, `"${name}" covers ${Math.round(height)} px of a card`);
   await host.context().close();
 });
+
+for (const three of [false, true]) for (const locale of ['en-US', 'ru-RU']) {
+  test(`spy: whole names around the phone table (${locale}, ${three ? '3D' : 'flat'})`, async t => {
+    if (three && browser.browserType().name() !== 'chromium') return t.skip('Chromium with SwiftShader');
+    if (three) browser3d ??= await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    const { host } = await table('spy', { bots: three ? 9 : 11, locale, three, flat: !three, viewport: { width: 360, height: 640 } });
+    if (three) await host.locator('#spyTable.has-3d .placed').first().waitFor();
+    const order = await host.evaluate(() => {
+      socket.disconnect();
+      return [state.me.id, ...state.game.order.filter(id => id !== state.me.id)];
+    });
+    for (const width of [360, 390]) {
+      await host.setViewportSize({ width, height: width === 360 ? 640 : 844 });
+      for (let n = 3; n <= (three ? 10 : 12); n++) {
+        await host.evaluate(async ids => {
+          state.game.order = ids;
+          state.game.round.asker = ids[1];
+          const names = lang === 'ru' ? ['Бот Клара', 'Александрина', 'Константин П', 'Владиславичи'] : ['Bot Boris', 'Maximilian W', 'ChristopherW', 'WilliamJames'];
+          ids.forEach((id, i) => { member(id).name = names[i % names.length]; });
+          renderGame();
+          await document.fonts.ready;
+        }, order.slice(0, n));
+        // Reduced motion places the pawns immediately. Give the canvas resize and camera a frame each.
+        if (three) await host.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const problems = await host.evaluate(({ n, three }) => {
+          const status = document.querySelector('.sp-status').getBoundingClientRect();
+          const actions = document.querySelector('.sp-acts').getBoundingClientRect();
+          if (three) {
+            if (document.querySelectorAll('.has-3d .sp-seat.placed').length !== n) return ['missing 3D seats'];
+            // On main the table is 37svh high with a flex gap on either side.
+            const gap = parseFloat(getComputedStyle(document.querySelector('.sp-left')).rowGap);
+            if (actions.top - status.bottom > innerHeight * .37 + 2 * gap + 25) return ['actions pushed down'];
+          }
+          const tags = [...document.querySelectorAll('.sp-tag')];
+          if (tags.length !== n) return ['missing seats'];
+          const boxes = tags.map(el => el.getBoundingClientRect());
+          return tags.filter((el, i) => {
+            const b = el.querySelector('b'), a = boxes[i];
+            return !a.width || !a.height || b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 ||
+              (three && n <= 6 && b.clientHeight > parseFloat(getComputedStyle(b).lineHeight) + 1) ||
+              a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight ||
+              (three && (a.top < status.bottom || a.bottom > actions.top)) ||
+              boxes.some((r, j) => j !== i && a.left < r.right && a.right > r.left && a.top < r.bottom && a.bottom > r.top);
+          }).map(el => el.textContent);
+        }, { n, three });
+        assert.deepEqual(problems, [], `${width}px, ${n} players: ${problems}`);
+      }
+    }
+    await host.context().close();
+  });
+}
 
 test('spy: on a phone everybody I can ask is above my card', async () => {
   const { host } = await table('spy', { bots: 4 });
