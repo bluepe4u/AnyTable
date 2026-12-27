@@ -317,7 +317,11 @@
       const box = $('game'), frame = box.firstChild;
       if (!frame || box.hidden) return;
       const { clientWidth: w, clientHeight: h } = box;
-      frame.contentDocument?.body?.classList.toggle('dc-glance', glance);
+      const page = frame.contentDocument?.body;
+      if (page && page.classList.contains('dc-glance') !== glance) {
+        page.classList.toggle('dc-glance', glance);
+        frame.contentWindow.MafiaTable?.draw(); // its 3D table leaves the player's own pick out there
+      }
       const scale = page => Math.min(2, w / page.w, h / page.h), whole = scale(DESK);
       const k = glance ? whole : onPhone ? 1 : whole < .7 ? scale(SMALL) : whole;
       frame.style.cssText = k === 1 ? '' : `width:${w / k}px;height:${h / k}px;transform:scale(${k});transform-origin:0 0`;

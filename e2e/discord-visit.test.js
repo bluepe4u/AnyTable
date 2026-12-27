@@ -117,6 +117,10 @@ test('the little window tells nobody a role in Mafia', { timeout: 60000 }, async
   await pages[0].inGame(() => send('settings', { roleCounts: { mafia: 1, cop: 1, doctor: 1, hooker: 0 } }));
   await begin(pages[0], 0);
   await until(pages[0], () => state.phase === 'night', 'no night');
+  // the Mafia has already picked someone; the others haven't, or the night would be over
+  const mafia = pages[(await Promise.all(pages.map(p => p.inGame(() => state.me.role)))).indexOf('mafia')];
+  await mafia.inGame(() => send('nightAction', { targetId: state.night.validTargets[0] }));
+  await until(mafia, () => !!document.querySelector('.seat.selected') && tableView().players.some(p => p.selected), 'the pick never showed');
   const seen = await Promise.all(pages.map(async p => {
     await p.game.locator('#game').waitFor();
     await quiet(p);
@@ -126,11 +130,14 @@ test('the little window tells nobody a role in Mafia', { timeout: 60000 }, async
     await p.game.locator('.topbar').waitFor({ state: 'hidden' });
     return p.inGame(() => ({
       buttons: [...document.querySelectorAll('button')].filter(b => b.checkVisibility()).map(b => b.outerHTML.slice(0, 80)),
+      rings: [...document.querySelectorAll('.seat-head')].map(e => getComputedStyle(e).boxShadow).sort(), marks: tableView().players.filter(p => p.selected).length, // on the page, and on the 3D table
       words: document.querySelector('.pp-text').innerText.replace(/\s+/g, ' ').trim(), names: [...document.querySelectorAll('.seat')].map(e => e.innerText.replace(/\s+/g, ' ')).sort().join(),
     }));
   }));
   assert.deepEqual(seen[0].buttons, []);
   for (const other of seen.slice(1)) assert.deepEqual(other, seen[0]); // four roles, one picture
+  await mafia.evaluate(() => setLayout(0)); // back in the big window the pick is there again
+  await until(mafia, () => tableView().players.some(p => p.selected), 'the pick is gone');
   await done(...pages);
 });
 

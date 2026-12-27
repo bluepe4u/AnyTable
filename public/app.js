@@ -582,7 +582,8 @@ function seatAngle(i) {
 // only once the whole table may see it, so a piece never tells more than the game itself.
 function tableView() {
   if (!state || !state.me || state.phase === 'lobby') return null;
-  const secretNight = hideSecrets() && state.phase === 'night';
+  // others may see the little window in Discord while its player looks elsewhere (discord.js)
+  const secretNight = (hideSecrets() || document.body.classList.contains('dc-glance')) && state.phase === 'night';
   const target = state.phase === 'vote' ? state.votes[state.me.id] : state.phase === 'night' && !secretNight ? state.night.myTarget : null;
   return {
     phase: state.phase, night: state.phase === 'night', winner: state.winner, votes: state.phase === 'vote' ? state.votes : {},
