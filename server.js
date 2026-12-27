@@ -902,7 +902,20 @@ io.on('connection', socket => {
     return user;
   };
 
+  // This page is no longer at its seat: the player is away, unless another page of theirs (a second
+  // tab, a phone) is still there.
+  const leaveSeat = () => {
+    const room = rooms.get(socket.data.roomCode), pid = socket.data.playerId;
+    if (!room || !pid) return;
+    socket.leave(room.code);
+    const stillHere = [...(io.sockets.adapter.rooms.get(room.code) || [])]
+      .some(s => io.sockets.sockets.get(s)?.data.playerId === pid);
+    if (!stillHere) room.setConnected(pid, false);
+  };
+
   const attach = (room, player) => {
+    // coming from another room (Home, then a new one): its news must not reach this page any more
+    if (socket.data.roomCode !== room.code) { voiceHub.leave(socket); leaveSeat(); }
     socket.data.roomCode = room.code;
     socket.data.playerId = player.id;
     socket.join(room.code);
@@ -1008,15 +1021,7 @@ io.on('connection', socket => {
   on('vote', ({ targetId }) => { const { room, pid } = ctx(); room.vote(pid, targetId); });
   on('forceEndVote', () => { const { room, pid } = ctx(); room.forceEndVote(pid); });
 
-  socket.on('disconnect', () => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || !socket.data.playerId) return;
-    const pid = socket.data.playerId;
-    // only mark offline if no other socket (e.g. second tab) holds this player
-    const stillHere = [...(io.sockets.adapter.rooms.get(room.code) || [])]
-      .some(s => io.sockets.sockets.get(s)?.data.playerId === pid);
-    if (!stillHere) room.setConnected(pid, false);
-  });
+  socket.on('disconnect', leaveSeat);
 });
 
 setInterval(() => {

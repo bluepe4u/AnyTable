@@ -117,6 +117,32 @@ test('a new link switches the old picture off', async () => {
   await Promise.all([live.context().close(), page.context().close()]);
 });
 
+test('Home and a new room: what happens in the old one reaches neither the page nor the picture', async () => {
+  const [{ page, link }, friend] = await Promise.all([streamer('Streamer three'), guest(browser, server, 'Friend', 'desktop', { reducedMotion: 'reduce' })]);
+  const live = await obs(link);
+  await page.click('#liveClose');
+  await page.click('#createBtn');
+  await page.locator('#lobby').waitFor();
+  await clearDialogs(page);
+  const old = await page.evaluate(() => state.code);
+  await friend.goto(`${server.url}/mafia/?room=${old}&join=1`);
+  await friend.locator('#lobby').waitFor();
+  await live.waitForFunction(() => view && view.players.length === 2);
+
+  await page.evaluate(() => $('#homeBtn').click());
+  await page.locator('#createBtn').waitFor();
+  await page.evaluate(() => send('create'));
+  await page.waitForFunction(code => state.code !== code, old);
+  await live.waitForFunction(() => view && view.players.length === 1);
+  await friend.waitForFunction(() => !state.players[0].connected); // the old seat is empty
+  await friend.evaluate(() => send('chat', { channel: 'town', text: 'where are you?' }));
+  await friend.waitForFunction(() => state.chat.town.length === 1);
+  await page.evaluate(() => send('ready', { ready: true })); // an answer from the server: anything sent before it is here
+  assert.equal(await page.evaluate(code => state.code !== code && !!state.me, old), true, 'the page stays in the new room');
+  assert.equal(await live.evaluate(() => view.players.length), 1, 'so does the picture');
+  await Promise.all([live, page, friend].map(p => p.context().close()));
+});
+
 // the longest names, a full table and every vote on one player, in the sizes OBS is used with
 for (const [width, height] of [[1920, 1080], [1280, 720], [800, 600]]) {
   for (const lang of ['en', 'ru']) {

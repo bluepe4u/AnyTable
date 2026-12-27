@@ -223,6 +223,15 @@ test('the room the player came to last stays in the picture, whatever happens in
   come(old, ben);
   await settle();
   assert.strictEqual(obs.last().players.length, 1, 'still the new room');
+  fresh.join('Cid', { userId: s.user('Cid').id });
+  fresh.setSpectating(fresh.byUser(ann.id).id, true);
+  await settle();
+  assert.deepStrictEqual(obs.last().players.map(p => p.name), ['Cid'], 'watching the new room');
+  // its page reloads, while another tab is still in the old room
+  fresh.setConnected(fresh.byUser(ann.id).id, false);
+  s.live.update(old);
+  await settle();
+  assert.deepStrictEqual(obs.last().players.map(p => p.name), ['Cid'], 'no jump to the old room');
   come(old, ann);
   await settle();
   assert.strictEqual(obs.last().players.length, 2, 'back in the old room');
