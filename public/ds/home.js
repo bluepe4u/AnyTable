@@ -1,9 +1,10 @@
 // The home page in 3D. The links to the games are plain HTML (site/components/Mats.astro) over one
 // picture of the mats; this puts the live mats exactly where they are in the picture, and leaves the
 // picture alone where the browser can't.
-import { light, floorC, mount, load, frame, hold, warm, settled, onFail, go, ease, calm } from './stage.js';
+import { light, floorC, mount, load, frame, hold, warm, settled, onFail, go, ease, calm, wait } from './stage.js';
 import { PIECES } from './games.js';
 import { mats, lay, words, fonts, kind } from './mats.js';
+import { picker, drawn } from './pick.js';
 
 const heroEl = document.querySelector('.home-hero'), strip = document.querySelector('.mats'), still = strip.querySelector('.mats-still'), links = [...strip.querySelectorAll('.mat')];
 const canvas = document.createElement('canvas');
@@ -21,10 +22,12 @@ function space() {
   return { left: r.left + x, right: r.right - x, top: r.top + y, bottom: r.bottom - y };
 }
 let seenAs = '', view = null, gone = false, shown = false; // gone: the 3D broke or was too slow, the picture is back
+const pick = picker({ canvas, space, view: () => view }); // "Start a room" borrows the mats
 const shape = () => [kind(), innerWidth, strip.offsetWidth, strip.offsetHeight, links[0].offsetWidth].join();
 function look() {
   if (gone) return;
   if (!view || seenAs.split(',')[0] !== kind()) view = lay(words(), kind());
+  if (pick.open) { seenAs = shape(); pick.pose(); return; }
   place(); seenAs = shape(); frame({ el: strip, rect: space, cut: true, ...view });
 }
 function hop(i) {
@@ -37,6 +40,16 @@ async function relabel() {
   view = null; look();
 }
 
+// What hub.js needs for "Start a room". The picture of the mats stands in while the canvas is away.
+const room = {
+  ...pick,
+  step() { look(); return pick.step(); }, // a turned phone may need the mats laid anew first
+  show(...a) { shown = false; heroEl.classList.remove('has-3d'); return pick.show(...a); },
+  async leave() { pick.leave(); if (gone) return; look(); await back(); },
+};
+// the picture goes once the same one is drawn behind it
+async function back() { await settled(); if (gone || pick.open) return; shown = true; heroEl.classList.add('has-3d'); }
+
 async function start() {
   if (navigator.connection?.saveData) return;
   canvas.className = 'stage3d'; canvas.setAttribute('aria-hidden', 'true');
@@ -45,7 +58,7 @@ async function start() {
     mount(canvas);
     await Promise.all([load([...new Set(Object.values(PIECES).flat())]), fonts(words())]);
   } catch (e) { console.warn('No 3D here, the picture stays:', e.message); canvas.remove(); return; }
-  onFail(() => { gone = true; heroEl.classList.remove('has-3d'); canvas.remove(); });
+  onFail(() => { gone = true; heroEl.classList.remove('has-3d'); canvas.remove(); pick.leave(); Site.mats = null; document.dispatchEvent(new Event('site:flat')); });
   view = lay(words(), kind()); seenAs = shape(); await warm().catch(() => {}); // without it the first frame just takes longer
   look();
   for (const el of [strip, window]) el.addEventListener('scroll', () => hold(), { passive: true });
@@ -54,8 +67,7 @@ async function start() {
   addEventListener('resize', check); new ResizeObserver(check).observe(strip);
   document.addEventListener('site:lang', relabel);
   links.forEach((a, i) => { a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hop(i); }); a.addEventListener('focus', () => hop(i)); });
-  // the picture goes once the same one is drawn behind it
-  await settled(); if (gone) return;
-  shown = true; heroEl.classList.add('has-3d');
+  await Promise.race([drawn(1), wait(1500)]); if (gone) return; // off the screen nothing is drawn
+  Site.mats = room; back();
 }
 start();

@@ -1,18 +1,23 @@
 ---
-// "Start a room" on the home page: a press on a game opens a room there (public/hub.js).
-import { GAMES } from '../games.js';
+// "Start a room" on the home page: one game in front, the others to its sides, a press opens its room
+// (public/hub.js). The live mats come closer behind it (public/ds/pick.js); the tiles show where there is no 3D.
+import { GAMES, FLOORS } from '../games.js';
 ---
 <dialog id="newRoom" class="new-room" aria-labelledby="newRoomTitle">
-  <div class="sheet">
-    <div class="sheet-head"><h2 id="newRoomTitle" data-i18n="hub.games">Pick a game</h2><button type="button" class="ghost small" data-i18n="ui.close"></button></div>
-    <div class="sheet-body">
-      <p data-i18n="hub.createLead"></p>
-      <div class="nr-games">
-        {GAMES.map(g => <button type="button" class={`nr-game g-${g.id}`} data-path={`/${g.id}/`}>
-          <img src={`/ds/stills/${g.id}.webp`} alt="" width="96" height="96" loading="lazy">
-          <b data-i18n={`site.${g.key}`}>{g.name}</b><span data-players={g.players}>{g.players} players</span>
-        </button>)}
-      </div>
+  <div class="nr-head"><h2 id="newRoomTitle" data-i18n="hub.games">Pick a game</h2><button id="newRoomClose" type="button" class="icon-btn"></button></div>
+  <div class="nr-view">
+    <div class="nr-strip" tabindex="-1">
+      {GAMES.map(g => <button type="button" tabindex="-1" class="nr-game" data-path={`/${g.id}/`} data-floor={FLOORS[g.id]}>
+        <span class={`nr-tile nr-${g.id}`}>
+          <img src={`/ds/stills/${g.id}.webp`} alt="" width="600" height="600" loading="lazy" draggable="false">
+          <b data-i18n={`site.${g.key}`}>{g.name}</b> <span data-players={g.players}>{g.players} players</span> <span class="nr-text" data-i18n={`hub.desc.${g.desc}`}>{g.text}</span>
+        </span>
+      </button>)}
     </div>
+  </div>
+  <div class="nr-foot">
+    <div class="nr-dots" aria-hidden="true">{GAMES.map(() => <i></i>)}</div>
+    <div class="nr-bar"><button id="newRoomBack" type="button" class="icon-btn"></button><button id="newRoomGo" type="button" class="primary yellow" data-i18n="hub.create" aria-describedby="newRoomNow" autofocus></button><button id="newRoomNext" type="button" class="icon-btn"></button></div>
+    <p id="newRoomNow" class="sr-only" aria-live="polite"></p>
   </div>
 </dialog>

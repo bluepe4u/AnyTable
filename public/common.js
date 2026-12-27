@@ -1885,6 +1885,8 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
   renderAuthMode();
   renderAlertsBtn();
   const newRoom = takeNewRoomWish();
+  const welcome = () => document.body.classList.remove('opening-room');
+  if (newRoom) { document.body.classList.add('opening-room'); setTimeout(welcome, 5000); } // no welcome screen on the way to the lobby
   if (newRoom) store.set(gameInfoOf(game).seat, null); // no way back to the last room on its own: its answer could come after the new room
   (async () => {
     await null; // the page's own script finishes first: the hooks below use all of it
@@ -1902,7 +1904,7 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
     if (account && (code || newRoom)) autoJoinDone = true; // done below
     renderAccount();
     // the name field gets the focus on a game page (it's in the first screen), not on the home page
-    if (!account) { if (Site.game !== 'hub') $('#authUser').focus({ preventScroll: true }); return; }
+    if (!account) { welcome(); if (Site.game !== 'hub') $('#authUser').focus({ preventScroll: true }); return; }
     // a table link (?table=…), possibly kept from before logging in
     const table = await joinPendingTable();
     if (table || qs.get('join')) history.replaceState(null, '', location.pathname + (code && !streamerOn() ? `?room=${code}` : ''));
@@ -1911,6 +1913,7 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
     if (code && !(await send('join', { code })).ok) history.replaceState(null, '', location.pathname);
     // "Start a room" was pressed on the home page; poker asks for the player's age first
     if (newRoom && await Site.admitted) await send('create');
+    welcome();
   })();
 };
 const PENDING_TABLE_KEY = 'site.pendingTable';
