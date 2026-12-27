@@ -494,9 +494,9 @@ const DICT = {
     'pk.player.handsWon': 'Hands won', 'pk.player.wtsd': 'Went to showdown', 'pk.player.wsd': 'Won at showdown', 'pk.player.allIns': 'All-ins won',
     'pk.player.rebuys': 'Rebuys', 'pk.player.bestHand': 'Best hand shown',
     'pk.player.styleHint': 'VPIP: how often you put chips in before the flop on your own (not the blinds). PFR: how often you raised before the flop. Loose and aggressive players have both high; tight ones keep them around 15–25%.',
-    'char.witch': 'Witch', 'char.assassin': 'Assassin', 'char.thief': 'Thief', 'char.magician': 'Magician', 'char.king': 'King',
-    'char.abbot': 'Abbot', 'char.bishop': 'Bishop', 'char.merchant': 'Merchant', 'char.architect': 'Architect',
-    'char.diplomat': 'Diplomat', 'char.warlord': 'Warlord', 'char.queen': 'Queen',
+    'char.witch': 'Potion-maker', 'char.assassin': 'Shadow', 'char.thief': 'Pickpocket', 'char.magician': 'Conjurer', 'char.king': 'King',
+    'char.abbot': 'Pilgrim', 'char.bishop': 'Guardian', 'char.merchant': 'Guildmaster', 'char.architect': 'Master Builder',
+    'char.diplomat': 'Envoy', 'char.warlord': 'Commander', 'char.queen': 'Duchess',
     'cit.player.style': 'Playstyle',
     'cit.axis.results': 'Results', 'cit.axis.builder': 'Builder', 'cit.axis.finisher': 'Finisher', 'cit.axis.schemer': 'Schemer', 'cit.axis.score': 'Points',
     'cit.help.results': 'how high you finish (1st = 100%)',
@@ -631,19 +631,19 @@ Everyone gets 4 district cards and 2 gold. A random player gets the crown.
 - Use your character’s ability at the moment it says, or at any time in your turn. Gold for coloured districts: once a turn, before or after building.
 
 ## Characters
-- 1 Witch: gather, then bewitch a character and stop. When it’s called, that player only gathers, and you play the rest of its turn with your own cards, gold and city.
-- 2 Thief: name a character (not 1, not the bewitched one); when it’s called, take all its gold.
-- 3 Magician: swap your whole hand with a player, or put any cards under the deck and draw as many.
+- 1 Potion-maker: gather, then bewitch a character and stop. When it’s called, that player only gathers, and you play the rest of its turn with your own cards, gold and city.
+- 2 Pickpocket: name a character (not 1, not the bewitched one); when it’s called, take all its gold.
+- 3 Conjurer: swap your whole hand with a player, or put any cards under the deck and draw as many.
 - 4 King: take the crown; 1 gold per yellow district. Even a bewitched King gets the crown.
-- 5 Abbot: a gold or a card per blue district; if you’re not the richest, the richest gives you 1 gold.
-- 6 Merchant: 1 extra gold, and 1 per green district.
-- 7 Architect: 2 extra cards; build up to 3 districts.
-- 8 Diplomat: 1 gold per red district; you may swap a district of yours for another player’s, paying the difference. Not with a completed city.
-- 9 Queen: 3 gold if you sit next to the King’s player. 5+ players only.
-- The lobby can swap in the classic Assassin (1), Bishop (5) and Warlord (8).
+- 5 Pilgrim: a gold or a card per blue district; if you’re not the richest, the richest gives you 1 gold.
+- 6 Guildmaster: 1 extra gold, and 1 per green district.
+- 7 Master Builder: 2 extra cards; build up to 3 districts.
+- 8 Envoy: 1 gold per red district; you may swap a district of yours for another player’s, paying the difference. Not with a completed city.
+- 9 Duchess: 3 gold if you sit next to the King’s player. 5+ players only.
+- The lobby can swap in the Shadow (1), Guardian (5) and Commander (8).
 
 ## The end
-When a city reaches 7 districts, the round is finished. Score: the cost of all your districts, +3 for all five colours, +4 for the first completed city (+2 for the others), plus the purple districts’ bonuses. On a tie, the higher character in the last round wins.`,
+When a city reaches 7 districts, the round is finished. Score: the cost of all your districts, +3 for all five colours, +4 for the first completed city (+2 for the others), plus the wonders’ bonuses. On a tie, the higher character in the last round wins.`,
     'rules.poker': `## In short
 Texas hold'em, no limit, for chips (no money). Everyone gets two cards of their own; five shared cards go on the table. The best five-card hand out of your two and the five on the table wins the pot — or bet so that everyone else folds.
 
@@ -1387,7 +1387,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "seo.spy.q2": "Can we play over a video call?",
     "seo.spy.a2": "Yes, or talk in the built-in voice chat.",
     "seo.kingdoms.h": "Kingdoms: a card game of secret roles and city building",
-    "seo.kingdoms.intro": "Each round, every player secretly picks a character, such as the King, the Thief or the Architect, and uses its power to build districts, take gold or slow a rival down. Whoever finishes a city first ends the game, and the most valuable city wins.",
+    "seo.kingdoms.intro": "Each round, every player secretly picks a character, such as the King, the Pickpocket or the Master Builder, and uses its power to build districts, take gold or slow a rival down. Whoever finishes a city first ends the game, and the most valuable city wins.",
     "seo.kingdoms.s0": "Start a room for 3–8 players and invite them with a link.",
     "seo.kingdoms.s1": "Pick a character in secret, then take turns in the order of their numbers.",
     "seo.kingdoms.s2": "Build districts: once someone has seven, the round finishes and the cities are scored.",
@@ -1969,9 +1969,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'pk.player.handsWon': 'Выиграно раздач', 'pk.player.wtsd': 'Доходил до вскрытия', 'pk.player.wsd': 'Выиграл на вскрытии', 'pk.player.allIns': 'Олл-инов выиграно',
     'pk.player.rebuys': 'Докупок', 'pk.player.bestHand': 'Лучшая показанная рука',
     'pk.player.styleHint': 'VPIP — как часто вы сами вкладываете фишки до флопа (блайнды не считаются). PFR — как часто рейзите до флопа. У лузово-агрессивных оба числа высокие, у тайтовых — около 15–25%.',
-    'char.witch': 'Ведьма', 'char.assassin': 'Убийца', 'char.thief': 'Вор', 'char.magician': 'Чародей', 'char.king': 'Король',
-    'char.abbot': 'Аббат', 'char.bishop': 'Епископ', 'char.merchant': 'Купец', 'char.architect': 'Зодчий',
-    'char.diplomat': 'Дипломат', 'char.warlord': 'Кондотьер', 'char.queen': 'Королева',
+    'char.witch': 'Зельеварка', 'char.assassin': 'Тень', 'char.thief': 'Карманник', 'char.magician': 'Фокусник', 'char.king': 'Король',
+    'char.abbot': 'Паломник', 'char.bishop': 'Хранитель', 'char.merchant': 'Глава гильдии', 'char.architect': 'Зодчий',
+    'char.diplomat': 'Посланник', 'char.warlord': 'Воевода', 'char.queen': 'Герцогиня',
     'cit.player.style': 'Стиль игры',
     'cit.axis.results': 'Результат', 'cit.axis.builder': 'Строитель', 'cit.axis.finisher': 'Финишёр', 'cit.axis.schemer': 'Интриган', 'cit.axis.score': 'Очки',
     'cit.help.results': 'насколько высоко финишируете (1-е место = 100%)',
@@ -2106,19 +2106,19 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
 - Свойство героя применяйте в указанный на карте момент, иначе — в любой момент своего хода. Золото за цветные кварталы — один раз за ход, до строительства или после.
 
 ## Герои
-- 1 Ведьма: возьмите ресурсы и назовите героя, которого заколдовали; пока не стройте. Когда он откроется, он только возьмёт ресурсы, а вы продолжите ход с его свойствами, своими картами, золотом и городом.
-- 2 Вор: назовите героя (не № 1 и не заколдованного); когда он откроется, заберите всё его золото.
-- 3 Чародей: обменяйтесь всей рукой с любым игроком или сбросьте сколько угодно карт под колоду и возьмите столько же.
+- 1 Зельеварка: возьмите ресурсы и назовите героя, которого заколдовали; пока не стройте. Когда он откроется, он только возьмёт ресурсы, а вы продолжите ход с его свойствами, своими картами, золотом и городом.
+- 2 Карманник: назовите героя (не № 1 и не заколдованного); когда он откроется, заберите всё его золото.
+- 3 Фокусник: обменяйтесь всей рукой с любым игроком или сбросьте сколько угодно карт под колоду и возьмите столько же.
 - 4 Король: возьмите корону; по 1 золотому за каждый жёлтый квартал. Даже заколдованный Король получает корону.
-- 5 Аббат: за каждый синий квартал — карта или золото на выбор; если вы не самый богатый, один из самых богатых даёт вам 1 золотой.
-- 6 Купец: 1 дополнительное золотое и по 1 за каждый зелёный квартал.
+- 5 Паломник: за каждый синий квартал — карта или золото на выбор; если вы не самый богатый, один из самых богатых даёт вам 1 золотой.
+- 6 Глава гильдии: 1 дополнительное золотое и по 1 за каждый зелёный квартал.
 - 7 Зодчий: 2 дополнительные карты; можно построить до 3 кварталов.
-- 8 Дипломат: по 1 золотому за каждый красный квартал; можно обменять свой квартал на чужой, доплатив разницу владельцу. Из завершённого города забирать нельзя.
-- 9 Королева: 3 золотых, если вы сидите рядом с игроком, у которого Король. Только от 5 игроков.
-- В лобби можно заменить героев на классических: Убийца (1), Епископ (5), Кондотьер (8).
+- 8 Посланник: по 1 золотому за каждый красный квартал; можно обменять свой квартал на чужой, доплатив разницу владельцу. Из завершённого города забирать нельзя.
+- 9 Герцогиня: 3 золотых, если вы сидите рядом с игроком, у которого Король. Только от 5 игроков.
+- В лобби можно заменить героев на других: Тень (1), Хранитель (5), Воевода (8).
 
 ## Как закончить и посчитать очки
-Как только у кого-то построено 7 кварталов, доигрывается текущий раунд. Каждый складывает стоимость всех своих кварталов, +3 за все пять цветов, +4 первому, кто завершил город (остальным завершившим +2), и бонусы фиолетовых карт. При равенстве побеждает тот, кто в последнем раунде открыл героя с более высоким номером.`,
+Как только у кого-то построено 7 кварталов, доигрывается текущий раунд. Каждый складывает стоимость всех своих кварталов, +3 за все пять цветов, +4 первому, кто завершил город (остальным завершившим +2), и бонусы чудес. При равенстве побеждает тот, кто в последнем раунде открыл героя с более высоким номером.`,
     'rules.poker': `## В двух словах
 Техасский холдем без лимита, на фишки (без денег). Каждый получает две свои карты, на стол выкладываются пять общих. Побеждает лучшая комбинация из пяти карт — из двух своих и пяти общих, — или ставка, после которой все остальные сбросили карты.
 
@@ -2863,7 +2863,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "seo.spy.q2": "Можно играть по видеосвязи?",
     "seo.spy.a2": "Да. Или общайтесь во встроенном голосовом чате.",
     "seo.kingdoms.h": "Королевства: карточная игра с тайными ролями и строительством",
-    "seo.kingdoms.intro": "Каждый раунд игроки тайно выбирают персонажа — Короля, Вора, Зодчего — и с его помощью строят кварталы, забирают золото или мешают соперникам. Кто первым достроит город, тот завершает игру, а побеждает самый ценный город.",
+    "seo.kingdoms.intro": "Каждый раунд игроки тайно выбирают персонажа — Короля, Карманника, Зодчего — и с его помощью строят кварталы, забирают золото или мешают соперникам. Кто первым достроит город, тот завершает игру, а побеждает самый ценный город.",
     "seo.kingdoms.s0": "Создайте комнату на 3–8 игроков и позовите их по ссылке.",
     "seo.kingdoms.s1": "Тайно выберите персонажа, затем ходите по порядку их номеров.",
     "seo.kingdoms.s2": "Стройте кварталы: когда у кого-то их станет семь, раунд доигрывается и города подсчитываются.",
