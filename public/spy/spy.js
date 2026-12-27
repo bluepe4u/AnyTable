@@ -304,9 +304,9 @@ function showTab(name) {
   for (const b of document.querySelectorAll('.sp-tabs button')) { const on = b.dataset.tab === name; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); }
 }
 function followTabs(stage) {
-  const over = ['reveal', 'ended'].includes(stage);
-  if (over !== tabsAt) showTab(over ? 'points' : 'places');
-  tabsAt = over;
+  const at = ['reveal', 'ended'].includes(stage) ? stage : 'play'; // at the end the locations are gone
+  if (at !== tabsAt) showTab(at === 'play' ? 'places' : 'points');
+  tabsAt = at;
 }
 document.querySelector('.sp-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
 

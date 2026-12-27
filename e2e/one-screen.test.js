@@ -85,6 +85,8 @@ test("spy: the points come up when a round is over, and the locations are back f
   await host.click('.sp-tabs [data-tab="places"]');
   const at = async stage => { await host.evaluate(s => { state.game.round.stage = s; followTabs(s); }, stage); return shown(); };
   assert.equal(await at('reveal'), 'points');
+  await host.click('.sp-tabs [data-tab="places"]');
+  assert.equal(await at('ended'), 'points', 'the end has no locations to show');
   assert.equal(await at('talk'), 'places');
   await host.context().close();
 });
