@@ -140,7 +140,7 @@ body { overflow: hidden; }
 .moment-card p { font-size: 3rem; color: #d9d4ff; }
 .moment-card :is(h2, b) { text-wrap: balance; }
 .moment-card h2 { margin: .6rem 0; font-size: 6.4rem; overflow-wrap: anywhere; }
-.moment-card b { font-size: 3.2rem; font-weight: 700; color: var(--yellow); }
+.moment-card b { display: block; font-size: 3.2rem; font-weight: 700; color: var(--yellow); }
 .moment-card :is(.picture, p, b):empty { display: none; }
 .confetti { position: absolute; top: -4rem; width: 1.6rem; height: 2.6rem; z-index: 310; animation: fall linear forwards; }
 @keyframes fall { to { transform: translateY(116rem) rotate(var(--r)); } }

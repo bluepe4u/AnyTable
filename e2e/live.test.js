@@ -225,11 +225,17 @@ test('Find the spy: from the lobby to the final scores, and nothing secret on th
   assert.doesNotMatch(await live.evaluate(() => $('#stage').innerText + $('#stage').innerHTML), /undefined|spy\.\w/, 'every text was drawn');
   assert.deepEqual(page.errors, []);
 
-  // the same link in another game
+  // the same link in another game, and back in the middle of a vote
   await page.goto(`${server.url}/mafia/`);
   await page.locator('#createBtn').click();
   await live.locator('#stage[data-game="mafia"][data-phase="lobby"]').waitFor();
   assert.equal(await live.locator('.seat .chip').count(), 1);
+  await page.locator('#lobby').waitFor();
+  await server.room(await page.evaluate(() => state.code), room => { for (const name of ['Ann', 'Ben', 'Cid']) room.join(name); room.start(room.hostId); room.beginVote(); room.vote(room.players[1].id, 'skip'); });
+  await live.locator('#skips .chip').waitFor();
+  await page.goto(`${server.url}/spy/`); // it comes back into the game that ended
+  await live.locator('#stage[data-game="spy"][data-phase="ended"]').waitFor();
+  assert.equal(await live.locator('#skips > *').count(), 0, 'nothing of the vote is left on the table');
   assert.deepEqual(live.errors, []);
   await Promise.all([live.context().close(), page.context().close()]);
 });

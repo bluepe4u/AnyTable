@@ -216,6 +216,7 @@ function draw(was) {
     stage.dataset.game = view.game;
     for (const e of seats.values()) e.remove(); // other colours, other plates
     seats.clear();
+    $('#skips').replaceChildren(); // Mafia's: who voted for nobody
     $('#wait img').src = game().token;
     stopMoments();
     was = null;
