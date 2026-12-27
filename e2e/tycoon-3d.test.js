@@ -195,11 +195,11 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
 
   await rival.tap('#resignBtn');
   await dismiss(rival, '#askBox button.danger', '#askBox');
-  // The account offer can cover the results. Only the top dialog can receive a tap.
-  await Promise.all([host, rival].flatMap(page => [
-    dismiss(page, '#resultsClose', '#results'),
-    dismiss(page, '#saveClose', '#saveSheet'),
-  ]));
+  // Let the account offer cover the results, then tap one close button at a time per page.
+  await Promise.all([host, rival].map(async page => {
+    await dismiss(page, '#saveClose', '#saveSheet');
+    await dismiss(page, '#resultsClose', '#results');
+  }));
   await host.tap('#restartBtn');
   await host.locator('#lobby').waitFor();
   await host.locator('.table-stage.has-3d[data-stage="lobby"] canvas').waitFor();
