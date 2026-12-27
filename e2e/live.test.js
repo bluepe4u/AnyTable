@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { startServer, clearDialogs, guest } = require('./helpers');
+const { LOCATIONS } = require('../src/spyfall/locations');
 
 let browser, server;
 before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
@@ -25,12 +26,12 @@ async function obs(link, viewport = { width: 1920, height: 1080 }) {
   return page;
 }
 
-async function streamer(name) {
+async function streamer(name, game = 'mafia') {
   const page = await guest(browser, server, name, 'desktop', { reducedMotion: 'reduce' });
   await page.context().addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { window.copied = text; } } });
   });
-  await page.goto(`${server.url}/mafia/`);
+  await page.goto(`${server.url}/${game}/`);
   await page.locator('#createBtn').waitFor();
   await clearDialogs(page);
   await page.click('#settingsBtn');
@@ -170,73 +171,181 @@ test('a new link switches the old picture off', async () => {
   await Promise.all([live.context().close(), page.context().close()]);
 });
 
-test('Home and a new room: what happens in the old one reaches neither the page nor the picture', async () => {
-  const [{ page, link }, friend] = await Promise.all([streamer('Streamer three'), guest(browser, server, 'Friend', 'desktop', { reducedMotion: 'reduce' })]);
+test('Find the spy: from the lobby to the final scores, and nothing secret on the way', async () => {
+  const { page, link } = await streamer('Streamer spy', 'spy');
   const live = await obs(link);
+  await page.locator('body.on-air').waitFor();
   await page.click('#liveClose');
   await page.click('#createBtn');
   await page.locator('#lobby').waitFor();
   await clearDialogs(page);
-  const old = await page.evaluate(() => state.code);
-  await friend.goto(`${server.url}/mafia/?room=${old}&join=1`);
-  await friend.locator('#lobby').waitFor();
-  await live.waitForFunction(() => view && view.players.length === 2);
+  const code = await page.evaluate(() => state.code);
+  // players who only do what the test says: bots would move by themselves
+  await server.room(code, room => { for (const name of ['Ann', 'Ben', 'Cid']) room.join(name); room.updateSettings(room.hostId, { rounds: 1, verdict: 'majority' }); });
+  await live.waitForFunction(() => document.querySelectorAll('.seat').length === 4);
+  await page.click('#startBtn');
+  await live.locator('#stage[data-phase="talk"]').waitFor();
+  const text = sel => live.locator(sel).innerText();
+  const closed = async () => {
+    const all = await live.evaluate(() => JSON.stringify(view) + document.documentElement.outerHTML);
+    assert.equal(all.includes(code), false, 'no room code');
+    assert.deepEqual(await live.evaluate(() => [view.end, view.votes, document.querySelectorAll('#places .answer, #places .played, .seat.spy').length]), [undefined, undefined, 0]);
+  };
+  assert.match(await text('#title'), / is asking$/);
+  assert.equal(await text('#sub'), 'Round 1 of 1 · the first question of the round');
+  assert.equal(await live.locator('#places li').count(), 30);
+  await closed();
 
-  await page.evaluate(() => $('#homeBtn').click());
-  await page.locator('#createBtn').waitFor();
-  await page.evaluate(() => send('create'));
-  await page.waitForFunction(code => state.code !== code, old);
-  await live.waitForFunction(() => view && view.players.length === 1);
-  await friend.waitForFunction(() => !state.players[0].connected); // the old seat is empty
-  await friend.evaluate(() => send('chat', { channel: 'town', text: 'where are you?' }));
-  await friend.waitForFunction(() => state.chat.town.length === 1);
-  await page.evaluate(() => send('ready', { ready: true })); // an answer from the server: anything sent before it is here
-  assert.equal(await page.evaluate(code => state.code !== code && !!state.me, old), true, 'the page stays in the new room');
-  assert.equal(await live.evaluate(() => view.players.length), 1, 'so does the picture');
-  await Promise.all([live, page, friend].map(p => p.context().close()));
+  const move = (fn, args) => server.room(code, fn, args);
+  await move(room => { const { order } = room.g, [a, b] = order; room.round.asker = a; room.accuse(a, b); room.voteAccusation(order[2], false); });
+  await live.locator('.seat.accused .plate').waitFor();
+  assert.match(await text('#title'), /^Is .+ the spy\?$/);
+  assert.deepEqual((await live.locator('.count:not(:empty)').allInnerTexts()).sort(), ['No', 'Yes']);
+  await picture(live, 'live-spy-1-accuse');
+  await closed();
+  await move(room => { room.voteAccusation(room.g.order[3], false); room.startFinal(); for (const id of room.g.order.slice(1)) room.finalVote(id, room.g.order[0]); });
+  await live.locator('.tag', { hasText: 'has voted' }).nth(2).waitFor();
+  assert.equal(await live.locator('.votes .chip').count(), 0, 'who they voted for stays secret');
+  await closed();
+  await picture(live, 'live-spy-2-final');
+
+  const { place, spy } = await move(room => { const { spy: id, location } = room.round; room.finalVote(room.g.order[0], room.g.order[1]); return { place: location, spy: room.nameOf(id) }; });
+  await live.locator('.seat.spy .plate').waitFor();
+  assert.equal(await text('.seat.spy .name'), spy);
+  assert.equal(await text('#spot b'), await page.evaluate(id => locName(id), place));
+  assert.equal(await text('#places .answer'), await text('#spot b'));
+  assert.equal(await live.locator('.votes .chip').count(), 4, 'who voted for whom');
+  await picture(live, 'live-spy-3-reveal');
+  await page.click('#nextBtn');
+  await live.locator('#stage[data-phase="ended"]').waitFor();
+  assert.match(await text('#title'), /^(.+ wins!|Winners: .+|\d players win)$/);
+  assert.equal(await live.locator('#story li').count(), 1);
+  assert.ok(await live.locator('.seat.won').count() > 0);
+  await picture(live, 'live-spy-4-end');
+  assert.doesNotMatch(await live.evaluate(() => $('#stage').innerText + $('#stage').innerHTML), /undefined|spy\.\w/, 'every text was drawn');
+  assert.deepEqual(page.errors, []);
+
+  // the same link in another game, and back in the middle of a vote
+  await page.goto(`${server.url}/mafia/`);
+  await page.locator('#createBtn').click();
+  await live.locator('#stage[data-game="mafia"][data-phase="lobby"]').waitFor();
+  assert.equal(await live.locator('.seat .chip').count(), 1);
+  await page.locator('#lobby').waitFor();
+  await server.room(await page.evaluate(() => state.code), room => { for (const name of ['Ann', 'Ben', 'Cid']) room.join(name); room.start(room.hostId); room.beginVote(); room.vote(room.players[1].id, 'skip'); });
+  await live.locator('#skips .chip').waitFor();
+  await page.goto(`${server.url}/spy/`); // it comes back into the game that ended
+  await live.locator('#stage[data-game="spy"][data-phase="ended"]').waitFor();
+  assert.equal(await live.locator('#skips > *').count(), 0, 'nothing of the vote is left on the table');
+  assert.deepEqual(live.errors, []);
+  await Promise.all([live.context().close(), page.context().close()]);
 });
 
+for (const game of ['mafia', 'spy', 'poker', 'tycoon', 'kingdoms']) {
+  test(`Home and a new room in ${game}: what happens in the old one reaches neither the page nor the picture`, async () => {
+    const pictured = ['mafia', 'spy'].includes(game), options = { reducedMotion: 'reduce' };
+    const [first, friend] = await Promise.all([pictured ? streamer(`Streamer ${game}`, game) : guest(browser, server, `Player ${game}`, 'desktop', options), guest(browser, server, `Friend ${game}`, 'desktop', options)]);
+    const page = pictured ? first.page : first, live = pictured && await obs(first.link);
+    if (pictured) await page.click('#liveClose');
+    else await page.goto(`${server.url}/${game}/`);
+    await page.locator('#createBtn').waitFor();
+    await clearDialogs(page);
+    await page.click('#createBtn');
+    await page.locator('#lobby').waitFor();
+    await clearDialogs(page);
+    const old = await page.evaluate(() => state.code);
+    await friend.goto(`${server.url}/${game}/?room=${old}&join=1`);
+    await friend.locator('#lobby').waitFor();
+    if (live) await live.waitForFunction(() => view && view.players.length === 2);
+
+    await page.evaluate(() => $('#homeBtn').click());
+    await page.locator('#createBtn').waitFor();
+    await page.evaluate(() => send('create'));
+    await page.waitForFunction(code => state.code !== code, old);
+    if (live) await live.waitForFunction(() => view && view.players.length === 1);
+    await friend.waitForFunction(() => !state.players[0].connected); // the old seat is empty
+    await friend.evaluate(() => send('ready', { ready: true }));
+    await friend.waitForFunction(() => state.players[1].ready);
+    await page.evaluate(() => send('ready', { ready: true })); // an answer from the server: anything sent before it is here
+    assert.equal(await page.evaluate(code => state.code !== code && !!state.me, old), true, 'the page stays in the new room');
+    if (live) assert.equal(await live.evaluate(() => view.players.length), 1, 'so does the picture');
+    await Promise.all([live, page, friend].filter(Boolean).map(p => p.context().close()));
+  });
+}
+
 // the longest names, a full table and every vote on one player, in the sizes OBS is used with
+const LONG = ['Александра Великая', 'WWWWWWWWWWWWWWWWWWWW', 'Mo', 'Maximilian the Third', 'Bo', 'Константин Невский', 'Eva', 'Christopher Robinson', 'Ян', 'Wilhelmina Winterbottom'.slice(0, 20), 'Li', 'Аполлинария Иванова'];
+const face = seat => `/bots/${seat % 11 + 1}.svg`;
+async function measure(page, next) { // draws this picture and says where things are
+  return page.evaluate(async now => {
+    view = { until: Date.now() + 200000, ...now };
+    draw(null);
+    await document.fonts.ready; // measured in the page's own letters, which load when a text first needs them
+    refit();
+    const box = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, text: e.innerText }; };
+    const beside = getComputedStyle(document.querySelector('aside')).display !== 'none', list = s => { const e = document.querySelector(s); return beside && e.offsetHeight ? box(e) : null; };
+    return {
+      plates: [...document.querySelectorAll('.plate')].map(box), size: Math.min(...[...document.querySelectorAll('.name')].map(e => parseFloat(getComputedStyle(e).fontSize))),
+      texts: ['#title', '#sub'].map(s => { const e = document.querySelector(s); return { ...box(e), over: e.scrollWidth - e.clientWidth }; }), banner: box(document.querySelector('.banner')),
+      beside: [list('#story'), list('#places')].filter(Boolean),
+      spot: (e => (e.offsetHeight ? { wide: e.scrollWidth - e.clientWidth, high: e.scrollHeight - e.clientHeight } : null))(document.querySelector('#spot b')),
+    };
+  }, next);
+}
+function fits({ plates, texts, banner, beside, size }, width, height) {
+  assert.equal(plates.length, 12);
+  for (const p of plates) assert.ok(p.x >= 0 && p.r <= width && p.y >= banner.b && p.b <= height, `on the picture: ${JSON.stringify(p)}`);
+  for (const a of plates) for (const b of plates) assert.ok(a === b || a.r <= b.x || b.r <= a.x || a.b <= b.y || b.b <= a.y, `${a.text} covers ${b.text}`);
+  for (const text of texts) assert.ok(text.r <= banner.r && text.b <= banner.b && text.over <= 1, `${text.text} fits`);
+  // letters of at least 18 pixels on a 1080p picture
+  assert.ok(size >= Math.floor(height * 18 / 1080), `the smallest name is ${size}px`);
+  // the camera's corner: a quarter of the width, 16:9
+  for (const list of beside) assert.ok(list.b <= height - width / 4 * 9 / 16, 'the corner for the camera is free');
+}
 for (const [width, height] of [[1920, 1080], [1280, 720], [800, 600]]) {
   for (const lang of ['en', 'ru']) {
-    test(`a full table is readable at ${width}x${height}, ${lang}`, async () => {
+    const open = async () => {
       const page = await obs(`${server.url}/live/?lang=${lang}#wrong`, { width, height });
       await page.locator('#stage[data-phase="gone"]').waitFor();
-      const show = change => page.evaluate(async ({ change: c }) => {
-        const names = ['Александра Великая', 'WWWWWWWWWWWWWWWWWWWW', 'Mo', 'Maximilian the Third', 'Bo', 'Константин Невский', 'Eva', 'Christopher Robinson', 'Ян', 'Wilhelmina Winterbottom'.slice(0, 20), 'Li', 'Аполлинария Иванова'];
-        view = {
-          game: 'mafia', phase: 'vote', day: 3, family: false, until: Date.now() + 200000, seconds: 360, winner: null,
-          players: names.map((name, seat) => ({ seat, name, alive: seat !== 4, online: true, streamer: seat === 0, avatar: `/bots/${seat % 11 + 1}.svg`, role: null })),
-          story: Array.from({ length: 8 }, (_, i) => ({ day: 1 + (i >> 1), key: i % 2 ? 'log.votedOut' : 'log.morningKilled', params: { name: names[i], role: null } })),
-          votes: names.map((_, from) => ({ from, to: from === 9 ? 1 : 9 })), ...c,
-        };
-        draw(null);
-        await document.fonts.ready; // measured in the page's own letters, which load when a text first needs them
-        refit();
-        const box = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, text: e.innerText }; };
-        return {
-          plates: [...document.querySelectorAll('.plate')].map(box), size: Math.min(...[...document.querySelectorAll('.name')].map(e => parseFloat(getComputedStyle(e).fontSize))),
-          texts: ['#title', '#sub'].map(s => { const e = document.querySelector(s); return { ...box(e), over: e.scrollWidth - e.clientWidth }; }), banner: box(document.querySelector('.banner')),
-          story: getComputedStyle(document.querySelector('aside')).display === 'none' ? null : box(document.querySelector('#story')),
-        };
-      }, { change });
+      return page;
+    };
+    test(`a full table is readable at ${width}x${height}, ${lang}`, async () => {
+      const page = await open();
+      const base = {
+        game: 'mafia', phase: 'vote', day: 3, family: false, seconds: 360, winner: null,
+        players: LONG.map((name, seat) => ({ seat, name, alive: seat !== 4, online: true, streamer: seat === 0, avatar: face(seat), role: null })),
+        story: Array.from({ length: 8 }, (_, i) => ({ day: 1 + (i >> 1), key: i % 2 ? 'log.votedOut' : 'log.morningKilled', params: { name: LONG[i], role: null } })),
+        votes: LONG.map((_, from) => ({ from, to: from === 9 ? 1 : 9 })),
+      };
       const club = { nominated: [1, 3, 8], silent: true, called: null, news: null, leave: null };
-      const story = ['votedOut', 'killed', 'stay', 'killed', 'noVote.one', 'miss', 'removed.table', 'killed'].map((key, i) => ({ day: 1 + (i >> 1), key: `club.log.${key}`, params: { n: 2, name: 'WWWWWWWWWWWWWWWWWWWW', who: key === 'stay' ? [{ n: 2, name: 'W' }, { n: 4, name: 'M' }] : [{ n: 2, name: 'WWWWWWWWWWWWWWWWWWWW' }] } }));
+      const story = ['votedOut', 'killed', 'stay', 'killed', 'noVote.one', 'miss', 'removed.table', 'killed'].map((key, i) => ({ day: 1 + (i >> 1), key: `club.log.${key}`, params: { n: 2, name: LONG[1], who: key === 'stay' ? [{ n: 2, name: 'W' }, { n: 4, name: 'M' }] : [{ n: 2, name: LONG[1] }] } }));
       for (const change of [{}, { phase: 'speech', votes: undefined, speaker: 1, next: 3 },
         { phase: 'speech', votes: undefined, speaker: 1, next: 3, story, club: { ...club, step: 'speech' } },
         { story, club: { ...club, step: 'vote', called: 1, again: true } }, { story, club: { ...club, step: 'lift', leave: [1, 3, 8] } },
-        { phase: 'speech', votes: undefined, story, club: { ...club, step: 'news', news: { kind: 'votedOut', who: [1] } } }]) {
-        const { plates, texts, banner, story, size } = await show(change);
-        assert.equal(plates.length, 12);
-        for (const p of plates) assert.ok(p.x >= 0 && p.r <= width && p.y >= banner.b && p.b <= height, `on the picture: ${JSON.stringify(p)}`);
-        for (const a of plates) for (const b of plates) assert.ok(a === b || a.r <= b.x || b.r <= a.x || a.b <= b.y || b.b <= a.y, `${a.text} covers ${b.text}`);
-        for (const text of texts) assert.ok(text.r <= banner.r && text.b <= banner.b && text.over <= 1, `${text.text} fits`);
-        // letters of at least 18 pixels on a 1080p picture
-        assert.ok(size >= Math.floor(height * 18 / 1080), `the smallest name is ${size}px`);
-        // the camera's corner: a quarter of the width, 16:9
-        if (story) assert.ok(story.b <= height - width / 4 * 9 / 16, 'the corner for the camera is free');
-      }
+        { phase: 'speech', votes: undefined, story, club: { ...club, step: 'news', news: { kind: 'votedOut', who: [1] } } }]) fits(await measure(page, { ...base, ...change }), width, height);
       await picture(page, `live-full-${width}-${lang}`);
+      assert.deepEqual(page.errors, []);
+      await page.context().close();
+    });
+    test(`Find the spy: a full table is readable at ${width}x${height}, ${lang}`, async () => {
+      const page = await open();
+      const all = LOCATIONS.map(({ en, ru }) => ({ en, ru, played: false }));
+      const base = {
+        game: 'spy', seconds: 480, round: 10, rounds: 10, all: true, winners: null, places: all.slice(0, 30),
+        players: LONG.map((name, seat) => ({ seat, name, online: seat !== 4, streamer: seat === 0, avatar: seat % 3 ? face(seat) : null, score: seat * 2 })), story: [],
+      };
+      const longest = l => LOCATIONS.reduce((a, b) => (b[l].length > a[l].length ? b : a)), place = longest(lang);
+      const end = { spy: 1, en: place.en, ru: place.ru, winner: 'town', reason: 'spyMissed', guess: place, points: LONG.map((_, seat) => ({ seat, n: 1 })).filter(x => x.seat !== 1), roles: LONG.map((_, seat) => ({ seat, ...place.roles[seat % 6] })).filter(x => x.seat !== 1) };
+      for (const change of [{ phase: 'talk', asker: 1, before: 3, away: null }, { phase: 'talk', asker: 1, before: null, away: 7 }, { phase: 'talk', asker: 4, before: null, away: null },
+        { phase: 'accuse', accused: 1, by: 3, answers: [3, 4, 5, 6, 9].map(from => ({ from, yes: from % 2 === 1 })), places: all.slice(0, 60) },
+        { phase: 'final', voted: [0, 2, 3, 5, 11] },
+        { phase: 'reveal', until: null, end, votes: LONG.map((_, from) => ({ from, to: from === 1 ? 3 : 1 })) },
+        { phase: 'ended', until: null, winners: [1, 3], story: Array.from({ length: 10 }, (_, i) => ({ round: i + 1, en: place.en, ru: place.ru, spy: 1, winner: i % 2 ? 'spy' : 'town', reason: 'caught' })) },
+        { phase: 'ended', until: null, winners: [0, 1, 3, 5], story: [] }]) {
+        const was = await measure(page, { ...base, ...change });
+        fits(was, width, height);
+        if (change.phase === 'reveal') assert.ok(was.spot.wide <= 1 && was.spot.high <= 1, 'the place fits on its card');
+        await picture(page, `live-spy-${change.phase}-${width}-${lang}`);
+      }
       assert.deepEqual(page.errors, []);
       await page.context().close();
     });

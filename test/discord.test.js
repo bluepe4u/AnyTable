@@ -6,9 +6,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const http = require('http');
-const os = require('os');
 const path = require('path');
 const express = require('express');
+const { tempStore } = require('./temp-store');
 const { UserStore } = require('../src/users');
 const { MemoryKv } = require('../src/kv');
 const { GameError } = require('../src/game');
@@ -16,7 +16,6 @@ const { createDiscord, cleanName } = require('../src/discord');
 
 const ID = '123456789012345678';
 const env = { DISCORD_CLIENT_ID: ID, DISCORD_CLIENT_SECRET: 'shh' };
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'discord-'));
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
 const json = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
@@ -36,16 +35,18 @@ function discordSays(asked = [], pictures = {}) {
 }
 
 async function site(t, { fetch = discordSays(), env: e = env } = {}) {
-  const dir = tmp();
+  const app = express();
+  const server = http.createServer(app);
+  t.after(() => new Promise(done => server.close(done)));
+  const { dir, open } = tempStore(t, 'discord-');
   const pagesDir = path.join(dir, 'dist');
   for (const p of ['mafia', 'poker']) {
     fs.mkdirSync(path.join(pagesDir, p), { recursive: true });
     fs.writeFileSync(path.join(pagesDir, p, 'index.html'), `<head></head><body>${p}</body>`);
   }
-  const users = new UserStore(dir);
+  const users = open(UserStore);
   const kv = new MemoryKv();
   const rooms = new Map(), refreshed = [];
-  const app = express();
   const discord = createDiscord({ users, kv: () => kv, pagesDir, env: e, fetch });
   app.use((_req, res, next) => {
     res.set({ 'Content-Security-Policy': "default-src 'self'; connect-src 'self' wss://x; frame-ancestors 'none'; base-uri 'none'", 'X-Frame-Options': 'DENY' });
@@ -70,10 +71,8 @@ async function site(t, { fetch = discordSays(), env: e = env } = {}) {
     hasSeat: (game, code, userId) => !!rooms.get(`${game}:${code}`)?.seats?.includes(userId),
     createRoom: (game, rules) => { const code = `R${rooms.size}`; rooms.set(`${game}:${code}`, { phase: 'lobby', players: [], rules }); return code; },
   });
-  const server = http.createServer(app);
   discord.listen(server);
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  t.after(() => server.close());
   const url = `http://127.0.0.1:${server.address().port}`;
   const get = p => globalThis.fetch(url + p, { redirect: 'manual' });
   const call = async (p, token, body) => (await globalThis.fetch(`${url}/discord/api/discord/${p}`, {

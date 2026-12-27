@@ -53,6 +53,7 @@ class SpyRoom {
     this.timer = null;
     this.awayTimer = null; // { key, handle }: waiting for the asker to come back
     this.lastActivity = Date.now();
+    this.cameAt = new Map(); // userId -> when a page of theirs last came here: the stream picture shows the latest of their rooms (src/live.js)
   }
 
   toJSON() { return Object.fromEntries(SAVED_FIELDS.map(k => [k, this[k]])); }
@@ -138,6 +139,7 @@ class SpyRoom {
     if (!p) return;
     p.connected = connected;
     if (connected) delete p.left;
+    if (connected && p.userId) this.cameAt.set(p.userId, Date.now());
     if (this.hostTimer && this.hostTimer.pid === pid) { this.clearTimer(this.hostTimer.handle); this.hostTimer = null; }
     if (!connected && this.phase === 'lobby' && this.hostId === pid) {
       this.hostTimer = { pid, handle: this.setTimer(() => {

@@ -3,20 +3,20 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
+const { tempStore } = require('./temp-store');
 const { UserStore, imageType } = require('../src/users');
 
 // a new account: a username, a password and an email made from the name
 let mailN = 0;
 const mail = () => `player${++mailN}@example.com`;
 const reg = (store, username, password) => store.register(username, password, null, { email: mail() });
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mafia-users-'));
+const tmp = t => tempStore(t, 'mafia-users-');
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20)]);
 
-test('register, log in, sessions, and persistence across restarts', () => {
-  const dir = tmp();
-  const store = new UserStore(dir);
+test('register, log in, sessions, and persistence across restarts', t => {
+  const { open } = tmp(t);
+  const store = open(UserStore);
   const { user, token } = reg(store, '  Вася  Пупкин ', 'pass');
   assert.strictEqual(user.username, 'Вася Пупкин');
   assert.strictEqual(store.byToken(token).id, user.id);
@@ -31,20 +31,20 @@ test('register, log in, sessions, and persistence across restarts', () => {
   store.logout(token);
   assert.strictEqual(store.byToken(token), null);
   store.saveNow();
-  const reloaded = new UserStore(dir);
+  const reloaded = open(UserStore);
   assert.strictEqual(reloaded.byToken(again.token).username, 'Вася Пупкин');
   assert.ok(!JSON.stringify(reloaded.users).includes('"pass"'), 'no plain-text password');
 });
 
-test('too many failed logins are refused for a while', () => {
-  const store = new UserStore(tmp());
+test('too many failed logins are refused for a while', t => {
+  const store = tmp(t).open(UserStore);
   reg(store, 'Kay', 'secret');
   for (let i = 0; i < 10; i++) assert.throws(() => store.login('Kay', 'nope'), /err\.badLogin/);
   assert.throws(() => store.login('Kay', 'secret'), /err\.tooManyLogins/);
 });
 
-test('changing the password logs out other sessions', () => {
-  const store = new UserStore(tmp());
+test('changing the password logs out other sessions', t => {
+  const store = tmp(t).open(UserStore);
   const { user, token } = reg(store, 'Luca', 'old1');
   assert.throws(() => store.changePassword(user, 'bad', 'new1'), /err\.badPassword/);
   const fresh = store.changePassword(user, 'old1', 'new1');
@@ -53,9 +53,8 @@ test('changing the password logs out other sessions', () => {
   assert.ok(store.login('Luca', 'new1').token);
 });
 
-test('avatars: only real images, old file replaced', () => {
-  const dir = tmp();
-  const store = new UserStore(dir);
+test('avatars: only real images, old file replaced', t => {
+  const store = tmp(t).open(UserStore);
   const { user } = reg(store, 'Vito', 'pass');
   assert.throws(() => store.setAvatar(user, Buffer.from('<svg onload=alert(1)>')), /err\.avatarType/);
   assert.throws(() => store.setAvatar(user, Buffer.alloc(2 * 1024 * 1024, 0xff)), /err\.avatarTooBig/);
@@ -68,20 +67,20 @@ test('avatars: only real images, old file replaced', () => {
   assert.strictEqual(store.publicProfile(user).avatar, `/avatars/${user.avatar}`);
 });
 
-test('accounts from when players rated each other: the numbers stay in the database and are shown to no one', () => {
-  const dir = tmp();
-  const store = new UserStore(dir);
+test('accounts from when players rated each other: the numbers stay in the database and are shown to no one', t => {
+  const { open } = tmp(t);
+  const store = open(UserStore);
   const { user } = reg(store, 'Fredo', 'pass');
   const old = { likes: 2, dislikes: 7, bonus: -5, dislikeShield: true };
   Object.assign(user, old);
   store.store.db.q.set.run('users.ratingLog', '[{"from":"a","to":"b","value":-1,"at":1}]');
   store.save();
   store.saveNow();
-  const again = new UserStore(dir);
+  const again = open(UserStore);
   const kept = again.users[user.id];
   again.setTitle(kept, 'Consigliere'); // saving the account keeps them too
   again.saveNow();
-  const { likes, dislikes, bonus, dislikeShield } = new UserStore(dir).users[user.id];
+  const { likes, dislikes, bonus, dislikeShield } = open(UserStore).users[user.id];
   assert.deepStrictEqual({ likes, dislikes, bonus, dislikeShield }, old);
   assert.match(again.store.db.q.get.get('users.ratingLog').value, /"value":-1/);
   for (const seen of [again.publicProfile(kept), again.selfProfile(kept), again.adminView(kept)]) {
@@ -90,8 +89,8 @@ test('accounts from when players rated each other: the numbers stay in the datab
   }
 });
 
-test('game results add up into profile stats', () => {
-  const store = new UserStore(tmp());
+test('game results add up into profile stats', t => {
+  const store = tmp(t).open(UserStore);
   const { user } = reg(store, 'Sonny', 'pass');
   store.recordGame([{ userId: user.id, role: 'mafia', team: 'mafia', won: true, survived: true }, { userId: 'nobody', role: 'cop', team: 'town', won: false, survived: false }]);
   store.recordGame([{ userId: user.id, role: 'cop', team: 'town', won: false, survived: false }]);
@@ -103,8 +102,8 @@ test('game results add up into profile stats', () => {
   assert.deepStrictEqual([st.streak, st.bestStreak, st.recent.map(g => g.role)], [0, 1, ['cop', 'mafia']]);
 });
 
-test('items: gift, equip, take back; reactions unlocked; unknown items refused', () => {
-  const store = new UserStore(tmp());
+test('items: gift, equip, take back; reactions unlocked; unknown items refused', t => {
+  const store = tmp(t).open(UserStore);
   const u = reg(store, 'Kay', 'pass').user;
   assert.throws(() => store.gift(u, 'hat.nope'), /err\.invalidTarget/);
   assert.throws(() => store.equip(u, 'hat', 'hat.crown'), /err\.invalidTarget/, 'must own it first');
@@ -122,8 +121,8 @@ test('items: gift, equip, take back; reactions unlocked; unknown items refused',
   assert.deepStrictEqual([p.equipped, p.inventory, p.gifts], [{}, ['react.knife'], []]);
 });
 
-test('detailed game numbers add up; old stats without them still load', () => {
-  const store = new UserStore(tmp());
+test('detailed game numbers add up; old stats without them still load', t => {
+  const store = tmp(t).open(UserStore);
   const { user } = reg(store, 'Luca', 'pass');
   user.stats = { games: 3, wins: 2, survived: 1, mafiaGames: 1, mafiaWins: 1, townGames: 2, townWins: 1, roles: { mafia: 1, citizen: 2 } };
   store.recordGame([{ userId: user.id, role: 'citizen', team: 'town', won: true, survived: true, votes: 2, votesOnMafia: 1, votesMatched: 2, ballots: 3, decisive: 1, mafiaVotedOut: 1, kills: 0, saves: 0, copHits: 0, players: 8 }]);
@@ -135,8 +134,8 @@ test('detailed game numbers add up; old stats without them still load', () => {
   );
 });
 
-test('Monopoly results add up into their own stats', () => {
-  const store = new UserStore(tmp());
+test('Monopoly results add up into their own stats', t => {
+  const store = tmp(t).open(UserStore);
   const { user } = reg(store, 'Tessio', 'pass');
   const base = { userId: user.id, players: 4, rentCollected: 300, rentPaid: 100, bought: 5, housesBuilt: 4, hotelsBuilt: 1, auctionsWon: 1, trades: 2, jailed: 1, doubles: 3, passedGo: 6, cardsDrawn: 4, rounds: 20, peakNetWorth: 3000 };
   store.recordMonoGame([{ ...base, won: true, place: 1, bankrupt: false, netWorth: 2500, topGroup: 'orange' }]);
@@ -147,8 +146,8 @@ test('Monopoly results add up into their own stats', () => {
   assert.strictEqual(store.publicProfile(user).stats.games, 0, 'Mafia stats are separate');
 });
 
-test('admin fixes: rename (unique names) and a temporary password that logs out everywhere', () => {
-  const store = new UserStore(tmp());
+test('admin fixes: rename (unique names) and a temporary password that logs out everywhere', t => {
+  const store = tmp(t).open(UserStore);
   const { user, token } = reg(store, 'Dima', 'pass');
   reg(store, 'Lena', 'pass');
   assert.throws(() => store.rename(user, 'lena'), /err\.usernameTaken/);
@@ -161,9 +160,9 @@ test('admin fixes: rename (unique names) and a temporary password that logs out 
   assert.ok(store.login('дима к', temp).token);
 });
 
-test('invites: optional while sign-up is open, single or multi use, admin bootstrap only on an empty site', () => {
-  const dir = tmp();
-  const store = new UserStore(dir);
+test('invites: optional while sign-up is open, single or multi use, admin bootstrap only on an empty site', t => {
+  const { dir, open } = tmp(t);
+  const store = open(UserStore);
   store.setFeatures({ signup: false });
   assert.throws(() => store.register('Ann', 'pass', null, { email: mail() }), /err\.inviteRequired/);
   assert.throws(() => store.register('Ann', 'pass', 'NOPE'), /err\.inviteInvalid/);
@@ -181,13 +180,13 @@ test('invites: optional while sign-up is open, single or multi use, admin bootst
   assert.throws(() => store.register('Dan', 'pass', code, { email: mail() }), /err\.inviteInvalid/);
   assert.deepStrictEqual(store.inviteList().find(i => i.code === code).usedBy, ['Bob', 'Cid']);
   store.saveNow();
-  assert.ok(new UserStore(dir).invites[code]);
+  assert.ok(open(UserStore).invites[code]);
   store.revokeInvite(code);
   assert.ok(!store.invites[code]);
 });
 
-test('recovery code: shown once at registration, resets the password, then rotates', () => {
-  const store = new UserStore(tmp());
+test('recovery code: shown once at registration, resets the password, then rotates', t => {
+  const store = tmp(t).open(UserStore);
   const { user, token, recoveryCode } = reg(store, 'Ann', 'pass');
   assert.match(recoveryCode, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
   assert.throws(() => store.recover('Ann', 'AAAA-BBBB-CCCC', 'newpass'), /err\.badRecovery/);
@@ -199,8 +198,8 @@ test('recovery code: shown once at registration, resets the password, then rotat
   assert.strictEqual(store.publicProfile(user).hasRecovery, true);
 });
 
-test('personal touches: admin titles and badges, your own birthday (birthday hat) and theme', () => {
-  const store = new UserStore(tmp());
+test('personal touches: admin titles and badges, your own birthday (birthday hat) and theme', t => {
+  const store = tmp(t).open(UserStore);
   const { user } = reg(store, 'Ann', 'pass');
   store.setTitle(user, '  Король   блефа ');
   store.addBadge(user, '🐍', 'Самая хитрая', 'admin');
@@ -222,18 +221,17 @@ test('personal touches: admin titles and badges, your own birthday (birthday hat
   assert.strictEqual(store.publicProfile(user).equipped.hat, undefined);
 });
 
-test('site features: defaults (family off), changed by the admin, saved', () => {
-  const dir = tmp();
-  const store = new UserStore(dir);
+test('site features: defaults (family off), changed by the admin, saved', t => {
+  const { open } = tmp(t);
+  const store = open(UserStore);
   assert.deepStrictEqual(store.features, { family: false, voice: true, transcripts: true, signup: true });
   store.setFeatures({ family: true, voice: false, bogus: true });
   store.saveNow();
-  assert.deepStrictEqual(new UserStore(dir).features, { family: true, voice: false, transcripts: true, signup: true });
+  assert.deepStrictEqual(open(UserStore).features, { family: true, voice: false, transcripts: true, signup: true });
 });
 
-test('site chips: the welcome gift, the daily bonus with its streak, achievements paid once', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chips-'));
-  const store = new UserStore(dir);
+test('site chips: the welcome gift, the daily bonus with its streak, achievements paid once', t => {
+  const store = tmp(t).open(UserStore);
   reg(store, 'Ann', 'secret');
   const u = store.byName('Ann');
   assert.strictEqual(store.wallet(u).chips, 500);
@@ -250,9 +248,9 @@ test('site chips: the welcome gift, the daily bonus with its streak, achievement
   for (const view of ['publicProfile', 'selfProfile', 'walletView', 'adminView']) assert.ok(!/usdt|TQn9/i.test(JSON.stringify(store[view](u))), view);
 });
 
-test('email: required for new accounts, unique, login by email, optional for older accounts', () => {
-  const dir = tmp();
-  const store = new UserStore(dir);
+test('email: required for new accounts, unique, login by email, optional for older accounts', t => {
+  const { open } = tmp(t);
+  const store = open(UserStore);
   assert.throws(() => store.register('Ann', 'pass', null, {}), /err\.emailInvalid/);
   assert.throws(() => store.register('Ann', 'pass', null, { email: 'not-an-email' }), /err\.emailInvalid/);
   const { user: ann } = store.register('Ann', 'pass', null, { email: '  Ann@Example.COM ' });
@@ -283,14 +281,14 @@ test('email: required for new accounts, unique, login by email, optional for old
   assert.ok(store.byToken(r.token));
   assert.ok(store.login('Ann', 'newpass').token);
   store.saveNow();
-  assert.strictEqual(new UserStore(dir).byEmail('ANN@example.com').id, ann.id);
+  assert.strictEqual(open(UserStore).byEmail('ANN@example.com').id, ann.id);
 });
 
-test('database: the old users.json is imported once, as it was', () => {
-  const dir = tmp();
+test('database: the old users.json is imported once, as it was', t => {
+  const { dir, open } = tmp(t);
   const legacy = { users: { u1: { id: 'u1', username: 'Вася', salt: 's', hash: 'h', likes: 3, dislikes: 1, createdAt: 1 } }, sessions: { abc: 'u1' }, invites: {}, ratingLog: [{ from: 'u1', to: 'u1', value: 1, at: 1 }], features: { family: true } };
   fs.writeFileSync(path.join(dir, 'users.json'), JSON.stringify(legacy));
-  const store = new UserStore(dir);
+  const store = open(UserStore);
   // the accounts from before keep everything
   assert.deepStrictEqual(store.users, legacy.users);
   assert.deepStrictEqual(store.sessions, legacy.sessions);
@@ -301,12 +299,11 @@ test('database: the old users.json is imported once, as it was', () => {
   store.users.u1.likes = 4;
   store.register('Новый', 'pass', null, { email: 'new@example.com' });
   store.saveNow();
-  assert.strictEqual(new UserStore(dir).users.u1.likes, 4);
+  assert.strictEqual(open(UserStore).users.u1.likes, 4);
 });
 
-test('guests: a name is enough; saved later with everything kept; unsaved ones removed after a month', () => {
-  const dir = tmp();
-  const store = new UserStore(dir);
+test('guests: a name is enough; saved later with everything kept; unsaved ones removed after a month', t => {
+  const store = tmp(t).open(UserStore);
   const { user: ann } = store.register('Аня', 'pass', null, { email: mail() });
   const g = store.createGuest('  Аня ');
   assert.strictEqual(g.user.username, 'Аня 2'); // the name is taken: a number is added
