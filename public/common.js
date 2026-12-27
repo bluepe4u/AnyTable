@@ -489,9 +489,9 @@ function suggestName() {
 function renderAuthMode() {
   const m = authMode;
   suggestName();
-  $('#nameBtn').classList.toggle('hidden', m !== 'guest');
-  $('#nameBtn').title = t('guest.another');
-  $('#nameBtn').setAttribute('aria-label', t('guest.another'));
+  $('#guestNameBtn').classList.toggle('hidden', m !== 'guest');
+  $('#guestNameBtn').title = t('guest.another');
+  $('#guestNameBtn').setAttribute('aria-label', t('guest.another'));
   document.body.classList.toggle('invited', !!inviteCode()); // on a phone the way in comes first (ds.css)
   for (const b of $$('[data-auth-mode]')) b.classList.toggle('active', b.dataset.authMode === m);
   $('.auth-tabs').classList.toggle('hidden', m === 'reset');
@@ -529,7 +529,7 @@ $('#inviteField').insertAdjacentHTML('afterend', `<label id="recoverField" class
   <input id="authRecovery" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></label>`);
 $('#authSubmit').insertAdjacentHTML('afterend', '<button type="button" id="forgotBtn" class="link-btn"></button><button type="button" id="codeBtn" class="link-btn hidden" data-i18n="auth.haveCode"></button>');
 $('.auth-tabs').insertAdjacentHTML('afterbegin', '<button type="button" data-auth-mode="guest" data-i18n="auth.play"></button>');
-$('#nameBtn').onclick = () => {
+$('#guestNameBtn').onclick = () => {
   const field = $('#authUser'), old = field.value;
   while (field.value === old) field.value = guestName(anyGuestName());
 };

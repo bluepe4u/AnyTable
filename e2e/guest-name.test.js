@@ -71,7 +71,7 @@ test('logging in and signing up start with an empty field', async t => {
   for (const m of ['register', 'login']) {
     await mode(page, m);
     assert.equal(await name(page), '');
-    assert.equal(await page.isVisible('#nameBtn'), false);
+    assert.equal(await page.isVisible('#guestNameBtn'), false);
     await mode(page, 'guest');
     assert.match(await name(page), LATIN);
   }
@@ -98,7 +98,7 @@ test('the card fits every screen, and the button is big enough', async t => {
     // the longest name there is
     await page.evaluate(() => { $('#authUser').value = lang === 'ru' ? 'Волшебная Черепаха' : 'Starry Hedgehog'; });
     const { over, cut, button } = await page.evaluate(() => {
-      const field = $('#authUser'), { width, height } = $('#nameBtn').getBoundingClientRect();
+      const field = $('#authUser'), { width, height } = $('#guestNameBtn').getBoundingClientRect();
       return { over: document.documentElement.scrollWidth - innerWidth, cut: field.scrollWidth - field.clientWidth, button: Math.min(width, height) };
     });
     if (process.env.PICTURES) await page.screenshot({ path: path.join(process.env.PICTURES, `guest-name-${locale}-${width}.png`) });
