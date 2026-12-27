@@ -150,9 +150,16 @@ for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['s
     await ann.game.locator('#openRules').click();
     await fitsNow(ann, `${game}: all house rules`);
     const last = ann.game.locator('#houseRules .sheet-body').locator('input:not([type=hidden]), select, button').filter({ visible: true }).last();
-    for (const next = ann.game.locator('#houseRules .dc-pages button').last(); await next.count() && await next.isEnabled();) await next.click();
-    const [box, sheet] = [await last.boundingBox(), await ann.game.locator('#houseRules .sheet').boundingBox()];
-    assert.ok(box.y > sheet.y && box.y + box.height <= sheet.y + sheet.height, `${game}: the last rule is out of sight`);
+    // (pressed through the page: just after the phone is turned, the arrows may go, because everything fits now)
+    const next = () => { const b = [...document.querySelectorAll('#houseRules .dc-pages button')].at(-1); if (!b || b.disabled) return false; b.click(); return true; };
+    let seen = false;
+    for (let i = 0; i < 50 && !seen; i++) {
+      while (await ann.inGame(next));
+      const [box, sheet] = [await last.boundingBox(), await ann.game.locator('#houseRules .sheet').boundingBox()];
+      seen = box.y > sheet.y && box.y + box.height <= sheet.y + sheet.height;
+      if (!seen) await ann.waitForTimeout(100);
+    }
+    assert.ok(seen, `${game}: the last rule is out of sight`);
     await ann.keyboard.press('Escape');
     await ann.game.locator('#houseRules').waitFor({ state: 'hidden' });
     await ann.inGame(() => openRules());
@@ -352,6 +359,18 @@ test('Kingdoms: a hand of any size stays in the window', { timeout: 90000 }, asy
       const fits = () => { const low = document.querySelector('#myBoard').getBoundingClientRect().bottom; return low <= innerHeight + 1 && [...document.querySelectorAll('#cities .dcard, #myBoard .hand .card-btn')].every(c => !c.checkVisibility() || c.getBoundingClientRect().right <= innerWidth && c.getBoundingClientRect().bottom <= c.closest('.opp, .my-board').getBoundingClientRect().bottom + 1); };
       await until(ann, fits, `${box}: ${size} cards don't fit with ${bots + 1} players`);
     }
+    // a font that comes late takes room from the hand, while the board keeps its size. The cards follow at
+    // once, not at the next move, which may be her own
+    await quiet(ann);
+    const over = await ann.inGame(async () => {
+      const style = document.createElement('style');
+      style.textContent = '#myBoard .hand { margin-top: 12px !important; }';
+      document.head.append(style);
+      const over = () => { const low = document.querySelector('#myBoard .hand').getBoundingClientRect().bottom; return [...document.querySelectorAll('#myBoard .hand .card-btn')].filter(c => c.getBoundingClientRect().bottom > low + 1).length; };
+      for (let i = 0; i < 20 && over(); i++) await new Promise(requestAnimationFrame);
+      return over();
+    });
+    assert.equal(over, 0, `${box}: cards below the hand's place after it got lower`);
     await done(ann);
   }));
 });
