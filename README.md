@@ -258,7 +258,7 @@ accounts and photos with Mafia, and keeps its own stats and leaderboard.
   and `board3d.js` draws the 3D one. The 3D board only shows what `mono.js` tells it; the page's own
   squares lie over it, so clicks and highlights work the same on both. Without 3D, or with the
   "3D board" switch off, the flat board is played. Add `?3d` to the address to see it on a computer
-  without a graphics card.
+  without a graphics card. `zoom.js` brings either board closer during a move or while a building goes up.
 
 ## Шпион (Find the spy)
 
