@@ -1,0 +1,221 @@
+'use strict';
+
+// The stream picture (src/live.js): a real connection to it, while real rooms are played. What it
+// receives ends up on a stream, so these tests are about what must never be in there.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const { Server } = require('socket.io');
+const { UserStore } = require('../src/users');
+const { Room } = require('../src/game');
+const { createLive } = require('../src/live');
+// the client the pages load
+const { io: connect } = require(path.join(path.dirname(require.resolve('socket.io')), '..', 'client-dist', 'socket.io.js'));
+
+const NAMES = ['Ann', 'Ben', 'Cid', 'Dee', 'Eva', 'Fay'];
+const DEAL = ['mafia', 'cop', 'doctor', 'hooker', 'citizen', 'citizen'];
+
+async function site(t) {
+  const users = new UserStore(fs.mkdtempSync(path.join(os.tmpdir(), 'live-')));
+  const rooms = new Map(), told = [];
+  const server = http.createServer(), io = new Server(server);
+  const live = createLive({ io, users, rooms, tell: (userId, open) => told.push([userId, open]) });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  const url = `http://127.0.0.1:${server.address().port}`, clients = [];
+  t.after(() => { for (const c of clients) c.disconnect(); io.close(); clearTimeout(users.saveTimer); });
+
+  return {
+    users, rooms, live, told, url,
+    user: name => users.createGuest(name).user,
+    // a room with these players; the first one is the streamer
+    room(people, code = 'WXYZ') {
+      const room = new Room({ code, setTimer: () => 0, clearTimer: () => {}, rng: () => 0, onChange: r => live.update(r), profileOf: id => users.publicProfile(users.users[id]) });
+      rooms.set(code, room);
+      for (const u of people) room.join(u.username, { userId: u.id });
+      return room;
+    },
+    // a streaming program with this link: `seen` has every picture it got
+    async obs(key) {
+      const socket = connect(`${url}/live`, { auth: { key }, transports: ['websocket'], forceNew: true, reconnection: false });
+      clients.push(socket);
+      const seen = [], events = [];
+      socket.onAny((event, view) => { events.push(event); if (event === 'picture') seen.push(view); });
+      const error = await new Promise(done => { socket.once('picture', () => done(null)); socket.once('connect_error', e => done(e.message)); });
+      return { socket, seen, events, error, last: () => seen.at(-1) };
+    },
+  };
+}
+// messages in both directions have arrived
+const settle = () => new Promise(done => setTimeout(done, 60));
+
+function deal(room, roles) {
+  const count = role => roles.filter(r => r === role).length;
+  room.updateSettings(room.players[0].id, { roleCounts: { mafia: count('mafia'), cop: count('cop'), doctor: count('doctor'), hooker: count('hooker') } });
+  room.start(room.players[0].id);
+  room.players.forEach((p, i) => { p.role = roles[i]; });
+}
+// everyone with a night move makes it; the Mafia take `victim`
+function playNight(room, victim) {
+  const by = role => room.players.find(p => p.role === role && p.alive);
+  const moves = [['cop', by('mafia')], ['doctor', by('mafia')], ['hooker', by('cop')], ['mafia', victim]];
+  for (const [role, target] of moves) if (by(role) && room.phase === 'night') room.nightAction(by(role).id, target.id);
+}
+const talk = room => { while (room.phase === 'speech') room.endSpeech(room.speech.order[room.speech.index]); };
+
+test('a whole game: no code, ids, chats or roles before the table may see them', async t => {
+  const s = await site(t), people = NAMES.map(s.user), room = s.room(people);
+  room.join('Watcher', { userId: s.user('Watcher').id, spectate: true });
+  const obs = await s.obs(s.users.liveKey(people[0]));
+  assert.strictEqual(obs.last().phase, 'lobby');
+  assert.deepStrictEqual(obs.last().players.map(p => p.streamer), [true, false, false, false, false, false]);
+
+  room.updateSettings(room.players[0].id, { revealRoleOnDeath: false });
+  deal(room, DEAL);
+  const [ann, ben, cid, , eva] = room.players;
+  room.sendChat(ann.id, 'mafia', 'mafia-chat-secret');
+  playNight(room, eva);
+  room.sendChat(eva.id, 'dead', 'graveyard-chat-secret');
+  room.sendChat(ben.id, 'town', 'town-chat-words');
+  await settle();
+  assert.strictEqual(obs.last().phase, 'speech');
+  assert.strictEqual(obs.last().players[4].alive, false);
+  assert.deepStrictEqual(obs.last().story.map(e => e.key), ['log.morningKilled']);
+  talk(room);
+  room.vote(ben.id, ann.id);
+  room.vote(cid.id, 'skip');
+  await settle();
+  assert.deepStrictEqual(obs.last().votes, [{ from: 1, to: 0 }, { from: 2, to: 'skip' }]);
+
+  assert.ok(obs.seen.every(v => v.players.every(p => p.role === null)), 'no role before the end');
+  for (const p of room.players.filter(x => x.alive && x !== ben && x !== cid)) room.vote(p.id, p === ann ? 'skip' : ann.id);
+  await settle();
+  assert.strictEqual(obs.last().winner, 'town');
+  assert.deepStrictEqual(obs.last().players.map(p => p.role), DEAL, 'the end shows every role');
+
+  const all = JSON.stringify(obs.seen);
+  const never = [room.code, 'secret', 'town-chat-words', 'Watcher', room.gameId, ...[...room.players, ...room.spectators].flatMap(p => [p.id, p.token, p.userId])];
+  for (const text of never) assert.ok(text && !all.includes(text), `${text} is not in the picture`);
+  assert.deepStrictEqual(new Set(obs.events), new Set(['picture']));
+});
+
+test('two deals that look the same at the table give the same pictures', async t => {
+  const pictures = [];
+  for (const roles of [DEAL, ['citizen', 'mafia', 'hooker', 'cop', 'citizen', 'doctor']]) {
+    const s = await site(t), people = NAMES.map(s.user), room = s.room(people);
+    room.updateSettings(room.players[0].id, { revealRoleOnDeath: false });
+    const obs = await s.obs(s.users.liveKey(people[0]));
+    deal(room, roles);
+    playNight(room, room.players[4]);
+    talk(room);
+    room.vote(room.players[0].id, room.players[2].id);
+    await settle();
+    // the clocks run from when each game started
+    pictures.push(obs.seen.map(v => ({ ...v, until: !!v.until })));
+  }
+  assert.strictEqual(pictures[0].at(-1).phase, 'vote');
+  assert.deepStrictEqual(pictures[0], pictures[1]);
+});
+
+test('a move at night sends nothing: the traffic does not tell who has a role', async t => {
+  const s = await site(t), people = NAMES.map(s.user), room = s.room(people);
+  const obs = await s.obs(s.users.liveKey(people[0]));
+  deal(room, DEAL);
+  await settle();
+  const sent = obs.events.length;
+  room.nightAction(room.players[1].id, room.players[0].id);
+  room.nightAction(room.players[2].id, room.players[3].id);
+  room.sendChat(room.players[0].id, 'mafia', 'hello');
+  await settle();
+  assert.strictEqual(room.phase, 'night');
+  assert.strictEqual(obs.events.length, sent);
+});
+
+test('a role is shown for a player who is out only when the room reveals roles', async t => {
+  for (const reveal of [true, false]) {
+    const s = await site(t), people = NAMES.map(s.user), room = s.room(people);
+    room.updateSettings(room.players[0].id, { revealRoleOnDeath: reveal });
+    const obs = await s.obs(s.users.liveKey(people[0]));
+    deal(room, DEAL);
+    playNight(room, room.players[4]);
+    await settle();
+    assert.deepStrictEqual(obs.last().players.map(p => p.role), [null, null, null, null, reveal ? 'citizen' : null, null]);
+    assert.strictEqual(obs.last().story[0].params.role, reveal ? 'citizen' : null);
+  }
+});
+
+test('the link takes no moves, and its key is no login', async t => {
+  const s = await site(t), people = NAMES.map(s.user), room = s.room(people);
+  const key = s.users.liveKey(people[0]), obs = await s.obs(key);
+  const before = JSON.stringify(room), members = [...s.rooms.keys()];
+  for (const [event, payload] of [['create', {}], ['join', { code: room.code }], ['resume', { code: room.code }], ['start', {}], ['settings', { family: true }], ['chat', { channel: 'town', text: 'hi' }], ['leave', {}], ['kick', { playerId: room.players[1].id }]]) {
+    obs.socket.emit(event, payload);
+  }
+  await settle();
+  assert.strictEqual(JSON.stringify(room), before);
+  assert.deepStrictEqual([...s.rooms.keys()], members);
+  assert.ok(!s.users.byToken(key), 'nobody is signed in with it');
+  for (const view of [s.users.publicProfile(people[0]), s.users.selfProfile(people[0]), s.users.adminView(people[0])]) assert.ok(!JSON.stringify(view).includes(key));
+});
+
+test('a new link switches the old one off, and a wrong one shows nothing', async t => {
+  const s = await site(t), user = s.user('Ann'), old = s.users.liveKey(user);
+  assert.strictEqual(s.users.liveKey(user), old, 'the link stays the same');
+  const obs = await s.obs(old);
+  assert.strictEqual(obs.last(), null, 'no game yet');
+  const closed = new Promise(done => obs.socket.once('disconnect', done));
+  const fresh = s.live.renew(user);
+  await closed;
+  assert.notStrictEqual(fresh, old);
+  for (const key of [old, '', null, undefined, {}, 'constructor']) assert.strictEqual((await s.obs(key)).error, 'gone');
+  assert.strictEqual((await s.obs(fresh)).error, null);
+});
+
+test('the picture follows the player from room to room', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const s = await site(t), [ann, ben] = ['Ann', 'Ben'].map(s.user);
+  const obs = await s.obs(s.users.liveKey(ann));
+  assert.strictEqual(obs.last(), null);
+  const names = () => obs.last() && obs.last().players.map(p => p.name).join();
+
+  const first = s.room([ben, ann], 'AAAA');
+  await settle();
+  assert.strictEqual(names(), 'Ben,Ann');
+  // the page reloads: the picture stays
+  const seat = first.byUser(ann.id);
+  first.setConnected(seat.id, false);
+  await settle();
+  assert.strictEqual(names(), 'Ben,Ann');
+  t.mock.timers.tick(31000);
+  s.live.update(first);
+  await settle();
+  assert.strictEqual(obs.last(), null, 'after half a minute the player is gone');
+  first.setConnected(seat.id, true);
+  await settle();
+  assert.strictEqual(names(), 'Ben,Ann');
+
+  first.leave(seat.id);
+  s.room([ann], 'BBBB');
+  await settle();
+  assert.strictEqual(names(), 'Ann');
+  s.rooms.delete('BBBB');
+  s.live.update();
+  await settle();
+  assert.strictEqual(obs.last(), null, 'the room is gone');
+});
+
+test('the player hears when the picture opens and when the last one closes', async t => {
+  const s = await site(t), user = s.user('Ann'), key = s.users.liveKey(user);
+  const one = await s.obs(key), two = await s.obs(key);
+  assert.ok(s.live.isOpen(user.id));
+  one.socket.disconnect();
+  await settle();
+  assert.deepStrictEqual(s.told, [[user.id, true]]);
+  two.socket.disconnect();
+  await settle();
+  assert.deepStrictEqual(s.told, [[user.id, true], [user.id, false]]);
+  const many = await Promise.all(Array.from({ length: 12 }, () => s.obs(key)));
+  assert.strictEqual(many.filter(o => o.error === 'full').length, 2);
+});

@@ -16,6 +16,7 @@ const { attachCitadels } = require('./src/citadels/server');
 const { attachPoker } = require('./src/poker/server');
 const { Bots, people, personHere } = require('./src/bots');
 const { limitSocket } = require('./src/ratelimit');
+const { createLive } = require('./src/live');
 const { TableStore } = require('./src/tables');
 const { Archive } = require('./src/archive');
 const { Pledges } = require('./src/pledges');
@@ -311,6 +312,14 @@ app.get('/api/active', api(req => {
   return { rooms: mine.filter(r => r.phase !== 'ended') };
 }));
 
+// the private link to the stream picture (src/live.js), for OBS and the like
+app.post('/api/live', api(async req => {
+  const user = currentUser(req);
+  if (req.body.fresh) await throttle(`live:${user.id}`, 20, 3600);
+  const key = req.body.fresh ? live.renew(user) : users.liveKey(user);
+  return { link: `${siteUrl(req)}/live/?lang=${langOf(req)}#${key}`, open: live.isOpen(user.id) };
+}));
+
 // ---------- admin: decency and gifts ----------
 const adminUser = req => {
   const user = currentUser(req);
@@ -428,9 +437,7 @@ app.post('/api/admin/endRoom', api(req => {
     sock.leave(code);
     sock.emit('kicked', { closed: true });
   }
-  room.dispose();
-  rooms.delete(code);
-  scheduleSave();
+  dropRoom(room);
   return {};
 }));
 app.post('/api/admin/take', api(req => {
@@ -804,6 +811,11 @@ function refreshUser(userId) {
   poker.refreshUser(userId);
 }
 
+const live = createLive({
+  io, users, rooms,
+  tell: (userId, open) => { for (const sock of allSockets()) if (sock.data.userId === userId) sock.emit('live', { open }); },
+});
+
 const roomOptions = () => ({
   onChange: onRoomChange,
   profileOf: userId => users.publicProfile(users.users[userId]),
@@ -849,6 +861,7 @@ function scheduleSave() {
 
 function onRoomChange(room) {
   broadcast(room);
+  live.update(room);
   bots.update(room);
   scheduleSave();
 }
@@ -877,6 +890,13 @@ function createRoom() {
   return room;
 }
 
+function dropRoom(room) {
+  room.dispose();
+  rooms.delete(room.code);
+  live.update();
+  scheduleSave();
+}
+
 // the client sends its login token when connecting; it reconnects after logging in or out
 io.use((socket, next) => {
   socket.data.userId = users.byToken(socket.handshake.auth?.token)?.id || null;
@@ -885,6 +905,7 @@ io.use((socket, next) => {
 
 io.on('connection', socket => {
   limitSocket(socket);
+  if (live.isOpen(socket.data.userId)) socket.emit('live', { open: true });
   const me = () => {
     const user = users.users[socket.data.userId];
     if (!user) throw new GameError('err.loginRequired');
@@ -956,7 +977,7 @@ io.on('connection', socket => {
     socket.data.playerId = null;
     room.leave(pid);
     // nobody can miss a room where only bots are left
-    if (room.withBots() && !people(room).some(p => p.id !== pid)) { room.dispose(); rooms.delete(room.code); scheduleSave(); }
+    if (room.withBots() && !people(room).some(p => p.id !== pid)) dropRoom(room);
   });
   on('addBot', ({ lang }) => { const { room, pid } = ctx(); bots.add(room, pid, lang); });
 
@@ -1016,11 +1037,9 @@ io.on('connection', socket => {
 
 setInterval(() => {
   const now = Date.now();
-  for (const [code, room] of rooms) {
+  for (const room of rooms.values()) {
     if (!personHere(room) && now - room.lastActivity > ROOM_IDLE_MS) {
-      room.dispose();
-      rooms.delete(code);
-      scheduleSave();
+      dropRoom(room);
     }
   }
 }, 5 * 60 * 1000).unref();

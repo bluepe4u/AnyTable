@@ -1,0 +1,128 @@
+/* The stream picture (index.html, live.js). It is made for video: big names, nothing to press.
+   Everything is measured in rem, and one rem is a hundredth of a 1080p picture's height or so, so it
+   looks the same at every size. Keep to CSS that Chromium 103 knows: OBS 30 still has it. */
+
+@font-face { font-family: 'Dela Gothic One'; font-display: swap; src: url(../ds/fonts/dela-gothic-one-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Dela Gothic One'; font-display: swap; src: url(../ds/fonts/dela-gothic-one-cyrillic-400-normal.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Golos Text'; font-weight: 400 900; font-display: swap; src: url(../ds/fonts/golos-text-latin-wght-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212; }
+@font-face { font-family: 'Golos Text'; font-weight: 400 900; font-display: swap; src: url(../ds/fonts/golos-text-latin-ext-wght-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: 'Golos Text'; font-weight: 400 900; font-display: swap; src: url(../ds/fonts/golos-text-cyrillic-wght-normal.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+
+/* 192 x 108 rem at 16:9, 144 x 108 at 4:3 */
+html { font-size: min(calc(100vw / 144), calc(100vh / 108)); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { overflow: hidden; }
+
+/* the ground is on #stage: OBS makes the body see-through */
+#stage {
+  --ink: #1b1530; --ink-2: #544d6b; --ivory: #fff3dc; --red: #ff5a3c; --yellow: #ffc21a; --lilac: #ebe6f8; --violet: #4744db;
+  --title: 'Dela Gothic One', Impact, sans-serif;
+  position: fixed; inset: 0; overflow: hidden; background: #5f5cf0; color: var(--ink); font: 600 2.4rem/1.25 'Golos Text', system-ui, sans-serif; transition: background 1.2s;
+}
+#stage[data-phase="night"] { background: #242060; }
+#stage h1, #stage h2 { font-family: var(--title); font-weight: 400; line-height: 1.08; letter-spacing: -.01em; }
+
+/* ---------- what is going on ---------- */
+.banner { position: absolute; left: 3rem; top: 3rem; right: 3rem; height: 15rem; display: flex; align-items: center; gap: 2.6rem; padding: 0 3.4rem 0 2rem; border-radius: 3.6rem; background: #fff; box-shadow: 0 .8rem 0 rgba(27, 21, 48, .3); }
+.banner > div:last-child { min-width: 0; }
+.banner h1 { font-size: 5.4rem; white-space: nowrap; }
+.banner p { margin-top: .5rem; font-size: 3.1rem; color: var(--ink-2); white-space: nowrap; }
+.clock { flex: none; position: relative; width: 11rem; height: 11rem; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--c, var(--violet)) calc(var(--p, 1) * 360deg), var(--lilac) 0); font-size: 3.1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.clock::before { content: ''; position: absolute; inset: 1.1rem; border-radius: 50%; background: #fff; }
+.clock span { position: relative; }
+.clock.low { --c: var(--red); color: #b3200c; }
+.clock.none { display: none; }
+.clock.none + div { padding-left: 1.6rem; }
+
+/* ---------- the table ---------- */
+#table { position: absolute; left: 3rem; top: 21rem; right: 3rem; bottom: 2rem; }
+.mat { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, var(--ivory) 61%, var(--violet) 61.6%); box-shadow: 0 2.4rem 0 #3330a8; }
+.mat img { position: absolute; left: 50%; top: 50%; height: 42%; transform: translate(-50%, -54%); filter: drop-shadow(0 1rem 0 rgba(27, 21, 48, .16)); transition: opacity .8s; }
+.moon, #stage[data-phase="night"] .hat { opacity: 0; }
+#stage[data-phase="night"] .moon { opacity: 1; }
+#stage[data-phase="night"] .mat { background: radial-gradient(closest-side, #b9ae9c 61%, #33309e 61.6%); box-shadow: 0 2.4rem 0 #1b1852; }
+#stage[data-phase="vote"] .hat { opacity: .25; }
+
+/* a player: the piece stands on the table, the name is in front of it */
+.seat { position: absolute; width: 0; height: 0; transform: scale(var(--k, 1)); transition: left .6s, top .6s; }
+.piece { position: absolute; left: -3.1rem; bottom: 0; width: 6.2rem; transition: transform .5s; transform-origin: 50% 90%; }
+.piece svg, .piece img { display: block; width: 100%; fill: var(--seat); transition: transform .9s cubic-bezier(.5, 0, .8, .5), opacity .9s; transform-origin: 50% 88%; }
+.piece img { width: auto; height: 11.4rem; margin: 0 auto; position: relative; left: 50%; transform: translateX(-50%); }
+.plate { position: absolute; left: 0; top: .5rem; transform: translateX(-50%); height: 5.4rem; max-width: 26.4rem; display: flex; align-items: center; gap: .8rem; padding: 0 1.7rem 0 .8rem; border-radius: 3rem; background: #fff; box-shadow: 0 .5rem 0 rgba(27, 21, 48, .3); white-space: nowrap; }
+.chip { flex: none; display: grid; place-items: center; width: 3.7rem; height: 3.7rem; border-radius: 50%; background: var(--seat); color: var(--on, #fff); font-size: 2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.plate img[hidden] { display: none; }
+.plate img { flex: none; width: 4.2rem; height: 4.2rem; border-radius: 50%; object-fit: cover; }
+.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 2.6rem; font-weight: 700; }
+.tags { position: absolute; left: 0; top: 5rem; transform: translateX(-50%); display: flex; gap: .5rem; white-space: nowrap; }
+.tag { padding: .1rem 1.1rem .2rem; border-radius: 2rem; background: var(--lilac); font-size: 1.8rem; font-weight: 700; }
+.tag.on-air { background: var(--red); color: var(--ink); }
+.tag.mafia { background: #1b1530; color: #fff; }
+.tag.town { background: #d3f3df; color: #0d5c31; }
+
+.seat.speaking { z-index: 200 !important; }
+.speaking .piece { transform: scale(1.4); }
+.speaking .piece::before { content: ''; position: absolute; left: -2.4rem; right: -2.4rem; bottom: -.9rem; height: 3.6rem; border-radius: 50%; background: var(--yellow); animation: speak 1.6s ease-in-out infinite; }
+.speaking .piece svg { position: relative; }
+.speaking .plate { background: var(--yellow); }
+@keyframes speak { 50% { transform: scale(1.18); } }
+.out .piece svg { transform: rotate(-90deg) translate(-8%, 0); filter: grayscale(1) brightness(1.15); opacity: .75; }
+.out .piece img { transform: translateX(-50%) rotate(-90deg) translate(-8%, 0); filter: grayscale(.8); opacity: .8; }
+.out .plate { background: #cfcae0; }
+.out .name { color: var(--ink-2); text-decoration: line-through; text-decoration-thickness: .25rem; }
+#stage[data-phase="ended"] .out .piece > * { filter: none; opacity: 1; }
+#stage[data-phase="ended"] .out .piece svg { transform: none; }
+#stage[data-phase="ended"] .out .piece img { transform: translateX(-50%); }
+#stage[data-phase="ended"] .out .plate { background: #fff; }
+.won .plate { box-shadow: 0 0 0 .6rem var(--yellow), 0 1.1rem 0 rgba(27, 21, 48, .3); }
+
+/* who voted for whom: the voters' chips on one side of the piece, how many on the other */
+.votes { position: absolute; left: 3.8rem; bottom: .5rem; width: 15.4rem; display: flex; flex-wrap: wrap-reverse; gap: .7rem; }
+.count { position: absolute; right: 3.8rem; bottom: .5rem; min-width: 4.8rem; padding: 0 1.2rem; border-radius: 2.4rem; background: var(--red); box-shadow: 0 .5rem 0 #a8260f; font-size: 3.2rem; font-weight: 800; line-height: 4.8rem; text-align: center; }
+.right .votes { left: auto; right: 3.8rem; flex-direction: row-reverse; } .right .count { right: auto; left: 3.8rem; }
+.votes .chip, #skips .chip { width: 3.3rem; height: 3.3rem; font-size: 1.8rem; box-shadow: 0 .35rem 0 rgba(27, 21, 48, .35), 0 0 0 .25rem #fff; animation: drop .35s cubic-bezier(.2, 1.6, .5, 1) backwards; }
+@keyframes drop { from { transform: translateY(-3rem) scale(.4); opacity: 0; } }
+#skips { position: absolute; transform: translate(-50%, -50%); width: 34rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+#skips b { flex: 1 0 100%; text-align: center; font-size: 2.8rem; }
+#skips:empty, .votes:empty, .count:empty, .tags:empty { display: none; }
+
+/* ---------- beside the table: whose site it is, and what happened. The corner below stays empty for the camera ---------- */
+.logo { display: block; width: 100%; height: 7.4rem; fill: currentColor; }
+.logo .line { fill: var(--red); }
+.site { font-size: 2.4rem; font-weight: 700; text-align: right; }
+#story { list-style: none; margin-top: 2.4rem; display: flex; flex-direction: column; gap: .9rem; }
+#story li { display: flex; align-items: baseline; gap: 1.4rem; padding: .9rem 1.8rem; border-radius: 1.8rem; background: rgba(27, 21, 48, .34); font-size: 2.3rem; }
+#story small { flex: none; width: 8.4rem; font-size: 1.9rem; font-weight: 700; color: #d9d4ff; }
+#story b { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+
+/* ---------- a moment: it covers the table for a few seconds ---------- */
+#moment { position: absolute; left: 3rem; right: 3rem; top: 21rem; bottom: 2rem; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity .4s; z-index: 300; }
+#moment.on { opacity: 1; }
+.moment-card { display: flex; align-items: center; gap: 4rem; max-width: 112rem; padding: 4.6rem 6rem; border-radius: 5rem; background: var(--ink); color: #fff; box-shadow: 0 1.4rem 0 rgba(27, 21, 48, .45); transform: scale(.9); transition: transform .5s cubic-bezier(.2, 1.5, .5, 1); }
+#moment.on .moment-card { transform: none; }
+.picture { flex: none; display: grid; } .picture :is(img, svg) { height: 21rem; fill: var(--seat); }
+.moment-card p { font-size: 3rem; color: #d9d4ff; }
+.moment-card h2 { margin: .6rem 0; font-size: 6.4rem; overflow-wrap: anywhere; }
+.moment-card b { font-size: 3.2rem; font-weight: 700; color: var(--yellow); }
+.moment-card :is(.picture, p, b):empty { display: none; }
+.confetti { position: absolute; top: -4rem; width: 1.6rem; height: 2.6rem; z-index: 310; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(116rem) rotate(var(--r)); } }
+
+/* ---------- no game yet, or a link that no longer works ---------- */
+#wait { display: none; position: absolute; inset: 0; place-content: center; justify-items: center; gap: 2rem; padding: 4rem; text-align: center; color: #fff; }
+#wait img { height: 30rem; }
+#wait h1 { font-size: 7rem; }
+#wait p { max-width: 100rem; font-size: 3.2rem; }
+#stage[data-phase="wait"] > :not(#wait, #lost), #stage[data-phase="gone"] > :not(#wait) { display: none; }
+#stage[data-phase="wait"] #wait, #stage[data-phase="gone"] #wait { display: grid; }
+#lost { position: absolute; left: 3rem; bottom: 2rem; padding: .6rem 1.8rem; border-radius: 2rem; background: var(--ink); color: #fff; font-size: 2.2rem; z-index: 320; }
+#lost:empty { display: none; }
+
+/* ---------- a wide picture, 16:9 and the like: the table makes room for the rest ---------- */
+aside { display: none; }
+@media (min-aspect-ratio: 3/2) {
+  html { font-size: min(calc(100vw / 160), calc(100vh / 108)); }
+  .banner, #table, #moment { right: 53rem; }
+  aside { display: block; position: absolute; right: 3rem; top: 3rem; width: 47rem; color: #fff; }
+}
+
+@media (prefers-reduced-motion: reduce) { #stage, #stage * { transition: none !important; animation: none !important; } .confetti { display: none; } }
