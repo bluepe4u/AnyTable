@@ -543,7 +543,8 @@ class Room {
     this.inStep();
     this.winner = this.club.s.winner;
     if (!this.withBots()) {
-      const results = this.club.results();
+      // someone without an account who left (or deleted it) couldn't be told apart in the next game
+      const results = this.club.results().filter(r => r.userId || !this.player(r.id).left);
       this.standings = this.onClubEnd(this, results) || addScores(this.standings, results);
       this.onArchive(this.archiveRecord(this.winner));
     }

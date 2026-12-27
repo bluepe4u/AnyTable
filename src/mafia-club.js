@@ -651,7 +651,7 @@ class ClubGame {
       const left = gone(o => o.day === day && o.how !== 'shot').map(([id]) => name(id));
       const night = this.s.nights.find(x => x.day === day);
       return [
-        { type: 'vote', day, out: left.join(', ') || null },
+        ...(left.length ? left : [null]).map(out => ({ type: 'vote', day, out })), // a name each, as src/forget.js needs them
         ...(night ? [{ type: 'night', day, killed: night.killed ? name(night.killed) : null, saved: false }] : []),
       ];
     });

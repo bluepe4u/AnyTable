@@ -269,6 +269,7 @@ let first = true, lostTimer = null;
 socket.on('picture', (now, serverNow) => {
   const was = view;
   view = now;
+  if (view) for (const p of view.players) p.name = nameInLang(p.name);
   clockOff = serverNow - Date.now();
   draw(was);
 });
