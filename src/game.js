@@ -291,6 +291,7 @@ class Room {
       const sp = { id: id(), token: id(16), userId, name, connected: true };
       this.spectators.push(sp);
       if (!this.hostId) this.hostId = sp.id;
+      this.club?.presence(sp);
       this.touch();
       return sp;
     }
@@ -391,7 +392,7 @@ class Room {
     const p = this.member(pid);
     if (!p) return;
     p.connected = connected;
-    if (this.player(pid)) this.club?.presence(p);
+    this.club?.presence(p);
     if (connected && p.userId) this.cameAt.set(p.userId, Date.now());
     // a host who drops out of the lobby keeps the role for a while (a refresh, a flaky phone)
     if (this.hostTimer && this.hostTimer.pid === pid) { this.clearTimer(this.hostTimer.handle); this.hostTimer = null; }
@@ -500,6 +501,7 @@ class Room {
     return {
       players: this.players, setTimer: this.setTimer, clearTimer: this.clearTimer,
       assert: (ok, key, params) => this.assert(ok, key, params),
+      here: () => [...room.players, ...room.spectators].some(p => p.connected && !p.bot),
       shuffle: list => shuffle(list, this.rng),
       log: (key, params) => this.addPublic(key, params),
       changed: () => { if (room.club) { room.inStep(); room.touch(); } }, // nobody may see it half dealt

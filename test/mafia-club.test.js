@@ -694,6 +694,29 @@ test('when the connection was down for everybody, the first one back does not co
   assert.deepEqual(g.room.players.filter(p => !p.alive).map(p => p.seat + 1), [10]);
 });
 
+test('ten bots and someone who only watches: the clock runs while anyone is there', t => {
+  const g = table(t, { start: false, players: 1 });
+  g.room.setSpectating(g.host, true);
+  for (let i = 1; i <= 10; i++) g.room.join('Bot ' + i, { bot: i });
+  g.room.start(g.host);
+  g.to('speech');
+  // the only watcher is gone: it waits, also for someone new
+  g.room.setConnected(g.host, false);
+  g.pass(600);
+  assert.equal(g.s.held, true);
+  assert.deepEqual(g.s.away, {}, 'a watcher has no seat to lose');
+  g.room.setConnected(g.host, true);
+  assert.equal(g.s.held, false);
+  g.to('shot');
+  g.room.leave(g.host);
+  g.pass(600);
+  assert.equal(g.s.held, true);
+  g.room.join('Friend', { userId: 'friend' });
+  assert.equal(g.s.held, false);
+  g.to('over', 9000);
+  assert.equal(g.room.winner, 'draw'); // nobody moved, only the clock
+});
+
 test('a restart of the site: the game waits for the first one back and goes on', t => {
   const g = table(t);
   firstDay(g);

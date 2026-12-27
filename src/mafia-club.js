@@ -18,7 +18,8 @@
 //   best     whoever is killed on the first shooting night names three suspects
 //   news     a few seconds to read what just happened
 // The room (game.js) owns the players and passes itself in as `table`:
-// { players, assert(ok, key, params), log(key, params), changed(), ended(), shuffle(list), setTimer, clearTimer }.
+// { players, here(): is any person connected, playing or watching, assert(ok, key, params), log(key, params),
+//   changed(), ended(), shuffle(list), setTimer, clearTimer }.
 
 const SEATS = 10;
 const TEAM = { citizen: 'town', sheriff: 'town', don: 'mafia', mafia: 'mafia' };
@@ -163,7 +164,7 @@ class ClubGame {
     this.timers.stage = this.table.setTimer(() => {
       if (this.seq !== seq || this.s.stage === 'over') return;
       // nobody is here (the site restarted, the network is down for all): wait for the first one back
-      if (!this.table.players.some(p => p.connected && !p.bot)) this.s.held = true;
+      if (!this.table.here()) this.s.held = true;
       else this.next();
     }, Math.max(0, this.s.endsAt - Date.now()));
   }
@@ -177,13 +178,13 @@ class ClubGame {
     this.arm();
   }
 
-  // the connection of a player came back or was lost
+  // the connection of a player, or of someone who watches, came back or was lost
   presence(p) {
     const s = this.s;
     if (s.stage === 'over') return;
     const now = Date.now();
     if (p.connected) delete s.away[p.id];
-    else s.away[p.id] ||= now;
+    else if (this.player(p.id)) s.away[p.id] ||= now;
     if (s.held && p.connected) {
       s.held = false;
       for (const id of Object.keys(s.away)) s.away[id] = now; // nobody was here, so nobody is late yet
