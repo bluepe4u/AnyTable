@@ -546,18 +546,20 @@ const stt = new SttQueue({
 async function drained(code, day) {
   for (let i = 0; i < 60 && stt.pending(code, day); i++) await new Promise(r => setTimeout(r, 2000));
 }
+// everyone a clip or a note may name, for when one of them deletes the account before it's back
+const namesIn = room => namesNow([...room.players, ...room.spectators, ...room.formerly]);
 const roundJobs = new Map(); // room code -> the latest round note in progress
 function noteRound(room, day) {
   if (!room.settings.transcripts || !insights.enabled()) return;
   const { code, gameId } = room;
-  const current = namesNow([...room.players, ...room.spectators]);
   const job = (roundJobs.get(code) || Promise.resolve()).then(async () => {
     await drained(code, day);
     if (room.gameId !== gameId) return;
     const input = room.roundInput(day);
     if (!input.lines.length) return; // nothing was said (or transcribed) that day
+    const names = namesIn(room);
     const note = await insights.analyzeRound(input, AI_LANG);
-    if (note) room.addRoundNote(gameId, day, current(note));
+    if (note) room.addRoundNote(gameId, day, names(note));
   }).catch(e => console.error('Round note failed:', e.message));
   roundJobs.set(code, job);
 }
@@ -565,18 +567,17 @@ function noteRound(room, day) {
 async function finishMafiaGame(game, record) {
   const room = rooms.get(record.code);
   if (!room || !room.settings.transcripts) return;
-  const current = namesNow([...game.players, ...game.named]);
   await drained(record.code);
   await roundJobs.get(record.code);
   if (room.gameId === record.gameId) {
-    game.transcript = current(room.transcript.map(({ name, text, at, phase, day, channel }) => ({ name, text, at, phase, day, channel })).slice(-1500));
+    game.transcript = room.transcript.map(({ name, text, at, phase, day, channel }) => ({ name, text, at, phase, day, channel })).slice(-1500);
     game.named = room.alsoNamed();
     game.roundNotes = room.roundNotes;
     archive.save();
   }
   if (!insights.enabled() || game.transcript.length < 3) return;
-  const written = namesNow([...game.players, ...game.named]);
-  const ins = written(await insights.analyzeMafia(game, AI_LANG));
+  const names = namesNow([...game.players, ...game.named]);
+  const ins = names(await insights.analyzeMafia(game, AI_LANG));
   if (!ins) return;
   archive.setInsights(game.id, ins);
   rooms.get(record.code)?.setInsights(record.gameId, ins);
@@ -593,10 +594,9 @@ app.post('/api/voice/clip', express.raw({ type: () => true, limit: '3mb' }), api
   const day = Number(req.query.day);
   if (!['night', 'speech', 'vote'].includes(phase) || !Number.isInteger(day) || day < room.day - 1 || day > room.day) throw new GameError('err.gameNotRunning');
   if (!Buffer.isBuffer(req.body) || req.body.length < 1500) return {}; // a click, not speech
-  const people = [...room.players, ...room.spectators];
-  const names = people.map(p => p.name).join(', ');
+  const names = [...room.players, ...room.spectators].map(p => p.name).join(', ');
   stt.add({
-    names: namesNow(people), // the text may come after one of them deleted their account
+    names: namesIn(room), // the text may come after one of them deleted their account
     code: room.code, gameId: room.gameId, pid: member.id, phase, day, audio: req.body, mime: req.get('content-type') || 'audio/webm',
     lang: AI_LANG, prompt: `Игра «Мафия», игроки: ${names}. Мафия, мирный житель, комиссар, доктор, путана, голосую, пропускаю, ночь, день, подозреваю.`,
   });

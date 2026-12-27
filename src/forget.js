@@ -59,8 +59,8 @@ function labelFor(user, games, rooms) {
 }
 
 // The AI's notes and the last voice clips arrive a while after they were asked for: names deleted in
-// the meantime are replaced in them too. Call it when asking, and the result on what arrives. It goes
-// by the account's id, as somebody may have left the room before they deleted it.
+// the meantime are replaced in them too. Call it when asking, with everyone the answer may name, and
+// the result on what arrives.
 const forgotten = new Map(); // account id -> its label, since the server started
 function namesNow(players) {
   const then = players.map(p => ({ userId: p.userId, name: p.name }));
