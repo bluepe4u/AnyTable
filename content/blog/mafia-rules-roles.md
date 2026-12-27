@@ -19,12 +19,12 @@ You don't need cards or a narrator to play it online: on [Houseruled](/mafia/) e
 | Mafia | Mafia | Knows the other mafia; together they pick a victim (or nobody). |
 | Cop (detective) | Town | Checks one player and learns whether they are mafia. |
 | Doctor | Town | Saves one player from tonight's kill. |
-| Hooker | Town | Visits one player and cancels their move for the night. |
+| Singer | Town | Visits one player and cancels their move for the night. |
 
 A few details that decide games:
 
 - **The doctor** can't save the same player two nights in a row, and can save themselves only once per game.
-- **The hooker** cancels the move of whoever she visits. If she visits a mafia member, nobody dies that night, which can tip off the town.
+- **The singer** sings whoever they visit to sleep, which cancels that player's move. If it's a mafia member, nobody dies that night, which can tip off the town.
 - **The cop** learns the truth but has to decide when to reveal it. Speak too early and the mafia kills you tonight.
 
 ## How a round goes
@@ -38,14 +38,13 @@ The game repeats until one side wins. Players who are out stay to watch and can 
 
 ## How many mafia?
 
-A good rule of thumb is one mafia for every three players:
+Houseruled suggests one mafia for every four players:
 
-- 4–5 players: 1 mafia
-- 6–8 players: 2 mafia
-- 9–11 players: 3 mafia
-- 12 players: 4 mafia
+- 4–7 players: 1 mafia
+- 8–11 players: 2 mafia
+- 12 players: 3 mafia
 
-Add a cop from four players and a doctor from five; the hooker joins from nine. That's the set Houseruled suggests by default, and the host can change it in the lobby.
+Add a cop from four players and a doctor from five; the singer joins from nine. The host can change the set in the lobby. The usual one in three is hard on the town: [this table](/blog/how-many-mafia/) shows how often it wins with each split.
 
 ## Tips for the town
 
