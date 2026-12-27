@@ -62,7 +62,7 @@ function createAssets({ pagesDir, publicDir, extra = {}, watch = false }) {
     for (const [url, f] of files) if (f.raw !== undefined) finish(url, f, folders, new Set());
     words = dictionaries();
   }
-  const NAMED_LATER = /`((?:\.{0,2}\/)[\w./-]*\/)(\$\{[^`]*?\.(?:glb|webp|png|svg))`/g;
+  const NAMED_LATER = /`((?:\.{0,2}\/)[\w./-]*\/)(\$\{[^`]*?\.(?:glb|webp|png|svg|mp3))`/g;
   const IMPORT = /((?:\bfrom|\bimport)\s*\(?\s*)(["'])(\.{0,2}\/[^"'\n]+?\.js)\2/g;
   const CSS_URL = /url\((["']?)([^"')\s?#]+)\1\)/g;
   const resolve = (from, to) => path.posix.resolve(path.posix.dirname(from), to) + (to.endsWith('/') ? '/' : '');

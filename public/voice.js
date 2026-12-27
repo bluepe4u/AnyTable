@@ -397,8 +397,8 @@ const Voice = (() => {
   const glow = document.head.appendChild(document.createElement('style'));
   let glowing = '';
   function paintSpeaking() {
-    const on = [];
-    if (joined && !(cfg.glow && !cfg.glow())) {
+    let on = [];
+    if (joined) {
       for (const [pid, l] of levels) {
         l.an.getByteTimeDomainData(l.buf);
         let sum = 0;
@@ -407,6 +407,8 @@ const Voice = (() => {
         if (Math.sqrt(sum / l.buf.length) > 6 && !quiet) on.push(pid.replace(/[^\w-]/g, ''));
       }
     }
+    Sounds.duck(on.length > 0); // the game's sounds make room for the voice
+    if (cfg.glow && !cfg.glow()) on = [];
     const key = on.sort().join();
     if (key === glowing) return;
     glowing = key;

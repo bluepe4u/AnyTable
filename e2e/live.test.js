@@ -240,9 +240,155 @@ test('Find the spy: from the lobby to the final scores, and nothing secret on th
   await Promise.all([live.context().close(), page.context().close()]);
 });
 
+// a Poker room of the streamer's, with players who only do what the test says, and no clock
+async function pokerRoom(page, names) {
+  await page.click('#createBtn');
+  await page.locator('#lobby').waitFor();
+  await clearDialogs(page);
+  const code = await page.evaluate(() => state.code);
+  await server.room(code, (room, others) => {
+    room.withBots = () => true; // as with bots: nobody pays for their chips
+    for (const name of others) room.join(name);
+    room.updateSettings(room.hostId, { turnSeconds: 0, showEquity: true });
+  }, names);
+  await page.waitForFunction(n => state.players.length === n && state.settings.turnSeconds === 0, names.length + 1);
+  return code;
+}
+// chosen cards for everybody and the board; the deck is dealt from its end, with a card burnt before each street
+const rig = (code, holes, board) => server.room(code, (room, [own, [a, b, c, turn, river]]) => {
+  const h = room.g.hand, used = [...Object.values(own).flat(), a, b, c, turn, river];
+  const [x, y, z, ...rest] = [...'23456789TJQKA'].flatMap(r => [...'shdc'].map(s => r + s)).filter(card => !used.includes(card));
+  for (const id of h.seats) h.hole[id] = own[room.nameOf(id)];
+  h.deck = [...rest, river, z, turn, y, c, b, a, x];
+  room.touch();
+  return h.seats.map(id => room.nameOf(id));
+}, [holes, board]);
+// everybody stays in, to the next street
+const calls = code => server.room(code, room => {
+  const { hand } = room.g, { street } = hand;
+  while (hand.stage === 'betting' && hand.street === street) room.act(hand.toAct, room.options(hand.toAct).canCheck ? 'check' : 'call');
+});
+
+test('Poker: closed cards stay closed, the last card turns over before the winner is named, and the session ends', async () => {
+  const { page, link } = await streamer('Streamer poker', 'poker');
+  const live = await obs(link);
+  await page.locator('body.on-air').waitFor();
+  await page.click('#liveClose');
+  const code = await pokerRoom(page, ['Ann', 'Ben']);
+  await live.waitForFunction(() => document.querySelectorAll('.seat .piece svg').length === 3);
+  await picture(live, 'live-poker-1-lobby');
+  // what was on the picture, change by change: the phase, and if anybody was named the winner
+  await live.evaluate(() => {
+    window.seen = [];
+    new MutationObserver(() => {
+      const now = `${stage.dataset.phase}${/\bwins?\b/.test($('#title').innerText + $('#story').innerText) ? ' told' : ''}`;
+      if (seen.at(-1) !== now) seen.push(now);
+    }).observe(stage, { subtree: true, childList: true, attributes: true });
+  });
+  await page.click('#startBtn');
+  await live.locator('#stage[data-phase="betting"]').waitFor();
+  const names = await rig(code, { 'Streamer poker': ['As', 'Ad'], Ann: ['Kc', 'Kh'], Ben: ['7d', '2c'] }, ['Ks', 'Qh', '3d', 'Ac', '5s']);
+  assert.deepEqual(names.sort(), ['Ann', 'Ben', 'Streamer poker']);
+  await page.waitForFunction(() => state.game.hand.hole[state.me.id]?.join() === 'As,Ad');
+  const text = sel => live.locator(sel).innerText(), shown = sel => live.locator(`${sel} [data-card]`).evaluateAll(all => all.map(e => e.dataset.card));
+  const closed = async board => {
+    await live.waitForFunction(n => document.querySelectorAll('.board [data-card]').length === n, board.length);
+    assert.deepEqual([await shown('.board'), await shown('.seat'), await live.locator('.seat .card.back').count()], [board, [], 6]);
+    const all = await live.evaluate(() => JSON.stringify(view) + document.documentElement.outerHTML);
+    for (const secret of [code, 'As', 'Kc', '7d', 'Ac', '5s']) assert.equal(new RegExp(`\\b${secret}\\b`).test(all), false, `${secret} is not there`);
+  };
+  await closed([]);
+  assert.match(await text('#title'), /^.+ to act$/);
+  assert.equal(await text('#sub'), 'Hand #1 · Preflop · Blinds 5/10');
+  assert.deepEqual((await live.locator('.bet').allInnerTexts()).sort(), ['10', '5']);
+  await calls(code);
+  await closed(['Ks', 'Qh', '3d']);
+  assert.equal(await text('.pot b'), '30');
+  await picture(live, 'live-poker-2-flop');
+
+  await server.room(code, room => { while (room.g.hand.stage === 'betting') room.act(room.g.hand.toAct, room.nameOf(room.g.hand.toAct) === 'Ben' ? 'fold' : 'allin'); });
+  await live.locator('#stage[data-phase="runout"]').waitFor();
+  assert.deepEqual((await shown('.seat')).sort(), ['Ad', 'As', 'Kc', 'Kh'], 'who is all in shows their cards, who folded does not');
+  assert.equal(await live.locator('.score', { hasText: '%' }).count(), 2, 'their chances');
+  await picture(live, 'live-poker-3-allin');
+  await live.locator('#stage[data-phase="done"]').waitFor({ timeout: 20000 });
+  assert.equal(await text('#title'), 'Streamer poker wins 1,010');
+  assert.equal(await text('#sub'), 'Hand #1 · Three of a kind, Aces');
+  assert.deepEqual((await live.locator('.card.lit').evaluateAll(all => all.map(e => e.dataset.card))).sort(), ['Ac', 'Ad', 'As']);
+  assert.equal(await text('#story'), '#1\nStreamer poker wins 1,010 · Three of a kind');
+  await picture(live, 'live-poker-4-done');
+  assert.deepEqual(await live.evaluate(() => seen), ['betting', 'runout', 'show', 'done told']);
+  await server.room(code, room => { if (room.phase === 'playing') room.finish(room.hostId); });
+  await live.locator('#stage[data-phase="ended"]').waitFor();
+  assert.equal(await text('#title'), 'Streamer poker wins!');
+  assert.equal(await text('.seat.won .score'), '+510');
+  assert.equal(await live.locator('.card').count(), 0, 'the cards are off the table');
+  await picture(live, 'live-poker-5-end');
+  assert.doesNotMatch(await live.evaluate(() => stage.innerText + stage.innerHTML), /undefined|NaN|(pk|poker)\.\w/, 'every text was drawn');
+  assert.deepEqual([...page.errors, ...live.errors], []);
+  await Promise.all([live.context().close(), page.context().close()]);
+});
+
+// Every game leaves its things on the table, so a picture that came from another game must look like
+// one that was opened a moment ago. A new game goes into `games`, and the way below passes every pair.
+test('from one game to another in the middle of a round: nothing of the old one is left', async () => {
+  const { page, link } = await streamer('Streamer moves', 'poker');
+  await page.click('#liveClose');
+  const live = await obs(link);
+  const open = async game => {
+    await page.goto(`${server.url}/${game}/`);
+    await page.click('#createBtn');
+    await page.locator('#lobby').waitFor();
+    return page.evaluate(() => state.code);
+  };
+  const games = {
+    async poker() {
+      const code = await pokerRoom(page, ['Ann', 'Ben', 'Cid']);
+      await page.click('#startBtn');
+      await page.waitForFunction(() => state.game?.hand);
+      await calls(code);
+      await server.room(code, room => { room.act(room.g.hand.toAct, 'raise', 40); });
+    },
+    async mafia() {
+      await server.room(await open('mafia'), room => { for (const name of ['Ann', 'Ben', 'Cid']) room.join(name); room.start(room.hostId); room.beginVote(); room.vote(room.players[1].id, 'skip'); room.vote(room.players[2].id, room.players[1].id); });
+    },
+    async spy() {
+      await server.room(await open('spy'), room => { for (const name of ['Ann', 'Ben', 'Cid']) room.join(name); room.start(room.hostId); const { order } = room.g; room.round.asker = order[0]; room.accuse(order[0], order[1]); room.voteAccusation(order[2], false); });
+    },
+  };
+  // every thing that can be seen, and where
+  const things = p => p.evaluate(() => [...stage.querySelectorAll('*')].filter(e => !e.closest('.clock, #moment') && e.getClientRects().length && getComputedStyle(e).opacity !== '0').map(e => {
+    const r = e.getBoundingClientRect(), [x, y, w, h] = [r.x, r.y, r.width, r.height].map(Math.round);
+    return `${e.tagName} ${e.getAttribute('class') || e.id} ${e.children.length ? '' : e.textContent} ${x},${y} ${w}x${h}`;
+  }).sort());
+  const been = new Set();
+  let from = null;
+  for (const game of ['poker', 'mafia', 'spy', 'poker', 'spy', 'mafia', 'poker']) {
+    const back = been.has(game);
+    if (back) await page.goto(`${server.url}/${game}/`); // into the running game
+    else await games[game]();
+    been.add(game);
+    await live.locator(`#stage[data-game="${game}"]:not([data-phase="lobby"])`).waitFor();
+    const fresh = await obs(link);
+    await fresh.locator(`#stage[data-game="${game}"]`).waitFor();
+    let was, now;
+    for (let i = 0; i < 20; i++) { // the streamer's page comes back a moment later, and letters load
+      [was, now] = await Promise.all([things(fresh), things(live)]);
+      if (was.length > 20 && was.join() === now.join()) break;
+      await live.waitForTimeout(200);
+    }
+    assert.deepEqual(now, was, `${game} after ${from}`);
+    if (back) assert.equal(await live.locator('#moment.on').count(), 0, 'nothing is announced again');
+    await fresh.context().close();
+    from = game;
+  }
+  assert.deepEqual([...page.errors, ...live.errors], []);
+  await Promise.all([live.context().close(), page.context().close()]);
+});
+
 for (const game of ['mafia', 'spy', 'poker', 'tycoon', 'kingdoms']) {
   test(`Home and a new room in ${game}: what happens in the old one reaches neither the page nor the picture`, async () => {
-    const pictured = ['mafia', 'spy'].includes(game), options = { reducedMotion: 'reduce' };
+    const pictured = ['mafia', 'spy', 'poker'].includes(game), options = { reducedMotion: 'reduce' };
     const [first, friend] = await Promise.all([pictured ? streamer(`Streamer ${game}`, game) : guest(browser, server, `Player ${game}`, 'desktop', options), guest(browser, server, `Friend ${game}`, 'desktop', options)]);
     const page = pictured ? first.page : first, live = pictured && await obs(first.link);
     if (pictured) await page.click('#liveClose');
@@ -291,8 +437,8 @@ async function measure(page, next) { // draws this picture and says where things
     };
   }, next);
 }
-function fits({ plates, texts, banner, beside, size }, width, height) {
-  assert.equal(plates.length, 12);
+function fits({ plates, texts, banner, beside, size }, width, height, count = 12) {
+  assert.equal(plates.length, count);
   for (const p of plates) assert.ok(p.x >= 0 && p.r <= width && p.y >= banner.b && p.b <= height, `on the picture: ${JSON.stringify(p)}`);
   for (const a of plates) for (const b of plates) assert.ok(a === b || a.r <= b.x || b.r <= a.x || a.b <= b.y || b.b <= a.y, `${a.text} covers ${b.text}`);
   for (const text of texts) assert.ok(text.r <= banner.r && text.b <= banner.b && text.over <= 1, `${text.text} fits`);
@@ -346,6 +492,58 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [800, 600]]) {
         if (change.phase === 'reveal') assert.ok(was.spot.wide <= 1 && was.spot.high <= 1, 'the place fits on its card');
         await picture(page, `live-spy-${change.phase}-${width}-${lang}`);
       }
+      assert.deepEqual(page.errors, []);
+      await page.context().close();
+    });
+    test(`Poker: a table of 2 to 9 is readable at ${width}x${height}, ${lang}`, async () => {
+      const page = await open();
+      const all = ['As', 'Td', 'Qh', '9c', 'Kd', 'Th', '2s', 'Jc', '7d', '8h', '3c', '6s', '5d', '4h', 'Qc', 'Ts', 'Ah', '9d'], board = ['Tc', 'Qs', '4d', 'Kh', '5c'];
+      const wrong = [];
+      const best = { key: 'pk.h.twoPair', params: { a: 'Q', b: 'T' } }, short = { key: 'pk.h.straightFlush', params: { r: 'Q' } };
+      for (let n = 2; n <= 9; n++) {
+        const on = (players, change) => ({
+          game: 'poker', n: 128, street: 'river', blinds: { sb: 50000, bb: 100000, ante: 10000 }, button: 1, board, pot: 0, pots: [], rabbit: null, until: null, seconds: 60, turn: null, winners: null, biggest: null,
+          story: Array.from({ length: 12 }, (_, i) => ({ n: 116 + i, name: best, pots: [{ amount: 899000, winners: [i % n] }] })), ...change,
+          players: LONG.slice(0, n).map((name, seat) => ({ seat, name, online: true, streamer: seat === 0, avatar: face(seat), stack: 899000, away: null, ...players(seat) })),
+        });
+        const hand = (seat, change) => ({ cards: null, folded: false, allIn: false, bet: 0, did: null, chance: null, name: null, net: null, won: 0, ...change });
+        const bets = seat => ({ hand: hand(seat, { bet: seat % 2 ? 888000 : 88888, did: { a: 'raise', n: 888000 + seat } }) });
+        const pots = [899000, 540000, 320000], winners = LONG.slice(0, n).map((_, seat) => seat);
+        for (const next of [
+          on(bets, { phase: 'betting', turn: 1, until: true, pot: 899000 }),
+          on(seat => (seat % 3 === 2 ? { away: 'sitOut' } : { ...bets(seat), stack: 0 }), { phase: 'betting', street: 'preflop', board: [], turn: 0, button: 0 }),
+          on(seat => ({ stack: 0, hand: hand(seat, { cards: all.slice(seat * 2, seat * 2 + 2), allIn: true, chance: seat ? .034 : 1 }) }), { phase: 'runout', street: 'turn', board: board.slice(0, 4), pots, pot: 1759000 }),
+          on(seat => ({ hand: hand(seat, { cards: all.slice(seat * 2, seat * 2 + 2), name: seat % 2 ? short : best, net: seat ? -20000 : 879000, won: seat ? 0 : 899000 }) }), { phase: 'done', button: n - 1,
+            end: { uncontested: false, pots: [{ amount: 899000, winners: [0] }, { amount: 540000, winners: [1] }], name: best, lit: ['Qh', 'Qs', 'Tc', 'Td'], labels: [{ key: 'pk.lbl.runnerRunner', seat: 1, other: 0, pct: 4 }] } }),
+          on(seat => ({ hand: hand(seat, { folded: seat > 0, net: seat ? -20000 : 879000, won: seat ? 0 : 899000 }) }), { phase: 'done', street: 'flop', board: board.slice(0, 3), rabbit: { cards: board.slice(3), by: 1 },
+            end: { uncontested: true, pots: [{ amount: 899000, winners: [0] }], name: null, lit: [], labels: [] } }),
+          on(seat => ({ net: seat ? -899000 : 899000 * (n - 1) }), { phase: 'ended', n: undefined, board: undefined, winners, biggest: { amount: 899000, seat: 1, n: 128 } }),
+          on(() => ({ stack: 0 }), { phase: 'break', n: undefined, board: undefined }),
+        ]) {
+          if (next.until) next.until = Date.now() + 47000; else delete next.until;
+          const was = await measure(page, next), what = `${n} players, ${next.phase} ${next.street}`;
+          await picture(page, `live-poker-full-${n}-${next.phase}-${next.street}-${width}-${lang}`);
+          fits(was, width, height, n);
+          assert.doesNotMatch(await page.evaluate(() => stage.innerText), /[{}]|undefined|NaN|pk\./, `${what}: every text is whole`);
+          const things = await page.evaluate(() => {
+            const seen = [...document.querySelectorAll('.plate, .piece, .tags, .dealer, .bet, .pot, .board, .note')].filter(e => e.offsetHeight);
+            return seen.map(e => { // the cards of a player are turned a little, so their corners reach out of the box
+              const r = e.getBoundingClientRect();
+              return { what: e.className, seat: e.closest('.seat') && [...document.querySelectorAll('.seat')].indexOf(e.closest('.seat')), x: r.left, y: r.top, r: r.right, b: r.bottom, over: e.scrollWidth - e.clientWidth };
+            });
+          });
+          for (const a of things) {
+            const is = `${what}: ${a.what} of ${a.seat}`;
+            if (a.x < 0 || a.r > width || a.y < was.banner.b - 1 || a.b > height) wrong.push(`${is} is not on the picture`);
+            if (/note|pot/.test(a.what) && a.over > 1) wrong.push(`${is} is too narrow for its text`);
+            for (const b of things.slice(things.indexOf(a) + 1)) {
+              const deep = Math.min(a.r - b.x, b.r - a.x, a.b - b.y, b.b - a.y); // in pixels
+              if (deep > height / 540 && (a.seat === null || a.seat !== b.seat)) wrong.push(`${is} and ${b.what} of ${b.seat} cover each other, ${Math.round(deep)}px`);
+            }
+          }
+        }
+      }
+      assert.deepEqual(wrong, []);
       assert.deepEqual(page.errors, []);
       await page.context().close();
     });

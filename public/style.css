@@ -1005,6 +1005,10 @@ button.brand:hover:not(:disabled) { background: var(--surface-2); border: 0; }
 .set-row:hover { background: var(--surface-2); }
 .set-link { width: 100%; border: 0; background: transparent; text-align: left; font: inherit; cursor: pointer; }
 .set-row .lang-select { margin: 0; }
+.set-sound { flex-wrap: wrap; gap: 4px 10px; }
+.set-sound > span { flex: 1 0 100%; }
+/* no box around the slider: the text fields' padding would keep its thumb from both ends */
+.set-sound input { flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; accent-color: var(--accent); cursor: pointer; }
 
 /* ---------- dialogs ---------- */
 .ask-sheet { width: min(440px, 100%); }

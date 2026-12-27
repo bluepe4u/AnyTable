@@ -74,6 +74,7 @@ class PokerRoom {
     this.timer = null;
     this.timerSeq = 0;
     this.lastActivity = Date.now();
+    this.cameAt = new Map(); // userId -> when a page of theirs last came here: the stream picture shows the latest of their rooms (src/live.js)
     this.fairNext = null; // { seed, commit } of the next hand: the commitment is public, the seed is not
     this.armFair();
   }
@@ -193,6 +194,7 @@ class PokerRoom {
     if (!p) return;
     p.connected = connected;
     if (connected && this.g && this.g.seats[pid]) this.g.seats[pid].left = false;
+    if (connected && p.userId) this.cameAt.set(p.userId, Date.now());
     if (this.hostTimer && this.hostTimer.pid === pid) { this.clearTimer(this.hostTimer.handle); this.hostTimer = null; }
     if (!connected && this.hostId === pid) {
       this.hostTimer = { pid, handle: this.setTimer(() => {
