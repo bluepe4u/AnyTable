@@ -63,6 +63,7 @@ const Site = {
   baseTitle: document.title,
   home: false,
   ready: false, // the account check on page load is done
+  admitted: true, // may play here: poker waits for the answer about the player's age
   urlRoom: () => '',
   hooks: {
     onAccount() {}, onLang() {}, onItems() {}, celebrate() {},
@@ -71,8 +72,8 @@ const Site = {
     leave: async () => {}, // leave the current room (before following the table to a new one)
   },
 };
-// the games: page, icon and name in one place
-const GAME_INFO = { mafia: { path: '/mafia/', icon: 'hat', name: 'site.mafia' }, mono: { path: '/tycoon/', icon: 'dice', name: 'site.monopoly' }, spy: { path: '/spy/', icon: 'spy', name: 'site.spyfall' }, cit: { path: '/kingdoms/', icon: 'castle', name: 'site.citadels' }, poker: { path: '/poker/', icon: 'chip', name: 'site.poker' } };
+// the games: page, icon, name and where the browser keeps the seat to come back to, in one place
+const GAME_INFO = { mafia: { path: '/mafia/', icon: 'hat', seat: 'mafia.session', name: 'site.mafia' }, mono: { path: '/tycoon/', icon: 'dice', seat: 'mono.session', name: 'site.monopoly' }, spy: { path: '/spy/', icon: 'spy', seat: 'spy.session', name: 'site.spyfall' }, cit: { path: '/kingdoms/', icon: 'castle', seat: 'cit.session', name: 'site.citadels' }, poker: { path: '/poker/', icon: 'chip', seat: 'pk.session', name: 'site.poker' } };
 const gameInfoOf = game => GAME_INFO[game] || GAME_INFO.mafia;
 const gameTitle = game => t(gameInfoOf(game).name);
 
@@ -89,6 +90,20 @@ const codeText = code => (streamerOn() ? '••••' : code);
 const roomUrl = (game, search) => gameInfoOf(game).path + (streamerOn() ? '' : `?${search}`);
 const roomLink = (game, search) => `href="${roomUrl(game, search)}" data-room-link="${search}"`;
 const keepRoomLink = (path, search) => { if (streamerOn()) store.set(ROOM_LINK_KEY, JSON.stringify({ path, search, at: Date.now() })); };
+// "Start a room" on the home page (hub.js) opens the room on the game's own page. The wish waits for that page in
+// this tab, never in the address: there, a reload or somebody's link would open rooms by itself.
+const NEW_ROOM_KEY = 'site.newRoom';
+function startRoomAt(path) {
+  try { sessionStorage.setItem(NEW_ROOM_KEY, JSON.stringify({ path, at: Date.now() })); } catch {} // without it the game's page has its own button
+  location.href = path;
+}
+function takeNewRoomWish() {
+  try {
+    const wish = JSON.parse(sessionStorage.getItem(NEW_ROOM_KEY));
+    sessionStorage.removeItem(NEW_ROOM_KEY);
+    return !!wish && wish.path === location.pathname && !location.search && Date.now() - wish.at < 20000;
+  } catch { return false; }
+}
 document.body.classList.toggle('streamer', streamerOn());
 for (const ev of ['click', 'auxclick', 'contextmenu']) {
   document.addEventListener(ev, e => {
@@ -1865,6 +1880,8 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
   });
   renderAuthMode();
   renderAlertsBtn();
+  const newRoom = takeNewRoomWish();
+  if (newRoom) store.set(gameInfoOf(game).seat, null); // no way back to the last room on its own: its answer could come after the new room
   (async () => {
     await null; // the page's own script finishes first: the hooks below use all of it
     if (store.get(AUTH_KEY)) {
@@ -1877,8 +1894,8 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
     }
     if (!account && qs.get('table')) toast(t('table.loginFirst'), 'info');
     Site.ready = true;
-    const code = Site.socket ? inviteCode() : '';
-    if (account && code) autoJoinDone = true; // done below
+    const code = Site.socket && !newRoom ? inviteCode() : '';
+    if (account && (code || newRoom)) autoJoinDone = true; // done below
     renderAccount();
     // the name field gets the focus on a game page (it's in the first screen), not on the home page
     if (!account) { if (Site.game !== 'hub') $('#authUser').focus({ preventScroll: true }); return; }
@@ -1888,6 +1905,8 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
     // An invite link goes straight to that table, as it does for a guest who has just typed a name:
     // to a seat, or to watch if the game has begun. (The server gives back a seat we already have.)
     if (code && !(await send('join', { code })).ok) history.replaceState(null, '', location.pathname);
+    // "Start a room" was pressed on the home page; poker asks for the player's age first
+    if (newRoom && await Site.admitted) await send('create');
   })();
 };
 const PENDING_TABLE_KEY = 'site.pendingTable';

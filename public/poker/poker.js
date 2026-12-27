@@ -1561,8 +1561,9 @@ render();
 // poker is 18+: asked once per browser
 const AGE_KEY = 'pk.age18';
 if (!store.get(AGE_KEY)) {
-  askConfirm({ title: t('pk.age.title'), text: t('pk.age.text'), ok: t('pk.age.yes'), cancel: t('pk.age.no') }).then(yes => {
+  Site.admitted = askConfirm({ title: t('pk.age.title'), text: t('pk.age.text'), ok: t('pk.age.yes'), cancel: t('pk.age.no') }).then(yes => {
     if (yes) store.set(AGE_KEY, '1');
     else location.href = '/';
+    return yes;
   });
 }

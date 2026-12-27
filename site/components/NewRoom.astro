@@ -1,0 +1,18 @@
+---
+// "Start a room" on the home page: a press on a game opens a room there (public/hub.js).
+import { GAMES } from '../games.js';
+---
+<dialog id="newRoom" class="new-room" aria-labelledby="newRoomTitle">
+  <div class="sheet">
+    <div class="sheet-head"><h2 id="newRoomTitle" data-i18n="hub.games">Pick a game</h2><button type="button" class="ghost small" data-i18n="ui.close"></button></div>
+    <div class="sheet-body">
+      <p data-i18n="hub.createLead"></p>
+      <div class="nr-games">
+        {GAMES.map(g => <button type="button" class={`nr-game g-${g.id}`} data-path={`/${g.id}/`}>
+          <img src={`/ds/stills/${g.id}.webp`} alt="" width="96" height="96" loading="lazy">
+          <b data-i18n={`site.${g.key}`}>{g.name}</b><span data-players={g.players}>{g.players} players</span>
+        </button>)}
+      </div>
+    </div>
+  </div>
+</dialog>
