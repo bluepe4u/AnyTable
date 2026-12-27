@@ -5,6 +5,9 @@
 // records that changed (each record is one row of JSON), in one transaction. On the first start the
 // old JSON files are imported once and renamed to *.json.migrated (kept as they were).
 //
+// With a data key (src/seal.js) every record is encrypted before it's written, and the ones already
+// there are at the first start with it. The database remembers which key it needs.
+//
 // A store describes its saved parts: 'map' (an object of records by id), 'list' (an array of
 // records with an id, kept in order) or 'value' (anything, saved whole).
 
@@ -18,13 +21,15 @@ process.emitWarning = (warning, ...rest) => {
   return emitWarning.call(process, warning, ...rest);
 };
 const { DatabaseSync } = require('node:sqlite');
+const { sealerFrom, isSealed } = require('./seal');
 
 const open = new Map(); // file -> Db, one connection per data dir
 
 class Db {
-  constructor(file) {
+  constructor(file, sealer = sealerFrom()) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     this.file = file;
+    this.sealer = sealer;
     this.sql = new DatabaseSync(file);
     this.sql.exec(`
       PRAGMA journal_mode = WAL;
@@ -48,6 +53,47 @@ class Db {
       metaGet: this.sql.prepare('SELECT value FROM meta WHERE key = ?'),
       metaSet: this.sql.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value'),
     };
+    // starting without the right key would look like an empty site and then overwrite the real one
+    const sealedWith = this.meta('sealed');
+    if (sealedWith && sealedWith !== sealer?.id) {
+      this.sql.close();
+      throw new Error(`${file} is encrypted with the data key ${sealedWith}, and ${sealer ? `the key given is ${sealer.id}` : 'no key is set (DATA_KEY_FILE)'}`);
+    }
+    if (sealer) {
+      this.sql.exec('PRAGMA secure_delete = ON'); // no readable leftovers in freed space
+      if (!sealedWith) this.convert(true);
+    }
+  }
+
+  // what goes into a row, and what comes out: rows from before the key was set are plain text
+  wrap(name, json) { return this.sealer ? this.sealer.seal(name, json) : json; }
+  unwrap(name, value) {
+    if (typeof value === 'string') return value;
+    if (!this.sealer || !isSealed(value)) throw new Error('the database has an encrypted record and no data key is set');
+    return this.sealer.open(name, value).toString();
+  }
+
+  // Encrypts every row that's there, or turns them all back to plain text, all or nothing. The file
+  // is then written anew, so the old versions don't stay in it or in its log.
+  convert(seal) {
+    this.transaction(() => {
+      for (const [table, id, column] of [['records', "part || '/' || id", 'data'], ['kv', 'key', 'value']]) {
+        const put = this.sql.prepare(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`);
+        for (const row of this.sql.prepare(`SELECT rowid AS n, ${id} AS name, ${column} AS value FROM ${table}`).all()) {
+          const name = `${table}/${row.name}`;
+          const json = this.unwrap(name, row.value);
+          put.run(seal ? this.sealer.seal(name, json) : json, row.n);
+        }
+      }
+      if (seal) this.meta('sealed', this.sealer.id);
+      else this.sql.exec("DELETE FROM meta WHERE key = 'sealed'");
+    });
+    try {
+      this.sql.exec('VACUUM; PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch (e) { // the rows are done; a full disk must not keep the site down
+      console.error('The database file could not be written anew, run VACUUM on it later:', e.message);
+    }
+    console.log(seal ? 'The database is now encrypted' : 'The database is plain text again');
   }
 
   meta(key, value) {
@@ -109,11 +155,13 @@ class Saved {
     for (const [part, kind] of Object.entries(this.parts)) {
       if (kind === 'value') {
         const row = this.db.q.get.get(this.key(part));
-        this.cache[part] = row ? row.value : undefined;
-        out[part] = row ? JSON.parse(row.value) : undefined;
+        const json = row ? this.db.unwrap(`kv/${this.key(part)}`, row.value) : undefined;
+        this.cache[part] = json;
+        out[part] = row ? JSON.parse(json) : undefined;
         continue;
       }
-      const rows = this.db.q.rows.all(this.key(part));
+      const rows = this.db.q.rows.all(this.key(part))
+        .map(r => ({ id: r.id, data: this.db.unwrap(`records/${this.key(part)}/${r.id}`, r.data) }));
       this.cache[part] = new Map(rows.map(r => [r.id, r.data]));
       out[part] = kind === 'map'
         ? Object.fromEntries(rows.map(r => [r.id, JSON.parse(r.data)]))
@@ -130,7 +178,7 @@ class Saved {
         const key = this.key(part);
         if (kind === 'value') {
           const json = JSON.stringify(data[part] ?? null);
-          if (this.cache[part] !== json) { this.db.q.set.run(key, json); this.cache[part] = json; }
+          if (this.cache[part] !== json) { this.db.q.set.run(key, this.db.wrap(`kv/${key}`, json)); this.cache[part] = json; }
           continue;
         }
         const before = this.cache[part] || new Map();
@@ -140,7 +188,7 @@ class Saved {
         for (const [id, rec] of entries) {
           const json = JSON.stringify(rec);
           now.set(id, json);
-          if (before.get(id) !== json) this.db.q.put.run(key, id, before.has(id) ? 0 : ++seq, json);
+          if (before.get(id) !== json) this.db.q.put.run(key, id, before.has(id) ? 0 : ++seq, this.db.wrap(`records/${key}/${id}`, json));
         }
         for (const id of before.keys()) if (!now.has(id)) this.db.q.del.run(key, id);
         this.cache[part] = now;

@@ -10,6 +10,7 @@ const { GameError } = require('./game');
 const { ITEMS, EQUIP_SLOTS } = require('./items');
 const { ACHIEVEMENTS, dailyBonus } = require('./achievements');
 const { Saved } = require('./db');
+const { sealFiles, isSealed } = require('./seal');
 
 const USERNAME_RE = /^[\p{L}\p{N} _.-]{2,20}$/u;
 const MIN_PASSWORD = 4;
@@ -83,6 +84,8 @@ class UserStore {
   constructor(dir) {
     this.store = new Saved(dir, 'users', { users: 'map', sessions: 'map', invites: 'map', ratingLog: 'value', features: 'value' }, 'users.json');
     this.avatarDir = path.join(dir, 'avatars');
+    this.sealer = this.store.db.sealer; // null: pictures are saved as they are
+    if (this.sealer) sealFiles(this.avatarDir, this.sealer);
     this.users = {}; // id -> { id, username, salt, hash, avatar, likes, dislikes, createdAt }
     this.sessions = {}; // sha256(token) -> userId
     this.ratingLog = []; // [{ from, to, value, at }]: who rated whom, for the admin
@@ -414,10 +417,18 @@ class UserStore {
     if (!ext) throw new GameError('err.avatarType');
     fs.mkdirSync(this.avatarDir, { recursive: true });
     const file = `${user.id}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
-    fs.writeFileSync(path.join(this.avatarDir, file), buf);
+    fs.writeFileSync(path.join(this.avatarDir, file), this.sealer ? this.sealer.seal(`avatars/${file}`, buf) : buf);
     if (user.avatar) fs.rm(path.join(this.avatarDir, path.basename(user.avatar)), () => {});
     user.avatar = file;
     this.save();
+  }
+
+  // an encrypted picture, readable again; null when it's a plain file (or none), sent as it is
+  openAvatar(file) {
+    if (!this.sealer || path.basename(file) !== file) return null;
+    let buf;
+    try { buf = fs.readFileSync(path.join(this.avatarDir, file)); } catch { return null; }
+    return isSealed(buf) ? this.sealer.open(`avatars/${file}`, buf) : null;
   }
 
   // Apply a change of one player's rating of another: old/new are -1, 0 or 1.
