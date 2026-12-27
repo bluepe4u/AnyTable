@@ -174,6 +174,7 @@ test('poker: my cards, their name and my early choices are only in the secret wi
   // the four-color deck, a player's own choice, has the same colors in both windows
   const diamonds = p => p.evaluate(() => getComputedStyle(document.body).getPropertyValue('--s-d').trim());
   const blue = await diamonds(page);
+  await secret.waitForFunction(() => getComputedStyle(document.body).getPropertyValue('--s-d')); // the game's styles come after the window
   assert.equal(await diamonds(secret), blue);
   await page.evaluate(() => { prefs.fourColor = false; render(); });
   assert.notEqual(await diamonds(page), blue);

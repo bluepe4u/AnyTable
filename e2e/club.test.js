@@ -116,6 +116,11 @@ test('competitive Mafia', async t => {
     };
     // the role card, and the answer of a check, tell only while they're held
     const held = async (p, sel, look) => {
+      const tab = of => p.evaluate(([sel, of]) => { // on a phone it lies under a tab
+        const nav = document.querySelector('.game-tabs');
+        if (nav.checkVisibility()) nav.children[of ?? document.querySelector(sel).closest('[data-of]').dataset.of].click();
+      }, [sel, of]);
+      await tab();
       const closed = await look();
       // here too the page's answer counts, and it can take a moment
       const until = async (open, act) => {
@@ -126,7 +131,9 @@ test('competitive Mafia', async t => {
         return look();
       };
       const open = await until(true, async () => { await p.hover(sel); await p.mouse.up(); await p.mouse.down(); }); // hover waits until it stands still
-      return [closed, open, await until(false, () => p.mouse.up())];
+      const again = await until(false, () => p.mouse.up());
+      await tab(0);
+      return [closed, open, again];
     };
     await secret('the deal');
     const mates = await held(don, '#roleCard', () => don.locator('#roleCard .allies .club-no').count());

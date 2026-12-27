@@ -354,6 +354,7 @@ const deal = (code, who, hands = {}) => server.room(code, (room, [chars, cards])
   Object.assign(g, { called: 0, turn: null, revealed: [], who: Object.fromEntries(Object.entries(chars).map(([char, name]) => [char, id(name)])) });
   for (const [name, hand] of Object.entries(cards)) g.players[id(name)].hand = hand;
   g.sel.faceUp = [];
+  g.deck = g.deck.filter(c => !c.startsWith('secretVault')); // worth 3 points to whoever draws it
   room.callNext();
 }, [who, hands]);
 
