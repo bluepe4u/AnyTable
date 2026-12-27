@@ -265,6 +265,12 @@ test('a table opened to strangers while its players talk: whoever comes next is 
     'tables.json': { tables: { ABCDEFGH: { id: 'ABCDEFGH', name: 'Friends', ownerId: 'uAnn', members: ['uAnn', 'uBob'], createdAt: 1, current: null, history: [] } } },
   } });
   try {
+    // Started before any page is open: an open page of a member goes to the new game by itself.
+    const { code } = await (await fetch(`${own.url}/api/tables/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tokenAnn' },
+      body: JSON.stringify({ id: 'ABCDEFGH', game: 'mafia' }),
+    })).json();
     const [ann, bob, cid] = await Promise.all(names.map(async n => {
       const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce' });
       await context.addInitScript(token => {
@@ -281,7 +287,6 @@ test('a table opened to strangers while its players talk: whoever comes next is 
       await page.locator('#createBtn').waitFor();
       return page;
     }));
-    const { code } = await ann.evaluate(() => api('tables/start', { id: 'ABCDEFGH', game: 'mafia' }));
     const enter = async page => {
       await page.goto(`${own.url}/mafia/?room=${code}&join=1`);
       await page.locator('#lobby').waitFor();
