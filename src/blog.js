@@ -58,10 +58,15 @@ class BlogStore {
     this.saveTimer = null;
   }
 
-  saveNow() {
+  // saves at once, and throws if it can't
+  write() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
-    try { this.store.save({ posts: this.posts }); } catch (e) { console.error('Saving the blog failed:', e.message); }
+    this.store.save({ posts: this.posts });
+  }
+
+  saveNow() {
+    try { this.write(); } catch (e) { console.error('Saving the blog failed:', e.message); }
   }
 
   save() { if (!this.saveTimer) this.saveTimer = setTimeout(() => this.saveNow(), 300); }

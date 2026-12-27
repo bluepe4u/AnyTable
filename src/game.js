@@ -36,6 +36,7 @@ const NOBODY = 'none'; // night choice for the Mafia (kill nobody) and the Docto
 const CAN_PICK_NOBODY = ['mafia', 'doctor'];
 const CHAT_MAX_LEN = 300;
 const CHAT_KEEP = 150; // messages kept per channel
+const FORMERLY_KEEP = 500;
 const CHAT_MIN_GAP_MS = 400; // per player, against accidental floods
 const MAX_SPECTATORS = 20;
 const COUNTDOWN_MS = 5000;
@@ -46,7 +47,7 @@ const REACT_MIN_GAP_MS = 600;
 const SAVED_FIELDS = [
   'code', 'players', 'spectators', 'hostId', 'settings', 'phase', 'day', 'gameId', 'nightActions', 'lastDoctorTarget',
   'doctorSelfHealUsed', 'speech', 'lastStarterSeat', 'votes', 'voteEndsAt', 'nightEndsAt', 'log', 'privateLog', 'history', 'chat',
-  'revealedRoles', 'winner', 'lastActivity', 'tableId', 'startedAt', 'transcript', 'insights', 'roundNotes', 'club', 'standings',
+  'revealedRoles', 'winner', 'lastActivity', 'tableId', 'startedAt', 'transcript', 'insights', 'roundNotes', 'formerly', 'club', 'standings',
 ];
 // what a player's page may ask of the competitive game (mafia-club.js)
 const CLUB_MOVES = [
@@ -173,6 +174,9 @@ class Room {
     this.lastChatAt = {};
     this.revealedRoles = {}; // playerId -> true once they've shown their role in the graveyard chat
     this.log = []; // public events { day, phase, text }
+    // [{ id, userId, name }]: who left, and names the host has changed. The log and the chat still hold
+    // them, and deleting an account has to find them there (src/forget.js); never sent to the browsers
+    this.formerly = [];
     this.privateLog = {}; // playerId -> [{ day, text }]
     // what happened each night and vote: [{ type: 'night', day, actions, killed, saved } | { type: 'vote', day, votes, out }]
     // night entries stay secret until the game ends; votes are open anyway
@@ -370,17 +374,24 @@ class Room {
     }
   }
 
+  remember({ id: pid, userId, name }) {
+    if (userId) this.formerly = [...this.formerly, { id: pid, userId, name }].slice(-FORMERLY_KEEP);
+  }
+
   leave(pid) {
     if (this.spectator(pid)) {
+      this.remember(this.spectator(pid));
       this.spectators = this.spectators.filter(x => x.id !== pid);
     } else {
       const p = this.player(pid);
       if (!p) return;
       if (this.phase === PHASES.LOBBY) {
+        this.remember(p);
         this.removePlayer(pid);
         this.cancelCountdown();
       } else {
         p.connected = false;
+        p.left = true; // for good, unlike a dropped connection
         this.club?.quit(pid);
       }
     }
@@ -392,6 +403,7 @@ class Room {
     const p = this.member(pid);
     if (!p) return;
     p.connected = connected;
+    if (connected) delete p.left;
     this.club?.presence(p);
     if (connected && p.userId) this.cameAt.set(p.userId, Date.now());
     // a host who drops out of the lobby keeps the role for a while (a refresh, a flaky phone)
@@ -1047,6 +1059,14 @@ class Room {
     this.touch();
   }
 
+  // Who else the transcript names, speaking or spoken of: people who watched or left, and names the host
+  // has changed. The archive notes them, as deleting an account has to find them there too.
+  alsoNamed() {
+    const said = this.transcript.map(l => `${l.name}\n${l.text}`).join('\n').toLowerCase();
+    const others = [...this.spectators, ...this.formerly].filter(p => p.userId && said.includes(p.name.toLowerCase()));
+    return [...new Map(others.map(({ userId, name }) => [`${userId} ${name}`, { userId, name }])).values()];
+  }
+
   // A finished game for the archive: who played what, and how the days went.
   archiveRecord(winner) {
     const name = id => this.player(id)?.name || '?';
@@ -1058,6 +1078,7 @@ class Room {
       players: this.players.filter(p => p.role).map(p => ({
         userId: p.userId || null, name: p.name, role: p.role, team: teamOf(p), survived: p.alive, won: teamOf(p) === winner,
       })),
+      named: this.alsoNamed(),
       gameId: this.gameId,
       roundNotes: this.roundNotes,
       transcript: this.transcript.map(({ name, text, at, phase, day, channel }) => ({ name, text, at, phase, day, channel })),
@@ -1077,6 +1098,7 @@ class Room {
     name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
     this.assert(name, 'err.nameRequired');
     this.assert(![...this.players, ...this.spectators].some(p => p.id !== targetId && p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
+    this.remember(target);
     target.name = name;
     this.touch();
   }

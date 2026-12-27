@@ -320,6 +320,33 @@ test('another Discord account in the same browser does not get the seat of the o
   await close([ann, cat]);
 });
 
+test('an account is deleted from inside Discord, and only starting again makes a new one', { timeout: 60000 }, async () => {
+  const dora = await player('Dora', 'i-delete-1', { phone: true });
+  const kit = await player('Kit', 'i-delete-1');
+  await dora.shell.locator('[data-game="spy"]').click();
+  await Promise.all([dora, kit].map(p => p.game.locator('#lobby').waitFor()));
+  await clearDialogs({ locator: s => dora.game.locator(s), waitForTimeout: ms => dora.waitForTimeout(ms) });
+  const id = await dora.inGame(() => account.id);
+  await dora.game.locator('#profileBtn').click();
+  await dora.game.locator('[data-ptab="account"]').click();
+  await dora.game.locator('#deleteBtn').click();
+  // there is no password to ask for: the name
+  await dora.game.locator('#deleteForm [name="name"]').fill('Dora');
+  assert.match(await dora.game.locator('#deleteForm').innerText(), /Discord ID/);
+  await dora.game.locator('#deleteForm .danger').click();
+  await dora.shell.locator('#reload', { hasText: 'Start again' }).waitFor();
+  assert.match(await dora.shell.locator('#splash').innerText(), /account is deleted/);
+  assert.deepEqual(await kit.inGame(() => state.players.map(p => p.name)), ['Kit']);
+  await dora.waitForTimeout(5000); // longer than it takes to look for the group's room again
+  assert.equal(await dora.shell.locator('#reload').innerText(), 'Start again', 'still out');
+  await dora.shell.locator('#reload').click();
+  await dora.game.locator('#lobby').waitFor();
+  assert.notEqual(await dora.inGame(() => account.id), id);
+  assert.equal(await dora.inGame(() => account.username), 'Dora', 'the name was free');
+  noErrors([dora, kit]);
+  await close([dora, kit]);
+});
+
 test('saying no to Discord explains why, and trying again works', { timeout: 60000 }, async () => {
   const ann = await player('Ann', 'i-deny-1', { query: '&deny=1' });
   await ann.shell.locator('#splash', { hasText: 'Discord name' }).waitFor();

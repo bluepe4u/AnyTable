@@ -29,6 +29,7 @@
       if (url.pathname === '/') { handled(); return outer.pick(); }
       if (/^\/(blog|terms|privacy)\//.test(url.pathname)) { handled(); return outer.open(site + url.pathname + url.search); }
     }, true);
+    document.addEventListener('account:deleted', () => outer.deleted());
     document.addEventListener('DOMContentLoaded', () => {
       const copy = document.getElementById('copyLink');
       if (copy) {
@@ -76,6 +77,7 @@
         denied: 'Houseruled needs your Discord name and picture to give you a seat. Nothing else is read, and there is no form to fill in.',
         signin: "Discord didn't confirm who you are. Try again.", down: "Discord isn't answering right now. Try again in a moment.", server: "Houseruled can't be reached. Try again in a moment.",
         many: 'Too many tries. Wait a minute.', noInvite: "Discord couldn't open the invite here. Friends can join from the channel.",
+        deleted: 'Your account is deleted. You can close Houseruled now, or start again with a new account.', afresh: 'Start again', out: 'You have been signed out.',
       },
       ru: {
         ready: 'Соединяемся с Discord…', code: 'Ждём, пока Discord подтвердит ваше имя…', login: 'Входим…', styles: 'Накрываем на стол…', game: name => `Открываем игру «${name}»…`,
@@ -87,6 +89,7 @@
         denied: 'Houseruled нужны ваше имя и картинка в Discord, чтобы посадить вас за стол. Больше ничего мы не читаем, и форм заполнять не придётся.',
         signin: 'Discord не подтвердил, кто вы. Попробуйте снова.', down: 'Discord сейчас не отвечает. Попробуйте чуть позже.', server: 'Houseruled не отвечает. Попробуйте чуть позже.',
         many: 'Слишком много попыток. Подождите минуту.', noInvite: 'Discord не смог открыть приглашение. Друзья могут зайти из канала.',
+        deleted: 'Ваш аккаунт удалён. Можно закрыть Houseruled или начать заново с новым аккаунтом.', afresh: 'Начать заново', out: 'Вы вышли из аккаунта.',
       },
     };
     // the language can change inside the game's page: read it again each time
@@ -133,10 +136,10 @@
       clearTimeout(step.timer);
       step.timer = setTimeout(() => root.setAttribute('data-slow', ''), 8000);
     }
-    function say(msg, again, button = !!again) {
+    function say(msg, again, button = '') {
       clearTimeout(step.timer);
       retry = again;
-      splash(msg, button ? {} : { button: '' });
+      splash(msg, { button: button && text(button) });
       root.setAttribute('data-slow', '');
     }
     function ready() {
@@ -229,12 +232,23 @@
           if (room && room.wait) look().catch(() => {});
         }
         clearInterval(signIn.timer);
-        signIn.timer = setInterval(() => { if (!document.hidden) look().catch(() => {}); }, 4000);
+        signIn.timer = setInterval(() => { if (!document.hidden) look().catch(e => { if (e.message === 'signin') signedOut('out', 'retry'); }); }, 4000);
       } catch (e) {
         const reason = e instanceof Refused ? e.message : 'server';
         report(`${stage}${reason}`);
-        say(text(reason), sdk ? signIn : null, true);
+        say(text(reason), sdk ? signIn : null, 'retry');
       }
+    }
+
+    // the account is gone, or its login is. Not signing in again by itself: for a deleted player that
+    // would make a new account at once
+    function signedOut(why, button) {
+      if (!token) return;
+      token = room = seat = null;
+      clearInterval(signIn.timer);
+      $('game').replaceChildren();
+      $('shell').replaceChildren();
+      say(text(why), signIn, button);
     }
 
     // ---------- the shared room ----------
@@ -243,7 +257,7 @@
       if (working) return;
       const before = JSON.stringify(room);
       const next = (await call(`room?instance=${encodeURIComponent(instance)}`)).room;
-      if (working) return;
+      if (working || !token) return;
       room = next;
       const moved = room && room.code !== seat;
       if (moved && !chosen && !midGame() && room.join) {
@@ -310,6 +324,7 @@
         look().catch(() => {});
       },
       seated() { chosen = false; showGame(); ready(); mark('seat'); requestAnimationFrame(() => report('seat')); },
+      deleted: () => signedOut('deleted', 'afresh'),
       async invite() {
         try { await sdk.commands.openInviteDialog(); } catch {
           // no invites here (a direct message, or no right to invite): share a link instead

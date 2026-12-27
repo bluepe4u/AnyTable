@@ -125,7 +125,7 @@ class SpyRoom {
     if (this.spectator(pid)) this.spectators = this.spectators.filter(x => x.id !== pid);
     else if (this.player(pid)) {
       if (this.phase === 'lobby') this.players = this.players.filter(x => x.id !== pid);
-      else this.player(pid).connected = false; // stays in the game: votes wait for the clock
+      else Object.assign(this.player(pid), { connected: false, left: true }); // stays in the game: votes wait for the clock
     }
     if (this.hostId === pid && (!this.member(pid) || this.phase === 'lobby')) {
       this.hostId = (this.players.find(p => p.id !== pid && !p.bot) || this.spectators.find(p => p.id !== pid))?.id || null;
@@ -137,6 +137,7 @@ class SpyRoom {
     const p = this.member(pid);
     if (!p) return;
     p.connected = connected;
+    if (connected) delete p.left;
     if (this.hostTimer && this.hostTimer.pid === pid) { this.clearTimer(this.hostTimer.handle); this.hostTimer = null; }
     if (!connected && this.phase === 'lobby' && this.hostId === pid) {
       this.hostTimer = { pid, handle: this.setTimer(() => {
