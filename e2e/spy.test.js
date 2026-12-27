@@ -27,9 +27,11 @@ async function play(count, { size = 'desktop', options, rounds = 1 } = {}) {
     await p.locator('#lobby').waitFor();
     await clearDialogs(p);
   }
+  await host.click('#openRules');
   await host.fill('#roundsInput', String(rounds));
   await host.locator('#roundsInput').blur();
   await host.waitForFunction(n => state.settings.rounds === n, rounds);
+  await host.click('#houseClose');
   await clearDialogs(host);
   await host.click('#startBtn');
   for (const p of pages) await p.locator('#game').waitFor();

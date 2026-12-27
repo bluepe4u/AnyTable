@@ -986,6 +986,13 @@ io.on('connection', socket => {
   socket.on('disconnect', leaveSeat);
 });
 
+// an address that leads nowhere: a page with a way back (site/pages/404.astro)
+app.use((req, res, next) => {
+  if (/^\/(api|socket\.io)\//.test(req.path) || !req.accepts('html')) return next();
+  req.url = '/404.html';
+  return assets.sendPage(req, res.status(404), next);
+});
+
 setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {

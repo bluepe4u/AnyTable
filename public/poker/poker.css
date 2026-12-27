@@ -13,7 +13,7 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
 .num-ro { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .pk-bools { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 16px; }
 .pk-bools .check { align-items: flex-start; margin: 0; } .pk-bools .check span { display: flex; flex-direction: column; gap: 2px; }
-.pk-set-sum { padding: 10px 14px; margin-top: 12px; font-size: .9rem; }
+.pk-set-sum { padding: 10px 14px; margin: 0 0 12px; font-size: .9rem; }
 .pk-lot-price { font-weight: 800; font-variant-numeric: tabular-nums; } .pk-lot-price.short { color: var(--danger); }
 .poker .pk-home-wallet { width: 100%; display: flex; justify-content: space-between; align-items: center; background: var(--warn-soft); } .poker .pk-home-wallet:hover:not(:disabled) { background: var(--warn-soft); } .pk-home-wallet .pk-lot-price { font-size: 1.15rem; }
 

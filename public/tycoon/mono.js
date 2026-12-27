@@ -257,9 +257,9 @@ function renderLobby() {
     s.roundLimit === QUICK_ROUNDS ? t('mono.length.quick') : s.roundLimit ? t('mono.sumRounds', { n: s.roundLimit }) : '',
     ...['turbo', 'buildLimit', 'doubleGo', 'auctions', 'freeParking', 'noRentInJail'].filter(k => s[k]).map(k => t('mono.rule.' + k)),
     s.family ? t('ui.family') : '',
-    state.features && state.features.voice ? t(s.voice !== false ? 'sum.voiceOn' : 'sum.voiceOff') : '',
+    state.features && state.features.voice && s.voice === false ? t('sum.voiceOff') : '', // on: the button is right there
   ].filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('');
-  $('#hostSettings').classList.toggle('hidden', !isHost());
+  for (const id of ['#hostSettings', '#gameLength']) $(id).classList.toggle('hidden', !isHost());
   $('#startBtn').classList.toggle('hidden', !isHost());
   $('#waitHost').classList.toggle('hidden', isHost());
   $('#startBtn').disabled = state.players.length < state.minPlayers;
@@ -1449,6 +1449,8 @@ function highlightsHtml(g, rows) {
       <span class="hl-text"><span class="muted small-text">${esc(label)}</span><b>${value}</b><span class="small-text">${sub}</span></span></div>`).join('')}</div>
   </section>`;
 }
+$('#settingsMenu').append($('.tools'));
+$('#resignBtn').addEventListener('click', () => $('#settingsMenu').classList.add('hidden'));
 $('#resignBtn').onclick = async () => (await askConfirm({ title: t('mono.resign'), text: resignText(), danger: true })) && send('resign');
 
 // ---------- reactions ----------

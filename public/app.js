@@ -355,7 +355,7 @@ function renderLobby() {
     t(s.firstNightKill ? 'sum.firstNightKill' : 'sum.noFirstNightKill'),
     t(s.revealRoleOnDeath ? 'sum.reveal' : 'sum.noReveal'),
     s.family ? t('sum.family') : '',
-    state.features && state.features.voice ? t(s.voice !== false ? 'sum.voiceOn' : 'sum.voiceOff') : '',
+    state.features && state.features.voice && s.voice === false ? t('sum.voiceOff') : '', // on: the button is right there
   ].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('');
   const rce = state.roleCountsError;
   $('#roleError').textContent = state.players.length >= state.minPlayers && rce ? t(rce.key, rce.params) : '';
@@ -874,6 +874,12 @@ function renderVotesPanel() {
 
 // ---------- chat: everyone by day, the Mafia at night ----------
 $('#lobbyChatSlot').append($('#chatTemplate').content.cloneNode(true));
+for (const b of $$('[data-lobby]')) b.onclick = () => {
+  $('.lobby-players').classList.toggle('chatting', b.dataset.lobby === 'chat');
+  for (const o of $$('[data-lobby]')) { o.classList.toggle('active', o === b); o.setAttribute('aria-selected', o === b); }
+  renderChat();
+  $('#chatList').scrollTop = 1e9;
+};
 let chatChannel = 'town';
 let chatPhaseKey = null; // switch channel automatically when night falls / day breaks
 const chatSeen = { town: null, mafia: null, dead: null }; // messages read, per channel (null: not known yet)
@@ -881,8 +887,8 @@ let chatRendered = '';
 const chatShown = {}; // channel -> ids already on screen, so only new messages animate in
 
 const chatMessages = ch => (state && state.chat && state.chat[ch]) || [];
-// (on a phone in Discord the whole side column is behind a tab of its own: public/discord.js)
-const chatVisible = () => !!state && (state.phase === 'lobby' || (tab === 'chat' && $('#chat').getClientRects().length > 0));
+// (it can be behind a tab: next to the lobby's players, or of the whole side column in Discord)
+const chatVisible = () => !!state && (state.phase === 'lobby' || tab === 'chat') && $('#chat').getClientRects().length > 0;
 
 function chatSection(m) {
   if (m.phase === 'lobby') return t('phase.lobby');
@@ -943,9 +949,10 @@ function renderChat() {
     badge.textContent = n > 9 ? '9+' : n;
     badge.classList.toggle('hidden', !n || ch === chatChannel);
   }
-  const tabBadge = $('#chatBadge');
-  tabBadge.textContent = unreadTotal > 9 ? '9+' : unreadTotal;
-  tabBadge.classList.toggle('hidden', !unreadTotal || chatVisible());
+  for (const tabBadge of [$('#chatBadge'), $('#lobbyChatBadge')]) {
+    tabBadge.textContent = unreadTotal > 9 ? '9+' : unreadTotal;
+    tabBadge.classList.toggle('hidden', !unreadTotal || chatVisible());
+  }
 
   const canPost = state.chat.canPost[chatChannel];
   $('#chatForm').classList.toggle('hidden', !canPost);

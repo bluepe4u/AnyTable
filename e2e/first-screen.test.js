@@ -68,8 +68,7 @@ for (const game of ['mafia', 'spy', 'poker', 'tycoon', 'kingdoms']) {
     await friend.waitForFunction(() => !location.search);
     await friend.locator('#createBtn').waitFor();
 
-    // (WebKit's note about a file it was still loading as the friend went to the next page is no script error)
-    assert.deepEqual([...host.errors, ...friend.errors].filter(e => !e.endsWith('due to access control checks.')), []);
+    assert.deepEqual([...host.errors, ...friend.errors], []);
     await Promise.all([host, friend, newcomer].map(p => p.context().close()));
   });
 }

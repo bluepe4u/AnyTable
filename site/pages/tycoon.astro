@@ -49,16 +49,16 @@ const game = {
   </Fragment>
 
     <!-- lobby -->
-    <Lobby id="tycoon" t={{ players: 'mono.players', setup: 'mono.setup', start: 'mono.start' }} listClass="mono-list">
+    <Lobby id="tycoon" t={{ players: 'mono.players', start: 'mono.start' }} listClass="mono-list">
       <div id="pieceBox" class="piece-box" slot="pieces">
         <h3 data-i18n="mono.pickPiece"></h3>
         <div id="pieces" class="pieces"></div>
       </div>
+      <div id="gameLength" class="length-pick hidden" slot="setup">
+        <button type="button" data-rounds="0" data-i18n="mono.length.full"></button>
+        <button type="button" data-rounds="20" data-i18n="mono.length.quick"></button>
+      </div>
       <div id="hostSettings" class="hidden">
-        <div id="gameLength" class="length-pick">
-          <button type="button" data-rounds="0" data-i18n="mono.length.full"></button>
-          <button type="button" data-rounds="20" data-i18n="mono.length.quick"></button>
-        </div>
         <div class="grid2">
           <label class="field"><span data-i18n="mono.startingCash"></span> <input type="number" min="500" max="5000" step="100" id="startingCash"></label>
           <label class="field"><span data-i18n="mono.turnTime"></span> <input type="number" min="0" max="600" step="10" id="turnSeconds"></label>
@@ -76,7 +76,6 @@ const game = {
           <label class="check"><input type="checkbox" class="switch" data-rule="family"> <span data-i18n="ui.family"></span></label>
         </div>
       </div>
-      <ul id="setupSummary" class="summary"></ul>
     </Lobby>
 
     <!-- game: players | board | your turn and your streets. On a phone the same parts follow one another -->
@@ -87,14 +86,16 @@ const game = {
           <section class="panel news" aria-live="off">
             <div class="panel-head"><h3 data-i18n="mono.news.title"></h3><button id="logBtn" class="link-btn" type="button"></button></div>
             <ul id="feed" class="feed"></ul>
-          </section>
-          <section class="panel tools">
             <p id="bankInfo" class="bank-info"></p>
+          </section>
+          <!-- mono.js puts these into the settings menu, where they stay in place whatever the panels do. The
+               3D switch can go away at any moment, so nothing stands below it. -->
+          <section class="tools">
+            <button id="resignBtn" class="ghost small hidden" data-i18n="mono.resign"></button>
             <div class="tool-row">
               <button id="autoEndBtn" class="toggle-chip hidden" type="button" aria-pressed="false"></button>
               <button id="viewBtn" class="toggle-chip hidden" type="button" aria-pressed="false" data-i18n="mono.view3d"></button>
             </div>
-            <button id="resignBtn" class="ghost small hidden" data-i18n="mono.resign"></button>
           </section>
         </div>
         <div class="board-area">

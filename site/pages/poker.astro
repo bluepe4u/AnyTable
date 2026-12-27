@@ -59,8 +59,9 @@ const game = {
   </Fragment>
 
     <!-- lobby -->
-    <Lobby id="poker" t={{ players: 'pk.players', setup: 'pk.setup', start: 'pk.start' }}>
-      <button id="resetRules" class="ghost small hidden" data-i18n="pk.set.reset" slot="setup-head"></button>
+    <Lobby id="poker" t={{ players: 'pk.players', start: 'pk.start' }}>
+      <button id="resetRules" class="ghost small hidden" data-i18n="pk.set.reset" slot="rules-head"></button>
+      <p id="buyIn" class="pk-set-sum" slot="setup"></p>
       <div id="settingsBox" class="settings-box"></div>
     </Lobby>
 
