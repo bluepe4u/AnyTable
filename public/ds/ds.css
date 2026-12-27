@@ -253,7 +253,9 @@ body.ds {
 .ds .gp-copy h1 { font: 400 clamp(2.1rem, 4.2vw, 3.7rem)/1.06 var(--title); letter-spacing: -.01em; }
 .ds .gp-sub { color: inherit; opacity: 1; margin: 0; font-size: clamp(1rem, 1.3vw, 1.15rem); line-height: 1.5; }
 .ds .gp-play { color: var(--ink); }
-.ds .boot-loader .spinner { border-color: var(--edge-ink); border-top-color: var(--ink); }
+/* until the page knows who is here: as tall as the card that follows, so nothing below it jumps */
+.ds .boot-loader { align-items: center; min-height: 371px; padding: 0; background: var(--white); border-radius: var(--r-3); box-shadow: var(--shadow); } .ds .boot-loader .spinner { border-color: var(--edge-ink); border-top-color: var(--ink); }
+.ds .topbar :is(.icon-btn, .lang-select):empty { visibility: hidden; } /* the scripts fill these */
 .ds .gp-facts { gap: 6px 22px; margin-top: var(--s-5); color: var(--on-floor); }
 .ds .gp-fact { padding: 0; background: none; border: 0; display: flex; gap: 6px; font-size: var(--t-small); } .ds .gp-fact dt { color: inherit; font-size: inherit; font-weight: 500; } .ds .gp-fact dt::after { content: ':'; } .ds .gp-fact dd { font-weight: 700; }
 .ds .gp-play #playCard :is(.table-help, .tables:not(:has(> :not(.table-help, .hidden)))) { display: none; }
