@@ -96,6 +96,12 @@ async function checkBoard(host, position) {
 }
 
 async function dismiss(page, button, dialog) {
+  // On slow 3D frames the sheet can look stable at the start of its pop animation.
+  // If it moves between touch and click, Chromium can send the click to the header.
+  await page.waitForFunction(selector => {
+    const panel = document.querySelector(selector)?.closest('.sheet, .sq-card');
+    return panel?.getClientRects().length && !panel.getAnimations().length;
+  }, button);
   await page.tap(button);
   await page.locator(dialog).waitFor({ state: 'hidden' });
 }
@@ -195,11 +201,11 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
 
   await rival.tap('#resignBtn');
   await dismiss(rival, '#askBox button.danger', '#askBox');
-  // Let the account offer cover the results, then tap one close button at a time per page.
-  await Promise.all([host, rival].map(async page => {
-    await dismiss(page, '#saveClose', '#saveSheet');
-    await dismiss(page, '#resultsClose', '#results');
-  }));
+  // The account offer can cover the results. Only the top dialog can receive a tap.
+  await Promise.all([host, rival].flatMap(page => [
+    dismiss(page, '#resultsClose', '#results'),
+    dismiss(page, '#saveClose', '#saveSheet'),
+  ]));
   await host.tap('#restartBtn');
   await host.locator('#lobby').waitFor();
   await host.locator('.table-stage.has-3d[data-stage="lobby"] canvas').waitFor();
