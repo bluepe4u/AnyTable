@@ -462,6 +462,7 @@ function legalHtml(mode) {
 }
 function renderAuthMode() {
   const m = authMode;
+  document.body.classList.toggle('invited', !!inviteCode()); // on a phone the way in comes first (ds.css)
   for (const b of $$('[data-auth-mode]')) b.classList.toggle('active', b.dataset.authMode === m);
   $('.auth-tabs').classList.toggle('hidden', m === 'reset');
   $('#authSubmit').textContent = t({ guest: inviteCode() ? 'auth.takeSeat' : 'auth.playNow', login: 'auth.login', register: 'auth.register', recover: 'auth.recoverSubmit', forgot: 'auth.sendLink', reset: 'auth.recoverSubmit' }[m]);
@@ -1915,15 +1916,17 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
     }
     if (!account && qs.get('table')) toast(t('table.loginFirst'), 'info');
     Site.ready = true;
+    const code = Site.socket ? inviteCode() : '';
+    if (account && code) autoJoinDone = true; // done below
     renderAccount();
     // the name field gets the focus on a game page (it's in the first screen), not on the home page
     if (!account) { if (Site.game !== 'hub') $('#authUser').focus({ preventScroll: true }); return; }
     // a table link (?table=…), possibly kept from before logging in
     const table = await joinPendingTable();
-    // following a table into its new room (?room=…&join=1)
-    const code = (qs.get('room') || '').toUpperCase();
-    if (qs.get('join') === '1' && code) send('join', { code });
     if (table || qs.get('join')) history.replaceState(null, '', location.pathname + (code && !streamerOn() ? `?room=${code}` : ''));
+    // An invite link goes straight to that table, as it does for a guest who has just typed a name:
+    // to a seat, or to watch if the game has begun. (The server gives back a seat we already have.)
+    if (code && !(await send('join', { code })).ok) history.replaceState(null, '', location.pathname);
   })();
 };
 const PENDING_TABLE_KEY = 'site.pendingTable';

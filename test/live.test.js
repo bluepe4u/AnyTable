@@ -4,11 +4,10 @@
 // receives ends up on a stream, so these tests are about what must never be in there.
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('fs');
 const http = require('http');
-const os = require('os');
 const path = require('path');
 const { Server } = require('socket.io');
+const { tempStore } = require('./temp-store');
 const { UserStore } = require('../src/users');
 const { Room } = require('../src/game');
 const { SpyRoom } = require('../src/spyfall/game');
@@ -20,13 +19,17 @@ const NAMES = ['Ann', 'Ben', 'Cid', 'Dee', 'Eva', 'Fay'];
 const DEAL = ['mafia', 'cop', 'doctor', 'hooker', 'citizen', 'citizen'];
 
 async function site(t) {
-  const users = new UserStore(fs.mkdtempSync(path.join(os.tmpdir(), 'live-')));
+  const server = http.createServer(), io = new Server(server), clients = [];
+  t.after(async () => {
+    for (const c of clients) c.disconnect();
+    await io.close();
+  });
+
+  const users = tempStore(t, 'live-').open(UserStore);
   const rooms = new Map(), spyRooms = new Map(), told = [];
-  const server = http.createServer(), io = new Server(server);
   const live = createLive({ io, users, games: [{ rooms, view: mafiaView }, { rooms: spyRooms, view: spyView }], tell: (userId, open) => told.push([userId, open]) });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
-  const url = `http://127.0.0.1:${server.address().port}`, clients = [];
-  t.after(() => { for (const c of clients) c.disconnect(); io.close(); clearTimeout(users.saveTimer); });
+  const url = `http://127.0.0.1:${server.address().port}`;
 
   return {
     users, rooms, spyRooms, live, told, url,
