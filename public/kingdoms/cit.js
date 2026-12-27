@@ -426,7 +426,7 @@ const handChip = pid => `<span class="stat-chip" title="${esc(t('cit.handCount')
 const sizeChip = pid => {
   const p = gp(pid);
   const two = p.size > p.city.length; // the Monument counts twice
-  return `<span class="stat-chip size" title="${esc(two ? t('cit.citySizeMonument', { n: p.city.length }) : t('cit.citySize'))}"><b>${p.size}</b>/${state.settings.districtsToEnd}${two ? '<i class="x2">М×2</i>' : ''}</span>`;
+  return `<span class="stat-chip size" title="${esc(two ? t('cit.citySizeMonument', { n: p.city.length }) : t('cit.citySize'))}"><b>${p.size}</b>/${state.settings.districtsToEnd}${two ? '<i class="x2">×2</i>' : ''}</span>`;
 };
 
 function seatClass(pid) {
