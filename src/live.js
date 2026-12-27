@@ -348,7 +348,9 @@ function createLive({ io, users, games, tell }) {
     data.room = room;
     if (text === data.sent) return;
     data.sent = text;
-    socket.emit('picture', view, Date.now());
+    // the last one says that this is another room than in the picture before: nothing moved from there to here
+    socket.emit('picture', view, Date.now(), room !== data.shown);
+    data.shown = room;
   }
 
   live.use((socket, next) => {

@@ -280,7 +280,8 @@ function take(now) {
   view = early ? early.view : now;
   draw(was);
 }
-socket.on('picture', (now, serverNow) => {
+socket.on('picture', (now, serverNow, elsewhere) => {
+  if (elsewhere) { view = null; stage.dataset.game = ''; } // another room, maybe of the same game: begin afresh
   if (now) for (const p of now.players) p.name = nameInLang(p.name);
   clockOff = serverNow - Date.now();
   take(now);

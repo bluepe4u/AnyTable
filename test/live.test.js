@@ -46,10 +46,10 @@ async function site(t) {
     async obs(key) {
       const socket = connect(`${url}/live`, { auth: { key }, transports: ['websocket'], forceNew: true, reconnection: false });
       clients.push(socket);
-      const seen = [], events = [];
-      socket.onAny((event, view) => { events.push(event); if (event === 'picture') seen.push(view); });
+      const seen = [], events = [], elsewhere = []; // elsewhere: the pictures that show another room than the one before
+      socket.onAny((event, view, now, other) => { events.push(event); if (event === 'picture') { seen.push(view); elsewhere.push(other); } });
       const error = await new Promise(done => { socket.once('picture', () => done(null)); socket.once('connect_error', e => done(e.message)); });
-      return { socket, seen, events, error, last: () => seen.at(-1) };
+      return { socket, seen, events, elsewhere, error, last: () => seen.at(-1) };
     },
   };
 }
@@ -280,10 +280,20 @@ test('the picture follows the player from room to room', async t => {
   await settle();
   assert.strictEqual(names(), 'Ben,Ann');
 
-  first.leave(seat.id);
-  s.room([ann], 'BBBB');
+  first.join('Cid');
   await settle();
-  assert.strictEqual(names(), 'Ann');
+  assert.deepStrictEqual([names(), obs.elsewhere.at(-1)], ['Ben,Ann,Cid', false], 'the same room goes on');
+
+  t.mock.timers.tick(1000);
+  const second = s.room([ann, ben], 'BBBB'), here = second.byUser(ann.id); // straight from one to the other
+  second.setConnected(here.id, true);
+  second.join('Dan');
+  await settle();
+  assert.deepStrictEqual([names(), obs.elsewhere.at(-1)], ['Ann,Ben,Dan', false], 'the room goes on after its first picture');
+  assert.ok(obs.elsewhere.at(-2), 'the first picture of another room says so');
+  first.leave(seat.id);
+  await settle();
+  assert.strictEqual(names(), 'Ann,Ben,Dan');
   s.rooms.delete('BBBB');
   s.live.update();
   await settle();

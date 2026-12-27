@@ -530,6 +530,49 @@ test('Tycoon: a piece walks before anything comes of its roll, then the streets,
   await Promise.all([live.context().close(), page.context().close()]);
 });
 
+test('Tycoon: from one running game to another, nothing is taken for a move at the same table', async () => {
+  const { page, link } = await streamer('Streamer twice', 'tycoon');
+  await page.click('#liveClose');
+  const live = await obs(link, undefined, 'no-preference');
+  await page.click('#createBtn');
+  await page.locator('#lobby').waitFor();
+  const big = await page.evaluate(() => state.code);
+  const userId = await server.room(big, room => { // four at the table, and the last one has moved
+    for (const name of ['Ann', 'Ben', 'Cid']) room.join(name);
+    room.updateSettings(room.hostId, { turnSeconds: 0 });
+    room.start(room.hostId);
+    room.g.order = room.players.map(p => p.id).reverse();
+    room.g.turnIdx = 0;
+    room.beginTurn(room.g.order[0]);
+    room.rollDice = () => [1, 2];
+    room.roll(room.g.order[0]);
+    return room.players[0].userId;
+  });
+  await live.waitForFunction(() => view?.players.length === 4 && $('#title').textContent === 'Cid is deciding: Chocolate Sq');
+  const friend = await guest(browser, server, 'Friend twice', 'desktop', { reducedMotion: 'reduce' });
+  await friend.goto(`${server.url}/tycoon/`);
+  await clearDialogs(friend);
+  await friend.click('#createBtn');
+  await friend.locator('#lobby').waitFor();
+  const come = (room, userId) => { const { id } = room.byUser(userId); room.setConnected(id, false); room.setConnected(id, true); };
+  await server.room(await friend.evaluate(() => state.code), (room, userId) => { // the same account at a table for two
+    const { id } = room.join('Streamer twice', { userId });
+    room.start(room.hostId);
+    for (const p of room.players) room.gp(p.id).cash = 700;
+    room.setConnected(id, false);
+    room.setConnected(id, true);
+  }, userId);
+  const seen = () => live.evaluate(() => [document.querySelectorAll('.seat').length, document.querySelectorAll('.change').length, !!view.trip, $('#moment').classList.contains('on')]);
+  await live.waitForFunction(() => view.players.length === 2);
+  assert.deepEqual(await seen(), [2, 0, false, false], 'another table: nobody lost any money');
+  await server.room(big, come, userId);
+  await live.waitForFunction(() => view.players.length === 4);
+  assert.deepEqual(await seen(), [4, 0, false, false], 'and back');
+  assert.equal(await live.locator('#title').innerText(), 'Cid is deciding: Chocolate Sq');
+  assert.deepEqual([...page.errors, ...live.errors], []);
+  await Promise.all([live, page, friend].map(p => p.context().close()));
+});
+
 // Every game leaves its things on the table, so a picture that came from another game must look like
 // one that was opened a moment ago. A new game goes into `games`, and the way below passes every pair.
 test('from one game to another in the middle of a round: nothing of the old one is left', async () => {
