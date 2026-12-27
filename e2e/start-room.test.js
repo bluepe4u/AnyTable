@@ -43,6 +43,25 @@ for (const [i, id] of ['mafia', 'poker', 'spy', 'tycoon', 'kingdoms'].entries())
   });
 }
 
+// The game's page finds the seat saved in the room before. Whichever answer is late, the new room wins.
+for (const [i, id] of ['mafia', 'poker', 'spy', 'tycoon', 'kingdoms'].entries()) {
+  const late = i % 2 ? '**/socket.io/**' : '**/api/me';
+  test(`${id}: a new room opens also while a seat in another is saved (${late} is late)`, async t => {
+    const page = await home(t);
+    await adult(page);
+    const start = async () => { await page.click('#createBtn'); await game(page, id).click(); return lobby(page, id); };
+    const first = await start();
+    await page.goto(server.url + '/');
+    await page.locator('#activeGames a').waitFor();
+    await page.route(late, async route => { await new Promise(r => setTimeout(r, 500)); await route.continue(); });
+    await start();
+    await page.waitForTimeout(700); // an answer that comes after the lobby must not lead back
+    assert.notEqual(await page.evaluate(() => state.code), first);
+    assert.equal(await rooms(page), 2);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+}
+
 test('with the keyboard: Escape closes the window, Enter opens the room', async t => {
   const page = await home(t);
   await page.focus('#createBtn');

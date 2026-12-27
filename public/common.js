@@ -72,8 +72,8 @@ const Site = {
     leave: async () => {}, // leave the current room (before following the table to a new one)
   },
 };
-// the games: page, icon and name in one place
-const GAME_INFO = { mafia: { path: '/mafia/', icon: 'hat', name: 'site.mafia' }, mono: { path: '/tycoon/', icon: 'dice', name: 'site.monopoly' }, spy: { path: '/spy/', icon: 'spy', name: 'site.spyfall' }, cit: { path: '/kingdoms/', icon: 'castle', name: 'site.citadels' }, poker: { path: '/poker/', icon: 'chip', name: 'site.poker' } };
+// the games: page, icon, name and where the browser keeps the seat to come back to, in one place
+const GAME_INFO = { mafia: { path: '/mafia/', icon: 'hat', seat: 'mafia.session', name: 'site.mafia' }, mono: { path: '/tycoon/', icon: 'dice', seat: 'mono.session', name: 'site.monopoly' }, spy: { path: '/spy/', icon: 'spy', seat: 'spy.session', name: 'site.spyfall' }, cit: { path: '/kingdoms/', icon: 'castle', seat: 'cit.session', name: 'site.citadels' }, poker: { path: '/poker/', icon: 'chip', seat: 'pk.session', name: 'site.poker' } };
 const gameInfoOf = game => GAME_INFO[game] || GAME_INFO.mafia;
 const gameTitle = game => t(gameInfoOf(game).name);
 
@@ -101,7 +101,7 @@ function takeNewRoomWish() {
   try {
     const wish = JSON.parse(sessionStorage.getItem(NEW_ROOM_KEY));
     sessionStorage.removeItem(NEW_ROOM_KEY);
-    return !!wish && wish.path === location.pathname && Date.now() - wish.at < 20000;
+    return !!wish && wish.path === location.pathname && !location.search && Date.now() - wish.at < 20000;
   } catch { return false; }
 }
 document.body.classList.toggle('streamer', streamerOn());
@@ -1869,6 +1869,7 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
   renderAuthMode();
   renderAlertsBtn();
   const newRoom = takeNewRoomWish();
+  if (newRoom) store.set(gameInfoOf(game).seat, null); // no way back to the last room on its own: its answer could come after the new room
   (async () => {
     await null; // the page's own script finishes first: the hooks below use all of it
     if (store.get(AUTH_KEY)) {
@@ -1881,8 +1882,8 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
     }
     if (!account && qs.get('table')) toast(t('table.loginFirst'), 'info');
     Site.ready = true;
-    const code = Site.socket ? inviteCode() : '';
-    if (account && code) autoJoinDone = true; // done below
+    const code = Site.socket && !newRoom ? inviteCode() : '';
+    if (account && (code || newRoom)) autoJoinDone = true; // done below
     renderAccount();
     // the name field gets the focus on a game page (it's in the first screen), not on the home page
     if (!account) { if (Site.game !== 'hub') $('#authUser').focus({ preventScroll: true }); return; }
@@ -1893,7 +1894,7 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
     // to a seat, or to watch if the game has begun. (The server gives back a seat we already have.)
     if (code && !(await send('join', { code })).ok) history.replaceState(null, '', location.pathname);
     // "Start a room" was pressed on the home page; poker asks for the player's age first
-    if (!code && newRoom && await Site.admitted) await send('create');
+    if (newRoom && await Site.admitted) await send('create');
   })();
 };
 const PENDING_TABLE_KEY = 'site.pendingTable';
