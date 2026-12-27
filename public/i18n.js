@@ -431,6 +431,37 @@ const DICT = {
     'admin.hAgo': '{n} h ago',
     'admin.rename': 'Rename',
     'admin.renamed': 'Renamed to {name}',
+    'delete.name': 'Deleted player',
+    'delete.title': 'Delete my account',
+    'delete.hint': 'Your name, stats, chips and picture go for good.',
+    'delete.lead': "This can't be undone.",
+    'delete.gone': 'Deleted for good',
+    'delete.gone.full': 'Name, email, password and picture',
+    'delete.gone.guest': 'Name and picture',
+    'delete.gone.discord': 'Name, picture and Discord ID',
+    'delete.gone.stats': 'Stats, chips, items and badges',
+    'delete.gone.logins': 'The login on every device',
+    'delete.stays': 'What stays',
+    'delete.stays.games': 'Finished games stay for the other players, with “Deleted player” instead of the name.',
+    'delete.stays.tables': 'Tables go to their next member. A table with nobody else in it is deleted.',
+    'delete.stays.unpaid': 'An unpaid settlement keeps the name, and where to pay, for the other player until it is settled.',
+    'delete.stays.backups': 'Backups keep a copy for about 14 days, then it is gone there too.',
+    'delete.password': 'Your password',
+    'delete.typeName': 'Type the name {name} to confirm',
+    'delete.submit': 'Delete forever',
+    'delete.done': 'The account is deleted',
+    'delete.playing': 'There is a game going on. Finish it or leave it first, then come back here.',
+    'delete.lastAdmin': "This is the site's only admin account, so it can't be deleted.",
+    'err.delete.playing': 'The account is in a running game: finish it or leave it first',
+    'err.delete.lastAdmin': "The only admin account can't be deleted",
+    'err.delete.name': "That's not the name of the account",
+    'admin.delete': 'Delete account',
+    'admin.delete.title': 'Delete the account of {name}',
+    'admin.delete.playing': 'This player is in a running game. Wait until it ends, or end the room.',
+    'admin.delete.email': 'Make sure the player asked for it: the request should come from {email}.',
+    'admin.delete.unverified': 'This address was never confirmed, so it may belong to someone else.',
+    'admin.delete.noEmail': "There is no email to check the request against. It's safer if they do it themselves, at the bottom of their profile.",
+    'admin.delete.discord': 'Discord ID: {id}',
     'admin.resetPassword': 'Reset password',
     'admin.resetConfirm': 'Give {name} a new temporary password? They will be logged out everywhere.',
     'admin.tempPassword': 'New password for {name}:',
@@ -1857,6 +1888,37 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'admin.hAgo': '{n} ч назад',
     'admin.rename': 'Переименовать',
     'admin.renamed': 'Новое имя: {name}',
+    'delete.name': 'Удалённый игрок',
+    'delete.title': 'Удалить мой аккаунт',
+    'delete.hint': 'Имя, статистика, фишки и фото исчезнут навсегда.',
+    'delete.lead': 'Это нельзя отменить.',
+    'delete.gone': 'Удалим навсегда',
+    'delete.gone.full': 'Имя, почту, пароль и фото',
+    'delete.gone.guest': 'Имя и фото',
+    'delete.gone.discord': 'Имя, фото и Discord ID',
+    'delete.gone.stats': 'Статистику, фишки, предметы и значки',
+    'delete.gone.logins': 'Вход на всех устройствах',
+    'delete.stays': 'Что останется',
+    'delete.stays.games': 'Сыгранные партии останутся у других игроков, вместо имени там будет «Удалённый игрок».',
+    'delete.stays.tables': 'Столы перейдут следующему участнику. Стол, где больше никого нет, исчезнет.',
+    'delete.stays.unpaid': 'Незакрытый долг сохранит для второго игрока имя и адрес для оплаты, пока его не закроют.',
+    'delete.stays.backups': 'В резервных копиях данные хранятся ещё около 14 дней, потом исчезнут и там.',
+    'delete.password': 'Ваш пароль',
+    'delete.typeName': 'Для подтверждения введите имя {name}',
+    'delete.submit': 'Удалить навсегда',
+    'delete.done': 'Аккаунт удалён',
+    'delete.playing': 'Сейчас идёт игра. Доиграйте или выйдите из неё, а потом возвращайтесь сюда.',
+    'delete.lastAdmin': 'Это единственный аккаунт администратора, поэтому удалить его нельзя.',
+    'err.delete.playing': 'Аккаунт в идущей игре: сначала доиграйте или выйдите из неё',
+    'err.delete.lastAdmin': 'Единственный аккаунт администратора удалить нельзя',
+    'err.delete.name': 'Имя не совпадает с именем аккаунта',
+    'admin.delete': 'Удалить аккаунт',
+    'admin.delete.title': 'Удалить аккаунт {name}',
+    'admin.delete.playing': 'Этот игрок сейчас в игре. Дождитесь её конца или закройте комнату.',
+    'admin.delete.email': 'Убедитесь, что об этом просит сам игрок: письмо должно прийти с адреса {email}.',
+    'admin.delete.unverified': 'Этот адрес не подтверждён и может быть чужим.',
+    'admin.delete.noEmail': 'Почты нет, проверить просьбу не по чему. Надёжнее, если игрок удалит аккаунт сам, внизу своего профиля.',
+    'admin.delete.discord': 'Discord ID: {id}',
     'admin.resetPassword': 'Сбросить пароль',
     'admin.resetConfirm': 'Выдать {name} временный пароль? Его выкинет из аккаунта на всех устройствах.',
     'admin.tempPassword': 'Новый пароль для {name}:',
@@ -2883,14 +2945,16 @@ function setLang(l) {
   document.documentElement.lang = l;
 }
 
+// The server puts "Deleted player" in place of the name of a deleted account (src/forget.js)
+const nameInLang = s => (lang !== 'en' && typeof s === 'string' ? s.replaceAll('Deleted player', DICT[lang]['delete.name']) : s);
+
 // Family mode swaps in gentler texts: a key with a "<key>.family" version uses that instead.
 let i18nVariant = null;
 function t(key, params = {}) {
   const alt = i18nVariant && (DICT[lang][`${key}.${i18nVariant}`] ?? DICT.en[`${key}.${i18nVariant}`]);
   const v = alt ?? DICT[lang][key] ?? DICT.en[key];
   if (v === undefined) return key;
-  if (typeof v === 'function') return v(params);
-  return v.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
+  return nameInLang(typeof v === 'function' ? v(params) : v.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m)));
 }
 
 function tally(p) {

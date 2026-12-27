@@ -721,7 +721,7 @@ function moneyFx(prevG, g) {
       const chip = document.createElement('span');
       chip.className = 'money-chip';
       chip.style.setProperty('--pc', colorOf(neg[0][0]));
-      chip.textContent = `${money(pos[0][1])} → ${nameOf(pos[0][0])}`;
+      chip.textContent = `${money(pos[0][1])} → ${nameInLang(nameOf(pos[0][0]))}`;
       chip.style.left = `${a.left + a.width / 2}px`;
       chip.style.top = `${a.top + a.height / 2}px`;
       chip.style.setProperty('--dx', `${b.left - a.left}px`);

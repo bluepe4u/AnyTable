@@ -20,11 +20,16 @@ class TableStore {
     this.tables = this.store.load().tables || {};
   }
 
-  saveNow() {
+  // saves at once, and throws if it can't
+  write() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
+    this.store.save({ tables: this.tables });
+  }
+
+  saveNow() {
     try {
-      this.store.save({ tables: this.tables });
+      this.write();
     } catch (e) {
       console.error('Saving tables failed:', e.message);
     }

@@ -110,6 +110,13 @@ before emails existed keep working without one and can add it in the profile. On
 register with it to become the admin (the email is optional for that one). Invites still work as
 links that seat a newcomer at a table.
 
+**Deleting an account:** at the bottom of the player's profile, also inside Discord, or in the admin panel
+(Users) for someone who writes in. It asks for the password, or for the name where there is none, and
+can't be undone. `src/forget.js` says what goes and what stays: finished games stay for the others with
+"Deleted player" as the name. Backups made before still have the account for up to 14 days, so after
+restoring one, delete the accounts again that were deleted since (`journalctl -u mafia | grep
+'Account deleted'` lists their ids).
+
 **Email** (confirming addresses, password reset links): add an SMTP account from any provider to
 `/etc/mafia.env`, then `systemctl restart mafia`:
 
@@ -349,6 +356,8 @@ Default counts by player count (host can override in the lobby):
   holds what all the games share: login, avatars and cosmetics, sounds and turn alerts, the profile
   window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, decency, gifts, renames,
   password resets), gifts and the "back to my game" banner
+- `src/forget.js` — deleting an account: every place that keeps something about a player, and what
+  becomes of it there
 - `src/assets.js` — how a page gets to the browser fast. While sending, it puts a version on the address
   of every file a page, a style or a script names (`/ds/ds.css?v=…`), so browsers keep the file for
   good and a changed one has a new address; it sends scripts, styles and models compressed; and it

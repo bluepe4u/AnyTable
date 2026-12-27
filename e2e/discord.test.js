@@ -283,6 +283,33 @@ test('another Discord account in the same browser does not get the seat of the o
   await close([ann, cat]);
 });
 
+test('an account is deleted from inside Discord, and only starting again makes a new one', { timeout: 60000 }, async () => {
+  const ann = await player('Ann', 'i-delete-1', { phone: true });
+  const ben = await player('Ben', 'i-delete-1');
+  await ann.shell.locator('[data-game="spy"]').click();
+  await Promise.all([ann, ben].map(p => p.game.locator('#lobby').waitFor()));
+  await clearDialogs({ locator: s => ann.game.locator(s), waitForTimeout: ms => ann.waitForTimeout(ms) });
+  const id = await ann.inGame(() => account.id);
+  await ann.game.locator('#profileBtn').click();
+  await ann.game.locator('[data-ptab="account"]').click();
+  await ann.game.locator('#deleteBtn').click();
+  // there is no password to ask for: the name
+  await ann.game.locator('#deleteForm [name="name"]').fill('Ann');
+  assert.match(await ann.game.locator('#deleteForm').innerText(), /Discord ID/);
+  await ann.game.locator('#deleteForm .danger').click();
+  await ann.shell.locator('#again').waitFor();
+  assert.match(await ann.shell.locator('#shell').innerText(), /account is deleted/);
+  assert.deepEqual(await ben.inGame(() => state.players.map(p => p.name)), ['Ben']);
+  await ann.waitForTimeout(5000); // longer than it takes to look for the group's room again
+  assert.equal(await ann.shell.locator('#again').innerText(), 'Start again', 'still out');
+  await ann.shell.locator('#again').click();
+  await ann.game.locator('#lobby').waitFor();
+  assert.notEqual(await ann.inGame(() => account.id), id);
+  assert.equal(await ann.inGame(() => account.username), 'Ann', 'the name was free');
+  noErrors([ann, ben]);
+  await close([ann, ben]);
+});
+
 test('saying no to Discord explains why, and trying again works', { timeout: 60000 }, async () => {
   const ann = await player('Ann', 'i-deny-1', { query: '&deny=1' });
   await ann.shell.locator('#again').waitFor();

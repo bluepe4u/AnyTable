@@ -25,7 +25,7 @@ window.addEventListener('unhandledrejection', e => reportError(e.reason && (e.re
 const ALERTS_KEY = 'mafia.alerts';
 const $ = sel => document.querySelector(sel);
 const $$ = sel => document.querySelectorAll(sel);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = s => nameInLang(String(s)).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pctOf = (a, b) => (b ? Math.round((100 * a) / b) : 0);
 const money = n => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
@@ -121,6 +121,7 @@ const nameCls = cos => (cos && cos.name ? `nm ${cos.name.replace('.', '-')}` : '
 // initials on a colour derived from the name, so each player is recognisable at a glance
 function avatarCore(name, url) {
   if (url) return `<img class="avatar" src="${esc(url)}" alt="" loading="lazy">`;
+  name = nameInLang(name);
   let h = 0;
   for (const c of name) h = (h * 31 + c.codePointAt(0)) % 360;
   const parts = name.trim().split(/\s+/);
@@ -564,6 +565,70 @@ function openSaveAccount(gameKey = null) {
   sheet.classList.remove('hidden');
   form.querySelector('[name="email"]').focus();
 }
+// ---------- deleting an account for good: your own, or (admin) that of a player who asked for it ----------
+// `user`: a row of the admin's list. The server checks everything again (src/forget.js).
+async function openDelete(user = null) {
+  const info = await api(user ? `admin/delete/${user.id}` : 'account/delete');
+  if (!info.ok) return;
+  let sheet = $('#deleteSheet');
+  if (!sheet) {
+    document.body.insertAdjacentHTML('beforeend', `<div id="deleteSheet" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+      <div class="sheet save-sheet" tabindex="-1"><div class="sheet-head"><h2 id="deleteTitle"></h2></div>
+      <form id="deleteForm" class="sheet-body save-body"></form></div></div>`);
+    sheet = $('#deleteSheet');
+    sheet.addEventListener('pointerdown', e => { if (e.target === sheet) closeOverlay('deleteSheet'); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOverlay('deleteSheet'); });
+  }
+  const { guest, email, emailVerified } = user || account;
+  const p = (key, params) => `<p>${esc(t(key, params))}</p>`;
+  const list = keys => `<ul class="save-perks">${keys.filter(Boolean).map(k => `<li>${esc(t(k))}</li>`).join('')}</ul>`;
+  const blocked = info.playing.length > 0 || info.lastAdmin;
+  const who = !user ? '' : (email ? p('admin.delete.email', { email }) + (emailVerified ? '' : p('admin.delete.unverified')) : p('admin.delete.noEmail'))
+    + (info.discordId ? p('admin.delete.discord', { id: info.discordId }) : '');
+  const why = info.lastAdmin ? p('delete.lastAdmin') : `${p(user ? 'admin.delete.playing' : 'delete.playing')}
+    ${info.playing.map(r => `<a class="btn" href="${gameUrl(r.game, r.code)}">${esc(gameTitle(r.game))} · ${esc(r.code)}</a>`).join('')}`;
+  $('#deleteTitle').textContent = user ? t('admin.delete.title', { name: info.name }) : t('delete.title');
+  const form = $('#deleteForm');
+  form.innerHTML = `${blocked ? why : `<p><b>${esc(t('delete.lead'))}</b></p>${who}
+      <h3>${esc(t('delete.gone'))}</h3>${list([guest ? 'delete.gone.guest' : info.discord ? 'delete.gone.discord' : 'delete.gone.full', 'delete.gone.stats', 'delete.gone.logins'])}
+      <h3>${esc(t('delete.stays'))}</h3>${list(['delete.stays.games', info.tables && 'delete.stays.tables', info.unpaid && 'delete.stays.unpaid', 'delete.stays.backups'])}
+      ${!user && info.hasPassword ? `<input type="text" name="username" autocomplete="username" value="${esc(info.name)}" hidden>
+      <label class="field"><span>${esc(t('delete.password'))}</span><input name="password" type="password" autocomplete="current-password" required></label>`
+    : `<label class="field"><span>${esc(t('delete.typeName', { name: info.name }))}</span><input name="name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" required></label>`}`}
+    <div class="row delete-actions"><button type="button" class="ghost">${esc(t(blocked ? 'ui.close' : 'ui.cancel'))}</button>${blocked ? '' : `<button type="submit" class="danger">${esc(t('delete.submit'))}</button>`}</div>`;
+  addPasswordToggles(form);
+  form.querySelector('.ghost').onclick = () => closeOverlay('deleteSheet');
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const button = form.querySelector('.danger');
+    if (button.disabled) return;
+    button.disabled = true;
+    const { name, password } = Object.fromEntries(new FormData(form).entries());
+    const r = await api(user ? 'admin/delete' : 'account/delete', { name, password, userId: user?.id });
+    button.disabled = false;
+    if (!r.ok) return;
+    closeOverlay('deleteSheet');
+    if (!user) return accountGone();
+    toast(t('delete.done'), 'info');
+    renderAdmin();
+  };
+  sheet.classList.remove('hidden');
+  form.scrollTop = 0;
+  sheet.firstElementChild.focus(); // not the field: on a phone the keyboard would cover what to read first
+}
+// Your account was deleted, on this page or elsewhere: nothing of it stays in this browser.
+function accountGone() {
+  if (!account) return;
+  for (const game of ['mafia', 'mono', 'spy', 'cit', 'pk']) store.set(`${game}.session`, null);
+  store.set(HAD_ACCOUNT_KEY, null);
+  for (const id of ['deleteSheet', 'profile', 'admin']) if ($(`#${id}`)) closeOverlay(id);
+  authMode = 'guest';
+  renderAuthMode();
+  setAccount(null, null);
+  toast(t('delete.done'), 'info');
+  document.dispatchEvent(new Event('account:deleted')); // public/discord.js
+}
+
 // back from the confirmation link
 if (qs0().get('verified')) {
   setTimeout(() => toast(t(qs0().get('verified') === '1' ? 'auth.verified' : 'auth.verifyFailed'), qs0().get('verified') === '1' ? 'info' : ''), 600);
@@ -745,6 +810,7 @@ function bindProfileControls() {
       setAccount(null, null);
     };
   }
+  if ($('#deleteBtn')) $('#deleteBtn').onclick = () => openDelete();
   const form = $('#passwordForm');
   if (form) {
     form.addEventListener('submit', async e => {
@@ -1060,12 +1126,15 @@ function wardrobeHtml() {
 }
 
 function accountHtml() {
+  const deleting = `<section class="player-section delete-account"><h3>${esc(t('delete.title'))}</h3>
+      <p class="muted small-text">${esc(t('delete.hint'))}</p>
+      <button id="deleteBtn" class="danger small" type="button">${esc(t('delete.title'))}</button></section>`;
   // a guest: nothing to change yet, but everything to keep
   if (account.guest) {
     return `<section class="player-section"><h3>${esc(t('save.profileTitle'))}</h3>
       <p class="muted small-text">${esc(t('save.profileText'))}</p>
       <button id="guestSave" class="primary" type="button">${esc(t('save.submit'))}</button></section>
-      <div class="row account-actions"><button id="guestLeave" class="danger" type="button">${esc(t('save.leave'))}</button></div>`;
+      <div class="row account-actions"><button id="guestLeave" class="danger" type="button">${esc(t('save.leave'))}</button></div>${deleting}`;
   }
   const [bm, bd] = (account.birthday || '-').split('-');
   const months = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB', { month: 'long' }));
@@ -1112,7 +1181,7 @@ function accountHtml() {
     <div class="row account-actions">
       <button id="logoutBtn" class="danger">${esc(t('profile.logout'))}</button>
       ${account.admin ? `<button id="adminBtn" class="ghost">${esc(t('admin.open'))}</button>` : '<span id="adminBtn" hidden></span>'}
-    </div>`;
+    </div>${deleting}`;
 }
 
 // ---------- gifts: an unboxing when something new arrives ----------
@@ -1335,6 +1404,7 @@ async function renderAdminUsers() {
       <div class="admin-controls admin-account">
         <form class="row" data-rename><input value="${esc(u.username)}" maxlength="20" aria-label="${esc(t('admin.rename'))}"><button class="small" type="submit">${esc(t('admin.rename'))}</button></form>
         <button class="ghost small" data-reset>${esc(t('admin.resetPassword'))}</button>
+        ${u.id === account.id ? '' : `<button class="danger small" data-delete>${esc(t('admin.delete'))}</button>`}
       </div>
       <div class="admin-controls admin-touches">
         <form class="row" data-title><input value="${esc(u.title || '')}" maxlength="32" placeholder="${esc(t('admin.titlePlaceholder'))}"><button class="small" type="submit">${esc(t('admin.setTitle'))}</button></form>
@@ -1366,6 +1436,7 @@ async function renderAdminUsers() {
       const r = await api('admin/rename', { userId, username: e.target.querySelector('input').value });
       if (r.ok) { toast(t('admin.renamed', { name: r.user.username }), 'info'); if (account && userId === account.id) refreshAccount(); renderAdmin(); }
     });
+    if (row.querySelector('[data-delete]')) row.querySelector('[data-delete]').onclick = () => openDelete(res.users.find(u => u.id === userId));
     row.querySelector('[data-reset]').onclick = async () => {
       const name = row.querySelector('.admin-id b').textContent;
       if (!(await askConfirm({ title: t('admin.resetPassword'), text: t('admin.resetConfirm', { name }), danger: true }))) return;
@@ -1816,7 +1887,10 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
   renderInvite();
   socket.on('tableGame', call => { loadTables(); followTable(call, account && call.byId === account.id); });
   // the admin reset this account's password: every open page goes back to the login form
-  socket.on('loggedOut', () => { store.set(AUTH_KEY, null); account = null; renderAccount(); toast(t('toast.loggedOut')); });
+  socket.on('loggedOut', r => {
+    if (r && r.deleted) return accountGone();
+    store.set(AUTH_KEY, null); account = null; renderAccount(); toast(t('toast.loggedOut'));
+  });
   renderAuthMode();
   renderAlertsBtn();
   (async () => {

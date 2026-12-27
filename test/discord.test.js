@@ -138,6 +138,19 @@ test('a Discord account gets one account here, whatever it is called later', asy
   assert.throws(() => users.login('Dana 2', ''), /err\.badLogin/, 'no password opens it');
 });
 
+test('after deleting their account the same Discord player starts afresh', async t => {
+  const { users, call } = await site(t);
+  const first = await call('login', null, { code: 'code-444444444444444444-Anna' });
+  users.users[first.user.id].chips = 5;
+  users.remove(users.users[first.user.id]);
+  assert.strictEqual(users.byToken(first.token), null);
+  const again = await call('login', null, { code: 'code-444444444444444444-Anna' });
+  assert.notStrictEqual(again.user.id, first.user.id);
+  assert.strictEqual(again.user.username, 'Anna', 'the name was free again');
+  assert.notStrictEqual(users.users[again.user.id].chips, 5);
+  assert.deepStrictEqual(Object.values(users.users).map(u => u.discordId), ['444444444444444444']);
+});
+
 test('no account without a yes from Discord', async t => {
   const asked = [];
   const { users, call } = await site(t, { fetch: discordSays(asked) });
