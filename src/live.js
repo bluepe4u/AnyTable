@@ -57,8 +57,12 @@ function createLive({ io, users, rooms, tell }) {
   const live = io.of('/live');
   const open = userId => [...live.sockets.values()].filter(s => s.data.owner === userId);
 
-  // the room the account is at now; with several, the latest
-  const roomOf = userId => [...rooms.values()].filter(room => room.byUser(userId)?.connected).sort((a, b) => b.lastActivity - a.lastActivity)[0] || null;
+  // The room the account is at now. Going home and into another room leaves the old seat connected, so
+  // with several it is the one a page of the player's came to last, not the one where something happens.
+  const roomOf = userId => {
+    const cameAt = room => room.byUser(userId).cameAt || 0;
+    return [...rooms.values()].filter(room => room.byUser(userId)?.connected).sort((a, b) => cameAt(b) - cameAt(a) || b.lastActivity - a.lastActivity)[0] || null;
+  };
 
   // Only a changed picture is sent: a message without a change would tell that someone at the table
   // has just made a secret move.

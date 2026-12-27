@@ -206,6 +206,28 @@ test('the picture follows the player from room to room', async t => {
   assert.strictEqual(obs.last(), null, 'the room is gone');
 });
 
+// Going home and starting another room leaves the old seat connected (the socket only moves on).
+test('the room the player came to last stays in the picture, whatever happens in an older one', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const s = await site(t), [ann, ben] = ['Ann', 'Ben'].map(s.user);
+  const obs = await s.obs(s.users.liveKey(ann));
+  const come = (room, user) => { t.mock.timers.tick(1000); room.setConnected(room.byUser(user.id).id, true); }; // as server.js does with every page that enters
+  const old = s.room([ann, ben], 'AAAA');
+  come(old, ann);
+  const fresh = s.room([ann], 'BBBB');
+  come(fresh, ann);
+  await settle();
+  assert.strictEqual(obs.last().players.length, 1);
+  t.mock.timers.tick(1000);
+  old.sendChat(old.byUser(ben.id).id, 'town', 'where are you?');
+  come(old, ben);
+  await settle();
+  assert.strictEqual(obs.last().players.length, 1, 'still the new room');
+  come(old, ann);
+  await settle();
+  assert.strictEqual(obs.last().players.length, 2, 'back in the old room');
+});
+
 test('the player hears when the picture opens and when the last one closes', async t => {
   const s = await site(t), user = s.user('Ann'), key = s.users.liveKey(user);
   const one = await s.obs(key), two = await s.obs(key);

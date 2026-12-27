@@ -368,6 +368,7 @@ class Room {
     const p = this.member(pid);
     if (!p) return;
     p.connected = connected;
+    if (connected) p.cameAt = Date.now(); // with seats in several rooms, the stream picture shows the last one
     // a host who drops out of the lobby keeps the role for a while (a refresh, a flaky phone)
     if (this.hostTimer && this.hostTimer.pid === pid) { this.clearTimer(this.hostTimer.handle); this.hostTimer = null; }
     if (!connected && this.phase === PHASES.LOBBY && this.hostId === pid) {
