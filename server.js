@@ -265,7 +265,7 @@ app.post('/api/login', api(async req => {
   return { token, user: users.selfProfile(user) };
 }));
 discord.routes({
-  app, api, currentUser, bearer, throttle, gameInfo: (game, code) => gameInfo(game, code),
+  app, api, currentUser, bearer, throttle, refreshUser, gameInfo: (game, code) => gameInfo(game, code),
   hasSeat: (game, code, userId) => (otherGame(game) ? otherGame(game).userRooms(userId).some(r => r.code === code) : !!rooms.get(code)?.byUser(userId)),
   // voice off: Discord has its own, and blocks ours
   createRoom: game => {
@@ -290,8 +290,7 @@ app.post('/api/password', api(req => {
 app.get('/api/items', (_req, res) => res.json({ ok: true, items: ITEMS }));
 // leaderboard and player pages: for logged-in players only
 app.get('/api/leaderboard', api(req => {
-  currentUser(req);
-  return { users: Object.values(users.users).filter(u => !u.guest).map(u => users.publicProfile(u)) };
+  return { users: users.board(currentUser(req)) };
 }));
 app.get('/api/player/:id', api(req => {
   currentUser(req);

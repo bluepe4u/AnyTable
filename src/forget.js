@@ -238,12 +238,18 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, k
     if (ratingLog) saved.save({ ratingLog: ratingLog.filter(r => r.from !== id && r.to !== id) });
   }
 
-  // Email links and the counters of rate limits that name the account or its address. The links are
-  // dead without the account already; this is so nothing of it stays.
+  // What's kept for a while: email links and the counters of rate limits that name the account or its
+  // address, and a Discord group's room. The links are dead without the account already; this is so
+  // nothing of it stays.
   async function forgetLinks({ id, email, username }) {
     const theirs = text => text.includes(id) || (!!email && text.includes(email));
     for (const prefix of ['verify:', 'reset:']) for (const key of await kv().keys(prefix)) if (theirs(await kv().get(key) || '')) await kv().del(key);
     for (const key of await kv().keys('rl:')) if (theirs(key) || key === `rl:forgot:${username.toLowerCase()}`) await kv().del(key);
+    // a group in Discord keeps its room, without who picked the game (see src/discord.js)
+    for (const key of await kv().keys('discord:room:')) {
+      const { by, ...room } = JSON.parse(await kv().get(key)) || {};
+      if (by === id) await kv().set(key, JSON.stringify(room), 24 * 60 * 60);
+    }
   }
 
   // Everything is saved at once, the account last: after a crash in the middle it is still there, and

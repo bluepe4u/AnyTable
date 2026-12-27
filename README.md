@@ -140,7 +140,9 @@ DISCORD_CLIENT_ID=...
 DISCORD_CLIENT_SECRET=...
 ```
 
-Without both, `/discord/` doesn't exist. How it works is at the top of `src/discord.js`.
+Without both, `/discord/` doesn't exist. How it works is at the top of `src/discord.js`. The log says how
+long each start took, step by step and without names: `journalctl -u mafia | grep Discord`. Discord puts
+its own security header in place of ours, so test any idea that needs one of our headers there.
 
 **Storage:** everything lives in one SQLite database, `/var/lib/mafia/site.db` (Node's built-in
 `node:sqlite`, `src/db.js`): each record is one row, and saving writes only what changed. On the

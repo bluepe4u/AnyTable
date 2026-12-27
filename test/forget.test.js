@@ -145,6 +145,8 @@ for (const [kind, make] of [
     await s.kv.set('verify:aaa', JSON.stringify({ id: user.id, email: user.email }), 1000);
     await s.kv.set('reset:bbb', user.id, 1000);
     await s.kv.set('reset:ccc', b.ann.id, 1000);
+    await s.kv.set('discord:room:d1', JSON.stringify({ game: 'spy', code: 'ENDD', by: user.id, at: 1 }), 1000);
+    await s.kv.set('discord:room:d2', JSON.stringify({ game: 'spy', code: 'ABCD', by: b.ann.id, at: 1 }), 1000);
     s.save();
     const words = [user.id, 'Zorander', ...(was ? [was] : []), ...(user.email ? [user.email] : []), ...(user.discordId ? [user.discordId] : [])];
     assert.deepStrictEqual(leftovers(s.dir, words), words, 'the search finds them all while they are there');
@@ -153,7 +155,11 @@ for (const [kind, make] of [
     await s.forget(user);
     const now = s.restart();
     assert.deepStrictEqual(leftovers(s.dir, words), []);
-    assert.deepStrictEqual([...s.kv.map.keys()], ['reset:ccc']);
+    assert.deepStrictEqual([...s.kv.map].map(([key, { value }]) => [key, value]), [
+      ['reset:ccc', b.ann.id],
+      ['discord:room:d1', JSON.stringify({ game: 'spy', code: 'ENDD', at: 1 })],
+      ['discord:room:d2', JSON.stringify({ game: 'spy', code: 'ABCD', by: b.ann.id, at: 1 })],
+    ]);
     assert.strictEqual(fs.readdirSync(now.users.avatarDir).length, 1, "Ann's picture is still there");
 
     // the others: the same accounts, but for the badge's giver
