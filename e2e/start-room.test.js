@@ -1,7 +1,7 @@
 'use strict';
 
 // "Start a room" on the home page: the games come close, one of them in front, and a press opens its lobby.
-// Where the browser draws the 3D (WebKit does) the live mats move; elsewhere there are tiles with pictures.
+// Without a graphics card there are tiles with pictures; ?3d draws the live mats anyway.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
@@ -142,6 +142,36 @@ test('with its animations on, a press at once still opens the right room', async
   await page.click('#createBtn');
   for (const id of ['#newRoomNext', '#newRoomNext', '#newRoomNext', '#newRoomBack', '#newRoomGo']) await page.locator(id).dispatchEvent('click');
   await lobby(page, 'spy');
+});
+
+test('with the live 3D: the mats come into the choice and go back, and tiles take over if the 3D breaks', async t => {
+  const browser3d = browser.browserType().name() === 'chromium' ? await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }) : browser;
+  const page = await guest(browser3d, server, 'Danil', 'desktop', { viewport: { width: 640, height: 480 }, reducedMotion: 'reduce' });
+  t.after(() => browser3d === browser ? page.context().close() : browser3d.close());
+  await page.goto(server.url + '/?3d');
+  await page.waitForFunction(() => Site.mats, null, { timeout: 60000 });
+  await page.click('#createBtn');
+  await page.locator('#newRoom.live > canvas').waitFor();
+  await page.click('#newRoomNext');
+  await page.click('#newRoomNext');
+  assert.equal(await front(page), 'spy');
+  // the mat in front stands in the middle, over its (unseen) tile
+  await page.waitForFunction(async () => {
+    const [{ lands, T }, { mats }] = await Promise.all(['stage', 'mats'].map(x => import(performance.getEntriesByType('resource').find(r => r.name.includes(`/ds/${x}.js`)).name)));
+    return Math.abs(lands(mats[2].m.getWorldPosition(new T.Vector3()))[0] - innerWidth / 2) < 20;
+  });
+  await page.keyboard.press('Escape');
+  await page.locator('#newRoom').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('.home-hero canvas').count(), 1);
+  await page.click('#createBtn');
+  await page.locator('#newRoom.live > canvas').waitFor();
+  await page.evaluate(() => document.querySelector('#newRoom > canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await page.locator('#newRoom.flat .front .nr-tile').waitFor();
+  assert.equal(await page.locator('#newRoom canvas').count(), 0);
+  await page.click('#newRoomNext');
+  const id = await front(page);
+  await page.click('#newRoomGo');
+  await lobby(page, id);
 });
 
 test('the games below still lead to their pages, not to a room', async t => {

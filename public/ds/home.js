@@ -1,10 +1,10 @@
 // The home page in 3D. The links to the games are plain HTML (site/components/Mats.astro) over one
 // picture of the mats; this puts the live mats exactly where they are in the picture, and leaves the
 // picture alone where the browser can't.
-import { light, floorC, mount, load, frame, hold, warm, settled, onFail, go, ease, calm } from './stage.js';
+import { light, floorC, mount, load, frame, hold, warm, settled, onFail, go, ease, calm, wait } from './stage.js';
 import { PIECES } from './games.js';
 import { mats, lay, words, fonts, kind } from './mats.js';
-import { picker } from './pick.js';
+import { picker, drawn } from './pick.js';
 
 const heroEl = document.querySelector('.home-hero'), strip = document.querySelector('.mats'), still = strip.querySelector('.mats-still'), links = [...strip.querySelectorAll('.mat')];
 const canvas = document.createElement('canvas');
@@ -67,6 +67,7 @@ async function start() {
   addEventListener('resize', check); new ResizeObserver(check).observe(strip);
   document.addEventListener('site:lang', relabel);
   links.forEach((a, i) => { a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hop(i); }); a.addEventListener('focus', () => hop(i)); });
-  await back(); if (!gone) Site.mats = room;
+  await Promise.race([drawn(1), wait(1500)]); if (gone) return; // off the screen nothing is drawn
+  Site.mats = room; back();
 }
 start();

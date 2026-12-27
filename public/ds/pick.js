@@ -20,6 +20,12 @@ const GREET = {
   kingdoms([crown], t) { crown.position.y += arc(t) * 1.2; crown.rotation.y += turn(t); },
 };
 
+/** Resolves when `n` frames have been drawn: after a change of its size the canvas is right in the second. */
+export const drawn = n => new Promise(done => {
+  const f = () => { if (--n > 0) return touch(); onFrame.splice(onFrame.indexOf(f), 1); done(); };
+  onFrame.push(f); touch();
+});
+
 /** `space()` is where the mats lie on the page, `view()` how the camera shows them there. */
 export function picker({ canvas, space, view }) {
   const now = { z: 0, s: 0, into: 0 }, runs = {}; // z: 0 as on the page, 1 one mat close; s: which one is in front; into: the dive
@@ -57,11 +63,6 @@ export function picker({ canvas, space, view }) {
     mats[i].rest?.(); mats[i].rest = rest;
     go(1100, t => { if (runs.greet !== id2) return rest(); rest(); if (t < 1) GREET[id](all, t); }, ease.lin);
   }
-  // resolves when `n` frames have been drawn: the canvas has its new size in the second
-  const drawn = n => new Promise(done => {
-    const f = () => { if (--n > 0) return touch(); onFrame.splice(onFrame.indexOf(f), 1); done(); };
-    onFrame.push(f); touch();
-  });
 
   return {
     get open() { return !!el; },
