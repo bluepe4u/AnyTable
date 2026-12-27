@@ -135,41 +135,42 @@ test('the little window tells nobody a role in Mafia', { timeout: 60000 }, async
 });
 
 test('one comes late, one reloads, one leaves, and everybody goes on to the next game', { timeout: 120000 }, async () => {
-  const [ann, ben, cat] = await Promise.all(['Ann', 'Ben', 'Cat'].map(n => visit(n, 'i-evening-1')));
-  await pick(ann, 'spy');
-  await Promise.all([ben, cat].map(async p => { await p.game.locator('#lobby').waitFor(); await quiet(p); }));
-  await ann.inGame(() => send('settings', { rounds: 1 }));
-  await begin(ann, 1);
-  await Promise.all([ben, cat].map(p => p.game.locator('#game').waitFor()));
-  // Dan comes in the middle: he watches
-  const dan = await visit('Dan', 'i-evening-1', { box: 'phone' });
-  await dan.game.locator('#game').waitFor();
-  assert.equal(await dan.inGame(() => state.spectators.some(s => s.id === state.me.id)), true);
-  // Ben's page starts over: the same seat
-  const seat = await ben.inGame(() => state.me.id);
-  await ben.reload();
-  await ben.game.locator('#game').waitFor();
-  assert.equal(await ben.inGame(() => state.me.id), seat);
-  // Cat has to go. Asked once, and "no" changes nothing
-  await cat.game.locator('#homeBtn').click();
-  assert.equal(await cat.shell.locator('.dc-game:not([disabled])').count(), 0, 'nobody can take the table away');
-  await cat.shell.locator('#leaveNow').click();
-  await cat.shell.locator('[data-no]').click();
-  assert.equal(await cat.inGame(() => !!state.me), true);
-  await cat.shell.locator('#leaveNow').click();
-  await cat.shell.locator('[data-yes]').click();
-  await cat.shell.locator('#leaveNow').waitFor({ state: 'detached' });
-  assert.match(await cat.shell.locator('.dc-now').innerText(), /Ann.*Find the spy/s);
-  await until(ann, () => !state.players.some(p => p.name === 'Cat' && p.connected !== false && !p.left), 'Cat never left');
+  // names nobody else has in these tests: a taken one gets a number
+  const [nora, omar, pia] = await Promise.all(['Nora', 'Omar', 'Pia'].map(n => visit(n, 'i-evening-1')));
+  await pick(nora, 'spy');
+  await Promise.all([omar, pia].map(async p => { await p.game.locator('#lobby').waitFor(); await quiet(p); }));
+  await nora.inGame(() => send('settings', { rounds: 1 }));
+  await begin(nora, 1);
+  await Promise.all([omar, pia].map(p => p.game.locator('#game').waitFor()));
+  // Quin comes in the middle: he watches
+  const quin = await visit('Quin', 'i-evening-1', { box: 'phone' });
+  await quin.game.locator('#game').waitFor();
+  assert.equal(await quin.inGame(() => state.spectators.some(s => s.id === state.me.id)), true);
+  // Omar's page starts over: the same seat
+  const seat = await omar.inGame(() => state.me.id);
+  await omar.reload();
+  await omar.game.locator('#game').waitFor();
+  assert.equal(await omar.inGame(() => state.me.id), seat);
+  // Pia has to go. Asked once, and "no" changes nothing
+  await pia.game.locator('#homeBtn').click();
+  assert.equal(await pia.shell.locator('.dc-game:not([disabled])').count(), 0, 'nobody can take the table away');
+  await pia.shell.locator('#leaveNow').click();
+  await pia.shell.locator('[data-no]').click();
+  assert.equal(await pia.inGame(() => !!state.me), true);
+  await pia.shell.locator('#leaveNow').click();
+  await pia.shell.locator('[data-yes]').click();
+  await pia.shell.locator('#leaveNow').waitFor({ state: 'detached' });
+  assert.match(await pia.shell.locator('.dc-now').innerText(), /Nora.*Find the spy/s);
+  await until(nora, () => !state.players.some(p => p.name === 'Pia' && p.connected !== false && !p.left), 'Pia never left');
   // the game is over
-  await finishSpy([ann, ben]);
-  await ann.game.locator('#resultsFoot [data-games]').click();
-  await pick(ann, 'cit');
-  await Promise.all([ben, dan].map(p => p.shell.locator('iframe[src^="/kingdoms/"]').waitFor()));
-  await until(ann, () => ['Ann', 'Ben', 'Dan'].every(n => state.players.some(p => p.name === n)), 'not everybody came along');
-  await done(ann, ben, cat, dan);
+  await finishSpy([nora, omar]);
+  await nora.game.locator('#resultsFoot [data-games]').click();
+  await pick(nora, 'cit');
+  await Promise.all([omar, quin].map(p => p.shell.locator('iframe[src^="/kingdoms/"]').waitFor()));
+  await until(nora, () => ['Nora', 'Omar', 'Quin'].every(n => state.players.some(p => p.name === n)), 'not everybody came along');
+  await done(nora, omar, pia, quin);
 });
-// ends the round of Spy: a spy among these players names a place, or they accuse Cat, who has left:
+// ends the round of Spy: a spy among these players names a place, or they accuse Pia, who has left:
 // the vote waits a minute for everyone else
 async function finishSpy(pages) {
   const [host] = pages;
@@ -182,7 +183,7 @@ async function finishSpy(pages) {
         await p.inGame(() => {
           const g = state.game, me = state.me.id;
           if (g.round.stage === 'talk' && g.card.spy) return send('spyGuess', { location: g.deck[0] });
-          if (g.round.stage === 'talk') return send('accuse', { target: state.players.find(p => p.name === 'Cat').id });
+          if (g.round.stage === 'talk') return send('accuse', { target: state.players.find(p => p.name === 'Pia').id });
           if (g.round.stage === 'accuse' && g.round.accusation.target !== me && g.round.accusation.votes[me] === undefined) return send('voteAccusation', { yes: true });
           return null;
         });

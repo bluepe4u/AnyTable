@@ -137,6 +137,14 @@ Without both, `/discord/` doesn't exist. How it works is at the top of `src/disc
 long each start took, step by step and without names: `journalctl -u mafia | grep Discord`. Discord puts
 its own security header in place of ours, so test any idea that needs one of our headers there.
 
+Discord shows the games in a small wide box, so their pages look different there: `public/ds/discord.css`
+holds everything that differs, and `public/discord.js` draws the choice of games. On a computer a page is
+always laid out about 1320 by 740 and scaled to the box; a small box gets the layout of a phone held
+sideways; a phone gets the page as it is. After a change to a game's page look at it in Discord's sizes
+too: `node tools/rehearsal/run.js tycoon,laptop` plays a visit and takes pictures
+(`tools/rehearsal/README.md`). A channel's house rules are kept for 180 days, under a key that can't be
+read back.
+
 **Storage:** everything lives in one SQLite database, `/var/lib/mafia/site.db` (Node's built-in
 `node:sqlite`, `src/db.js`): each record is one row, and saving writes only what changed. On the
 first start after the update the old JSON files are imported once and renamed to `*.json.migrated`.
