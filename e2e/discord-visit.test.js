@@ -207,6 +207,15 @@ for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['s
     });
     await ann.game.locator('#results').waitFor();
     await fitsNow(ann, `${game}: the results`);
+    await ann.inGame(() => document.querySelector('[data-star="4"]').click());
+    await ann.game.locator('#starsMore').waitFor();
+    await fitsNow(ann, `${game}: the results with stars`);
+    // in the computer's window they stand beside the buttons and take nothing from the list of players
+    if (!boxes.length) assert.equal(await ann.inGame(() => {
+      const [list, stars] = ['resultsBody', 'stars'].map(id => document.getElementById(id)), height = list.offsetHeight;
+      stars.classList.add('hidden');
+      return list.offsetHeight - height;
+    }), 0, `${game}: the stars push the list together`);
     await done(ann);
   }));
 });

@@ -205,7 +205,9 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .dc #rules > .sheet { height: calc(100dvh - 32px); } .dc #rules .sheet-body { display: flex; flex-direction: column; } .dc #rules .sheet-body > * { flex: none; }
   .dc #rules .rules-body { flex: 0 1 auto; height: calc(100% - 66px); columns: 3; column-gap: 34px; font-size: .97rem; } .dc #rules .rules-body.paged { height: calc(100% - 110px); }
   .dc .rules-body :is(li, p) { break-inside: avoid; } .dc .rules-body h3 { break-after: avoid; } .dc .rules-body > :first-child { margin-top: 0; }
-  .dc #results:has(.res-more) > .sheet { height: calc(100dvh - 32px); }
+  .dc #results:has(.res-more) > .sheet { height: calc(100dvh - 32px); display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; }
+  .dc #results:has(.res-more) > .sheet > :is(.sheet-head, .sheet-body, .stars.hidden + .res-foot) { grid-column: 1 / -1; }
+  .dc #results:has(.res-more) .stars { flex-wrap: nowrap; justify-content: flex-start; gap: 20px; } .dc #results:has(.res-more) .stars-more { flex: 1; padding: 0; } /* beside the buttons: twelve players need the height */
   .dc #resultsBody:has(> .res-more) { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 7fr); gap: 0 28px; flex: 1 1 0; padding-block: 16px 12px; }
   .dc #resultsBody:has(> .res-more) > .results { align-self: start; } .dc .res-more { height: 100%; margin: 0 !important; } .dc .res-more > :first-child { margin-top: 0; }
   .dc .results:has(> :nth-child(7)) { gap: 6px; } .dc .results:has(> :nth-child(7)) li { padding: 4px 14px; }
