@@ -20,7 +20,7 @@ let soonAsked = false;
 let view3d = null; // the 3D board (board3d.js) while it's on the screen; without it the flat one is drawn here
 let BOARD = null; // { squares, groups, railwayRent }
 let clockOffset = 0;
-let urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 4);
+let urlRoom = (qs.get('room') || '').toUpperCase().slice(0, 4);
 
 Site.init({
   game: 'mono',
@@ -35,7 +35,7 @@ Site.init({
   },
 });
 $('#homeBtn').onclick = () => { homeView = true; render(); };
-Voice.init({ socket, me: () => state && state.me && state.me.id, route: () => true, channel: () => 'all', transcripts: () => false });
+Voice.init({ socket }); // everyone at the table talks to everyone, watchers too: there is nothing they could give away
 $('#profileBtn').onclick = () => openProfile();
 $('#homeProfile').onclick = () => openProfile();
 
@@ -119,6 +119,9 @@ function leftRoom() {
   render();
 }
 
+// ---------- streamer mode (public/streamer.js): everything in Tycoon is public, so only the room code is hidden ----------
+Streamer.use({ room: () => state && state.me && state.code, render: () => render() });
+
 // ---------- home ----------
 if (urlRoom) $('#joinCode').value = urlRoom;
 $('#createBtn').onclick = () => send('create');
@@ -192,9 +195,10 @@ function render() {
   document.body.dataset.phase = inRoom ? state.phase : 'home';
   $('#topRoom').classList.toggle('hidden', !inRoom);
   $('#leaveBtn').classList.toggle('hidden', !inRoom);
-  if (inRoom) $('#topCode').textContent = state.code;
+  if (inRoom) $('#topCode').textContent = codeText(state.code);
   $('#topRound').textContent = inRoom && state.game ? t('mono.round', { n: state.game.round }) : '';
-  if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/tycoon/?room=${state.code}`); }
+  if (inRoom && urlRoom !== state.code) { urlRoom = state.code; Streamer.address(state.code); }
+  Streamer.update();
   updateTurnAlert(monoNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
   Talk.update();
@@ -245,7 +249,7 @@ function renderLobby() {
   setHtml($('#lobbyPlayers'), state.players.map(p => `
     <li class="${p.connected ? '' : 'offline'} ${p.ready ? 'is-ready' : ''}" data-pid="${p.id}">
       <span class="avatar-wrap clickable pc-wrap" style="--pc:${colorOf(p.id)}" data-open-player="${p.userId || ''}">${avatar(p.name, p.avatar, p.cos)}${p.ready ? '<span class="voted ready-mark">✓</span>' : ''}</span>
-      <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${statusPill(p.score)}${p.id === state.hostId ? `<span class="tag host">${esc(t('tag.host'))}</span>` : ''}</span>
+      <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${p.id === state.hostId ? `<span class="tag host">${esc(t('tag.host'))}</span>` : ''}</span>
       ${isHost() && !p.bot ? `<button class="ghost small icon-only" data-rename="${p.id}" title="${esc(t('rename.btn'))}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}
       ${isHost() && p.id !== state.me.id ? `<button class="ghost small" data-kick="${p.id}">${esc(t('ui.remove'))}</button>` : ''}
     </li>`).join(''));
@@ -265,9 +269,7 @@ function renderLobby() {
   for (const b of $$('[data-piece]')) b.onclick = () => send('piece', { piece: b.dataset.piece });
   $('#spectatorBox').classList.toggle('hidden', !state.spectators.length);
   $('#spectatorList').innerHTML = state.spectators.map(w => `<span class="spectator">${avatar(w.name, w.avatar, w.cos)}<b>${esc(w.name)}</b>${isHost() ? `<button class="ghost small icon-only" data-rename="${w.id}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}</span>`).join('');
-  $('#shareCode').innerHTML = esc(t('ui.shareCode', { code: '\u0000' })).replace('\u0000', `<strong class="code">${esc(state.code)}</strong>`);
-  const qr = `/qr.svg?room=${state.code}&game=mono`;
-  if ($('#inviteQr').getAttribute('src') !== qr) $('#inviteQr').src = qr;
+  Streamer.invite(state.code, 'mono');
 
   $('#setupSummary').innerHTML = [
     `${t('mono.startingCash')}: ${money(s.startingCash)}`,
@@ -862,7 +864,8 @@ const kbd = k => `<kbd class="kb">${k}</kbd>`;
 // P pays the Queue fee, 1-3 are the quick bids. Ignored while typing or with a window open.
 document.addEventListener('keydown', e => {
   if (!state || state.phase !== 'playing' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-  if (e.target.closest && e.target.closest('input, textarea, select, button, [contenteditable]')) return;
+  const at = e.target.closest && e.target.closest('input, textarea, select, button, [contenteditable]');
+  if (at && at.getClientRects().length) return; // a closed window may leave the focus on a button nobody sees
   if ($$('.overlay:not(.hidden)').length) return;
   const press = sel => {
     const b = $(sel);
@@ -1364,7 +1367,7 @@ function renderTrade() {
       <div class="side-who">${pieceOf(pid)}<span>${esc(nameOf(pid))}</span><span class="muted" data-cash-of="${key}"></span></div>
       <div class="deed-grid">${tradeable(pid).map(sq => tile(sq, deal[key], key)).join('') || '<span class="muted small-text">—</span>'}</div>
       <label class="tcash">${esc(t('mono.trade.cash'))}
-        <span class="cash-field"><input type="text" inputmode="numeric" autocomplete="off" data-num="${key}Cash" value="${deal[key + 'Cash'] || ''}" placeholder="0"><span class="cash-unit">₽</span></span></label>
+        <span class="cash-field"><input type="text" inputmode="numeric" autocomplete="off" data-num="${key}Cash" value="${deal[key + 'Cash'] || ''}" placeholder="0"><span class="cash-unit">${lang === 'ru' ? '₽' : '$'}</span></span></label>
       <div class="cash-chips">${[50, 100, 500].map(x => `<button type="button" class="chip" data-add="${key}Cash" data-amt="${x}">+${x}</button>`).join('')}<button type="button" class="chip ghost" data-add="${key}Cash" data-amt="0">${esc(t('mono.trade.clear'))}</button></div>
       ${gp(pid).jailCards ? `<label class="tcash">${esc(t('mono.trade.cards'))} <input type="text" inputmode="numeric" data-num="${key}Cards" value="${deal[key + 'Cards'] || ''}" placeholder="0"></label>` : ''}
     </div>`;
@@ -1574,7 +1577,7 @@ function renderBoardSheet() {
     <li class="board-row ${account && u.id === account.id ? 'me' : ''}" data-player="${u.id}">
       <span class="board-rank">${['🥇', '🥈', '🥉'][i] || `<span class="rank">${i + 1}</span>`}</span>
       ${avatar(u.username, u.avatar, u.equipped)}
-      <span class="board-id"><b class="${nameCls(u.equipped)}">${esc(u.username)}</b>${statusPill(u.score)}<span class="muted small-text">${esc(t('mono.board.sub', { g: u.monoStats.games, w: u.monoStats.wins }))}</span></span>
+      <span class="board-id"><b class="${nameCls(u.equipped)}">${esc(u.username)}</b><span class="muted small-text">${esc(t('mono.board.sub', { g: u.monoStats.games, w: u.monoStats.wins }))}</span></span>
       <span class="board-metric">${m[1]}</span>
     </li>`).join('') : `<p class="muted small-text">${esc(t('board.empty'))}</p>`;
   $('#boardNote').textContent = boardTab === 'winrate' ? t('board.minGames', { n: 3 }) : '';

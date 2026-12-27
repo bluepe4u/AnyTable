@@ -8,12 +8,12 @@ tables, the blog (`/blog/`) and the admin panel. Old addresses (`/?room=…` for
 `/citadels/`, `/spyfall/`) redirect.
 
 **Playing without an account:** an invite link (or "Play now") needs only a name. Guests get chips
-and stats at once, aren't rated and aren't on the leaderboard; after a finished game they're offered
+and stats at once, but aren't on the leaderboard; after a finished game they're offered
 to save an account, which keeps everything. Unsaved guests quiet for a month are removed.
 
 **Playing with bots:** "Play with bots" on a game's page starts a game at once, and the host can add bots in
 any lobby. A bot is marked by its name and robot picture. A game with bots counts for nothing: no statistics,
-no site chips (Poker deals chips just for that game), no archive, no ratings, and it doesn't hold back an update of the
+no site chips (Poker deals chips just for that game), no archive, and it doesn't hold back an update of the
 site. Bots move only while a person is in the room. The code is in `src/bots/` and `public/bots.js`.
 
 ## Run
@@ -133,7 +133,9 @@ DISCORD_CLIENT_ID=...
 DISCORD_CLIENT_SECRET=...
 ```
 
-Without both, `/discord/` doesn't exist. How it works is at the top of `src/discord.js`.
+Without both, `/discord/` doesn't exist. How it works is at the top of `src/discord.js`. The log says how
+long each start took, step by step and without names: `journalctl -u mafia | grep Discord`. Discord puts
+its own security header in place of ours, so test any idea that needs one of our headers there.
 
 **Storage:** everything lives in one SQLite database, `/var/lib/mafia/site.db` (Node's built-in
 `node:sqlite`, `src/db.js`): each record is one row, and saving writes only what changed. On the
@@ -146,10 +148,21 @@ progress still live in the single app process.
 with the link); the owner can make a table public, and then it's listed for everyone to find and join. Whoever starts the next game
 from the table — in any of the games — takes everyone at the table into the new room.
 
-**Voice chat:** push-to-talk (or an open mic) straight between the browsers in a room (WebRTC).
-In Mafia the Mafia hear each other at night, and players who are out talk only among themselves —
-each phone simply doesn't send audio to anyone not allowed to hear it. The installer sets up a
-TURN relay (coturn, ports 3478 and 49160–49260/udp) for networks that block direct connections;
+**Voice chat:** push-to-talk (or an open mic) straight between the browsers in a room (WebRTC);
+without a microphone you can still listen. Everyone can mute any one person for themselves. One
+device per player: joining on a second one moves the voice chat there. It is switched on for the
+whole site in the admin panel (Функции / Features); each room's own setting is kept.
+- Mafia: the Mafia hear each other at night, and players who are out talk only among themselves.
+  During a speech only the speaker is heard (a lobby setting, on by default; `Room.floor()` in
+  `src/game.js` decides who it is). An open mic is switched off after the Mafia's night talk, so
+  nothing said there carries on into the morning.
+- Find the spy: people watching a round talk only among themselves until it ends.
+- Poker, Tycoon and Kingdoms: everyone hears everyone.
+
+Each phone simply doesn't send audio to anyone not allowed to hear it. At public tables, and for
+anyone in streamer mode, the sound goes through our relay only, so players don't learn each other's
+IP address; without a relay the voice chat stays off there. The installer sets up that TURN relay (coturn, ports 3478 and 49160–50359/udp), which
+also carries the sound for networks that block direct connections;
 its secret lives in `/etc/mafia.env`.
 
 **Transcripts and AI notes (optional):** with "Voice transcripts" on in a Mafia lobby, each player's
@@ -169,19 +182,28 @@ nosniff, a strict referrer policy, HSTS over HTTPS) and rate-limits socket event
 
 **Docker alternative:** `docker compose up -d --build` serves on port 3000 (put your own HTTPS proxy in front).
 
-**Streamer mode (Mafia, gear menu):** the game window looks the same whatever your role — no role
-card, no teammates, no night buttons or picks, no private results, no Mafia or graveyard chat, the
-night blurred, no "your night move" alerts, room codes masked and kept out of the address bar.
-Everything secret is in a separate "secret window" (role, night moves, results, secret chats, and
-where the Mafia's night voices play) that you keep out of the stream capture.
+**Streamer mode (every game, gear menu):** the game window shows only what someone watching may see.
+Room codes are masked, have no QR picture and stay out of links and the address bar. What only you may
+know is in a separate "secret window" that you keep out of the stream capture, and so are the moves
+that would give it away:
+- Mafia: role, teammates, night moves, results, secret chats, and where the Mafia's night voices play.
+  The game window looks the same whatever your role, with the night blurred.
+- Find the spy: your card, the places you cross out, naming the place, and the final vote.
+- Poker: your cards, the name of your hand and the choices you make before your turn.
+- Kingdoms: your character, your hand, the cards you draw, and building from your hand.
+- Tycoon has no secrets besides the room code, so it needs no second window.
+
+The switch, the codes and the window are in `public/streamer.js`. A game page keeps what the server sent
+in `full` and draws `state = seen(full)`, a copy without the player's secrets. The window finds the game
+page again after a reload (`public/secret.js`).
 
 ## Магнат (Tycoon)
 
 The site also hosts Tycoon, a property-trading board game, at `/tycoon/` (switch games from the menu on the logo). It shares
-accounts, photos and decency status with Mafia, and keeps its own stats and leaderboard.
+accounts and photos with Mafia, and keeps its own stats and leaderboard.
 
 - For 2–8 players: a town of our own, 40 squares whose street names fit their colour, colours that run
-  from cold (cheap) to hot (expensive), our own prices and rents in ₽ (`src/monopoly/board.js`), 15 Rumours and 15 Post cards, salary at Start,
+  from cold (cheap) to hot (expensive), our own prices and rents, shown in $ in English and ₽ in Russian (`src/monopoly/board.js`), 15 Rumours and 15 Post cards, salary at Start,
   doubles and three-doubles-to-the-Queue, the Queue (a fee, a pass, or doubles within three turns),
   buying or auctioning, colour sets with double rent, even building with the bank's 32 houses and 12
   towers, mortgages (+10% to lift), trades (10% interest on mortgaged property), debts and bankruptcy.
@@ -217,23 +239,25 @@ Without 3D a flat table on the page shows the same. Both read only what every pl
 
 ## Королевства (Kingdoms)
 
-`/kingdoms/` — a city-building card game with secret characters, 3–8 players, with the beginner set of nine characters from the
-house rules sheet: Witch, Thief, Magician, King, Abbot, Merchant, Architect, Diplomat, Queen.
+`/kingdoms/` — a city-building card game with secret characters, 3–8 players, with a beginner set of nine
+characters: Potion-maker, Pickpocket, Conjurer, King, Pilgrim, Guildmaster, Master Builder, Envoy, Duchess.
+The code and saved games use older ids (`witch`, `thief`, `d.smithy`…); players see the names in
+`public/i18n.js` and `public/kingdoms/cit-i18n.js`.
 
 - The draft goes round from the crown, with face-up discards by player count (5 → 2, 6 → 1,
   7–8 → 0, never the King); the last chooser also sees the face-down card. With 3 players everyone
-  plays two characters a round; the Queen needs 5+.
+  plays two characters a round; the Duchess needs 5+.
 - A turn: gather first (2 gold, or draw 2 and keep 1), then the ability, income once (before or
-  after building; added at the end of the turn if forgotten) and one build (Architect: three).
-  The bewitched character only gathers, then the Witch plays its turn with her own cards, gold and
+  after building; added at the end of the turn if forgotten) and one build (Master Builder: three).
+  The bewitched character only gathers, then the Potion-maker plays its turn with their own cards, gold and
   city; a bewitched or killed King still gets the crown. The game ends after the round in which a
   city reaches 7 districts; ties go to the higher character of the last round.
-- 54 ordinary districts and 29 unique (purple) ones with their 2016 abilities, 14 of them shuffled
+- 54 ordinary districts and 29 wonders (purple) with abilities, 14 of them shuffled
   into each game by default.
-- Lobby settings (remembered by a table like the other games' house rules): the classic Assassin,
-  Bishop and Warlord instead of the Witch, Abbot and Diplomat, no 9th character, districts to end,
-  starting gold and cards, gold and cards when gathering, the end-of-game bonuses, which unique
-  districts can come up and how many, the King among the face-up discards, turn and draft timers
+- Lobby settings (remembered by a table like the other games' house rules): the Shadow,
+  Guardian and Commander instead of the Potion-maker, Pilgrim and Envoy, no 9th character, districts to end,
+  starting gold and cards, gold and cards when gathering, the end-of-game bonuses, which
+  wonders can come up and how many, the King among the face-up discards, turn and draft timers
   (idle turns take gold and end), voice chat. A player who leaves keeps their city and the game
   plays their turns.
 - Same accounts, tables, voice chat, stats (profile tab), leaderboard, archive and admin tools as
@@ -347,7 +371,7 @@ Default counts by player count (host can override in the lobby):
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
 - `public/` — the games' scripts, styles and pictures (vanilla JS, no build step); `public/common.js`
   holds what all the games share: login, avatars and cosmetics, sounds and turn alerts, the profile
-  window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, decency, gifts, renames,
+  window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, gifts, renames,
   password resets), gifts and the "back to my game" banner
 - `src/assets.js` — how a page gets to the browser fast. While sending, it puts a version on the address
   of every file a page, a style or a script names (`/ds/ds.css?v=…`), so browsers keep the file for

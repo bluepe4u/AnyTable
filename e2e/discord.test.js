@@ -130,8 +130,13 @@ test('friends open the Activity and play Mafia without a form', { timeout: 24000
   const others = await Promise.all([player('Ben', 'i-mafia-1'), player('Cat', 'i-mafia-1', { phone: true }), player('🔥 Дан 🔥', 'i-mafia-1', { phone: true, locale: 'ru-RU' })]);
   const all = [ann, ...others];
   await Promise.all(others.map(p => p.game.locator('#lobby').waitFor()));
+  await ann.game.locator('#profileBtn img.avatar[src^="/avatars/"]').waitFor(); // the picture from Discord
   await ann.game.locator('#lobbyPlayers li').nth(3).waitFor();
   assert.deepEqual(await ann.inGame(() => state.players.map(p => p.name).sort()), ['Ann', 'Ben', 'Cat', 'Дан']);
+  // the leaderboards show players from Discord to themselves only
+  for (const board of ['leaderboard', 'mono/leaderboard']) {
+    assert.deepEqual(await ann.inGame(async p => (await (await fetch(`/api/${p}`, { headers: { Authorization: `Bearer ${localStorage.getItem('mafia.auth')}` } })).json()).users.map(u => u.username), board), ['Ann']);
+  }
   // another channel is another table
   const eve = await player('Eve', 'i-elsewhere');
   await eve.shell.locator('.dc-game').first().waitFor();
@@ -176,7 +181,8 @@ test('friends open the Activity and play Mafia without a form', { timeout: 24000
     assert.ok(calm < 100, 'the game got stuck');
     if (!pressed) await ann.waitForTimeout(100);
   }
-  for (const p of all) assert.equal(await p.inGame(() => state.phase), 'ended');
+  // the news reaches each player in their own time
+  for (const p of all) for (let i = 0; await p.inGame(() => state.phase) !== 'ended'; i++) { assert.ok(i < 100, 'not everyone saw the end'); await p.waitForTimeout(50); }
   noErrors([...all, eve, late]);
   await close([...all, eve, late]);
 });
@@ -197,6 +203,37 @@ test('a slow connection does not throw a player who got a seat back to the games
   }));
 });
 
+test('something of ours shows at once, says what it waits for, and offers another try', { timeout: 90000 }, async () => {
+  await Promise.all([
+    // [what never comes, what the player reads]
+    ['i-stuck-script', '**/discord.js*', 'Opening Houseruled'],
+    ['i-stuck-sdk', '**/discord-sdk.js*', 'Connecting to Discord'],
+    ['i-stuck-login', '**/api/discord/login', 'Signing you in'],
+    ['i-stuck-game', '**/api/me', 'Opening Tycoon'],
+  ].map(async ([instance, address, words]) => {
+    const { page } = await visitor();
+    let stuck = true;
+    const waiting = [];
+    await page.route(address, route => (stuck ? waiting.push(route) : route.continue()));
+    await page.route('**/*.css*', async route => { await new Promise(r => setTimeout(r, 3000)); await route.continue().catch(() => {}); });
+    const began = Date.now();
+    const loaded = page.goto(`https://discord.com/channels/1/2?user=${ID.slice(0, 14)}${1000 + ++ids}&name=Kim&instance=${instance}`);
+    const shell = page.frameLocator('#activity');
+    if (address.includes('/api/me')) await shell.locator('[data-game="mono"]').click();
+    await shell.locator('#step', { hasText: words }).waitFor();
+    if (instance !== 'i-stuck-game') assert.ok(Date.now() - began < 2900, 'it did not wait for the styles');
+    assert.equal(await shell.locator('#reload').isVisible(), false);
+    await shell.locator('#reload').waitFor({ timeout: 15000 });
+    stuck = false;
+    for (const route of waiting) route.abort().catch(() => {}); // or the browser keeps the next one in line behind it
+    await loaded.catch(() => {});
+    await shell.locator('#reload').click();
+    await (address.includes('/api/me') ? shell.frameLocator('#game iframe').locator('#lobby') : shell.locator('.dc-game').first()).waitFor().catch(async e => { throw new Error(`${instance}: ${e.message}\n${await shell.locator('body').innerText()}\n${page.frames().map(f => f.url())}`); });
+    await shell.locator('#splash').waitFor({ state: 'hidden' });
+    await page.context().close();
+  }));
+});
+
 test('leaving goes back to the games, and the group follows to the next one', { timeout: 90000 }, async () => {
   const [ann, ben] = [await player('Ann', 'i-next-1'), await player('Ben', 'i-next-1')];
   await ann.shell.locator('[data-game="spy"]').click();
@@ -204,8 +241,8 @@ test('leaving goes back to the games, and the group follows to the next one', { 
   await Promise.all([ann, ben].map(p => p.game.locator('#lobby').waitFor()));
   for (const p of [ann, ben]) await clearDialogs({ locator: s => p.game.locator(s), waitForTimeout: ms => p.waitForTimeout(ms) });
   await ann.game.locator('#leaveBtn').click();
-  await ann.shell.locator('#joinNow').waitFor();
-  assert.match(await ann.shell.locator('.dc-now').innerText(), /Ben/);
+  // drawn at once from what Ann knew when she picked the game, then with who sits there now
+  await ann.shell.locator('.dc-now', { hasText: 'Ben' }).waitFor();
   await ann.shell.locator('[data-game="cit"]').click();
   await ann.game.locator('#lobby').waitFor();
   await ben.shell.locator('iframe[src^="/kingdoms/"]').waitFor();
@@ -285,9 +322,8 @@ test('another Discord account in the same browser does not get the seat of the o
 
 test('saying no to Discord explains why, and trying again works', { timeout: 60000 }, async () => {
   const ann = await player('Ann', 'i-deny-1', { query: '&deny=1' });
-  await ann.shell.locator('#again').waitFor();
-  assert.match(await ann.shell.locator('#shell').innerText(), /Discord name/);
-  await ann.shell.locator('#again').click();
+  await ann.shell.locator('#splash', { hasText: 'Discord name' }).waitFor();
+  await ann.shell.locator('#reload').click();
   await ann.shell.locator('.dc-game').first().waitFor();
   noErrors([ann]);
   await close([ann]);

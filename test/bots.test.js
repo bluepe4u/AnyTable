@@ -55,7 +55,6 @@ for (const game of Object.keys(MODULES)) {
     }
     await play(s, game, r => r.phase === 'ended');
     assert.deepEqual(s.counted, []);
-    if (game === 'mafia') assert.ok(s.room.viewFor(s.me.id).players.every(p => !p.rateable));
     assert.equal(s.room.hostId, s.me.id);
     s.room.restart(s.me.id);
     await new Promise(r => setTimeout(r, 30));

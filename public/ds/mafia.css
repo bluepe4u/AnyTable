@@ -28,7 +28,6 @@
 .ds.on-mafia .prompt { color: var(--ink); max-width: none; font-weight: 600; }
 .ds.on-mafia .choice { background: none; border: 0; padding: 0; font-size: var(--t-body); }
 .ds.on-mafia .waiting-for { color: var(--warn); font-size: var(--t-small); font-weight: 600; max-width: none; }
-.ds.on-mafia .rate-hint { max-width: none; }
 .ds.on-mafia .phase-panel .phase-icon { width: 64px; height: 64px; margin: 0; flex: none; background: var(--mafia); border: 0; color: #fff; } .ds.on-mafia .phase-panel .phase-icon svg { width: 30px; height: 30px; }
 .ds.on-mafia[data-phase="ended"] .phase-panel .phase-icon { background: var(--yellow); color: var(--ink) !important; }
 .ds.on-mafia :is(.timer-wrap, .timer-ring) { width: 76px; height: 76px; margin: 0; flex: none; --ring: var(--mafia); }
@@ -70,7 +69,6 @@
 .ds.on-mafia .seat > button { --c: var(--red); --e: var(--red-edge); width: auto; min-width: 104px; min-height: 38px; padding: 5px 16px 7px; font: 400 .9rem/1.1 var(--title); color: var(--ink); background: var(--c); border-radius: 13px; box-shadow: 0 4px 0 var(--e); margin-bottom: 4px; }
 .ds.on-mafia .seat > button:hover:not(:disabled) { background: var(--c); } .ds.on-mafia .seat > button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--e); }
 .ds.on-mafia .seat.selected > button { --c: var(--ink); --e: #000; color: #fff; }
-.ds.on-mafia .seat .rate { justify-content: center; } .ds.on-mafia .seat .rate button { flex: none; width: 48px; min-height: 38px; background: var(--white); box-shadow: 0 3px 0 rgba(27, 21, 48, .3); } .ds.on-mafia .rate-up.on { background: #35c98a !important; color: var(--ink); } .ds.on-mafia .rate-down.on { background: var(--red) !important; color: var(--ink); }
 .skip-tag { position: absolute; left: 0; top: 0; z-index: 1; padding: 5px 13px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; font-size: var(--t-small); }
 .ds.on-mafia .seat .mark-btn { position: relative; inset: auto; flex: none; width: 24px !important; height: 24px; min-height: 0; padding: 0; border-radius: 50%; background: var(--surface-2); border: 2px dashed #8d86a5; font-size: .8rem; margin: 0; }
 .ds.on-mafia .mark-btn.black { background: var(--ink); border: 2px solid var(--ink); color: #fff; } .ds.on-mafia .mark-btn.red { background: var(--red); border: 2px solid var(--red-edge); } .ds.on-mafia .mark-btn.unsure { background: var(--yellow); border: 2px solid var(--yellow-edge); color: var(--ink); }
@@ -146,7 +144,7 @@
   .ds.on-mafia .seat.me { background: #ffe08a; } .ds.on-mafia .seat.dead { background: #d5d0e4; } .ds.on-mafia .seat.speaking { box-shadow: 0 0 0 4px var(--yellow); } .ds.on-mafia .seat.selected { box-shadow: 0 0 0 4px var(--red); }
   .ds.on-mafia .seat .seat-head, .ds.on-mafia .seat.me .seat-head, .ds.on-mafia .seat.dead .seat-head { background: none; box-shadow: none !important; padding: 0; } .ds.on-mafia .seat .name { flex: 1; text-align: left; font-size: 1rem; }
   .ds.on-mafia .seat .meta { color: var(--ink-2); justify-content: flex-start; max-width: none; } .ds.on-mafia .seat .meta .tag { box-shadow: none; } .ds.on-mafia .seat .avatar { width: 34px; height: 34px; }
-  .ds.on-mafia .seat > button { width: 100%; min-height: 44px; margin-top: auto; } .ds.on-mafia .seat .rate { margin-top: auto; } .ds.on-mafia .seat .rate button { flex: 1; min-height: 44px; background: var(--lilac); box-shadow: none; }
+  .ds.on-mafia .seat > button { width: 100%; min-height: 44px; margin-top: auto; }
   .ds.on-mafia .seat .mark-btn { width: 30px !important; height: 30px; } .ds.on-mafia .seat .votes { text-align: left; }
   .ds.on-mafia .table.many .votes { white-space: normal; } .ds.on-mafia .table.many .seat > button { min-height: 44px; }
   .skip-tag { position: static; transform: none !important; grid-column: 1 / -1; justify-self: start; }
@@ -163,4 +161,4 @@
 /* ---------- 7. streamer mode ---------- */
 .ds.on-mafia.streamer-night #table .seat-head { filter: blur(6px); }
 .ds.on-mafia.streamer-night #table .seat { filter: none; }
-.ds.on-mafia.secret-window { background: var(--floor); --floor: #242060; } .ds.on-mafia.secret-window .secret-head { color: #fff; background: none; border: 0; padding: 4px 6px; } .secret-window .secret-head .muted { color: #dcd9ff; }
+.ds.on-mafia.secret-window { --floor: #242060; } .ds.on-mafia.secret-window .secret-head { color: #fff; }

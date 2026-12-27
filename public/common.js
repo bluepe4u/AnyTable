@@ -28,13 +28,11 @@ const $$ = sel => document.querySelectorAll(sel);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pctOf = (a, b) => (b ? Math.round((100 * a) / b) : 0);
-const money = n => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
+const money = n => (lang === 'ru' ? `${Math.round(n).toLocaleString('ru-RU')} ₽` : `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`);
 const svgIcon = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 const COMMON_ICONS = {
   bell: svgIcon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
   bellOff: svgIcon('<path d="M8.7 3A6 6 0 0 1 18 8c0 2.9.5 5 1.2 6.5M17 17H3s3-2 3-9c0-.8.1-1.5.4-2.2"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0M3 3l18 18"/>'),
-  up: svgIcon('<path d="M7 10v11H4V10zM7 10l4-7c1.7 0 2.6 1.2 2.2 2.8L12.5 9H19a2 2 0 0 1 2 2.3l-1.3 7.5A2.5 2.5 0 0 1 17.3 21H7"/>'),
-  down: svgIcon('<path d="M17 14V3h3v11zM17 14l-4 7c-1.7 0-2.6-1.2-2.2-2.8L11.5 15H5a2 2 0 0 1-2-2.3l1.3-7.5A2.5 2.5 0 0 1 6.7 3H17"/>'),
   trophy: svgIcon('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'),
   hat: svgIcon('<path d="M4 17h16l-1.8-7.2c-.3-1-1.3-1.4-2.2-1l-1.9 1a3 3 0 0 1-2.2 0l-1.9-1c-.9-.4-1.9 0-2.2 1z"/><path d="M2 17.5h20"/>'),
   dice: svgIcon('<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/>'),
@@ -77,7 +75,24 @@ const Site = {
 const GAME_INFO = { mafia: { path: '/mafia/', icon: 'hat', name: 'site.mafia' }, mono: { path: '/tycoon/', icon: 'dice', name: 'site.monopoly' }, spy: { path: '/spy/', icon: 'spy', name: 'site.spyfall' }, cit: { path: '/kingdoms/', icon: 'castle', name: 'site.citadels' }, poker: { path: '/poker/', icon: 'chip', name: 'site.poker' } };
 const gameInfoOf = game => GAME_INFO[game] || GAME_INFO.mafia;
 const gameTitle = game => t(gameInfoOf(game).name);
-const gameUrl = (game, code) => `${gameInfoOf(game).path}?room=${code}&join=1`;
+
+// Streamer mode (public/streamer.js) keeps room codes off the screen: viewers could join with one.
+// Links then lead to the game's page only, and the code travels beside them, not in the address:
+// the next page opened at that path takes it, in this tab or a new one.
+const STREAMER_KEY = 'mafia.streamer'; // from when only Mafia had it
+const ROOM_LINK_KEY = 'site.roomLink';
+const streamerOn = () => store.get(STREAMER_KEY) === 'on';
+const codeText = code => (streamerOn() ? '••••' : code);
+const roomUrl = (game, search) => gameInfoOf(game).path + (streamerOn() ? '' : `?${search}`);
+const roomLink = (game, search) => `href="${roomUrl(game, search)}" data-room-link="${search}"`;
+const keepRoomLink = (path, search) => { if (streamerOn()) store.set(ROOM_LINK_KEY, JSON.stringify({ path, search, at: Date.now() })); };
+document.body.classList.toggle('streamer', streamerOn());
+for (const ev of ['click', 'auxclick', 'contextmenu']) {
+  document.addEventListener(ev, e => {
+    const a = !e.defaultPrevented && e.target.closest('[data-room-link]');
+    if (a) keepRoomLink(a.pathname, a.dataset.roomLink);
+  });
+}
 const gameIcon = game => ico(gameInfoOf(game).icon);
 
 function toast(msg, kind = '') {
@@ -114,7 +129,7 @@ async function api(path, body) {
   }
 }
 
-// ---------- avatars, cosmetics, decency status ----------
+// ---------- avatars and cosmetics ----------
 let ITEMS = {}; // the cosmetics catalog: hats, frames, name colours, reactions
 fetch('/api/items').then(r => r.json()).then(d => { ITEMS = d.items || {}; Site.hooks.onItems(); renderAccount(); }).catch(() => {});
 const nameCls = cos => (cos && cos.name ? `nm ${cos.name.replace('.', '-')}` : '');
@@ -136,11 +151,6 @@ function avatar(name, url, cos) {
   const frame = cos && cos.frame ? cos.frame.replace('.', '-') : '';
   return hat || frame ? `<span class="cos ${frame}">${inner}${hat}</span>` : inner;
 }
-// decency status from likes minus dislikes, lowest to highest
-const TIER_MIN = [-Infinity, -9, -4, -1, 2, 5, 10];
-const tierOf = score => TIER_MIN.findLastIndex(min => (score || 0) >= min);
-// (family mode hides decency statuses)
-const statusPill = score => score === null || score === undefined || i18nVariant === 'family' ? '' : `<span class="status t${tierOf(score)}">${esc(t('tier.' + tierOf(score)))}</span>`;
 // an admin-given title, shown under the name
 const titleTag = title => (title ? `<span class="ptitle">${esc(title)}</span>` : '');
 const THEMES = ['ocean', 'violet', 'sunset', 'forest', 'rose', 'mono'];
@@ -285,6 +295,22 @@ document.addEventListener('keydown', e => {
   $('#siteMenu').classList.add('hidden');
 });
 
+// A button, a switch or a list pressed with the mouse or a finger lets go of the keyboard. Otherwise the next
+// Space, which rolls Tycoon's dice, would press it again. Whoever reached it with Tab keeps their place.
+let lastByKey = false;
+document.addEventListener('keydown', () => { lastByKey = true; }, true);
+document.addEventListener('pointerdown', () => { lastByKey = false; }, true);
+const letGo = (e, what) => {
+  const go = () => {
+    const el = document.activeElement, on = e.target;
+    if (!lastByKey && el && on.closest && el.matches(what) && (el.contains(on) || on.closest('label')?.control === el)) el.blur();
+  };
+  go();
+  setTimeout(go); // the focus may move only after the event
+};
+for (const ev of ['mousedown', 'click']) document.addEventListener(ev, e => letGo(e, 'button, a, summary, [type="checkbox"], [type="radio"]'), true);
+document.addEventListener('change', e => letGo(e, 'select'), true);
+
 // ---------- dialogs: a styled confirm, and a "save this" notice ----------
 document.body.insertAdjacentHTML('beforeend', `<div id="askBox" class="overlay hidden" role="alertdialog" aria-modal="true">
   <div class="sheet ask-sheet"><div class="sheet-body"><h2 id="askTitle"></h2><p id="askText" class="muted"></p><div id="askExtra"></div>
@@ -424,7 +450,7 @@ if (/^[0-9a-f]{48}$/.test(resetToken)) authMode = 'reset';
 // someone new to the site plays with just a name; anyone who has logged in here before sees log-in
 const HAD_ACCOUNT_KEY = 'site.hadAccount';
 if (authMode === 'login' && !store.get(AUTH_KEY) && !store.get(HAD_ACCOUNT_KEY)) authMode = 'guest';
-const inviteCode = () => (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+const inviteCode = () => (new URLSearchParams(location.search).get('room') || Site.urlRoom() || '').toUpperCase();
 // "By … you accept the terms and the privacy policy": signing up, or playing as a guest
 function legalHtml(mode) {
   return `${esc(t(mode === 'guest' ? 'auth.legalGuest' : 'auth.legal'))} <a href="/terms/" target="_blank">${esc(t('auth.legalTerms'))}</a> ${esc(t('auth.legalAnd'))} <a href="/privacy/" target="_blank">${esc(t('auth.legalPrivacy'))}</a>.`;
@@ -507,7 +533,7 @@ async function renderInvite() {
   if (!box) { box = document.createElement('div'); box.id = 'inviteBanner'; box.className = 'invite-banner'; $('#authCard').prepend(box); }
   const names = room.players;
   const who = names.length ? t('invite.who', { names: names.slice(0, 3).join(', '), more: names.length > 3 ? t('invite.more', { n: names.length - 3 }) : '' }) : t('invite.empty');
-  box.innerHTML = `<span class="invite-game">${gameIcon(Site.game)} ${esc(gameTitle(Site.game))} · <span class="code">${esc(code)}</span></span>
+  box.innerHTML = `<span class="invite-game">${gameIcon(Site.game)} ${esc(gameTitle(Site.game))} · <span class="code">${esc(codeText(code))}</span></span>
     <b class="invite-title">${esc(t('invite.title', { game: gameTitle(Site.game) }))}</b><span class="muted small-text">${esc(who)}</span>`;
 }
 
@@ -585,7 +611,7 @@ function renderAccount() {
     $('#profileBtn').innerHTML = avatar(account.username, account.avatar, account.equipped);
     $('#profileBtn').title = t('profile.open');
     $('#homeProfile').innerHTML = `${avatar(account.username, account.avatar, account.equipped)}
-      <span class="me-text"><b class="${nameCls(account.equipped)}">${esc(account.username)}</b>${statusPill(account.score)}</span>`;
+      <span class="me-text"><b class="${nameCls(account.equipped)}">${esc(account.username)}</b></span>`;
     queueGifts(account.gifts);
   }
   Site.hooks.onAccount();
@@ -652,10 +678,10 @@ async function renderActive() {
   const shown = activeRooms.filter(r => !myTables.some(tb => tb.current && tb.current.code === r.code));
   box.classList.toggle('hidden', !shown.length);
   box.innerHTML = shown.map(r => `
-    <a class="active-game g-${r.game}" href="${gameInfoOf(r.game).path}?room=${r.code}" data-active="${r.game}:${r.code}">
+    <a class="active-game g-${r.game}" ${roomLink(r.game, `room=${r.code}`)} data-active="${r.game}:${r.code}">
       <span class="ag-ico">${gameIcon(r.game)}</span>
       <span class="ag-text"><b>${esc(t('active.title', { game: gameTitle(r.game) }))}</b>
-        <span class="muted small-text">${esc(t('ui.room'))} <span class="code">${r.code}</span> · ${esc(t(r.phase === 'lobby' ? 'active.lobby' : 'active.playing'))} · ${r.players.map(p => esc(p.name)).join(', ')}</span></span>
+        <span class="muted small-text">${esc(t('ui.room'))} <span class="code">${codeText(r.code)}</span> · ${esc(t(r.phase === 'lobby' ? 'active.lobby' : 'active.playing'))} · ${r.players.map(p => esc(p.name)).join(', ')}</span></span>
       <span class="ag-go">${esc(t('active.back'))} →</span>
     </a>`).join('');
   for (const a of box.querySelectorAll('[data-active]')) {
@@ -697,8 +723,6 @@ function renderProfile() {
       <div class="profile-name ${nameCls(u.equipped)}">${esc(u.username)}</div>
       ${titleTag(u.title)}
       ${u.birthdayToday ? `<span class="bday-pill">🎂 ${esc(t('profile.birthdayToday'))}</span>` : ''}
-      ${statusPill(u.score)}
-      <div class="karma"><span class="karma-up">${COMMON_ICONS.up}${esc(t('profile.likes', { n: u.likes }))}</span><span class="karma-down">${COMMON_ICONS.down}${esc(t('profile.dislikes', { n: u.dislikes }))}</span></div>
     </div>`;
   $('#profileTop').insertAdjacentHTML('afterend', '');
   const badges = (u.badges || []).map(b => `<span class="badge-chip" title="${esc(b.label)}">${esc(b.emoji)} ${esc(b.label)}</span>`).join('');
@@ -1039,7 +1063,6 @@ function itemPreview(id) {
 
 function wardrobeHtml() {
   const inv = account.inventory || [];
-  const current = tierOf(account.score);
   const items = !inv.length ? `<p class="muted small-text">${esc(t('wardrobe.empty'))}</p>` : SLOT_ORDER.map(slot => {
     const mine = inv.filter(id => (ITEMS[id] || {}).slot === slot);
     if (!mine.length) return '';
@@ -1051,12 +1074,7 @@ function wardrobeHtml() {
       </button>`;
     }).join('')}</div></div>`;
   }).join('');
-  return `<div class="wardrobe">${items}</div>
-    <section class="player-section">
-      <h3>${esc(t('profile.decency'))}</h3>
-      <p class="muted small-text">${esc(t('profile.decencyHint'))}</p>
-      <div class="tier-ladder">${TIER_MIN.map((_, i) => `<span class="status t${i} ${i === current ? 'current' : ''}">${esc(t('tier.' + i))}</span>`).join('')}</div>
-    </section>`;
+  return `<div class="wardrobe">${items}</div>`;
 }
 
 function accountHtml() {
@@ -1157,7 +1175,7 @@ $('#giftDone').onclick = async () => {
   if (res.ok) { account = { ...res.user, gifts: [] }; renderAccount(); }
 };
 
-// ---------- admin: who's online, rooms, decency, gifts, account fixes ----------
+// ---------- admin: who's online, rooms, gifts, account fixes ----------
 let adminTab = 'live';
 function openAdmin() {
   $('#admin').classList.remove('hidden');
@@ -1292,7 +1310,7 @@ async function renderAdminLive() {
     <section class="player-section"><h3>${esc(t('admin.rooms', { n: res.rooms.length }))}</h3>
       ${res.rooms.length ? res.rooms.map(r => `<div class="admin-room">
         <span class="ag-ico">${gameIcon(r.game)}</span>
-        <span class="admin-room-id"><b><span class="code">${r.code}</span> · ${esc(gameName(r.game))}</b>
+        <span class="admin-room-id"><b><span class="code">${codeText(r.code)}</span> · ${esc(gameName(r.game))}</b>
           <span class="muted small-text">${esc(t('admin.phase.' + (r.phase === 'lobby' ? 'lobby' : r.phase === 'ended' ? 'ended' : 'playing')))} · ${esc(ago(r.lastActivity))}${r.spectators ? ` · 👁 ${r.spectators}` : ''}</span>
           <span class="small-text">${r.players.map(p => `<span class="${p.connected ? '' : 'muted'}">${esc(p.name)}</span>`).join(', ') || '—'}</span></span>
         <button class="danger small" data-end="${r.game}:${r.code}">${esc(t('admin.endRoom'))}</button>
@@ -1319,15 +1337,8 @@ async function renderAdminUsers() {
     <div class="admin-user" data-user="${u.id}">
       <div class="admin-head">
         ${avatar(u.username, u.avatar, u.equipped)}
-        <div class="admin-id"><b class="${nameCls(u.equipped)}">${esc(u.username)}</b>${statusPill(u.score)}
-          <span class="muted small-text">${u.likes} 👍 · ${u.dislikes} 👎 · ${esc(t('admin.raw', { l: u.rawLikes, d: u.rawDislikes }))}</span></div>
+        <div class="admin-id"><b class="${nameCls(u.equipped)}">${esc(u.username)}</b></div>
       </div>
-      <div class="admin-controls">
-        <label class="admin-bonus">${esc(t('admin.bonus'))} <input type="number" value="${u.bonus}" data-bonus></label>
-        <label class="check"><input type="checkbox" class="switch" data-shield ${u.dislikeShield ? 'checked' : ''}> ${esc(t('admin.shield'))}</label>
-        <button class="danger small" data-lowest>${esc(t('admin.lowest'))}</button>
-      </div>
-      <div class="muted small-text">${esc(t('admin.dislikedBy'))}: ${u.dislikedBy.length ? u.dislikedBy.map(esc).join(', ') : esc(t('admin.nobody'))}</div>
       <div class="admin-items">
         ${u.inventory.map(id => `<span class="admin-item">${itemPreview(id)}${esc(t('item.' + id))}<button class="ghost small" data-take="${id}" aria-label="×">×</button></span>`).join('')}
         <select data-give><option value="">${esc(t('admin.give'))}</option>${itemIds.filter(id => !u.inventory.includes(id) && !ITEMS[id].auto).map(id => `<option value="${id}">${ITEMS[id].emoji || ''} ${esc(t('item.' + id))}</option>`).join('')}</select>
@@ -1346,9 +1357,6 @@ async function renderAdminUsers() {
   for (const row of body.querySelectorAll('[data-user]')) {
     const userId = row.dataset.user;
     const after = r => { if (r.ok) renderAdmin(); };
-    row.querySelector('[data-bonus]').onchange = e => api('admin/karma', { userId, bonus: e.target.value }).then(after);
-    row.querySelector('[data-shield]').onchange = e => api('admin/karma', { userId, dislikeShield: e.target.checked }).then(after);
-    row.querySelector('[data-lowest]').onclick = () => api('admin/karma', { userId, lowest: true }).then(after);
     row.querySelector('[data-give]').onchange = e => e.target.value && api('admin/gift', { userId, itemId: e.target.value }).then(r => {
       if (r.ok) toast(t('admin.gifted', { name: r.user.username }), 'info');
       after(r);
@@ -1471,7 +1479,7 @@ function renderTables() {
           ${tb.games ? `<button class="ghost small" data-tarchive="${tb.id}" title="${esc(t('archive.title'))}">${ico('book')} ${esc(t('archive.short'))}</button>` : ''}
           <button class="ghost small icon-only" data-tmenu="${tb.id}" aria-label="${esc(t('table.settings'))}" title="${esc(t('table.settings'))}">⋯</button></div>
         <div class="tc-members">${tb.members.map(m => `<span class="tc-member ${m.online ? 'on' : ''}" title="${esc(m.username)}">${avatar(m.username, m.avatar, m.equipped)}</span>`).join('')}</div>
-        ${cur ? `<a class="tc-now g-${cur.game}" href="${gameUrl(cur.game, cur.code)}" data-go="${cur.game}:${cur.code}"><span class="ag-ico">${gameIcon(cur.game)}</span>
+        ${cur ? `<a class="tc-now g-${cur.game}" ${roomLink(cur.game, `room=${cur.code}&join=1`)} data-go="${cur.game}:${cur.code}"><span class="ag-ico">${gameIcon(cur.game)}</span>
           <span class="tc-text"><b>${esc(t('table.now', { game: gameTitle(cur.game) }))}</b>
           <span class="muted small-text">${esc(t(cur.phase === 'lobby' ? 'active.lobby' : 'active.playing'))} · ${cur.players.map(p => esc(p.name)).join(', ') || esc(t('table.empty'))}</span></span>
           <span class="ag-go">${esc(t('table.join'))} →</span></a>` : ''}
@@ -1551,14 +1559,15 @@ function renderTables() {
 
 // Someone at one of my tables started the next game: follow them there (or offer to, mid-game).
 async function followTable(call, mine = false) {
-  const url = gameUrl(call.game, call.code);
+  const search = `room=${call.code}&join=1`;
+  const go = async () => { await Site.hooks.leave(); keepRoomLink(gameInfoOf(call.game).path, search); location.href = roomUrl(call.game, search); };
   if (!mine && Site.hooks.busy()) {
     const box = $('#tableCall');
     box.innerHTML = `<span>${gameIcon(call.game)} ${esc(t('table.call', { name: call.by, table: call.table, game: gameTitle(call.game) }))}</span>
-      <a class="primary small btn-link" href="${url}">${esc(t('table.go'))}</a><button class="ghost small" type="button" aria-label="×">×</button>`;
+      <a class="primary small btn-link" ${roomLink(call.game, search)}>${esc(t('table.go'))}</a><button class="ghost small" type="button" aria-label="×">×</button>`;
     box.classList.remove('hidden');
     box.querySelector('button').onclick = () => box.classList.add('hidden');
-    box.querySelector('a').onclick = async e => { e.preventDefault(); await Site.hooks.leave(); location.href = url; };
+    box.querySelector('a').onclick = e => { e.preventDefault(); go(); };
     if (alertsOn) chime();
     return;
   }
@@ -1567,8 +1576,7 @@ async function followTable(call, mine = false) {
     if (alertsOn) chime();
     await new Promise(r => setTimeout(r, 1200));
   }
-  await Site.hooks.leave();
-  location.href = url;
+  await go();
 }
 
 // ---------- Mafia rounds: the AI's live notes, and who votes together (from the votes) ----------
@@ -1813,6 +1821,12 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
   Site.urlRoom = urlRoom;
   Object.assign(Site.hooks, hooks);
   socket.on('gift', refreshAccount);
+  // the table shows a newer picture of us than the profile button (Discord's comes after the sign-in)
+  let shown;
+  socket.on('state', s => {
+    const me = account && [...s.players, ...(s.spectators || [])].find(p => p.userId === account.id);
+    if (me && me.avatar !== account.avatar && me.avatar !== shown) { shown = me.avatar; refreshAccount(); }
+  });
   renderInvite();
   socket.on('tableGame', call => { loadTables(); followTable(call, account && call.byId === account.id); });
   // the admin reset this account's password: every open page goes back to the login form
@@ -1839,7 +1853,7 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
     // following a table into its new room (?room=…&join=1)
     const code = (qs.get('room') || '').toUpperCase();
     if (qs.get('join') === '1' && code) send('join', { code });
-    if (table || qs.get('join')) history.replaceState(null, '', location.pathname + (code ? `?room=${code}` : ''));
+    if (table || qs.get('join')) history.replaceState(null, '', location.pathname + (code && !streamerOn() ? `?room=${code}` : ''));
   })();
 };
 const PENDING_TABLE_KEY = 'site.pendingTable';
@@ -1851,7 +1865,19 @@ async function joinPendingTable() {
   if (r.ok) { toast(t('table.joined', { name: r.table.name }), 'info'); loadTables(); }
   return table;
 }
+// what the page was opened with; in streamer mode the room comes from keepRoomLink(), and leaves the address
 const qs = new URLSearchParams(location.search);
+if (streamerOn()) {
+  const named = qs.has('room') || qs.has('table'); // an address with a room of its own, such as an invitation, wins
+  try {
+    const link = JSON.parse(store.get(ROOM_LINK_KEY));
+    if (link && link.path === location.pathname) {
+      setTimeout(() => store.set(ROOM_LINK_KEY, null), 5000); // not at once: in a new tab WebKit can start the page twice
+      if (!named && Date.now() - link.at < 20000) for (const [k, v] of new URLSearchParams(link.search)) qs.set(k, v); // an older one was never followed
+    }
+  } catch {}
+  if (named) history.replaceState(null, '', location.pathname);
+}
 // an invite link (?invite=…) opens the registration form with the code filled in
 if (qs.get('invite')) {
   authMode = 'register';

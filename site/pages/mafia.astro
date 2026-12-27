@@ -11,7 +11,7 @@ const game = {
   title: 'Mafia online with friends — free, in the browser · Houseruled',
   description: 'Play Mafia (Werewolf) with friends in the browser: 4–12 players, voice chat, the site narrates. Мафия онлайн с друзьями: бесплатно, без скачивания.',
   icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23818cf8'/%3E%3Cpath d='M7 19h18l-2.2-7.5c-.3-1-1.4-1.5-2.3-1l-2.2 1.1a3 3 0 0 1-2.6 0l-2.2-1.1c-.9-.5-2 0-2.3 1z' fill='%23fff'/%3E%3Crect x='4' y='19' width='24' height='2.6' rx='1.3' fill='%23fff'/%3E%3C/svg%3E",
-  scripts: ['/common.js', '/voice.js', '/talk.js', '/results.js', '/bots.js', '/app.js'],
+  scripts: ['/common.js', '/streamer.js', '/voice.js', '/talk.js', '/results.js', '/bots.js', '/app.js'],
   css: ['/ds/mafia.css'],
   bodyClass: 'ds-game', // a running game keeps the design system's look too
   modules: ['/ds/table.js', '/ds/mafia.js'],
@@ -35,6 +35,11 @@ const game = {
       ['Classic roles, balanced', 'Citizens, mafia, cop, doctor and singer, in a set that fits your group.'],
       ['The whole story after', 'The recap shows every role and every night move.'],
     ],
+    stream: {
+      intro: "Streamer mode keeps your role, your night moves and the secret chats off your stream, so viewers can't give you away. You need a computer for it.",
+      open: "When the game starts, open the secret window from your role card. If it doesn't open, allow pop-ups for this site.",
+      show: 'Show only the game window on your stream. Your role and your night moves are in the secret one.',
+    },
     faq: [
       ['Is it free?', 'Yes. Nothing to download and no ads: a browser is all you need.'],
       ['How many players do we need?', 'From 4 to 12. The site picks a balanced set of roles for your group.'],
@@ -73,6 +78,7 @@ const game = {
             <label class="check"><input type="checkbox" class="switch" id="firstNightKill"> <span data-i18n="ui.firstNightKill"></span></label>
             <label class="check"><input type="checkbox" class="switch" id="revealRole"> <span data-i18n="ui.revealRole"></span></label>
             <label class="check"><input type="checkbox" class="switch" id="voiceOn"> <span data-i18n="ui.voice"></span></label>
+            <label class="check"><input type="checkbox" class="switch" id="oneSpeaker"> <span data-i18n="ui.oneSpeaker"></span></label>
             <label class="check"><input type="checkbox" class="switch" id="familyMode"> <span data-i18n="ui.family"></span></label>
             <label class="check"><input type="checkbox" class="switch" id="transcripts"> <span data-i18n="ui.transcripts"></span></label>
           </div>
@@ -158,7 +164,6 @@ const game = {
         <div class="tabs board-tabs" role="tablist">
           <button data-board="wins" data-i18n="board.tab.wins"></button>
           <button data-board="winrate" data-i18n="board.tab.winrate"></button>
-          <button data-board="decency" data-i18n="board.tab.decency"></button>
           <button data-board="games" data-i18n="board.tab.games"></button>
         </div>
         <ol id="boardList" class="board-list"></ol>

@@ -7,12 +7,13 @@ const SESSION_KEY = 'spy.session';
 const CROSSED_KEY = 'spy.crossed.'; // + game and round: locations you crossed out
 const socket = io('/spyfall', { auth: cb => cb({ token: store.get(AUTH_KEY) }) });
 
-let state = null;
+let state = null; // what this window shows; in streamer mode without my secrets, see seen()
+let full = null; // what the server sent
 let LOCS = []; // [{ id, ru, en, roles: [{ ru, en }] }]
 let clockOffset = 0;
 let homeView = false;
 let cardShown = false;
-let urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 4);
+let urlRoom = (qs.get('room') || '').toUpperCase().slice(0, 4);
 
 Site.init({
   game: 'spy',
@@ -26,7 +27,14 @@ Site.init({
     leave: async () => { if (state && state.me) await send('leave'); store.set(SESSION_KEY, null); },
   },
 });
-Voice.init({ socket, me: () => state && state.me && state.me.id, route: () => true, channel: () => 'all', transcripts: () => false });
+// While a round is on, people who watch hear the table and talk among themselves: no hints from outside.
+const roundOn = () => !!(state && state.phase === 'playing' && state.game && state.game.round && state.game.round.stage !== 'reveal');
+const seated = id => state.players.some(p => p.id === id);
+Voice.init({
+  socket,
+  route: (from, to) => !roundOn() || seated(from) || !seated(to),
+  channel: () => (roundOn() && !isPlayer() ? 'watch' : 'all'),
+});
 Talk.use({ items: () => Talk.emoji(['👀', '🕵️', '🎯']), can: () => true, send: emoji => send('react', { emoji }) });
 socket.on('reaction', r => Talk.float(r.emoji, $(`#spySeats [data-pid="${r.from}"]`) || $(`#spyPlayers [data-pid="${r.from}"]`)));
 fetch('/api/spy/locations').then(r => r.json()).then(d => { LOCS = d.locations || []; render(); }).catch(() => {});
@@ -49,7 +57,8 @@ socket.on('state', s => {
   if (s.phase === 'ended' && s.me && !s.me.spectator) Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
   clockOffset = s.serverNow - Date.now();
   const prev = state;
-  state = s;
+  full = s;
+  state = seen(s);
   fxOnState(prev, s);
   render();
 });
@@ -61,6 +70,43 @@ function leftRoom() {
   history.replaceState(null, '', '/spy/');
   render();
 }
+
+// ---------- streamer mode (public/streamer.js): my card and my secret vote are only in the secret window ----------
+function seen(s) {
+  if (!streamerOn() || s.phase !== 'playing' || !s.game.card) return s;
+  const r = s.game.round;
+  return { ...s, game: { ...s.game, card: { hidden: true }, round: { ...r, final: r.final && { ...r.final, mine: null } } } };
+}
+let naming = null; // the spy names the place in the secret window: true while choosing, then its id
+Streamer.use({
+  room: () => state && state.me && state.code,
+  render: () => { if (state) state = seen(full); render(); },
+  secrets: () => !!(state && state.me && state.phase === 'playing' && full.game.card),
+  waiting: () => state.game.round.stage === 'final' && !full.game.round.final.mine && t('spy.alert.final'),
+  draw(root) {
+    const { card, round: r } = full.game;
+    const canName = card.spy && ['talk', 'final'].includes(r.stage);
+    if (!canName) naming = null;
+    const places = (attr, on) => `<div class="loc-grid">${LOCS.filter(l => full.game.deck.includes(l.id)).map(l => `<button class="loc ${on(l.id) ? 'out' : ''}" data-${attr}="${l.id}">${esc(locName(l.id))}</button>`).join('')}</div>`;
+    const out = new Set(crossed());
+    Streamer.parts(root, {
+      card: `<h3>${esc(t('spy.yourCard'))}</h3><div class="spy-card open">${cardHtml(card)}</div>`,
+      vote: r.stage === 'final' && `<h3>${esc(t('spy.finalTitle'))}</h3><p class="sp-note">${esc(t('spy.changeVote'))}</p>${pickHtml('final', state.players.filter(p => p.id !== state.me.id), r.final.mine)}`,
+      name: canName && (!naming ? `<button class="primary" data-name="1">${esc(t('spy.nameIt'))}</button>`
+        : naming === true ? `<h3>${esc(t('spy.guessTitle'))}</h3><p class="sp-note">${esc(t('spy.guessHint'))}</p>${places('guess', () => false)}<button class="ghost" data-name="">${esc(t('ui.cancel'))}</button>`
+          : `<h3>${esc(t('spy.guessTitle'))}</h3><p class="sp-note">${esc(t('spy.guessConfirm', { place: locName(naming) }))}</p><div class="row"><button class="primary" data-sure="${naming}">${esc(t('spy.nameIt'))}</button><button class="ghost" data-name="1">${esc(t('ui.cancel'))}</button></div>`),
+      places: naming ? '' : `<h3>${esc(t('spy.locations'))}</h3><p class="sp-note">${esc(t('spy.crossOut'))}</p>${places('loc', id => out.has(id))}`,
+    });
+  },
+  press(d) {
+    if (d.final) Streamer.move('finalVote', { target: d.final });
+    else if (d.loc) cross(d.loc);
+    else if (d.name !== undefined) naming = !!d.name;
+    else if (d.guess) naming = d.guess;
+    else if (d.sure) { naming = null; Streamer.move('spyGuess', { location: d.sure }); }
+    Streamer.draw();
+  },
+});
 
 // ---------- home and top bar ----------
 if (urlRoom) $('#joinCode').value = urlRoom;
@@ -98,9 +144,10 @@ function render() {
   document.body.dataset.phase = inRoom ? state.phase : 'home';
   $('#topRoom').classList.toggle('hidden', !inRoom);
   $('#leaveBtn').classList.toggle('hidden', !inRoom);
-  if (inRoom) $('#topCode').textContent = state.code;
+  if (inRoom) $('#topCode').textContent = codeText(state.code);
   $('#topRound').textContent = inRoom && state.game ? t('spy.roundOf', { n: state.game.roundN, of: state.game.rounds }) : '';
-  if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/spy/?room=${state.code}`); }
+  if (inRoom && urlRoom !== state.code) { urlRoom = state.code; Streamer.address(state.code); }
+  Streamer.update();
   updateTurnAlert(spyNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
   Talk.update();
@@ -119,7 +166,7 @@ function spyNeed() {
   const me = state.me.id;
   if (r.stage === 'talk' && r.asker === me) return { key: `ask:${r.n}:${r.asks}`, text: t('spy.alert.ask') };
   if (r.stage === 'accuse' && r.accusation.target !== me && r.accusation.votes[me] === undefined) return { key: `acc:${r.n}:${r.accusation.by}`, text: t('spy.alert.vote') };
-  if (r.stage === 'final' && !r.final.mine) return { key: `final:${r.n}`, text: t('spy.alert.final') };
+  if (r.stage === 'final' && !r.final.voted.includes(me)) return { key: `final:${r.n}`, text: t('spy.alert.final') };
   return null;
 }
 
@@ -140,9 +187,9 @@ function renderLobby() {
   const s = state.settings;
   $('#lobbyCount').textContent = `${state.players.length}/${state.maxPlayers}`;
   $('#lobbyPlayers').innerHTML = state.players.map(p => `
-    <li class="${p.connected ? '' : 'offline'} ${p.ready ? 'is-ready' : ''}">
+    <li class="${p.connected ? '' : 'offline'} ${p.ready ? 'is-ready' : ''}" data-pid="${p.id}">
       <span class="avatar-wrap clickable" data-open-player="${p.userId || ''}">${avatar(p.name, p.avatar, p.cos)}${p.ready ? '<span class="voted ready-mark">✓</span>' : ''}</span>
-      <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${statusPill(p.score)}${p.id === state.hostId ? `<span class="tag host">${esc(t('tag.host'))}</span>` : ''}</span>
+      <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${p.id === state.hostId ? `<span class="tag host">${esc(t('tag.host'))}</span>` : ''}</span>
       ${isHost() && !p.bot ? `<button class="ghost small icon-only" data-rename="${p.id}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}
       ${isHost() && p.id !== state.me.id ? `<button class="ghost small" data-kick="${p.id}">${esc(t('ui.remove'))}</button>` : ''}
     </li>`).join('');
@@ -158,9 +205,7 @@ function renderLobby() {
   $('#watchToggle').textContent = t(state.me.spectator ? 'ui.playInstead' : 'ui.watchInstead');
   $('#spectatorBox').classList.toggle('hidden', !state.spectators.length);
   $('#spectatorList').innerHTML = state.spectators.map(w => `<span class="spectator">${avatar(w.name, w.avatar, w.cos)}<b>${esc(w.name)}</b></span>`).join('');
-  $('#shareCode').innerHTML = esc(t('ui.shareCode', { code: '\u0000' })).replace('\u0000', `<strong class="code">${esc(state.code)}</strong>`);
-  const qr = `/qr.svg?room=${state.code}&game=spy`;
-  if ($('#inviteQr').getAttribute('src') !== qr) $('#inviteQr').src = qr;
+  Streamer.invite(state.code, 'spy');
   $('#setupSummary').innerHTML = [
     t('spy.sumRounds', { n: s.rounds, m: s.roundMinutes }),
     t('spy.verdict.' + s.verdict),
@@ -193,23 +238,28 @@ const cardEl = $('#spyCard');
 const peek = on => { if (cardShown === on) return; cardShown = on; if (state && state.game) renderCard(); };
 cardEl.addEventListener('pointerdown', e => { e.preventDefault(); cardEl.setPointerCapture(e.pointerId); peek(true); });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) cardEl.addEventListener(ev, () => peek(false));
-cardEl.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); peek(true); } });
+cardEl.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); if ('secretOpen' in cardEl.dataset) Streamer.open(); else peek(true); } });
 cardEl.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') peek(false); });
 window.addEventListener('blur', () => peek(false));
 
 // Both cards look alike on purpose: a glance from across the room shows only that someone is looking.
 function renderCard() {
   const card = state.game.card;
-  cardEl.classList.toggle('open', !!card && cardShown);
+  const away = !!card && !!card.hidden; // streamer mode: a press opens the secret window
+  cardEl.toggleAttribute('data-secret-open', away);
+  cardEl.classList.toggle('open', !!card && cardShown && !away);
   fill(cardEl, !card
     ? `<span class="sp-hold">${esc(t('ui.watchingGame'))}</span>`
-    : !cardShown
-      ? `<span class="sp-hold">${esc(t('spy.holdCard'))}</span>`
-      : card.spy
-        ? `<b class="card-big">${esc(t('spy.youAreSpy'))}</b><span class="card-more">${esc(t('spy.spyHint'))}</span>`
-        : `<span class="card-label">${esc(t('spy.location'))}</span><b class="card-big">${esc(locName(card.location))}</b>
-           <span class="card-label">${esc(t('spy.yourRole'))}</span><span class="card-role">${esc(roleName(card.location, card.role))}</span>`);
+    : away
+      ? `<span class="sp-hold">${esc(t('streamer.cardHidden'))}</span><span class="sp-open">${esc(t('streamer.openSecret'))}</span>`
+      : !cardShown
+        ? `<span class="sp-hold">${esc(t('spy.holdCard'))}</span>`
+        : cardHtml(card));
 }
+const cardHtml = card => (card.spy
+  ? `<b class="card-big">${esc(t('spy.youAreSpy'))}</b><span class="card-more">${esc(t('spy.spyHint'))}</span>`
+  : `<span class="card-label">${esc(t('spy.location'))}</span><b class="card-big">${esc(locName(card.location))}</b>
+     <span class="card-label">${esc(t('spy.yourRole'))}</span><span class="card-role">${esc(roleName(card.location, card.role))}</span>`);
 // The button is the same for everyone, so it says nothing about who the spy is.
 $('#nameBtn').onclick = () => { if (state.game.card && state.game.card.spy) openGuess(); else toast(t('err.spy.notTheSpy')); };
 
@@ -217,21 +267,27 @@ $('#nameBtn').onclick = () => { if (state.game.card && state.game.card.spy) open
 const crossedKey = () => `${CROSSED_KEY}${state.gameId}:${state.game.roundN}`;
 function crossed() { try { return JSON.parse(sessionStorage.getItem(crossedKey())) || []; } catch { return []; } }
 function renderLocations() {
-  const out = new Set(crossed());
+  const away = Streamer.hides(); // what I cross out says what I know: it's in the secret window
+  $('.sp-places .small-text').classList.toggle('hidden', away);
+  const out = new Set(away ? [] : crossed());
   const r = state.game.round;
   const reveal = r.stage === 'reveal' ? r.location : null;
   const deck = new Set(state.game.deck);
-  fill($('#locGrid'), LOCS.filter(l => deck.has(l.id)).map(l => `<button class="loc ${out.has(l.id) ? 'out' : ''} ${reveal === l.id ? 'answer' : ''}" data-loc="${l.id}" aria-pressed="${out.has(l.id)}">${esc(lang === 'ru' ? l.ru : l.en)}</button>`).join(''));
+  fill($('#locGrid'), LOCS.filter(l => deck.has(l.id)).map(l => `<button class="loc ${out.has(l.id) ? 'out' : ''} ${reveal === l.id ? 'answer' : ''}" data-loc="${l.id}" ${away ? 'disabled' : `aria-pressed="${out.has(l.id)}"`}>${esc(lang === 'ru' ? l.ru : l.en)}</button>`).join(''));
 }
 $('#locGrid').onclick = e => {
   const b = e.target.closest('[data-loc]');
   if (!b) return;
-  const set = new Set(crossed());
-  set.has(b.dataset.loc) ? set.delete(b.dataset.loc) : set.add(b.dataset.loc);
-  try { sessionStorage.setItem(crossedKey(), JSON.stringify([...set])); } catch {}
+  cross(b.dataset.loc);
   renderLocations();
   $(`#locGrid [data-loc="${b.dataset.loc}"]`).focus({ preventScroll: true });
 };
+
+function cross(id) {
+  const set = new Set(crossed());
+  set.has(id) ? set.delete(id) : set.add(id);
+  try { sessionStorage.setItem(crossedKey(), JSON.stringify([...set])); } catch {}
+}
 
 // ---------- the game ----------
 // Changes the page only where the text did: a press isn't lost when something else happens meanwhile.
@@ -252,7 +308,7 @@ function renderGame() {
   renderActs(stage);
   renderSeats(stage);
   renderPlayers();
-  $('#nameBtn').classList.toggle('hidden', !g.card || !['talk', 'final'].includes(stage));
+  $('#nameBtn').classList.toggle('hidden', !g.card || !!g.card.hidden || !['talk', 'final'].includes(stage));
   $('#roundInfo').textContent = t('spy.roundOf', { n: g.roundN, of: g.rounds });
   $('#locCount').textContent = t('spy.inPlay', { n: g.deck.length });
   $('#historyBox').classList.toggle('hidden', !g.history.length);
@@ -284,6 +340,8 @@ function renderStage(stage) {
   tick();
 }
 
+const pickHtml = (attr, list, on) => `<div class="sp-pick">${list.map(p => `<button data-${attr}="${p.id}" class="${on === p.id ? 'on' : ''}"${attr === 'final' ? ` aria-pressed="${on === p.id}"` : ''}>${esc(p.name)}</button>`).join('')}</div>`;
+
 // what you can do now
 function renderActs(stage) {
   const g = state.game;
@@ -291,14 +349,13 @@ function renderActs(stage) {
   const me = state.me.id;
   const playing = isPlayer();
   const others = state.players.filter(p => p.id !== me);
-  const pick = (attr, list, on) => `<div class="sp-pick">${list.map(p => `<button data-${attr}="${p.id}" class="${on === p.id ? 'on' : ''}"${attr === 'final' ? ` aria-pressed="${on === p.id}"` : ''}>${esc(p.name)}</button>`).join('')}</div>`;
   const note = text => `<p class="sp-note">${esc(text)}</p>`;
   const accuseBtn = playing && !r.accusers.includes(me) ? `<button id="accuseBtn" class="btn soft">${esc(t('spy.accuse'))}</button>` : '';
   const html = {
     talk: () => !playing ? '' : accusing
-      ? `<h2>${esc(t('spy.accuseWhom'))}</h2>${note(t('spy.accuseOnce'))}${pick('accuse', others)}<button id="accuseCancel" class="ghost">${esc(t('ui.cancel'))}</button>`
+      ? `<h2>${esc(t('spy.accuseWhom'))}</h2>${note(t('spy.accuseOnce'))}${pickHtml('accuse', others)}<button id="accuseCancel" class="ghost">${esc(t('ui.cancel'))}</button>`
       : r.asker === me
-        ? `${note(t('spy.pickWhom'))}${pick('ask', others.filter(p => p.id !== r.lastAsker || state.players.length <= 2))}${accuseBtn}`
+        ? `${note(t('spy.pickWhom'))}${pickHtml('ask', others.filter(p => p.id !== r.lastAsker || state.players.length <= 2))}${accuseBtn}`
         : accuseBtn && `${note(t('spy.waitTable'))}${accuseBtn}`,
     accuse: () => {
       if (!playing) return '';
@@ -306,7 +363,9 @@ function renderActs(stage) {
       if (r.accusation.votes[me] !== undefined) return note(t('spy.waitVotes'));
       return `<div class="sp-vote"><button id="voteYes" class="primary">${esc(t('spy.yesSpy'))}</button><button id="voteNo" class="btn soft">${esc(t('spy.noSpy'))}</button></div>`;
     },
-    final: () => playing ? `${note(t('spy.changeVote'))}${pick('final', others, r.final.mine)}` : '',
+    final: () => !playing ? '' : Streamer.hides()
+      ? `${note(t('streamer.voteThere'))}${Streamer.button()}`
+      : `${note(t('spy.changeVote'))}${pickHtml('final', others, r.final.mine)}`,
     reveal: () => `<dl class="sp-facts"><div><dt>${esc(t('spy.spy'))}</dt><dd>${esc(nameOf(r.spy))}</dd></div><div><dt>${esc(t('spy.location'))}</dt><dd>${esc(locName(r.location))}</dd></div></dl>
       ${r.result.reason === 'spyMissed' ? note(t('spy.spyGuessed', { place: locName(r.result.guess) })) : ''}
       ${isHost() ? `<button id="nextBtn" class="primary">${esc(t(g.roundN >= g.rounds ? 'spy.toResults' : 'spy.nextRound'))}</button>` : note(t('spy.waitHostNext'))}`,
@@ -411,7 +470,7 @@ function canPick(stage, pid) {
   const r = state.game.round;
   const me = state.me.id;
   if (!isPlayer() || pid === me) return false;
-  return stage === 'final' || (stage === 'talk' && (accusing || (r.asker === me && (pid !== r.lastAsker || state.players.length <= 2))));
+  return (stage === 'final' && !Streamer.hides()) || (stage === 'talk' && (accusing || (r.asker === me && (pid !== r.lastAsker || state.players.length <= 2))));
 }
 $('#spySeats').onclick = e => {
   const el = e.target.closest('.sp-seat.pick');
