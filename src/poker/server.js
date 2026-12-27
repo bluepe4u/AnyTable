@@ -16,10 +16,10 @@ const { Bots, people, personHere } = require('../bots');
 const ROOM_IDLE_MS = 60 * 60 * 1000;
 const STICKERS = ['nh', 'gg', 'ship', 'fish', 'tilt', 'bluff', 'snap', 'cry', 'lucky', 'think', 'allin', 'cooler'];
 
-function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, onArchive = () => {}, onStart = () => {}, onSettle = () => {}, wallet }) {
+function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, strangers, onArchive = () => {}, onStart = () => {}, onSettle = () => {}, wallet }) {
   const voiceAllowed = room => users.features.voice && room.settings.voice !== false;
   const nsp = io.of('/poker');
-  const voice = createVoiceHub(nsp);
+  const voice = createVoiceHub(nsp, { strangers });
   const rooms = new Map(); // code -> PokerRoom
   const bots = new Bots({ game: 'poker', max: MAX_PLAYERS, isOpen: room => rooms.get(room.code) === room });
   const saved = roomStore(dataDir, 'poker', 'poker-rooms.json');
@@ -211,7 +211,7 @@ function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, onA
     // the admin switched a feature off: turn it off in every room
     applyFeatures: f => {
       for (const room of rooms.values()) {
-        if (!f.voice) { room.settings.voice = false; voice.closeRoom(room.code); }
+        if (!f.voice) voice.closeRoom(room.code); // the room's own choice stays for when it's back on
         room.touch();
       }
     },

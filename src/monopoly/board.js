@@ -2,7 +2,8 @@
 
 // Tycoon's town: the 40 squares with their names, prices and rents, and the two card decks.
 // A colour's street names fit the colour, so a set is easy to remember, and after brown the colours
-// run like a rainbow from cold (cheap) to hot (expensive). Amounts are in ₽.
+// run like a rainbow from cold (cheap) to hot (expensive). The page shows amounts in $ in English and in
+// ₽ in Russian.
 //
 // rent: [base, 1 house, 2, 3, 4, tower]; mortgage is half the price; unmortgaging costs +10%.
 // Running games save squares by their number and cards by their id: change those only together

@@ -35,6 +35,16 @@ const game = {
       ['Classic roles, balanced', 'Citizens, mafia, cop, doctor and singer, in a set that fits your group.'],
       ['The whole story after', 'The recap shows every role and every night move.'],
     ],
+    stream: {
+      title: 'Playing on stream?',
+      intro: "Streamer mode keeps your role, your night moves and the secret chats off your stream, so viewers can't give you away. You need a computer for it.",
+      steps: [
+        'Open the gear menu at the top of the page and switch on streamer mode.',
+        'Start a room. Its code stays hidden, so copy the link and send it only to the people you want to play with.',
+        "When the game starts, open the secret window from your role card. If it doesn't open, allow pop-ups for this site.",
+        'Show only the game window on your stream. Your role and your night moves are in the secret one.',
+      ],
+    },
     faq: [
       ['Is it free?', 'Yes. Nothing to download and no ads: a browser is all you need.'],
       ['How many players do we need?', 'From 4 to 12. The site picks a balanced set of roles for your group.'],
@@ -73,6 +83,7 @@ const game = {
             <label class="check"><input type="checkbox" class="switch" id="firstNightKill"> <span data-i18n="ui.firstNightKill"></span></label>
             <label class="check"><input type="checkbox" class="switch" id="revealRole"> <span data-i18n="ui.revealRole"></span></label>
             <label class="check"><input type="checkbox" class="switch" id="voiceOn"> <span data-i18n="ui.voice"></span></label>
+            <label class="check"><input type="checkbox" class="switch" id="oneSpeaker"> <span data-i18n="ui.oneSpeaker"></span></label>
             <label class="check"><input type="checkbox" class="switch" id="familyMode"> <span data-i18n="ui.family"></span></label>
             <label class="check"><input type="checkbox" class="switch" id="transcripts"> <span data-i18n="ui.transcripts"></span></label>
           </div>

@@ -82,7 +82,9 @@ for (const [i, game] of Object.keys(PLAYERS).entries()) {
       await page.waitForFunction(count => state.players.length === count, n);
     }
     assert.match(await page.locator('#lobbyPlayers li').nth(1).textContent(), /Бот /);
-    assert.equal(await page.locator('#lobbyPlayers li').nth(1).locator('img.avatar').evaluate(img => img.complete && img.naturalWidth > 0), true);
+    // the list is drawn anew with every bot, so the picture may still be loading
+    await page.locator('#lobbyPlayers li').nth(1).scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector('#lobbyPlayers li:nth-child(2) img.avatar')?.naturalWidth > 0);
     assert.equal(await page.locator('#lobbyPlayers li').nth(1).locator('[data-rename]').count(), 0);
     await page.locator('#botsNote').waitFor();
     await page.locator('#botsNote').scrollIntoViewIfNeeded();
