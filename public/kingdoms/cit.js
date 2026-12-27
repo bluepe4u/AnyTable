@@ -137,6 +137,7 @@ const sendCards = (event, payload) => (Streamer.hides() ? Streamer.move : send)(
 let zoomed = null; // the card from my hand that is up close in the secret window
 let asking = null; // a choice from my hand (openChooser), with what is picked so far
 Streamer.use({
+  picture: true,
   room: () => state && state.me && state.code,
   render: () => { if (state) state = seen(full); render(); },
   secrets: () => !!(CARDS && state && state.phase === 'playing' && full.game && full.game.me),

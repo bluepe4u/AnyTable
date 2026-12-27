@@ -2,7 +2,7 @@
 
 // Draws the stream picture. The server sends it whole after every change (src/live.js: what is in it
 // and what never is), and this page answers nothing. What only one game has is in a file of its own
-// (mafia.js, spy.js, poker.js):
+// (mafia.js, spy.js, poker.js, kingdoms.js):
 //   banner() -> [title, line below]; seat(p) -> { cls, piece, votes, count, score, tags } of a player,
 //   with { look, make } for something else than a piece: make() draws it again when `look` changes;
 //   plate(p, seat) -> what stands before and after the name; chip(seat): a voter; middle(): what else
@@ -11,8 +11,9 @@
 //   colours: of the seats, if not the ones here; scale(n), space, rim(f, rx, ry): how big n players
 //   are, the room a player needs over and under their place, and where they sit, if not on an ellipse;
 //   placed(spots, k): everybody has got their place;
+//   arrange(W, H, at): puts the players where they belong itself, once the game runs, if they don't sit round a table;
 //   before(was, now) -> { wait, view }: another picture to show for `wait` ms first.
-const GAMES = { mafia: MafiaPicture, spy: SpyPicture, poker: PokerPicture };
+const GAMES = { mafia: MafiaPicture, spy: SpyPicture, poker: PokerPicture, kingdoms: KingdomsPicture };
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -39,6 +40,12 @@ function el(tag, cls, text) {
 const paint = (e, seat) => { const all = game().colours || SEATS, [c, on = '#1b1530'] = all[seat % all.length]; e.style.setProperty('--seat', c); e.style.setProperty('--on', on); return e; };
 const picture = src => { const img = el('img'); img.src = src; return img; };
 const chip = seat => paint(el('span', 'chip', seat + 1), seat);
+// a player without a number: their photo, or the first letter of the name, in their colour
+function faceChip(seat) {
+  const p = view.players.find(x => x.seat === seat), e = paint(el('span', 'chip face', p.avatar ? '' : [...p.name][0].toUpperCase()), seat);
+  if (p.avatar) e.append(picture(p.avatar));
+  return e;
+}
 const nameOf = seat => view.players.find(p => p.seat === seat)?.name || '';
 function winnersText() {
   const names = view.winners.map(nameOf), all = names.join(', ');
@@ -136,11 +143,12 @@ const ellipse = (f, rx, ry) => { const a = Math.PI / 2 + f * Math.PI * 2; return
 function place() {
   const table = $('#table'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const W = table.clientWidth / rem, H = table.clientHeight / rem, n = view.players.length;
-  const { scale, space: [over, under] = [11.4, 8.6], rim = ellipse, placed } = game();
+  const { scale, space: [over, under] = [11.4, 8.6], rim = ellipse, placed, arrange } = game();
+  const at = (e, x, y) => { e.style.left = `${x}rem`; e.style.top = `${y}rem`; };
+  if (arrange && view.phase !== 'lobby') return arrange(W, H, at);
   const k = scale ? scale(n) : n <= 6 ? 1.4 : n <= 8 ? 1.25 : n <= 10 ? 1.1 : 1; // with fewer players everyone is bigger
   const rx = W / 2 - 13.5 * k - 1, ry = (H - (over + under) * k) / 2, cy = over * k + ry;
   table.style.setProperty('--k', k);
-  const at = (e, x, y) => { e.style.left = `${x}rem`; e.style.top = `${y}rem`; };
   const spots = view.players.map(p => rim(part(p.seat), rx, ry));
   view.players.forEach((p, i) => {
     const [x, y] = spots[i], e = seats.get(p.seat);
@@ -233,7 +241,8 @@ function draw(was) {
     seats.clear();
     $('#skips').replaceChildren(); // Mafia's: who voted for nobody
     $('#felt').replaceChildren(); // Poker's: the board, the pot, the bets
-    $('#wait img').src = game().token;
+    $('#heroes').replaceChildren(); // Kingdoms': the characters
+    for (const img of document.querySelectorAll('#wait img, .token')) img.src = game().token;
     stopMoments();
     was = null;
   }
