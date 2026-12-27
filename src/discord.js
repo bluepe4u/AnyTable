@@ -26,6 +26,7 @@ const RULES_TTL = 180 * 24 * 60 * 60; // and a channel its house rules
 // what the page reports about its start, in order: the first byte, the page, the
 // script, the page counting as loaded, first shown on screen, Discord's code, Discord's link, Discord's yes, our sign-in, the styles, the choice of games, a game asked for, a seat in it
 const STEPS = ['byte', 'html', 'script', 'load', 'shown', 'sdk', 'ready', 'code', 'login', 'styles', 'picker', 'game', 'seat', 'gone'];
+const STATUS = ['on', 'refused', 'failed'];
 const HOST_FIRST = 8000; // ms the others wait for whoever picked the game to sit down first, as its host
 const PREFIX = /^\/discord(?=[/?]|$)/;
 
@@ -273,7 +274,8 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
     // `players`: the people there now (bots are always there). `join`: a room to go straight into;
     // a game everyone has left is one only for those who still have a seat in it. `wait`: whoever
     // picked this game isn't in yet, and the first one in is the host. `kept`: it began with the
-    // channel's house rules
+    // channel's house rules. `seats`: people with a seat; `taken`: bots too, of `max`. The status on
+    // a player's Discord profile is made from this answer: nothing in it may be a player's secret
     async function roomOf(instance, user) {
       const saved = JSON.parse((await kv().get(instance.key)) || (await kv().get(instance.old)) || 'null');
       const info = saved && GAMES[saved.game] && gameInfo(saved.game, saved.code);
@@ -282,7 +284,11 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
       const players = info.players.filter(p => p.connected && !p.bot).map(p => p.name);
       const join = info.phase === 'lobby' || players.length > 0 || (info.phase !== 'ended' && hasSeat(game, code, user.id));
       const wait = !!by && by !== user.id && !players.length && Date.now() - at < HOST_FIRST;
-      return { game, code, path: GAMES[game], phase: info.phase, players, seats: info.players.filter(p => !p.bot && !p.left).length, join, wait, kept };
+      const taken = info.players.filter(p => !p.left);
+      return {
+        game, code, path: GAMES[game], phase: info.phase, players, join, wait, kept,
+        seats: taken.filter(p => !p.bot).length, taken: taken.length, max: info.max, round: info.round || 0, startedAt: info.startedAt || null,
+      };
     }
     const running = room => !['lobby', 'ended'].includes(room.phase) && room.players.length > 0;
 
@@ -304,10 +310,16 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
     // can measure this from outside Discord.
     app.post('/api/discord/timing', api(async req => {
       await throttle(`discord:timing:${req.ip}`, 300, 60);
-      const { end, marks = {}, device } = req.body;
-      if (!/^[a-z]{1,20}$/.test(end)) throw new GameError('err.invalidTarget');
+      const { end, marks = {}, device, status, code } = req.body;
+      const where = device === 'mobile' ? 'mobile' : 'desktop';
+      // whether Discord takes our status for the player's profile, and its error's number if not
+      if (STATUS.includes(status)) {
+        console.log(`Discord status (${where}): ${status}${Number.isInteger(code) ? ` ${code}` : ''}`);
+        return {};
+      }
+      if (!/^[a-z]{1,20}$/.test(end ?? '')) throw new GameError('err.invalidTarget');
       const times = STEPS.filter(k => Number.isInteger(marks?.[k]) && marks[k] >= 0 && marks[k] < 3600000).map(k => `${k} ${marks[k]}`);
-      console.log(`Discord start (${device === 'mobile' ? 'mobile' : 'desktop'}, ms): ${times.join(', ')}; ended at ${end}`);
+      console.log(`Discord start (${where}, ms): ${times.join(', ')}; ended at ${end}`);
       return {};
     }));
 

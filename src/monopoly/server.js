@@ -220,6 +220,7 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
   const summary = room => ({
     game: 'mono', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
     players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot, left: !!p.left })), spectators: room.spectators.length,
+    round: room.g?.round, startedAt: room.g?.startedAt, max: MAX_PLAYERS,
   });
 
   return {

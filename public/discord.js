@@ -246,7 +246,9 @@
         askSwitch: ({ game, next }) => `Leave ${game} and set the table for ${next}?`, askLeave: ({ game }) => `Give up your seat in ${game}?`, yes: 'Yes, leave', no: 'Keep playing',
         playing: ({ game, names }) => (names ? `${names}: at the ${game} table` : `The ${game} table is set`), join: 'Join', back: 'Back to the game', busy: 'You can change the game when this one is over.',
         retry: 'Try again', outside: 'Open Houseruled from Discord to play here.',
-        denied: 'Houseruled needs your Discord name and picture to give you a seat. Nothing else is read, and there is no form to fill in.',
+        denied: 'Houseruled needs your Discord name and picture to give you a seat. Nothing else is read. If you try again, it asks only for them and leaves your status alone.',
+        choosing: 'Choosing a game', waiting: 'Waiting for players', between: 'Between games', table: n => `${n} at the table`, bots: 'With bots',
+        night: ({ game, n }) => `${game}: night ${n}`, day: ({ game, n }) => `${game}: day ${n}`, round: ({ game, n }) => `${game}: round ${n}`, lap: ({ game, n }) => `${game}: round ${n}`,
         signin: "Discord didn't confirm who you are. Try again.", down: "Discord isn't answering right now. Try again in a moment.", server: "Houseruled can't be reached. Try again in a moment.",
         many: 'Too many tries. Wait a minute.', noInvite: "Discord couldn't open the invite here. Friends can join from the channel.",
         deleted: 'Your account is deleted. You can close Houseruled now, or start again with a new account.', afresh: 'Start again', out: 'You have been signed out.',
@@ -261,7 +263,9 @@
         askSwitch: ({ game, next }) => `Выйти из игры «${game}» и накрыть стол «${next}»?`, askLeave: ({ game }) => `Отдать своё место в игре «${game}»?`, yes: 'Да, выйти', no: 'Играть дальше',
         playing: ({ game, names }) => (names ? `${names}: за столом «${game}»` : `Стол «${game}» накрыт`), join: 'Присоединиться', back: 'Вернуться в игру', busy: 'Сменить игру можно, когда закончится эта.',
         retry: 'Попробовать снова', outside: 'Чтобы играть здесь, откройте Houseruled в Discord.',
-        denied: 'Houseruled нужны ваше имя и картинка в Discord, чтобы посадить вас за стол. Больше ничего мы не читаем, и форм заполнять не придётся.',
+        denied: 'Houseruled нужны ваше имя и картинка в Discord, чтобы посадить вас за стол. Больше ничего мы не читаем. Если попробуете снова, спросим только их и не будем трогать ваш статус.',
+        choosing: 'Выбирает игру', waiting: 'Ждём игроков', between: 'Между играми', table: n => `${n} за столом`, bots: 'С ботами',
+        night: ({ game, n }) => `${game}: ночь ${n}`, day: ({ game, n }) => `${game}: день ${n}`, round: ({ game, n }) => `${game}: раунд ${n}`, lap: ({ game, n }) => `${game}: круг ${n}`,
         signin: 'Discord не подтвердил, кто вы. Попробуйте снова.', down: 'Discord сейчас не отвечает. Попробуйте чуть позже.', server: 'Houseruled не отвечает. Попробуйте чуть позже.',
         many: 'Слишком много попыток. Подождите минуту.', noInvite: 'Discord не смог открыть приглашение. Друзья могут зайти из канала.',
         deleted: 'Ваш аккаунт удалён. Можно закрыть Houseruled или начать заново с новым аккаунтом.', afresh: 'Начать заново', out: 'Вы вышли из аккаунта.',
@@ -382,10 +386,7 @@
         await within(sdk.isUp, 30000);
         mark('ready');
         step('code');
-        let code;
-        try {
-          ({ code } = await sdk.commands.authorize({ client_id: clientId, response_type: 'code', state: '', prompt: 'none', scope: ['identify'] }));
-        } catch { throw new Refused('denied'); }
+        const { code, withStatus } = await authorize();
         mark('code');
         step('login');
         try { token = localStorage.getItem(AUTH_KEY); } catch {}
@@ -398,8 +399,8 @@
           // the same account keeps its login; anyone else must not get the seats the games' pages remember
           if (token !== before) for (const game of ['mafia', 'spy', 'mono', 'cit']) localStorage.removeItem(`${game}.session`);
         } catch {}
-        // some of Discord's own windows (inviting) want this; the game works without it
-        sdk.commands.authenticate({ access_token: me.accessToken }).catch(() => {});
+        // some of Discord's own windows (inviting) and the status want this; the game works without it
+        sdk.commands.authenticate({ access_token: me.accessToken }).catch(() => {}).then(() => { status.on = withStatus; tellStatus(); });
         room = me.room;
         if (room && room.join && !room.wait) enter();
         else {
@@ -410,7 +411,7 @@
         }
         if (!watchPeople.on) { watchPeople.on = true; watchPeople(); watchLayout(); }
         clearInterval(signIn.timer);
-        signIn.timer = setInterval(() => { if (!document.hidden) look().catch(e => { if (e.message === 'signin') signedOut('out', 'retry'); }); }, 4000);
+        signIn.timer = setInterval(() => { if (!document.hidden) look().then(tellStatus).catch(e => { if (e.message === 'signin') signedOut('out', 'retry'); }); }, 4000);
       } catch (e) {
         const reason = e instanceof Refused ? e.message : 'server';
         report(`${stage}${reason}`);
@@ -418,11 +419,75 @@
       }
     }
 
+    // Discord asks the player for both at once: their name, and to set a status on their profile. It may
+    // refuse our app the status, and the player may not want it. Neither keeps anyone from playing:
+    // then we ask for the name alone, and Discord shows its own plain status.
+    const NAME = ['identify'], STATUS = 'rpc.activities.write', STATUS_KEY = 'mafia.discordStatus';
+    // 'no': the player said no, so never again. 'asking': a visit that ended before there was an answer
+    let wish = null;
+    try { wish = localStorage.getItem(STATUS_KEY); } catch {}
+    function wishIs(v) { wish = v; try { if (v) localStorage.setItem(STATUS_KEY, v); else localStorage.removeItem(STATUS_KEY); } catch {} }
+    async function authorize() {
+      const ask = async scope => (await sdk.commands.authorize({ client_id: clientId, response_type: 'code', state: '', prompt: 'none', scope })).code;
+      if (!wish) {
+        wishIs('asking');
+        try {
+          const code = await ask([...NAME, STATUS]);
+          wishIs(null);
+          return { code, withStatus: true };
+        } catch (e) {
+          if (/denied/i.test(e?.message)) { wishIs('no'); throw new Refused('denied'); }
+          logStatus('refused', e?.code);
+        }
+      }
+      if (wish === 'asking') wishIs(null);
+      try { return { code: await ask(NAME), withStatus: false }; } catch { throw new Refused('denied'); }
+    }
+
+    // ---------- the status on the player's Discord profile ----------
+    // Anyone can read it, players at the table too. So it is made only from what the whole table sees,
+    // and is the same for everyone there: never a role, who is out, whose turn it is, a place or a
+    // name. Nor the room's code: whoever has it can come in through the website.
+    // The pictures are uploaded in Discord's portal (Rich Presence, Art Assets) under these names.
+    const status = { on: false, last: 'null', at: 0, timer: 0 };
+    const STATUS_GAP = 15000; // ms between two statuses, or Discord may drop some
+    function statusNow() {
+      if (!token) return null;
+      const icon = { small_image: 'houseruled', small_text: 'Houseruled' };
+      if (!room || seat !== room.code || (chosen && phase() === 'home')) return { type: 0, details: text('choosing'), assets: { large_image: 'houseruled', large_text: 'Houseruled' } };
+      const { game, phase: now, round: n, seats, taken, max, startedAt } = room, [, players, picture] = GAMES.find(g => g[0] === game);
+      const base = { type: 0, details: text(game), assets: { large_image: picture, large_text: text('seats', players), ...icon } };
+      if (now === 'lobby' || now === 'ended') return { ...base, state: text(now === 'lobby' ? 'waiting' : 'between'), ...(taken && max ? { party: { size: [taken, max] } } : {}) };
+      const unit = game !== 'mafia' ? (game === 'mono' ? 'lap' : 'round') : now === 'night' ? 'night' : 'day';
+      return {
+        ...base, ...(n ? { details: text(unit, { game: text(game), n }) } : {}),
+        state: seats < 2 && taken > seats ? text('bots') : text('table', seats),
+        ...(startedAt ? { timestamps: { start: startedAt } } : {}),
+      };
+    }
+    function tellStatus() {
+      if (!status.on || status.timer) return;
+      const activity = statusNow(), next = JSON.stringify(activity);
+      if (next === status.last) return;
+      const wait = status.at + STATUS_GAP - Date.now();
+      if (wait > 0) { status.timer = setTimeout(() => { status.timer = 0; tellStatus(); }, wait); return; }
+      status.at = Date.now();
+      status.last = next;
+      sdk.commands.setActivity({ activity }).then(() => logStatus('on'), e => logStatus('failed', e?.code));
+    }
+    // once a visit, for our own log: only a real visit shows whether Discord takes it
+    function logStatus(word, code) {
+      if (logStatus.last === word) return;
+      logStatus.last = word;
+      fetch('/api/discord/timing', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: word, code, device: params.get('platform') }) }).catch(() => {});
+    }
+
     // the account is gone, or its login is. Not signing in again by itself: for a deleted player that
     // would make a new account at once
     function signedOut(why, button) {
       if (!token) return;
       token = room = seat = null;
+      tellStatus();
       clearInterval(signIn.timer);
       $('game').replaceChildren();
       $('shell').replaceChildren();
