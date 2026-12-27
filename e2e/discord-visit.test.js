@@ -99,6 +99,15 @@ test('every game fits the box, from the lobby to the table', { timeout: 120000 }
   }));
 });
 
+test("the 3D board doesn't make the page longer than Discord's window", { timeout: 60000 }, async () => {
+  const ann = await visit('Ann', 'i-tall-1', { draw: true });
+  await pick(ann, 'mono');
+  await begin(ann, 1);
+  await ann.game.locator('.board-3d').waitFor({ timeout: 40000 });
+  assert.deepEqual(await ann.inGame(hidden), [0, 0]);
+  await done(ann);
+});
+
 test('the little window shows the table, and the bar comes back with the big one', { timeout: 60000 }, async () => {
   const ann = await visit('Ann', 'i-little-1');
   await pick(ann, 'mono');

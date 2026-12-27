@@ -117,7 +117,9 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 
 /* ---------- 5. the tables: each game in one screen, what is long scrolls in its own place ---------- */
 @media (min-width: 901px) and (min-height: 501px) {
-  .ds.dc:not([data-phase="lobby"], [data-phase="home"]) { height: 100dvh; overflow: hidden; }
+  /* cut at the page's edge: the 3D board's canvas is bigger than its place, and the page must not move for it */
+  html:has(> .ds.dc:not([data-phase="lobby"], [data-phase="home"])) { overflow: hidden; }
+  .ds.dc:not([data-phase="lobby"], [data-phase="home"]) { height: 100dvh; overflow: clip; }
   .ds.dc #game { height: calc(100dvh - 60px); padding-bottom: 0; }
   .ds.dc #game * { scrollbar-width: thin; scrollbar-color: rgba(27, 21, 48, .3) transparent; }
   /* Tycoon */
