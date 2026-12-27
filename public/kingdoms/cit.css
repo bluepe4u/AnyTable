@@ -355,6 +355,6 @@
 .secret-window .s-zoom { display: grid; justify-items: center; gap: 18px; padding: 12px 0 4px; } .secret-window .card-actions { width: 100%; padding: 0; box-shadow: none; }
 .secret-window .pick-info { margin-top: 12px; } .secret-window .hand { --cw: 112px; } .secret-window :is(.chooser-body, .drawn) + .row { margin-top: 14px; }
 @media (min-width: 901px) and (max-height: 780px) { /* a laptop: all eight at once */
-  .ds.cit .act-grid:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .ds.cit .act-grid:has(> :nth-child(4)) button { padding: 5px 9px; font-size: var(--t-min); line-height: 1.2; }
+  .ds.cit .act-grid:has(> :nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .ds.cit .act-grid:has(> :nth-child(3)) button { padding: 5px 9px; font-size: var(--t-min); line-height: 1.2; } .ds.cit .action-panel:has(.act-grid > :nth-child(3)) > .big-btn ~ p, .ds.cit .action-panel:has(.act-grid > :nth-child(5)) > .big { display: none; }
   .ds.cit #chooser { padding-block: 10px; } .ds.cit #chooser .sheet { max-height: calc(100dvh - 24px); } .ds.cit #chooser .sheet-head { padding-block: 9px; } .ds.cit #chooser .sheet-body { padding-block: 9px; } .chooser-body:has(.choice) { gap: 9px 12px; } .chooser-body .ccard.full.choice { padding-block: 9px; } .chooser-body .ccard.choice .cc-text { font-size: .75rem; line-height: 1.25; }
 }

@@ -170,7 +170,7 @@ test('kingdoms: every turn and every choice is in sight, on a phone and on a lap
     for (const el of document.querySelectorAll('.toast, .overlay')) el.classList.add('hidden');
     full = state = JSON.parse(window.start);
     const g = full.game;
-    g.players[full.me.id].city = ['laboratory.0', 'smithy.0', 'castle.0', 'temple.0'];
+    g.players[full.me.id].city = ['laboratory.0', 'smithy.0', 'museum.0', 'armory.0']; // each has a button
     // the three with the most to say
     const wonders = Object.keys(CARDS.districts).filter(kind => CARDS.districts[kind].color === 'unique').sort((a, b) => t(`d.${b}.text`).length - t(`d.${a}.text`).length).map(kind => `${kind}.0`);
     g.stage = 'turns';
@@ -184,12 +184,14 @@ test('kingdoms: every turn and every choice is in sight, on a phone and on a lap
     await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     const open = document.querySelector('.overlay:not(.hidden) .sheet-body') || document.querySelector('#actionPanel');
     const faults = open.scrollHeight > open.clientHeight + 2 && open.checkVisibility() ? [`${open.scrollHeight - open.clientHeight}px hidden in ${open.id || open.className}`] : [];
+    const board = document.querySelector('.my-board').getBoundingClientRect();
+    if ([...document.querySelectorAll('.my-board .dcard')].some(c => c.checkVisibility() && c.getBoundingClientRect().bottom > board.bottom + 1)) faults.push('the hand or the city hangs out of its board');
     return faults.concat([...open.querySelectorAll('button')].filter(b => b.checkVisibility() && b.getBoundingClientRect().bottom > innerHeight).map(b => `${b.textContent.trim()} below the screen`));
   }, [stage, char, act]);
   for (const [width, height] of [[844, 340], [375, 553], [390, 664], [1366, 660]]) {
     await host.setViewportSize({ width, height });
     await host.waitForFunction(phone => document.body.classList.contains('fit') === phone, width < 900);
-    for (const [stage, char, act] of [['gather', 'king'], ['draw', 'king'], ['main', 'magician'], ['main', 'warlord'], ['main', 'assassin', 'kill'], ['main', 'thief', 'rob'], ['main', 'magician', 'swapHands'], ['main', 'magician', 'redraw']]) {
+    for (const [stage, char, act] of [['gather', 'king'], ['draw', 'king'], ['main', 'magician'], ['main', 'king'], ['main', 'warlord'], ['main', 'assassin', 'kill'], ['main', 'thief', 'rob'], ['main', 'magician', 'swapHands'], ['main', 'magician', 'redraw']]) {
       assert.deepEqual(await turn(stage, char, act), [], `${width} x ${height}, ${char}, ${act || stage}`);
     }
     // whose building to destroy: the cities come up by themselves, and the table comes back after the choice
