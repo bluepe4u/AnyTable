@@ -1875,7 +1875,7 @@ if (streamerOn()) {
   try {
     const link = JSON.parse(store.get(ROOM_LINK_KEY));
     if (link && link.path === location.pathname) {
-      store.set(ROOM_LINK_KEY, null);
+      setTimeout(() => store.set(ROOM_LINK_KEY, null), 2000);
       if (!named && Date.now() - link.at < 20000) for (const [k, v] of new URLSearchParams(link.search)) qs.set(k, v); // an older one was never followed
     }
   } catch {}
