@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawnSync, execFileSync } = require('node:child_process');
 const { dbFor, roomStore } = require('../src/db');
 const { UserStore } = require('../src/users');
 const { Room } = require('../src/game');
@@ -25,26 +25,28 @@ function setup(t) {
   for (const dir of [data, app, at('bin')]) fs.mkdirSync(dir);
   const stub = (name, body) => fs.writeFileSync(at('bin', name), `#!/bin/bash\nset -eu\n${body}\n`, { mode: 0o755 });
   stub('id', '[[ $1 == -u ]]; echo 0');
-  stub('systemctl', 'echo "$*" >> "$HOME/services"');
+  stub('systemctl', '[[ $1 != is-active ]] || exit 3; echo "$*" >> "$HOME/services"');
   stub('runuser', 'shift 3; exec "$@"');
   stub('chown', 'exit 0');
   stub('rclone', '[[ $1 == listremotes ]]');
   stub('systemd-run', 'echo unexpected >> "$HOME/mail"; exit 1');
   stub('npm', 'exit 1');
 
-  function run(script, ...args) {
+  function run(script, ...args) { return runWith('', script, ...args); }
+  function runWith(input, script, ...args) {
     const result = spawnSync('bash', [path.join(DEPLOY, script), ...args], {
-      cwd: root, encoding: 'utf8',
+      cwd: root, encoding: 'utf8', input,
       env: {
         PATH: `${at('bin')}:${process.env.PATH}`, HOME: root, TMPDIR: root,
         DATA_DIR: data, BACKUP_DIR: backups, APP_DIR: app, UPDATE_DIR: DEPLOY,
+        RECIPIENTS: at('recipients'), DATA_KEY: at('mafia-data.key'), ENV_FILE: at('env'),
       },
     });
     if (result.error) throw result.error;
     return { status: result.status, stdout: result.stdout, log: result.stdout + result.stderr };
   }
   const read = file => fs.existsSync(at(file)) ? fs.readFileSync(at(file), 'utf8') : '';
-  return { root, at, data, backups, app, stub, run, read };
+  return { root, at, data, backups, app, stub, run, runWith, read };
 }
 
 test('backup: restore a live WAL database, avatar and two games in progress', t => {
@@ -111,6 +113,141 @@ test('backup: restore a live WAL database, avatar and two games in progress', t 
     if (Game === SpyRoom) assert.equal(resumed.round.spy, room.round.spy);
   }
   dbFor(s.data).close();
+});
+
+// `age` comes with encryption.sh: a server that hasn't switched encryption on may not have it
+const age = spawnSync('age', ['--version']).status === 0 && spawnSync('age-keygen', ['--version']).status === 0;
+const newKey = () => {
+  const text = execFileSync('age-keygen', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  return { secret: /AGE-SECRET-KEY-1\S+/.exec(text)[0], shared: /age1\S+/.exec(text)[0] };
+};
+
+test('encryption: switched on, backed up, lost with the server, restored with the private key alone', { skip: !age && 'age is not installed' }, t => {
+  const s = setup(t);
+  // "restarting the site" opens the data the way the site does, with the key its settings name
+  // the watchdog's timer is on, and its job is waiting for a second look at the site
+  s.stub('systemctl', `
+    if [[ $1 == is-active ]]; then
+      case $2 in mafia-watchdog.timer) echo active ;; mafia-watchdog.service|"$(cat "$HOME/busy")") echo activating; exit 3 ;; *) echo inactive; exit 3 ;; esac
+      exit 0
+    fi
+    echo "$*" >> "$HOME/services"
+    if [[ $1 == stop || $2 != mafia ]]; then exit 0; fi
+    DATA_KEY_FILE="$(sed -n 's/^DATA_KEY_FILE=//p' "$HOME/env")" DATA_DIR="$HOME/mafia" node --no-warnings -e '
+      const { UserStore } = require(process.argv[1]);
+      new UserStore(process.env.DATA_DIR).store.db.close()' '${path.join(__dirname, '..', 'src', 'users.js')}'`);
+  const busy = unit => fs.writeFileSync(s.at('busy'), unit);
+  busy('nothing');
+  s.stub('curl', 'exit 0');
+  s.stub('apt-get', 'exit 1');
+  const ok = r => { assert.equal(r.status, 0, r.log); return r; };
+  const newest = () => fs.readdirSync(s.backups).filter(n => n.startsWith('mafia-')).sort().at(-1);
+  // two backups in one minute share a name; keep them apart
+  const clear = () => fs.rmSync(s.backups, { recursive: true, force: true });
+
+  fs.writeFileSync(s.at('env'), 'PUBLIC_URL=https://example.org\n');
+  const users = new UserStore(s.data);
+  const { user } = users.register('Marguerite', 'password', null, { email: 'marguerite@example.org' });
+  const picture = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('a picture of Marguerite')]);
+  users.setAvatar(user, picture);
+  users.saveNow();
+  dbFor(s.data).close();
+  const readable = dir => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter(f => f.isFile() && /marguerite/i.test(fs.readFileSync(path.join(f.parentPath, f.name), 'latin1'))).map(f => f.name);
+  assert.equal(readable(s.data).length, 2);
+
+  assert.match(s.run('encryption.sh', 'data', 'on').log, /encrypt the backups first/);
+  assert.match(s.run('encryption.sh', 'backups', 'age1nonsense').log, /not an age public key/);
+  const key = newKey();
+  fs.mkdirSync(s.backups);
+  const old = path.join(s.backups, 'mafia-2026-01-01-0400.tar.gz');
+  execFileSync('tar', ['-czf', old, '-C', s.root, 'mafia']);
+  fs.utimesSync(old, new Date(), new Date(Date.now() - 5 * 86400e3));
+  ok(s.run('encryption.sh', 'backups', key.shared));
+  assert.match(newest(), /\.tar\.gz\.age$/);
+  // a folder stands in for Google Drive; one backup is only there
+  fs.mkdirSync(s.at('drive'));
+  fs.cpSync(old, s.at('drive/mafia-2025-12-31-0400.tar.gz'), { preserveTimestamps: true });
+  fs.cpSync(old, path.join(s.at('drive'), path.basename(old)), { preserveTimestamps: true });
+  s.stub('rclone', `
+    from="\${2-}" to="\${3-}"
+    from="\${from/#gdrive:bluepeau-backups/$HOME/drive}" to="\${to/#gdrive:bluepeau-backups/$HOME/drive}"
+    case $1 in
+      listremotes) echo gdrive: ;;
+      # like the real one: a file with the same size and time is taken for the same file
+      copy) [[ $4 == --include ]]; for f in "$from"/$5; do
+        if [[ -f $f && "$(stat -c '%s %Y' "$f")" != "$(stat -c '%s %Y' "$to/\${f##*/}" 2>/dev/null)" ]]; then cp -p "$f" "$to/"; fi; done ;;
+      check) [[ ! -e "$HOME/drive-broken" ]]; for f in "$from"/$6; do cmp "$f" "$to/\${f##*/}"; done ;;
+      lsf) cd "$from"; for f in $4; do if [[ -f $f ]]; then echo "$f"; fi; done ;;
+      deletefile) rm "$from" ;;
+      *) exit 1 ;;
+    esac`);
+  const names = ['mafia-2025-12-31-0400.tar.gz', 'mafia-2026-01-01-0400.tar.gz'];
+  fs.writeFileSync(s.at('drive-broken'), '');
+  assert.notEqual(s.run('encryption.sh', 'old-backups').status, 0);
+  assert.ok(names.every(n => fs.existsSync(s.at('drive', n)))); // not checked: nothing readable is removed there
+  fs.rmSync(s.at('drive-broken'));
+  ok(s.run('encryption.sh', 'old-backups'));
+  assert.deepEqual(fs.readdirSync(s.at('drive')).filter(n => names.some(k => n.startsWith(k))), names.map(n => `${n}.age`));
+  for (const n of names) assert.ok(!fs.existsSync(path.join(s.backups, n)) && fs.existsSync(path.join(s.backups, `${n}.age`)));
+  assert.ok(Date.now() - fs.statSync(`${old}.age`).mtimeMs > 4 * 86400e3);
+  s.stub('rclone', '[[ $1 == listremotes ]]');
+  assert.match(ok(s.runWith(`${key.secret}\n`, 'restore.sh', '--check', path.basename(old) + '.age')).log, /This backup is good/);
+  clear();
+  ok(s.run('encryption.sh', 'data', 'on'));
+  assert.deepEqual(readable(s.data), []);
+  assert.deepEqual(readable(s.backups), []);
+  assert.match(s.read('env'), /^PUBLIC_URL=.*\nDATA_KEY_FILE=.*mafia-data\.key\n$/);
+  assert.equal(fs.statSync(s.at('mafia-data.key')).mode & 0o777, 0o640);
+
+  // the wrong key, or none, opens nothing and doesn't touch the site
+  fs.rmSync(s.at('services'));
+  const file = newest();
+  for (const wrong of [newKey().secret, '']) assert.notEqual(s.runWith(`${wrong}\n`, 'restore.sh', file).status, 0);
+  assert.match(ok(s.runWith(`${key.secret}\n`, 'restore.sh', '--check', file)).log, /1 accounts.*1 pictures can be read[^]*This backup is good/);
+  assert.equal(s.read('services'), '');
+
+  // a backup or an update that's under way ends first
+  for (const job of ['backup', 'update']) {
+    busy(`mafia-${job}.service`);
+    assert.match(s.runWith(`${key.secret}\n`, 'restore.sh', file).log, new RegExp(`site's ${job} is running right now`));
+    assert.equal(s.read('services'), 'stop mafia-watchdog.timer\nstart mafia-watchdog.timer\n');
+    fs.rmSync(s.at('services'));
+  }
+  busy('nothing');
+
+  // a new server: only the backup file and the private key are left
+  fs.rmSync(s.data, { recursive: true });
+  fs.rmSync(s.at('mafia-data.key'));
+  fs.writeFileSync(s.at('env'), '');
+  const restored = ok(s.runWith(`${key.secret}\n`, 'restore.sh', file));
+  assert.ok(!restored.log.includes(key.secret));
+  const quietly = 'stop mafia-watchdog.timer\nstop mafia-watchdog.service\nstop mafia\nstart mafia\nstart mafia-watchdog.timer\n';
+  assert.equal(s.read('services'), quietly);
+  assert.deepEqual(readable(s.data), []);
+  assert.deepEqual(fs.readdirSync(s.root).filter(n => n.includes('restoring')), []);
+
+  // and off again: plain rows and pictures, readable without any key
+  fs.rmSync(s.at('services'));
+  ok(s.run('encryption.sh', 'data', 'off'));
+  assert.equal(s.read('services'), quietly);
+  assert.equal(s.read('env'), '');
+  const plain = new UserStore(s.data);
+  const account = plain.login('Marguerite', 'password').user;
+  assert.equal(account.email, 'marguerite@example.org');
+  assert.deepEqual(fs.readFileSync(path.join(plain.avatarDir, account.avatar)), picture);
+  clearTimeout(plain.saveTimer);
+  dbFor(s.data).close();
+});
+
+test('backup: with a public key set but no age, it fails instead of saving a readable backup', t => {
+  const s = setup(t);
+  dbFor(s.data).close();
+  fs.writeFileSync(s.at('recipients'), 'age1test\n');
+  s.stub('age', 'echo "age: broken" >&2; exit 1');
+  const result = s.run('backup.sh');
+  assert.notEqual(result.status, 0);
+  assert.deepEqual(fs.readdirSync(s.backups), []);
 });
 
 function buildFixture(t, failure, always) {

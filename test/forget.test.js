@@ -54,8 +54,13 @@ const member = (s, name, email = `${name.toLowerCase().replace(/\W/g, '')}@examp
 // Everything the site saved, searched for words: each record of the database, the bytes of every
 // file (that's where what was deleted could still be read) and the files' names.
 function leftovers(dir, words) {
-  const db = dbFor(dir).sql;
-  const rows = [...db.prepare('SELECT part || id || data AS x FROM records').all(), ...db.prepare('SELECT key || value AS x FROM kv').all(), ...db.prepare('SELECT key || value AS x FROM meta').all()].map(r => r.x);
+  const db = dbFor(dir);
+  const { sql } = db;
+  const rows = [
+    ...sql.prepare('SELECT part, id, data FROM records').all().map(r => r.part + r.id + db.unwrap(`records/${r.part}/${r.id}`, r.data)),
+    ...sql.prepare('SELECT key, value FROM kv').all().map(r => r.key + db.unwrap(`kv/${r.key}`, r.value)),
+    ...sql.prepare('SELECT key || value AS x FROM meta').all().map(r => r.x),
+  ];
   const files = fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => f.name + fs.readFileSync(path.join(f.parentPath, f.name), 'utf8'));
   const all = [...rows, ...files].join('\n').toLowerCase();
   return words.filter(w => all.includes(String(w).toLowerCase()));
@@ -167,7 +172,7 @@ for (const [kind, make] of [
     rest[b.ann.id].badges[0].by = null;
     rest[b.ann.id].chipLog.find(x => x.from).from = null;
     assert.deepStrictEqual(now.users.users, rest);
-    assert.deepStrictEqual(JSON.parse(dbFor(s.dir).q.get.get('users.ratingLog').value), [{ from: b.ann.id, to: b.bea.id }]);
+    assert.deepStrictEqual(JSON.parse(dbFor(s.dir).unwrap('kv/users.ratingLog', dbFor(s.dir).q.get.get('users.ratingLog').value)), [{ from: b.ann.id, to: b.bea.id }]);
     // the same games, with another name in one place each
     const name = was || user.username;
     const swap = x => JSON.parse(JSON.stringify(x).replaceAll(user.id, '?').replace(new RegExp(name, 'gi'), 'Deleted player').replaceAll('"?"', 'null'));

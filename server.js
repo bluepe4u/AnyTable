@@ -124,6 +124,13 @@ app.use(assets.sendPage);
 for (const dir of [PAGES_DIR, path.join(__dirname, 'public')]) {
   app.use(express.static(dir, { setHeaders: res => res.setHeader('Cache-Control', 'no-cache') }));
 }
+if (users.sealer) {
+  app.get('/avatars/:file', (req, res, next) => {
+    const picture = users.openAvatar(req.params.file);
+    if (!picture) return next();
+    res.type(path.extname(req.params.file)).set('Cache-Control', 'public, max-age=2592000, immutable').send(picture);
+  });
+}
 app.use('/avatars', express.static(users.avatarDir, { maxAge: '30d', immutable: true, index: false }));
 app.get('/health', (_req, res) => res.send('ok'));
 
