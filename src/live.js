@@ -13,6 +13,7 @@
 const { PHASES } = require('./game');
 const { ACCUSE_MS, FINAL_MS } = require('./spyfall/game');
 const { byId } = require('./spyfall/locations');
+const { best: bestHand } = require('./poker/hand');
 
 const MAX_PICTURES = 10; // open at once for one account
 const AWAY_MS = 30 * 1000; // a player whose page reloads or loses its connection keeps the picture
@@ -122,6 +123,66 @@ function spyView(room, userId) {
   return view;
 }
 
+// Poker: what somebody walking past the table sees. A player's cards are in the picture only once they
+// lie open for everyone, and so is everything that follows from them; the deck never is. Early choices
+// ("fold when it's my turn") stay in the player's browser and never reach the server.
+function pokerView(room, userId) {
+  const { g, settings } = room, h = room.phase === 'playing' && g.hand;
+  const order = g ? g.order : room.players.map(p => p.id); // as they sit; the seat also gives the colour, as in the game
+  const seat = id => { const i = order.indexOf(id); return i < 0 ? null : i; };
+  const taken = pots => pots.map(({ amount, winners }) => ({ amount, winners: winners.map(seat) }));
+  const view = {
+    game: 'poker', phase: h ? h.stage : room.phase === 'playing' ? 'break' : room.phase,
+    players: order.map(id => {
+      const p = room.player(id), s = g?.seats[id];
+      return {
+        seat: seat(id), name: p.name, online: p.connected, streamer: p.userId === userId,
+        avatar: p.bot ? `/bots/${p.bot}.svg` : room.profileOf(p.userId)?.avatar || null,
+        ...(s && { stack: s.stack, away: s.left ? 'left' : s.sitOut ? 'sitOut' : null }),
+        ...(h && h.seats.includes(id) && { hand: pokerHand(h, id, settings) }),
+      };
+    }),
+    until: null, // when the clock runs out, and how many seconds it had
+    seconds: null,
+  };
+  if (!g) return view;
+  view.story = g.history.slice(-12).map(({ n, result }) => ({ n, pots: taken(result.pots), name: result.best[result.pots[0].winners[0]]?.name || null }));
+  view.biggest = g.biggest && { amount: g.biggest.amount, seat: seat(g.biggest.pid), n: g.biggest.n };
+  if (room.phase === 'ended') {
+    view.winners = g.winners.map(seat);
+    for (const x of g.final) view.players[seat(x.pid)].net = x.net;
+  }
+  if (!h) return Object.assign(view, { paused: g.paused });
+  Object.assign(view, {
+    n: h.n, street: h.street, blinds: h.blinds, button: seat(h.button), board: h.board,
+    pot: h.seats.reduce((sum, id) => sum + h.total[id] - h.bets[id], 0), // without the bets of this street, which lie before the players
+    pots: h.stage === 'done' ? [] : room.pots().map(x => x.amount),
+    rabbit: h.rabbit && { cards: h.rabbit.cards, by: seat(h.rabbit.by) },
+  });
+  if (h.stage === 'betting') Object.assign(view, { until: h.actEndsAt, seconds: settings.turnSeconds, turn: seat(h.toAct) });
+  if (h.result) {
+    const { pots, best, labels, uncontested } = h.result, won = uncontested ? [] : pots[0].winners;
+    view.end = {
+      uncontested, pots: taken(pots), name: best[won[0]]?.name || null,
+      lit: won.flatMap(id => bestHand(best[id].cards).core), // the cards that won
+      labels: labels.map(({ key, params: { pid, other, pct } }) => ({ key, seat: seat(pid), other: seat(other), pct })),
+    };
+  }
+  return view;
+}
+// one player's part of the hand on the table
+function pokerHand(h, id, settings) {
+  const chances = h.stage === 'runout' && settings.showEquity ? h.equity.at(-1)?.eq : null; // as in the game: only if the table wants them
+  const action = h.actions.findLast(a => a.pid === id && !['ante', 'return'].includes(a.a));
+  return {
+    cards: h.shown[id] ? h.hole[id] : null, folded: !!h.folded[id], allIn: !!h.allIn[id], bet: h.bets[id],
+    did: action && action.s === h.street && !['sb', 'bb'].includes(action.a) ? { a: action.a, n: action.to || action.amt } : null,
+    chance: chances?.[id] ?? null,
+    name: h.result?.best[id]?.name || null, net: h.result ? h.result.net[id] : null,
+    won: h.result ? h.result.pots.reduce((sum, x) => sum + (x.winners.includes(id) ? Math.floor(x.amount / x.winners.length) : 0), 0) : 0,
+  };
+}
+
 /**
  * `games`: { rooms, view } for each game that has a picture: its rooms by code, and what may be shown
  * of one. `tell(userId, open)` is called when an account's picture is opened somewhere, and when the
@@ -191,4 +252,4 @@ function createLive({ io, users, games, tell }) {
   };
 }
 
-module.exports = { createLive, mafiaView, spyView };
+module.exports = { createLive, mafiaView, spyView, pokerView };

@@ -16,7 +16,7 @@ const { attachCitadels } = require('./src/citadels/server');
 const { attachPoker } = require('./src/poker/server');
 const { Bots, people, personHere } = require('./src/bots');
 const { limitSocket } = require('./src/ratelimit');
-const { createLive, mafiaView, spyView } = require('./src/live');
+const { createLive, mafiaView, spyView, pokerView } = require('./src/live');
 const { TableStore } = require('./src/tables');
 const { Archive } = require('./src/archive');
 const { createVoiceHub, iceServers } = require('./src/voice');
@@ -708,6 +708,7 @@ const poker = attachPoker({
     give: (uid, n, reason, extra) => { const u = users.users[uid]; if (u) { users.addChips(u, n, reason, extra); setImmediate(() => refreshUser(uid)); } },
   },
   onStart: room => { stats.game('poker', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'poker', room.settings); },
+  onRoom: room => live.update(room),
 });
 const allSockets = () => [...io.sockets.sockets.values(), ...mono.sockets(), ...spy.sockets(), ...cit.sockets(), ...poker.sockets()];
 const roomSummary = room => ({
@@ -734,10 +735,10 @@ function refreshUser(userId) {
 }
 
 const live = createLive({
-  io, users, games: [{ rooms, view: mafiaView }, { rooms: spy.rooms, view: spyView }],
+  io, users, games: [{ rooms, view: mafiaView }, { rooms: spy.rooms, view: spyView }, { rooms: poker.rooms, view: pokerView }],
   tell: (userId, open) => { for (const sock of allSockets()) if (sock.data.userId === userId) sock.emit('live', { open }); },
 });
-for (const game of ['/', '/spyfall']) io.of(game).on('connection', socket => { if (live.isOpen(socket.data.userId)) socket.emit('live', { open: true }); });
+for (const game of ['/', '/spyfall', '/poker']) io.of(game).on('connection', socket => { if (live.isOpen(socket.data.userId)) socket.emit('live', { open: true }); });
 
 const roomOptions = () => ({
   onChange: onRoomChange,
