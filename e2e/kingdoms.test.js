@@ -156,7 +156,7 @@ test('kingdoms: in 3D a city is a town, its districts can be pressed, and switch
   assert.equal(await page.evaluate(sticksOut), null);
   // every town's ground lies under its cards, also after a city lower on the page grows and the canvas with it
   const astray = () => page.evaluate(async () => {
-    const { T, scene, lands } = await import('/ds/stage.js'), canvas = document.querySelector('.cities-3d').getBoundingClientRect(), grounds = [];
+    const { T, scene, lands } = await import(document.querySelector('[href^="/ds/stage.js"]').href), canvas = document.querySelector('.cities-3d').getBoundingClientRect(), grounds = [];
     scene.updateMatrixWorld();
     scene.traverse(o => { if (o.geometry?.type === 'PlaneGeometry' && o.material.map?.isCanvasTexture) grounds.push(lands(new T.Vector3().setFromMatrixPosition(o.matrixWorld))); });
     return [...document.querySelectorAll('.city-row')].map(row => {

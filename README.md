@@ -352,11 +352,17 @@ Default counts by player count (host can override in the lobby):
   that game has moved too (`ds-game` on its body, as Tycoon and Kingdoms have). A running game borrows the page's 3D
   through `duringGame()` in `table.js`, or in `switch3d.js` with a 3D switch in the settings menu. `/design/` shows every part. The pieces are made with
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
-- `public/` — the games' scripts, styles and pictures, served as they are (vanilla JS, no build
-  step); `public/common.js` holds what all the games
-  share: login, avatars and cosmetics, sounds and turn alerts, the profile window (stats for every
-  game, wardrobe, account), the admin panel (who's online, rooms, decency, gifts, renames,
+- `public/` — the games' scripts, styles and pictures (vanilla JS, no build step); `public/common.js`
+  holds what all the games share: login, avatars and cosmetics, sounds and turn alerts, the profile
+  window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, decency, gifts, renames,
   password resets), gifts and the "back to my game" banner
+- `src/assets.js` — how a page gets to the browser fast. While sending, it puts a version on the address
+  of every file a page, a style or a script names (`/ds/ds.css?v=…`), so browsers keep the file for
+  good and a changed one has a new address; it sends scripts, styles and models compressed; and it
+  fills the pages' `data-i18n` texts in the visitor's language, so nothing is empty until the scripts
+  have run. Two things to keep: a script that puts a file's name together writes it as one template
+  string that starts with the folder (`` `/kingdoms/models/${name}.glb` ``), and a page's 3D goes into
+  `modules` and `early` of `Page.astro`, which load after the first screen (`public/ds/late.js`)
 - `public/results.js` with `components/Results.astro` — the window at the end of every game;
   `public/talk.js` — the button in the top bar with the voice chat (`voice.js`) and the reactions.
   Each game only says what goes into them (`Results.use()`, `Talk.use()`)

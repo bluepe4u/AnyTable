@@ -11,7 +11,9 @@ export const GAMES = [
 
 // What a game's welcome screen and lobby stand on; the same colours are --floor in public/ds/ds.css.
 export const FLOORS = { mafia: '#5f5cf0', poker: '#1fb877', spy: '#f79ec5', tycoon: '#f7c43a', kingdoms: '#6fc9f7' };
-// What a game's page asks for early, so its 3D doesn't wait for one file after another. The pieces
+// The design system's letters: Latin for everyone, Cyrillic for pages in Russian.
+export const FONTS = ['dela-gothic-one-latin-400', 'golos-text-latin-wght', 'dela-gothic-one-cyrillic-400', 'golos-text-cyrillic-wght'].map(f => `/ds/fonts/${f}-normal.woff2`);
+// What a page's 3D needs, asked for in one go, so it doesn't wait for one file after another. The pieces
 // are those of PIECES in public/ds/games.js, plus the players' pawn.
 const PIECES = { mafia: ['hat'], poker: ['chip', 'card'], spy: ['magnifier'], tycoon: ['house', 'tree'], kingdoms: ['crown'] };
 export const early = id => ({

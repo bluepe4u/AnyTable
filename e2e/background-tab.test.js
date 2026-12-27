@@ -33,13 +33,13 @@ for (const hidden of [true, false]) test(hidden ? 'a page loaded in a hidden tab
   await page.goto(server.url);
   await page.locator('.home-hero canvas').waitFor({ state: 'attached' });
   for (let i = 0; i < 25 && !stopped; i++) { // something moves all the time
-    await page.evaluate(async () => (await import('/ds/stage.js')).touch()); await page.waitForTimeout(500);
+    await page.evaluate(async () => (await import(document.querySelector('[href^="/ds/stage.js"]').href)).touch()); await page.waitForTimeout(500);
   }
   assert.equal(stopped, !hidden);
   if (hidden) {
     await page.evaluate(() => window.comeBack());
     await page.locator('.home-hero.has-3d').waitFor({ timeout: 20000 });
-    assert.equal(await page.evaluate(async () => (await import('/ds/stage.js')).state.settled), true, 'the soft light is in');
+    assert.equal(await page.evaluate(async () => (await import(document.querySelector('[href^="/ds/stage.js"]').href)).state.settled), true, 'the soft light is in');
   }
   await page.context().close();
 });
