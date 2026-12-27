@@ -460,8 +460,38 @@ const inviteCode = () => (new URLSearchParams(location.search).get('room') || Si
 function legalHtml(mode) {
   return `${esc(t(mode === 'guest' ? 'auth.legalGuest' : 'auth.legal'))} <a href="/terms/" target="_blank">${esc(t('auth.legalTerms'))}</a> ${esc(t('auth.legalAnd'))} <a href="/privacy/" target="_blank">${esc(t('auth.legalPrivacy'))}</a>.`;
 }
+// A guest can start with a ready-made name such as "Sleepy Fox" (the words are in i18n.js): number `a`
+// of the adjectives with number `n` of the animals.
+function guestName({ a, n }, l = lang) {
+  const animal = DICT[l]['guest.animals'].split(' ')[n];
+  const [form, feminine = form] = DICT[l]['guest.adjectives'].split(' ')[a].split('/');
+  return `${/[ая]$/.test(animal) ? feminine : form} ${animal}`;
+}
+const anyGuestName = () => {
+  const [a, n] = ['guest.adjectives', 'guest.animals'].map(k => Math.floor(Math.random() * DICT.en[k].split(' ').length));
+  return { a, n };
+};
+// which ready-made name this is, in any language; null for a name of the player's own
+function readyMade(name) {
+  for (const l of Object.keys(DICT)) {
+    const n = DICT[l]['guest.animals'].split(' ').findIndex(w => name.endsWith(` ${w}`));
+    const a = n < 0 ? -1 : DICT[l]['guest.adjectives'].split(' ').findIndex((_, i) => guestName({ a: i, n }, l) === name);
+    if (a >= 0) return { a, n };
+  }
+  return null;
+}
+// Guests find one in the field, in the page's language; logging in and signing up start without.
+function suggestName() {
+  const field = $('#authUser'), ready = readyMade(field.value);
+  if (field.value && !ready) return; // the player's own
+  field.value = authMode === 'guest' ? guestName(ready || anyGuestName()) : '';
+}
 function renderAuthMode() {
   const m = authMode;
+  suggestName();
+  $('#nameBtn').classList.toggle('hidden', m !== 'guest');
+  $('#nameBtn').title = t('guest.another');
+  $('#nameBtn').setAttribute('aria-label', t('guest.another'));
   document.body.classList.toggle('invited', !!inviteCode()); // on a phone the way in comes first (ds.css)
   for (const b of $$('[data-auth-mode]')) b.classList.toggle('active', b.dataset.authMode === m);
   $('.auth-tabs').classList.toggle('hidden', m === 'reset');
@@ -499,6 +529,14 @@ $('#inviteField').insertAdjacentHTML('afterend', `<label id="recoverField" class
   <input id="authRecovery" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></label>`);
 $('#authSubmit').insertAdjacentHTML('afterend', '<button type="button" id="forgotBtn" class="link-btn"></button><button type="button" id="codeBtn" class="link-btn hidden" data-i18n="auth.haveCode"></button>');
 $('.auth-tabs').insertAdjacentHTML('afterbegin', '<button type="button" data-auth-mode="guest" data-i18n="auth.play"></button>');
+$('#nameBtn').onclick = () => {
+  const field = $('#authUser'), old = field.value;
+  while (field.value === old) field.value = guestName(anyGuestName());
+};
+// the first press on a ready-made name selects all of it, so typing replaces it; the next one puts the cursor
+let selectName = false;
+$('#authUser').addEventListener('focus', e => { selectName = !!readyMade(e.target.value); if (selectName) e.target.select(); });
+$('#authUser').addEventListener('click', e => { if (selectName && e.target.selectionStart === e.target.selectionEnd) e.target.select(); selectName = false; });
 $('#forgotBtn').onclick = () => { authMode = authMode === 'login' ? 'forgot' : 'login'; renderAuthMode(); };
 $('#codeBtn').onclick = () => { authMode = 'recover'; renderAuthMode(); };
 for (const b of $$('[data-auth-mode]')) b.onclick = () => { authMode = b.dataset.authMode; renderAuthMode(); };
