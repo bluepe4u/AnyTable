@@ -68,18 +68,26 @@ test('avatars: only real images, old file replaced', () => {
   assert.strictEqual(store.publicProfile(user).avatar, `/avatars/${user.avatar}`);
 });
 
-test('ratings change likes, dislikes and score', () => {
-  const store = new UserStore(tmp());
+test('accounts from when players rated each other: the numbers stay in the database and are shown to no one', () => {
+  const dir = tmp();
+  const store = new UserStore(dir);
   const { user } = reg(store, 'Fredo', 'pass');
-  store.applyRating(user.id, 0, 1);
-  store.applyRating(user.id, 0, -1);
-  store.applyRating(user.id, 0, -1);
-  store.applyRating(user.id, -1, 1);
-  assert.deepStrictEqual(
-    { likes: user.likes, dislikes: user.dislikes, score: store.publicProfile(user).score },
-    { likes: 2, dislikes: 1, score: 1 },
-  );
-  assert.strictEqual(store.publicProfile(user).hash, undefined, 'no secrets in the public profile');
+  const old = { likes: 2, dislikes: 7, bonus: -5, dislikeShield: true };
+  Object.assign(user, old);
+  store.store.db.q.set.run('users.ratingLog', '[{"from":"a","to":"b","value":-1,"at":1}]');
+  store.save();
+  store.saveNow();
+  const again = new UserStore(dir);
+  const kept = again.users[user.id];
+  again.setTitle(kept, 'Consigliere'); // saving the account keeps them too
+  again.saveNow();
+  const { likes, dislikes, bonus, dislikeShield } = new UserStore(dir).users[user.id];
+  assert.deepStrictEqual({ likes, dislikes, bonus, dislikeShield }, old);
+  assert.match(again.store.db.q.get.get('users.ratingLog').value, /"value":-1/);
+  for (const seen of [again.publicProfile(kept), again.selfProfile(kept), again.adminView(kept)]) {
+    for (const key of ['likes', 'dislikes', 'score', 'bonus', 'dislikeShield', 'dislikedBy']) assert.ok(!(key in seen), key);
+    assert.strictEqual(seen.hash, undefined, 'no secrets in a profile');
+  }
 });
 
 test('game results add up into profile stats', () => {
@@ -93,23 +101,6 @@ test('game results add up into profile stats', () => {
     { games: 2, wins: 1, survived: 1, mafiaGames: 1, mafiaWins: 1, townGames: 1, townWins: 0, roles: { mafia: 1, cop: 1 } },
   );
   assert.deepStrictEqual([st.streak, st.bestStreak, st.recent.map(g => g.role)], [0, 1, ['cop', 'mafia']]);
-});
-
-test('decency bonus, dislike shield, lowest status, and who disliked whom', () => {
-  const store = new UserStore(tmp());
-  const dan = reg(store, 'Данил', 'pass').user;
-  const a = reg(store, 'Ann', 'pass').user;
-  const b = reg(store, 'Bob', 'pass').user;
-  store.applyRating(dan.id, 0, -1, a.id);
-  store.applyRating(dan.id, 0, -1, b.id);
-  store.applyRating(dan.id, -1, 1, b.id); // B changed their mind
-  assert.deepStrictEqual(store.dislikedBy(dan.id), ['Ann']);
-  store.setKarma(dan, { dislikeShield: true, bonus: 5 });
-  const p = store.publicProfile(dan);
-  assert.deepStrictEqual([p.likes, p.dislikes, p.score], [2, 1, 6], 'each dislike adds a like; base +5');
-  store.applyRating(a.id, 0, 1, b.id);
-  store.setKarma(a, { lowest: true });
-  assert.strictEqual(store.publicProfile(a).score, -10);
 });
 
 test('items: gift, equip, take back; reactions unlocked; unknown items refused', () => {
@@ -321,9 +312,8 @@ test('guests: a name is enough; saved later with everything kept; unsaved ones r
   assert.strictEqual(g.user.username, 'Аня 2'); // the name is taken: a number is added
   assert.ok(store.byToken(g.token));
   assert.throws(() => store.createGuest('x'), /usernameInvalid/);
-  // no password: can't log in, isn't rated
+  // no password: can't log in
   assert.throws(() => store.login('Аня 2', ''), /badLogin/);
-  assert.strictEqual(store.publicProfile(g.user).score, null);
   assert.strictEqual(store.selfProfile(g.user).guest, true);
   // plays a game, then saves the account: the stats and chips stay
   store.claimDaily(g.user);
@@ -336,7 +326,6 @@ test('guests: a name is enough; saved later with everything kept; unsaved ones r
   assert.strictEqual(user.stats.games, 3);
   assert.strictEqual(store.wallet(user).chips, chips);
   assert.ok(store.login('anya2@example.com', 'secret').token);
-  assert.notStrictEqual(store.publicProfile(user).score, null);
   // a guest nobody saved, quiet for a month, is removed (unless still in a room or at a table)
   const old = store.createGuest('Гость').user;
   const keep = store.createGuest('Гость').user;

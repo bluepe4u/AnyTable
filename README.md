@@ -8,12 +8,12 @@ tables, the blog (`/blog/`) and the admin panel. Old addresses (`/?room=…` for
 `/citadels/`, `/spyfall/`) redirect.
 
 **Playing without an account:** an invite link (or "Play now") needs only a name. Guests get chips
-and stats at once, aren't rated and aren't on the leaderboard; after a finished game they're offered
+and stats at once, but aren't on the leaderboard; after a finished game they're offered
 to save an account, which keeps everything. Unsaved guests quiet for a month are removed.
 
 **Playing with bots:** "Play with bots" on a game's page starts a game at once, and the host can add bots in
 any lobby. A bot is marked by its name and robot picture. A game with bots counts for nothing: no statistics,
-no site chips (Poker deals chips just for that game), no archive, no ratings, and it doesn't hold back an update of the
+no site chips (Poker deals chips just for that game), no archive, and it doesn't hold back an update of the
 site. Bots move only while a person is in the room. The code is in `src/bots/` and `public/bots.js`.
 
 ## Run
@@ -165,10 +165,21 @@ progress still live in the single app process.
 with the link); the owner can make a table public, and then it's listed for everyone to find and join. Whoever starts the next game
 from the table — in any of the games — takes everyone at the table into the new room.
 
-**Voice chat:** push-to-talk (or an open mic) straight between the browsers in a room (WebRTC).
-In Mafia the Mafia hear each other at night, and players who are out talk only among themselves —
-each phone simply doesn't send audio to anyone not allowed to hear it. The installer sets up a
-TURN relay (coturn, ports 3478 and 49160–49260/udp) for networks that block direct connections;
+**Voice chat:** push-to-talk (or an open mic) straight between the browsers in a room (WebRTC);
+without a microphone you can still listen. Everyone can mute any one person for themselves. One
+device per player: joining on a second one moves the voice chat there. It is switched on for the
+whole site in the admin panel (Функции / Features); each room's own setting is kept.
+- Mafia: the Mafia hear each other at night, and players who are out talk only among themselves.
+  During a speech only the speaker is heard (a lobby setting, on by default; `Room.floor()` in
+  `src/game.js` decides who it is). An open mic is switched off after the Mafia's night talk, so
+  nothing said there carries on into the morning.
+- Find the spy: people watching a round talk only among themselves until it ends.
+- Poker, Tycoon and Kingdoms: everyone hears everyone.
+
+Each phone simply doesn't send audio to anyone not allowed to hear it. At public tables, and for
+anyone in streamer mode, the sound goes through our relay only, so players don't learn each other's
+IP address; without a relay the voice chat stays off there. The installer sets up that TURN relay (coturn, ports 3478 and 49160–50359/udp), which
+also carries the sound for networks that block direct connections;
 its secret lives in `/etc/mafia.env`.
 
 **Transcripts and AI notes (optional):** with "Voice transcripts" on in a Mafia lobby, each player's
@@ -197,10 +208,10 @@ where the Mafia's night voices play) that you keep out of the stream capture.
 ## Магнат (Tycoon)
 
 The site also hosts Tycoon, a property-trading board game, at `/tycoon/` (switch games from the menu on the logo). It shares
-accounts, photos and decency status with Mafia, and keeps its own stats and leaderboard.
+accounts and photos with Mafia, and keeps its own stats and leaderboard.
 
 - For 2–8 players: a town of our own, 40 squares whose street names fit their colour, colours that run
-  from cold (cheap) to hot (expensive), our own prices and rents in ₽ (`src/monopoly/board.js`), 15 Rumours and 15 Post cards, salary at Start,
+  from cold (cheap) to hot (expensive), our own prices and rents, shown in $ in English and ₽ in Russian (`src/monopoly/board.js`), 15 Rumours and 15 Post cards, salary at Start,
   doubles and three-doubles-to-the-Queue, the Queue (a fee, a pass, or doubles within three turns),
   buying or auctioning, colour sets with double rent, even building with the bank's 32 houses and 12
   towers, mortgages (+10% to lift), trades (10% interest on mortgaged property), debts and bankruptcy.
@@ -366,7 +377,7 @@ Default counts by player count (host can override in the lobby):
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
 - `public/` — the games' scripts, styles and pictures (vanilla JS, no build step); `public/common.js`
   holds what all the games share: login, avatars and cosmetics, sounds and turn alerts, the profile
-  window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, decency, gifts, renames,
+  window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, gifts, renames,
   password resets), gifts and the "back to my game" banner
 - `src/assets.js` — how a page gets to the browser fast. While sending, it puts a version on the address
   of every file a page, a style or a script names (`/ds/ds.css?v=…`), so browsers keep the file for

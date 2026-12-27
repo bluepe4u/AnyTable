@@ -69,7 +69,7 @@ function defaultSettings() {
 }
 
 class CitRoom {
-  // profileOf(userId) -> { avatar, score, equipped } for display; onGameEnd(results) for stats,
+  // profileOf(userId) -> { avatar, equipped, title } for display; onGameEnd(results) for stats,
   // onArchive(record) for the game night archive, onStart(room) to remember a table's house rules
   constructor({
     code, rng = Math.random, onChange = () => {}, setTimer = setTimeout, clearTimer = clearTimeout,
@@ -1041,7 +1041,7 @@ class CitRoom {
       const profile = p.userId ? this.profileOf(p.userId) : null;
       return {
         id: p.id, userId: p.userId, name: p.name, connected: p.connected, ready: !!p.ready, left: !!p.left,
-        avatar: p.bot ? `/bots/${p.bot}.svg` : profile?.avatar || null, bot: !!p.bot, score: profile ? profile.score : null, cos: profile?.equipped || {}, title: profile?.title || null,
+        avatar: p.bot ? `/bots/${p.bot}.svg` : profile?.avatar || null, bot: !!p.bot, cos: profile?.equipped || {}, title: profile?.title || null,
       };
     };
     const view = {

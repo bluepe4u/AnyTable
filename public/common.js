@@ -28,13 +28,11 @@ const $$ = sel => document.querySelectorAll(sel);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pctOf = (a, b) => (b ? Math.round((100 * a) / b) : 0);
-const money = n => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
+const money = n => (lang === 'ru' ? `${Math.round(n).toLocaleString('ru-RU')} ₽` : `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`);
 const svgIcon = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 const COMMON_ICONS = {
   bell: svgIcon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
   bellOff: svgIcon('<path d="M8.7 3A6 6 0 0 1 18 8c0 2.9.5 5 1.2 6.5M17 17H3s3-2 3-9c0-.8.1-1.5.4-2.2"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0M3 3l18 18"/>'),
-  up: svgIcon('<path d="M7 10v11H4V10zM7 10l4-7c1.7 0 2.6 1.2 2.2 2.8L12.5 9H19a2 2 0 0 1 2 2.3l-1.3 7.5A2.5 2.5 0 0 1 17.3 21H7"/>'),
-  down: svgIcon('<path d="M17 14V3h3v11zM17 14l-4 7c-1.7 0-2.6-1.2-2.2-2.8L11.5 15H5a2 2 0 0 1-2-2.3l1.3-7.5A2.5 2.5 0 0 1 6.7 3H17"/>'),
   trophy: svgIcon('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'),
   hat: svgIcon('<path d="M4 17h16l-1.8-7.2c-.3-1-1.3-1.4-2.2-1l-1.9 1a3 3 0 0 1-2.2 0l-1.9-1c-.9-.4-1.9 0-2.2 1z"/><path d="M2 17.5h20"/>'),
   dice: svgIcon('<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/>'),
@@ -114,7 +112,7 @@ async function api(path, body) {
   }
 }
 
-// ---------- avatars, cosmetics, decency status ----------
+// ---------- avatars and cosmetics ----------
 let ITEMS = {}; // the cosmetics catalog: hats, frames, name colours, reactions
 fetch('/api/items').then(r => r.json()).then(d => { ITEMS = d.items || {}; Site.hooks.onItems(); renderAccount(); }).catch(() => {});
 const nameCls = cos => (cos && cos.name ? `nm ${cos.name.replace('.', '-')}` : '');
@@ -136,11 +134,6 @@ function avatar(name, url, cos) {
   const frame = cos && cos.frame ? cos.frame.replace('.', '-') : '';
   return hat || frame ? `<span class="cos ${frame}">${inner}${hat}</span>` : inner;
 }
-// decency status from likes minus dislikes, lowest to highest
-const TIER_MIN = [-Infinity, -9, -4, -1, 2, 5, 10];
-const tierOf = score => TIER_MIN.findLastIndex(min => (score || 0) >= min);
-// (family mode hides decency statuses)
-const statusPill = score => score === null || score === undefined || i18nVariant === 'family' ? '' : `<span class="status t${tierOf(score)}">${esc(t('tier.' + tierOf(score)))}</span>`;
 // an admin-given title, shown under the name
 const titleTag = title => (title ? `<span class="ptitle">${esc(title)}</span>` : '');
 const THEMES = ['ocean', 'violet', 'sunset', 'forest', 'rose', 'mono'];
@@ -284,6 +277,22 @@ document.addEventListener('keydown', e => {
   closeOverlay('admin');
   $('#siteMenu').classList.add('hidden');
 });
+
+// A button, a switch or a list pressed with the mouse or a finger lets go of the keyboard. Otherwise the next
+// Space, which rolls Tycoon's dice, would press it again. Whoever reached it with Tab keeps their place.
+let lastByKey = false;
+document.addEventListener('keydown', () => { lastByKey = true; }, true);
+document.addEventListener('pointerdown', () => { lastByKey = false; }, true);
+const letGo = (e, what) => {
+  const go = () => {
+    const el = document.activeElement, on = e.target;
+    if (!lastByKey && el && on.closest && el.matches(what) && (el.contains(on) || on.closest('label')?.control === el)) el.blur();
+  };
+  go();
+  setTimeout(go); // the focus may move only after the event
+};
+for (const ev of ['mousedown', 'click']) document.addEventListener(ev, e => letGo(e, 'button, a, summary, [type="checkbox"], [type="radio"]'), true);
+document.addEventListener('change', e => letGo(e, 'select'), true);
 
 // ---------- dialogs: a styled confirm, and a "save this" notice ----------
 document.body.insertAdjacentHTML('beforeend', `<div id="askBox" class="overlay hidden" role="alertdialog" aria-modal="true">
@@ -585,7 +594,7 @@ function renderAccount() {
     $('#profileBtn').innerHTML = avatar(account.username, account.avatar, account.equipped);
     $('#profileBtn').title = t('profile.open');
     $('#homeProfile').innerHTML = `${avatar(account.username, account.avatar, account.equipped)}
-      <span class="me-text"><b class="${nameCls(account.equipped)}">${esc(account.username)}</b>${statusPill(account.score)}</span>`;
+      <span class="me-text"><b class="${nameCls(account.equipped)}">${esc(account.username)}</b></span>`;
     queueGifts(account.gifts);
   }
   Site.hooks.onAccount();
@@ -697,8 +706,6 @@ function renderProfile() {
       <div class="profile-name ${nameCls(u.equipped)}">${esc(u.username)}</div>
       ${titleTag(u.title)}
       ${u.birthdayToday ? `<span class="bday-pill">🎂 ${esc(t('profile.birthdayToday'))}</span>` : ''}
-      ${statusPill(u.score)}
-      <div class="karma"><span class="karma-up">${COMMON_ICONS.up}${esc(t('profile.likes', { n: u.likes }))}</span><span class="karma-down">${COMMON_ICONS.down}${esc(t('profile.dislikes', { n: u.dislikes }))}</span></div>
     </div>`;
   $('#profileTop').insertAdjacentHTML('afterend', '');
   const badges = (u.badges || []).map(b => `<span class="badge-chip" title="${esc(b.label)}">${esc(b.emoji)} ${esc(b.label)}</span>`).join('');
@@ -1039,7 +1046,6 @@ function itemPreview(id) {
 
 function wardrobeHtml() {
   const inv = account.inventory || [];
-  const current = tierOf(account.score);
   const items = !inv.length ? `<p class="muted small-text">${esc(t('wardrobe.empty'))}</p>` : SLOT_ORDER.map(slot => {
     const mine = inv.filter(id => (ITEMS[id] || {}).slot === slot);
     if (!mine.length) return '';
@@ -1051,12 +1057,7 @@ function wardrobeHtml() {
       </button>`;
     }).join('')}</div></div>`;
   }).join('');
-  return `<div class="wardrobe">${items}</div>
-    <section class="player-section">
-      <h3>${esc(t('profile.decency'))}</h3>
-      <p class="muted small-text">${esc(t('profile.decencyHint'))}</p>
-      <div class="tier-ladder">${TIER_MIN.map((_, i) => `<span class="status t${i} ${i === current ? 'current' : ''}">${esc(t('tier.' + i))}</span>`).join('')}</div>
-    </section>`;
+  return `<div class="wardrobe">${items}</div>`;
 }
 
 function accountHtml() {
@@ -1157,7 +1158,7 @@ $('#giftDone').onclick = async () => {
   if (res.ok) { account = { ...res.user, gifts: [] }; renderAccount(); }
 };
 
-// ---------- admin: who's online, rooms, decency, gifts, account fixes ----------
+// ---------- admin: who's online, rooms, gifts, account fixes ----------
 let adminTab = 'live';
 function openAdmin() {
   $('#admin').classList.remove('hidden');
@@ -1319,15 +1320,8 @@ async function renderAdminUsers() {
     <div class="admin-user" data-user="${u.id}">
       <div class="admin-head">
         ${avatar(u.username, u.avatar, u.equipped)}
-        <div class="admin-id"><b class="${nameCls(u.equipped)}">${esc(u.username)}</b>${statusPill(u.score)}
-          <span class="muted small-text">${u.likes} 👍 · ${u.dislikes} 👎 · ${esc(t('admin.raw', { l: u.rawLikes, d: u.rawDislikes }))}</span></div>
+        <div class="admin-id"><b class="${nameCls(u.equipped)}">${esc(u.username)}</b></div>
       </div>
-      <div class="admin-controls">
-        <label class="admin-bonus">${esc(t('admin.bonus'))} <input type="number" value="${u.bonus}" data-bonus></label>
-        <label class="check"><input type="checkbox" class="switch" data-shield ${u.dislikeShield ? 'checked' : ''}> ${esc(t('admin.shield'))}</label>
-        <button class="danger small" data-lowest>${esc(t('admin.lowest'))}</button>
-      </div>
-      <div class="muted small-text">${esc(t('admin.dislikedBy'))}: ${u.dislikedBy.length ? u.dislikedBy.map(esc).join(', ') : esc(t('admin.nobody'))}</div>
       <div class="admin-items">
         ${u.inventory.map(id => `<span class="admin-item">${itemPreview(id)}${esc(t('item.' + id))}<button class="ghost small" data-take="${id}" aria-label="×">×</button></span>`).join('')}
         <select data-give><option value="">${esc(t('admin.give'))}</option>${itemIds.filter(id => !u.inventory.includes(id) && !ITEMS[id].auto).map(id => `<option value="${id}">${ITEMS[id].emoji || ''} ${esc(t('item.' + id))}</option>`).join('')}</select>
@@ -1346,9 +1340,6 @@ async function renderAdminUsers() {
   for (const row of body.querySelectorAll('[data-user]')) {
     const userId = row.dataset.user;
     const after = r => { if (r.ok) renderAdmin(); };
-    row.querySelector('[data-bonus]').onchange = e => api('admin/karma', { userId, bonus: e.target.value }).then(after);
-    row.querySelector('[data-shield]').onchange = e => api('admin/karma', { userId, dislikeShield: e.target.checked }).then(after);
-    row.querySelector('[data-lowest]').onclick = () => api('admin/karma', { userId, lowest: true }).then(after);
     row.querySelector('[data-give]').onchange = e => e.target.value && api('admin/gift', { userId, itemId: e.target.value }).then(r => {
       if (r.ok) toast(t('admin.gifted', { name: r.user.username }), 'info');
       after(r);

@@ -125,13 +125,6 @@ body.ds {
 .ds .profile-tabs { flex: none; overflow-x: auto; scrollbar-width: none; }
 .ds .profile-tabs button { flex: 1 0 auto; padding-inline: 12px; }
 .ds .site-menu, .ds .settings-menu { background: var(--white); border: 0; border-radius: var(--r-2); box-shadow: 0 var(--edge) 0 var(--edge-ink); }
-/* how decent a player is: from red through amber to green, readable on white */
-.ds .status { text-shadow: none; animation: none; border: 0; }
-.ds .status.t0, .ds .status.t1 { background: #ffdfd8; color: #a3200c; }
-.ds .status.t2 { background: #ffe9c2; color: #7a4a00; }
-.ds .status.t4, .ds .status.t5, .ds .status.t6 { background: #d3f3df; color: #0d5c31; }
-.ds .tier-ladder .status { opacity: 1; }
-.ds .tier-ladder .status.current { transform: none; box-shadow: 0 0 0 2px var(--ink); }
 .ds .avatar { box-shadow: 0 0 0 2px var(--ink); }
 
 /* ---------- 5. the top bar and the footer ---------- */
@@ -346,6 +339,13 @@ body.ds {
 .ds .talk-btn svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .ds .talk-btn.live, .ds .talk-btn.live:hover:not(:disabled) { background: #35c98a; color: var(--ink); filter: none; }
 .ds .talk-pop { position: fixed; z-index: 11; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 80px); overflow: auto; padding: 12px; display: grid; gap: 12px; border-radius: var(--r-2); background: var(--white); color: var(--ink); box-shadow: 0 var(--edge) 0 var(--edge-ink), 0 0 0 2px var(--border); } .ds .talk-pop.hidden, #gameVoiceSlot:not(:has(> :not(.hidden))) { display: none; }
 #gameVoiceSlot .voice-dock { position: static; z-index: auto; width: auto; box-shadow: none; } #gameVoiceSlot .voice-join { justify-content: center; width: 100%; box-shadow: none; }
+/* the people in the voice chat, and a switch to not hear one of them */
+.ds .voice-dock > * { margin: 0; } .ds .voice-ch { white-space: normal; line-height: 1.3; } .voice-key { color: #d5cfe8; font-size: var(--t-small); text-align: center; } .voice-who { color: var(--ink-2); font-size: var(--t-small); font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+.voice-people { list-style: none; padding: 0; display: grid; gap: 4px; } .voice-people li { display: flex; align-items: center; gap: 10px; min-height: 44px; } .voice-people .avatar { width: 32px; height: 32px; font-size: .75rem; } .voice-name { flex: 1; min-width: 0; color: #fff; line-height: 1.2; } .voice-name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .voice-name small { color: #d5cfe8; font-size: var(--t-min); }
+.ds .voice-mute { width: 44px; min-height: 44px; padding: 0; flex: none; display: grid; place-items: center; background: none; color: #fff; box-shadow: none; } .ds .voice-mute:hover:not(:disabled) { background: rgba(255, 255, 255, .14); } .ds .voice-mute.off { background: var(--white); color: var(--ink); } .voice-mute svg { width: 22px; height: 22px; }
+/* the conversation goes on while a window is open: the button stays on top of it, the rest of the bar waits */
+.ds.in-voice:not([data-phase="lobby"], [data-phase="home"]):has(:is(.overlay, .modal):not(.hidden)) { --talk-top: 72px; } .ds.in-voice .overlay, .ds.in-voice .modal { padding-top: var(--talk-top, 16px); } .ds.in-voice .overlay > .sheet { max-height: calc(100dvh - var(--talk-top, 16px) - 16px); }
+.ds.in-voice:not([data-phase="lobby"], [data-phase="home"]):has(:is(.overlay, .modal):not(.hidden)) .topbar { z-index: 13; background: none; box-shadow: none; pointer-events: none; } .ds.in-voice:not([data-phase="lobby"], [data-phase="home"]):has(:is(.overlay, .modal):not(.hidden)) .topbar > :not(#talkBtn) { visibility: hidden; } .ds.in-voice .topbar > #talkBtn { pointer-events: auto; } .ds.in-voice .talk-pop { z-index: 14; }
 .ds .talk-react { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; } .ds .talk-react p { grid-column: 1 / -1; margin: 0; text-align: center; } .ds .talk-react .react-btn { width: 100%; min-width: 0; border-radius: var(--r-1); font-size: 1.5rem; }
 .ds .talk-react.wide { grid-template-columns: repeat(4, 1fr); } .ds .talk-react.wide .react-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; height: auto; padding: 6px 2px; font-size: .75rem; line-height: 1.15; }
 
@@ -379,7 +379,9 @@ body.ds {
   /* Ready and Start stay under the thumb while the settings scroll */
   .ds .lobby-acts { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; margin: 0; padding: 12px 14px max(8px, env(safe-area-inset-bottom)); background: var(--white); border-radius: var(--r-3) var(--r-3) 0 0; box-shadow: 0 -4px 0 var(--edge-ink); }
   /* while you talk, the button stays within reach */
-  .ds #voiceSlot .voice-dock:not(:has(.voice-join)) { position: fixed; right: 14px; bottom: 104px; width: 200px; }
+  .ds #voiceSlot .voice-dock:not(:has(.voice-join)) { position: fixed; right: 14px; bottom: 150px; width: 244px; padding: 8px; display: grid; grid-template-columns: 1fr auto; }
+  #voiceSlot .voice-row { display: contents; } .ds #voiceSlot .voice-leave { order: 1; min-width: 44px; } #voiceSlot .voice-modes, #voiceSlot .voice-rec { order: 2; grid-column: 1 / -1; } .ds #voiceSlot .voice-talk { padding: 10px; } #voiceSlot .voice-modes button { white-space: nowrap; font-size: .8125rem; }
+  #voiceSlot :is(.voice-people, .voice-ch) { display: none; } /* the players are on the page; in a game the button's window lists them */
   .ds[data-phase="lobby"] .toast { bottom: 112px; }
   .ds .lobby-acts .wait { font-size: var(--t-small); }
   .ds .lobby-acts button { font-size: clamp(.875rem, 4vw, 1.05rem); line-height: 1.25; }
@@ -400,7 +402,6 @@ body.ds {
 @media (max-width: 360px) { .ds:not([data-phase="lobby"], [data-phase="home"])[class*="on-"] .topbar { padding-inline: 10px; gap: 5px; } .ds .topbar .room-pill .code { padding-inline: 6px; font-size: .9375rem; letter-spacing: .04em; } } /* the widest code fits too */
 
 /* ---------- 11. small windows and labels ---------- */
-.ds .status { font-size: .78rem; font-weight: 700; padding: 2px 10px; }
 .ds .avatar-edit { font-size: .75rem; }
 .ds .pass-eye, .ds .pass-eye:hover:not(:disabled) { min-height: 0; height: 36px; width: 36px; padding: 7px; background: none; box-shadow: none; color: var(--ink-2); }
 .ds .mark-menu { background: var(--white); border: 0; border-radius: var(--r-2); box-shadow: 0 var(--edge) 0 var(--edge-ink), 0 0 0 2px var(--border); max-width: calc(100vw - 20px); }
