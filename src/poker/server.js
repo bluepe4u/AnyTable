@@ -246,6 +246,8 @@ function attachPoker({ io, app, users, api, currentUser, dataDir, codeTaken, str
     },
     refreshUser: userId => { for (const room of rooms.values()) if (room.byUser(userId)) broadcast(room); },
     shutdown: () => { saveNow(); shuttingDown = true; },
+    // for deleting an account (src/forget.js); saveRooms throws if it can't
+    rooms, voice, saveRooms: () => saved.save([...rooms.values()]),
   };
 }
 

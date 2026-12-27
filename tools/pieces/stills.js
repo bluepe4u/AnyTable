@@ -5,6 +5,8 @@
 // Run after changing a piece, or the words on the home page's mats: node tools/pieces/stills.js
 // (needs `npm ci`; slow without a graphics card, so better one run per name and several at once).
 // Names after it draw only those: mats, mats-phone, table-poker, room.
+// pick-* are the four mats of the choice of games inside Discord, one file each so that a mat can
+// lift under the pointer; it prints where each lies in the whole (left, top, width, height in %).
 // The mats-* and table-* pictures lie exactly over the 3D: the same scene through the same camera,
 // with the margin that ds.css scales past the picture's box. It prints --a and --k for ds.css.
 const fs = require('node:fs');
@@ -90,6 +92,21 @@ async function encode([src, clear]) { // runs in the page
   return c.toDataURL('image/webp', .88).split(',')[1];
 }
 
+// One mat of a row without the floor and the others, and only as much of the picture as it fills.
+async function crop([src]) { // runs in the page
+  const img = new Image(); img.src = src; await img.decode();
+  const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data, floor = p.slice(0, 3), at = [c.width, c.height, 0, 0];
+  for (let i = 0; i < p.length; i += 4) {
+    p[i + 3] = Math.max(0, Math.min(1, (Math.max(...[0, 1, 2].map(j => Math.abs(p[i + j] - floor[j]))) - 2) / 5)) * 255;
+    if (p[i + 3] < 60) continue;
+    const px = (i >> 2) % c.width, py = Math.floor((i >> 2) / c.width); at[0] = Math.min(at[0], px); at[1] = Math.min(at[1], py); at[2] = Math.max(at[2], px + 1); at[3] = Math.max(at[3], py + 1);
+  }
+  const [W, H] = [c.width, c.height], pc = (n, all) => `${(n / all * 100).toFixed(2)}%`;
+  c.width = at[2] - at[0]; c.height = at[3] - at[1]; x.putImageData(d, -at[0], -at[1]);
+  return { webp: c.toDataURL('image/webp', .86).split(',')[1], place: [pc(at[0], W), pc(at[1], H), pc(at[2] - at[0], W), pc(at[3] - at[1], H)].join(' ') };
+}
+
 // A piece without its background, from two pictures of it: on a dark ground and on a pale one.
 async function cutout(srcs) { // runs in the page
   const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
@@ -139,6 +156,22 @@ async function cutout(srcs) { // runs in the page
     await page.close();
   }
   const jobs = [], said = await require('./words')();
+  async function pick(kind, lang) {
+    const words = said[lang].filter(w => w.id !== 'poker').map(w => (kind === 'far' ? { ...w, text: '' } : w));
+    const page = await browser.newPage({ viewport: { width: 600, height: 600 } });
+    await page.goto(`http://127.0.0.1:${server.address().port}/?3d`);
+    const { a } = await page.evaluate(prepare, { kind, words, floor: '#f7604f' }), w = 2000, h = Math.round(w / a);
+    await page.setViewportSize({ width: w, height: h }); await page.evaluate(show, [w, h, .03]);
+    console.log(`pick-${kind}-${lang} ${w} / ${h}`);
+    for (const [i, { id }] of words.entries()) {
+      await page.evaluate(async n => { const { mats } = await import('/ds/mats.js'); mats.forEach((m, k) => { m.m.visible = k === n; }); window.stage.touch(); }, i);
+      await page.waitForFunction(() => window.stage.state.settled, null, { timeout: 900000, polling: 500 });
+      const { webp, place } = await page.evaluate(crop, [`data:image/png;base64,${(await page.screenshot({ type: 'png', timeout: 120000 })).toString('base64')}`]);
+      fs.writeFileSync(path.join(PUBLIC, 'ds', 'stills', `pick-${kind}-${id}-${lang}.webp`), Buffer.from(webp, 'base64'));
+      console.log(`  ${id}: ${place}`);
+    }
+    await page.close();
+  }
   for (const [name, [w, h]] of Object.entries(PICTURES)) jobs.push([name, async (page, ground) => { await page.setViewportSize({ width: w, height: h }); await page.evaluate(draw, [name, w, h, ground]); }]);
   const scene = (name, width, margin, what) => jobs.push([name, async page => {
     const { a, k } = await page.evaluate(prepare, what), w = Math.round(width * (1 + 2 * margin)), h = Math.round(width / a * (1 + 2 * margin));
@@ -149,6 +182,7 @@ async function cutout(srcs) { // runs in the page
   for (const { id } of GAMES) for (const screen of ['home', 'lobby']) scene(`table-${id}-${screen}`, 1100, MARGIN.table, { id, screen, floor: FLOORS[id] });
   const queue = jobs.filter(([name]) => wanted(name));
   for (const job of queue) await picture(...job);
+  for (const kind of ['big', 'far']) for (const lang of ['en', 'ru']) if (wanted(`pick-${kind}-${lang}`)) await pick(kind, lang);
   if (wanted('mats')) fs.writeFileSync(path.join(__dirname, 'words.json'), `${JSON.stringify(said, null, 1)}\n`);
   await browser.close();
   server.close();

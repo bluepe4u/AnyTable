@@ -17,11 +17,16 @@ class Archive {
     this.games = this.store.load().games || [];
   }
 
-  saveNow() {
+  // saves at once, and throws if it can't
+  write() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
+    this.store.save({ games: this.games });
+  }
+
+  saveNow() {
     try {
-      this.store.save({ games: this.games });
+      this.write();
     } catch (e) {
       console.error('Saving the archive failed:', e.message);
     }
@@ -78,7 +83,7 @@ class Archive {
   // Forget accounts that no longer exist (their games stay, without the link to the account).
   prune(userIds) {
     const alive = new Set(userIds);
-    for (const g of this.games) for (const p of g.players) if (p.userId && !alive.has(p.userId)) p.userId = null;
+    for (const g of this.games) for (const p of [...g.players, ...(g.named || [])]) if (p.userId && !alive.has(p.userId)) p.userId = null;
     this.save();
   }
 }

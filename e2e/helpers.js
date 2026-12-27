@@ -19,9 +19,8 @@ const freePort = () => new Promise((resolve, reject) => {
 });
 
 // The real server on a free port with an empty data folder. `files`: what an older version left in
-// it, { 'users.json': data }.
-async function startServer({ files = {} } = {}) {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'anytable-e2e-'));
+// it, { 'users.json': data }. `dataDir`: the folder of a server stopped with `keep`, to go on with.
+async function startServer({ files = {}, dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'anytable-e2e-')) } = {}) {
   for (const [name, data] of Object.entries(files)) fs.writeFileSync(path.join(dataDir, name), JSON.stringify(data));
   const port = await freePort();
   const child = fork(path.join(ROOT, 'server.js'), [], {
@@ -52,17 +51,18 @@ async function startServer({ files = {} } = {}) {
   });
   return {
     url,
+    dataDir,
     // everything the server printed; with no SMTP_URL that includes the emails
     output: () => output,
     // the next rolls, in order
     dice: (code, ...rolls) => ask({ op: 'dice', code, body: rolls }),
     // run fn(room, args) on the live room in the server
     room: (code, fn, args) => ask({ op: 'room', code, body: { fn: fn.toString(), args } }),
-    async stop() {
+    async stop({ keep = false } = {}) {
       const gone = new Promise(r => child.once('exit', r));
       child.kill();
       await gone;
-      fs.rmSync(dataDir, { recursive: true, force: true });
+      if (!keep) fs.rmSync(dataDir, { recursive: true, force: true });
     },
   };
 }

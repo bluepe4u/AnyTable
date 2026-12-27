@@ -20,7 +20,7 @@ let soonAsked = false;
 let view3d = null; // the 3D board (board3d.js) while it's on the screen; without it the flat one is drawn here
 let BOARD = null; // { squares, groups, railwayRent }
 let clockOffset = 0;
-let urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 4);
+let urlRoom = (qs.get('room') || '').toUpperCase().slice(0, 4);
 
 Site.init({
   game: 'mono',
@@ -119,6 +119,9 @@ function leftRoom() {
   render();
 }
 
+// ---------- streamer mode (public/streamer.js): everything in Tycoon is public, so only the room code is hidden ----------
+Streamer.use({ room: () => state && state.me && state.code, render: () => render() });
+
 // ---------- home ----------
 if (urlRoom) $('#joinCode').value = urlRoom;
 $('#createBtn').onclick = () => send('create');
@@ -192,9 +195,10 @@ function render() {
   document.body.dataset.phase = inRoom ? state.phase : 'home';
   $('#topRoom').classList.toggle('hidden', !inRoom);
   $('#leaveBtn').classList.toggle('hidden', !inRoom);
-  if (inRoom) $('#topCode').textContent = state.code;
+  if (inRoom) $('#topCode').textContent = codeText(state.code);
   $('#topRound').textContent = inRoom && state.game ? t('mono.round', { n: state.game.round }) : '';
-  if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/tycoon/?room=${state.code}`); }
+  if (inRoom && urlRoom !== state.code) { urlRoom = state.code; Streamer.address(state.code); }
+  Streamer.update();
   updateTurnAlert(monoNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
   Talk.update();
@@ -265,9 +269,7 @@ function renderLobby() {
   for (const b of $$('[data-piece]')) b.onclick = () => send('piece', { piece: b.dataset.piece });
   $('#spectatorBox').classList.toggle('hidden', !state.spectators.length);
   $('#spectatorList').innerHTML = state.spectators.map(w => `<span class="spectator">${avatar(w.name, w.avatar, w.cos)}<b>${esc(w.name)}</b>${isHost() ? `<button class="ghost small icon-only" data-rename="${w.id}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}</span>`).join('');
-  $('#shareCode').innerHTML = esc(t('ui.shareCode', { code: '\u0000' })).replace('\u0000', `<strong class="code">${esc(state.code)}</strong>`);
-  const qr = `/qr.svg?room=${state.code}&game=mono`;
-  if ($('#inviteQr').getAttribute('src') !== qr) $('#inviteQr').src = qr;
+  Streamer.invite(state.code, 'mono');
 
   $('#setupSummary').innerHTML = [
     `${t('mono.startingCash')}: ${money(s.startingCash)}`,
@@ -496,6 +498,7 @@ function tokenXY(sq, k, n) {
   const dx = n > 1 ? Math.cos(angle) * spread : 0;
   const dy = n > 1 ? Math.sin(angle) * spread : 0;
   const box = el.offsetParent;
+  if (!box) return [0, 0]; // out of sight: Discord's choice of games lies over the page
   return [box.offsetLeft + box.clientLeft + el.offsetLeft + w / 2 + dx, box.offsetTop + box.clientTop + el.offsetTop + h / 2 + dy];
 }
 const tf = ([x, y], lift = 0, scale = 1) => `translate(${x}px, ${y - lift}px) translate(-50%, -50%) scale(${scale})`;
@@ -565,7 +568,8 @@ async function leapTo(pid, el, sq, ms, cls) {
 async function playPath(lm, { afterDice }) {
   const pid = lm.pid;
   const el = tokenEl(pid);
-  const quick = !el || reducedMotion() || document.hidden || moveBacklog > 2;
+  // no width: the frame around the page is hidden (Discord)
+  const quick = !el || reducedMotion() || document.hidden || !innerWidth || moveBacklog > 2;
   const draws = lm.segs.filter(sg => sg.kind === 'draw');
   if (quick) {
     if (draws.length) showCard(draws[draws.length - 1]);
@@ -721,7 +725,7 @@ function moneyFx(prevG, g) {
       const chip = document.createElement('span');
       chip.className = 'money-chip';
       chip.style.setProperty('--pc', colorOf(neg[0][0]));
-      chip.textContent = `${money(pos[0][1])} → ${nameOf(pos[0][0])}`;
+      chip.textContent = `${money(pos[0][1])} → ${nameInLang(nameOf(pos[0][0]))}`;
       chip.style.left = `${a.left + a.width / 2}px`;
       chip.style.top = `${a.top + a.height / 2}px`;
       chip.style.setProperty('--dx', `${b.left - a.left}px`);

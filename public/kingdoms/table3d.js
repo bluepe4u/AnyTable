@@ -208,7 +208,7 @@ if (matchMedia('(hover: hover)').matches) { root.addEventListener('mouseover', e
 const flat = () => { for (const row of root.querySelectorAll('.city-row.town')) { row.classList.remove('town', 'tiny', 'mini'); row.removeAttribute('style'); for (const e of row.querySelectorAll('[data-card]')) { e.style.left = e.style.top = ''; } } fitTable(); };
 const leave = () => { root.classList.remove('has-3d'); flat(); canvas?.classList.remove('cities-3d'); canvas?.remove(); canvas = null; };
 document.addEventListener('cit:table', sync);
-new ResizeObserver(sync).observe(root);
+new ResizeObserver(() => requestAnimationFrame(sync)).observe(root); // in the next frame, as in cit.js: sync() changes the size it watches
 duringGame({
   show(el) {
     if (broken) return;

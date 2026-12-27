@@ -296,3 +296,7 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
   .pk-table.narrow .pk-top { left: calc(100% + 152px) !important; top: 6px !important; transform: translate(-50%, 0); }
   .poker #game:has(.pk-table .pk-res) .pk-dock { align-self: end; align-items: stretch; margin-bottom: 8px; } .poker .pk-table:has(.pk-res) .pk-banner { left: calc(100% + 152px) !important; top: 6px !important; width: 280px; flex-flow: column; align-items: center; } .poker .pk-table:has(.pk-res) :is(.pk-res, .pk-label) { font-size: .875rem; }
 }
+
+/* ---------- streamer mode: my cards in the secret window ---------- */
+.pk-secret { display: flex; flex-wrap: wrap; gap: 10px; padding-bottom: 6px; } .pk-secret .pc:not(.sm) { --cw: 104px; }
+.secret-window .pk-mine { align-items: flex-start; text-align: left; margin-top: 10px; } .secret-window .pk-hand-name { font-size: 1.5rem; } .secret-window :is(.pk-pre, .pk-pre-row) { align-items: stretch; justify-content: flex-start; }

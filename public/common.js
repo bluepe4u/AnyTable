@@ -25,7 +25,7 @@ window.addEventListener('unhandledrejection', e => reportError(e.reason && (e.re
 const ALERTS_KEY = 'mafia.alerts';
 const $ = sel => document.querySelector(sel);
 const $$ = sel => document.querySelectorAll(sel);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = s => nameInLang(String(s)).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pctOf = (a, b) => (b ? Math.round((100 * a) / b) : 0);
 const money = n => (lang === 'ru' ? `${Math.round(n).toLocaleString('ru-RU')} ₽` : `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`);
@@ -67,6 +67,7 @@ const Site = {
   urlRoom: () => '',
   hooks: {
     onAccount() {}, onLang() {}, onItems() {}, celebrate() {},
+    rules: tab => tab, // which rules a tab opens: Mafia has a second set
     busy: () => false, // in the middle of a game: a table's call shows a banner instead of moving
     leave: async () => {}, // leave the current room (before following the table to a new one)
   },
@@ -75,7 +76,27 @@ const Site = {
 const GAME_INFO = { mafia: { path: '/mafia/', icon: 'hat', name: 'site.mafia' }, mono: { path: '/tycoon/', icon: 'dice', name: 'site.monopoly' }, spy: { path: '/spy/', icon: 'spy', name: 'site.spyfall' }, cit: { path: '/kingdoms/', icon: 'castle', name: 'site.citadels' }, poker: { path: '/poker/', icon: 'chip', name: 'site.poker' } };
 const gameInfoOf = game => GAME_INFO[game] || GAME_INFO.mafia;
 const gameTitle = game => t(gameInfoOf(game).name);
-const gameUrl = (game, code) => `${gameInfoOf(game).path}?room=${code}&join=1`;
+
+// Streamer mode (public/streamer.js) keeps room codes off the screen: viewers could join with one.
+// Links then lead to the game's page only, and the code travels beside them, not in the address:
+// the next page opened at that path takes it, in this tab or a new one.
+const STREAMER_KEY = 'mafia.streamer'; // from when only Mafia had it
+const ROOM_LINK_KEY = 'site.roomLink';
+const streamerOn = () => store.get(STREAMER_KEY) === 'on';
+// a game keeps my role and cards off its page: in streamer mode, and in the little window Discord shows
+// while I read another channel (discord.js)
+const secretsAway = () => streamerOn() || document.body.classList.contains('dc-glance');
+const codeText = code => (streamerOn() ? '••••' : code);
+const roomUrl = (game, search) => gameInfoOf(game).path + (streamerOn() ? '' : `?${search}`);
+const roomLink = (game, search) => `href="${roomUrl(game, search)}" data-room-link="${search}"`;
+const keepRoomLink = (path, search) => { if (streamerOn()) store.set(ROOM_LINK_KEY, JSON.stringify({ path, search, at: Date.now() })); };
+document.body.classList.toggle('streamer', streamerOn());
+for (const ev of ['click', 'auxclick', 'contextmenu']) {
+  document.addEventListener(ev, e => {
+    const a = !e.defaultPrevented && e.target.closest('[data-room-link]');
+    if (a) keepRoomLink(a.pathname, a.dataset.roomLink);
+  });
+}
 const gameIcon = game => ico(gameInfoOf(game).icon);
 
 function toast(msg, kind = '') {
@@ -119,6 +140,7 @@ const nameCls = cos => (cos && cos.name ? `nm ${cos.name.replace('.', '-')}` : '
 // initials on a colour derived from the name, so each player is recognisable at a glance
 function avatarCore(name, url) {
   if (url) return `<img class="avatar" src="${esc(url)}" alt="" loading="lazy">`;
+  name = nameInLang(name);
   let h = 0;
   for (const c of name) h = (h * 31 + c.codePointAt(0)) % 360;
   const parts = name.trim().split(/\s+/);
@@ -217,7 +239,7 @@ function updateTurnAlert(need) {
 
 // ---------- site switcher (top-left menu) ----------
 $('#brandBtn').onclick = e => { e.stopPropagation(); $('#siteMenu').classList.toggle('hidden'); };
-document.addEventListener('pointerdown', e => { if (!e.target.closest('.brand-switch')) $('#siteMenu').classList.add('hidden'); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('.brand-switch')) $('#siteMenu').classList.add('hidden'); }); // in Firefox the target can be the document itself
 
 // ---------- shared windows: profile, admin, gift ----------
 document.body.insertAdjacentHTML('beforeend', `
@@ -351,7 +373,7 @@ function showRecoveryCode(code, key) {
   }
   $('#settingsBtn').innerHTML = COMMON_ICONS.gear;
   $('#settingsBtn').onclick = e => { e.stopPropagation(); menu.classList.toggle('hidden'); };
-  document.addEventListener('pointerdown', e => { if (!e.target.closest('.settings-wrap')) menu.classList.add('hidden'); });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest?.('.settings-wrap')) menu.classList.add('hidden'); });
   $('#rulesBtn').onclick = () => { menu.classList.add('hidden'); openRules(); };
   void top;
 })();
@@ -388,7 +410,7 @@ function openRules(game) {
   // line by line: "## " is a heading, "- " lines make a list, anything else is a paragraph
   let html = '';
   let list = false;
-  for (const line of t('rules.' + rulesTab).split('\n').map(l => l.trim()).filter(Boolean)) {
+  for (const line of t('rules.' + Site.hooks.rules(rulesTab)).split('\n').map(l => l.trim()).filter(Boolean)) {
     const item = line.startsWith('- ');
     if (list && !item) { html += '</ul>'; list = false; }
     if (line.startsWith('## ')) html += `<h3>${esc(line.slice(3))}</h3>`;
@@ -433,7 +455,7 @@ if (/^[0-9a-f]{48}$/.test(resetToken)) authMode = 'reset';
 // someone new to the site plays with just a name; anyone who has logged in here before sees log-in
 const HAD_ACCOUNT_KEY = 'site.hadAccount';
 if (authMode === 'login' && !store.get(AUTH_KEY) && !store.get(HAD_ACCOUNT_KEY)) authMode = 'guest';
-const inviteCode = () => (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+const inviteCode = () => (new URLSearchParams(location.search).get('room') || Site.urlRoom() || '').toUpperCase();
 // "By … you accept the terms and the privacy policy": signing up, or playing as a guest
 function legalHtml(mode) {
   return `${esc(t(mode === 'guest' ? 'auth.legalGuest' : 'auth.legal'))} <a href="/terms/" target="_blank">${esc(t('auth.legalTerms'))}</a> ${esc(t('auth.legalAnd'))} <a href="/privacy/" target="_blank">${esc(t('auth.legalPrivacy'))}</a>.`;
@@ -517,7 +539,7 @@ async function renderInvite() {
   if (!box) { box = document.createElement('div'); box.id = 'inviteBanner'; box.className = 'invite-banner'; $('#authCard').prepend(box); }
   const names = room.players;
   const who = names.length ? t('invite.who', { names: names.slice(0, 3).join(', '), more: names.length > 3 ? t('invite.more', { n: names.length - 3 }) : '' }) : t('invite.empty');
-  box.innerHTML = `<span class="invite-game">${gameIcon(Site.game)} ${esc(gameTitle(Site.game))} · <span class="code">${esc(code)}</span></span>
+  box.innerHTML = `<span class="invite-game">${gameIcon(Site.game)} ${esc(gameTitle(Site.game))} · <span class="code">${esc(codeText(code))}</span></span>
     <b class="invite-title">${esc(t('invite.title', { game: gameTitle(Site.game) }))}</b><span class="muted small-text">${esc(who)}</span>`;
 }
 
@@ -574,6 +596,70 @@ function openSaveAccount(gameKey = null) {
   sheet.classList.remove('hidden');
   form.querySelector('[name="email"]').focus();
 }
+// ---------- deleting an account for good: your own, or (admin) that of a player who asked for it ----------
+// `user`: a row of the admin's list. The server checks everything again (src/forget.js).
+async function openDelete(user = null) {
+  const info = await api(user ? `admin/delete/${user.id}` : 'account/delete');
+  if (!info.ok) return;
+  let sheet = $('#deleteSheet');
+  if (!sheet) {
+    document.body.insertAdjacentHTML('beforeend', `<div id="deleteSheet" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+      <div class="sheet save-sheet" tabindex="-1"><div class="sheet-head"><h2 id="deleteTitle"></h2></div>
+      <form id="deleteForm" class="sheet-body save-body"></form></div></div>`);
+    sheet = $('#deleteSheet');
+    sheet.addEventListener('pointerdown', e => { if (e.target === sheet) closeOverlay('deleteSheet'); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOverlay('deleteSheet'); });
+  }
+  const { guest, email, emailVerified } = user || account;
+  const p = (key, params) => `<p>${esc(t(key, params))}</p>`;
+  const list = keys => `<ul class="save-perks">${keys.filter(Boolean).map(k => `<li>${esc(t(k))}</li>`).join('')}</ul>`;
+  const blocked = info.playing.length > 0 || info.lastAdmin;
+  const who = !user ? '' : (email ? p('admin.delete.email', { email }) + (emailVerified ? '' : p('admin.delete.unverified')) : p('admin.delete.noEmail'))
+    + (info.discordId ? p('admin.delete.discord', { id: info.discordId }) : '');
+  const why = info.lastAdmin ? p('delete.lastAdmin') : `${p(user ? 'admin.delete.playing' : 'delete.playing')}
+    ${info.playing.map(r => `<a class="btn" ${roomLink(r.game, `room=${r.code}`)}>${esc(gameTitle(r.game))} · ${esc(codeText(r.code))}</a>`).join('')}`;
+  $('#deleteTitle').textContent = user ? t('admin.delete.title', { name: info.name }) : t('delete.title');
+  const form = $('#deleteForm');
+  form.innerHTML = `${blocked ? why : `<p><b>${esc(t('delete.lead'))}</b></p>${who}
+      <h3>${esc(t('delete.gone'))}</h3>${list([guest ? 'delete.gone.guest' : info.discord ? 'delete.gone.discord' : 'delete.gone.full', 'delete.gone.stats', 'delete.gone.logins'])}
+      <h3>${esc(t('delete.stays'))}</h3>${list(['delete.stays.games', info.tables && 'delete.stays.tables', info.unpaid && 'delete.stays.unpaid', 'delete.stays.backups'])}
+      ${!user && info.hasPassword ? `<input type="text" name="username" autocomplete="username" value="${esc(info.name)}" hidden>
+      <label class="field"><span>${esc(t('delete.password'))}</span><input name="password" type="password" autocomplete="current-password" required></label>`
+    : `<label class="field"><span>${esc(t('delete.typeName', { name: info.name }))}</span><input name="name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" required></label>`}`}
+    <div class="row delete-actions"><button type="button" class="ghost">${esc(t(blocked ? 'ui.close' : 'ui.cancel'))}</button>${blocked ? '' : `<button type="submit" class="danger">${esc(t('delete.submit'))}</button>`}</div>`;
+  addPasswordToggles(form);
+  form.querySelector('.ghost').onclick = () => closeOverlay('deleteSheet');
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const button = form.querySelector('.danger');
+    if (button.disabled) return;
+    button.disabled = true;
+    const { name, password } = Object.fromEntries(new FormData(form).entries());
+    const r = await api(user ? 'admin/delete' : 'account/delete', { name, password, userId: user?.id });
+    button.disabled = false;
+    if (!r.ok) return;
+    closeOverlay('deleteSheet');
+    if (!user) return accountGone();
+    toast(t('delete.done'), 'info');
+    renderAdmin();
+  };
+  sheet.classList.remove('hidden');
+  form.scrollTop = 0;
+  sheet.firstElementChild.focus(); // not the field: on a phone the keyboard would cover what to read first
+}
+// Your account was deleted, on this page or elsewhere: nothing of it stays in this browser.
+function accountGone() {
+  if (!account) return;
+  for (const game of ['mafia', 'mono', 'spy', 'cit', 'pk']) store.set(`${game}.session`, null);
+  store.set(HAD_ACCOUNT_KEY, null);
+  for (const id of ['deleteSheet', 'profile', 'admin']) if ($(`#${id}`)) closeOverlay(id);
+  authMode = 'guest';
+  renderAuthMode();
+  setAccount(null, null);
+  toast(t('delete.done'), 'info');
+  document.dispatchEvent(new Event('account:deleted')); // public/discord.js
+}
+
 // back from the confirmation link
 if (qs0().get('verified')) {
   setTimeout(() => toast(t(qs0().get('verified') === '1' ? 'auth.verified' : 'auth.verifyFailed'), qs0().get('verified') === '1' ? 'info' : ''), 600);
@@ -662,10 +748,10 @@ async function renderActive() {
   const shown = activeRooms.filter(r => !myTables.some(tb => tb.current && tb.current.code === r.code));
   box.classList.toggle('hidden', !shown.length);
   box.innerHTML = shown.map(r => `
-    <a class="active-game g-${r.game}" href="${gameInfoOf(r.game).path}?room=${r.code}" data-active="${r.game}:${r.code}">
+    <a class="active-game g-${r.game}" ${roomLink(r.game, `room=${r.code}`)} data-active="${r.game}:${r.code}">
       <span class="ag-ico">${gameIcon(r.game)}</span>
       <span class="ag-text"><b>${esc(t('active.title', { game: gameTitle(r.game) }))}</b>
-        <span class="muted small-text">${esc(t('ui.room'))} <span class="code">${r.code}</span> · ${esc(t(r.phase === 'lobby' ? 'active.lobby' : 'active.playing'))} · ${r.players.map(p => esc(p.name)).join(', ')}</span></span>
+        <span class="muted small-text">${esc(t('ui.room'))} <span class="code">${codeText(r.code)}</span> · ${esc(t(r.phase === 'lobby' ? 'active.lobby' : 'active.playing'))} · ${r.players.map(p => esc(p.name)).join(', ')}</span></span>
       <span class="ag-go">${esc(t('active.back'))} →</span>
     </a>`).join('');
   for (const a of box.querySelectorAll('[data-active]')) {
@@ -753,6 +839,7 @@ function bindProfileControls() {
       setAccount(null, null);
     };
   }
+  if ($('#deleteBtn')) $('#deleteBtn').onclick = () => openDelete();
   const form = $('#passwordForm');
   if (form) {
     form.addEventListener('submit', async e => {
@@ -1062,12 +1149,15 @@ function wardrobeHtml() {
 }
 
 function accountHtml() {
+  const deleting = `<section class="player-section delete-account"><h3>${esc(t('delete.title'))}</h3>
+      <p class="muted small-text">${esc(t('delete.hint'))}</p>
+      <button id="deleteBtn" class="danger small" type="button">${esc(t('delete.title'))}</button></section>`;
   // a guest: nothing to change yet, but everything to keep
   if (account.guest) {
     return `<section class="player-section"><h3>${esc(t('save.profileTitle'))}</h3>
       <p class="muted small-text">${esc(t('save.profileText'))}</p>
       <button id="guestSave" class="primary" type="button">${esc(t('save.submit'))}</button></section>
-      <div class="row account-actions"><button id="guestLeave" class="danger" type="button">${esc(t('save.leave'))}</button></div>`;
+      <div class="row account-actions"><button id="guestLeave" class="danger" type="button">${esc(t('save.leave'))}</button></div>${deleting}`;
   }
   const [bm, bd] = (account.birthday || '-').split('-');
   const months = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB', { month: 'long' }));
@@ -1114,7 +1204,7 @@ function accountHtml() {
     <div class="row account-actions">
       <button id="logoutBtn" class="danger">${esc(t('profile.logout'))}</button>
       ${account.admin ? `<button id="adminBtn" class="ghost">${esc(t('admin.open'))}</button>` : '<span id="adminBtn" hidden></span>'}
-    </div>`;
+    </div>${deleting}`;
 }
 
 // ---------- gifts: an unboxing when something new arrives ----------
@@ -1294,7 +1384,7 @@ async function renderAdminLive() {
     <section class="player-section"><h3>${esc(t('admin.rooms', { n: res.rooms.length }))}</h3>
       ${res.rooms.length ? res.rooms.map(r => `<div class="admin-room">
         <span class="ag-ico">${gameIcon(r.game)}</span>
-        <span class="admin-room-id"><b><span class="code">${r.code}</span> · ${esc(gameName(r.game))}</b>
+        <span class="admin-room-id"><b><span class="code">${codeText(r.code)}</span> · ${esc(gameName(r.game))}</b>
           <span class="muted small-text">${esc(t('admin.phase.' + (r.phase === 'lobby' ? 'lobby' : r.phase === 'ended' ? 'ended' : 'playing')))} · ${esc(ago(r.lastActivity))}${r.spectators ? ` · 👁 ${r.spectators}` : ''}</span>
           <span class="small-text">${r.players.map(p => `<span class="${p.connected ? '' : 'muted'}">${esc(p.name)}</span>`).join(', ') || '—'}</span></span>
         <button class="danger small" data-end="${r.game}:${r.code}">${esc(t('admin.endRoom'))}</button>
@@ -1330,6 +1420,7 @@ async function renderAdminUsers() {
       <div class="admin-controls admin-account">
         <form class="row" data-rename><input value="${esc(u.username)}" maxlength="20" aria-label="${esc(t('admin.rename'))}"><button class="small" type="submit">${esc(t('admin.rename'))}</button></form>
         <button class="ghost small" data-reset>${esc(t('admin.resetPassword'))}</button>
+        ${u.id === account.id ? '' : `<button class="danger small" data-delete>${esc(t('admin.delete'))}</button>`}
       </div>
       <div class="admin-controls admin-touches">
         <form class="row" data-title><input value="${esc(u.title || '')}" maxlength="32" placeholder="${esc(t('admin.titlePlaceholder'))}"><button class="small" type="submit">${esc(t('admin.setTitle'))}</button></form>
@@ -1358,6 +1449,7 @@ async function renderAdminUsers() {
       const r = await api('admin/rename', { userId, username: e.target.querySelector('input').value });
       if (r.ok) { toast(t('admin.renamed', { name: r.user.username }), 'info'); if (account && userId === account.id) refreshAccount(); renderAdmin(); }
     });
+    if (row.querySelector('[data-delete]')) row.querySelector('[data-delete]').onclick = () => openDelete(res.users.find(u => u.id === userId));
     row.querySelector('[data-reset]').onclick = async () => {
       const name = row.querySelector('.admin-id b').textContent;
       if (!(await askConfirm({ title: t('admin.resetPassword'), text: t('admin.resetConfirm', { name }), danger: true }))) return;
@@ -1463,7 +1555,7 @@ function renderTables() {
           ${tb.games ? `<button class="ghost small" data-tarchive="${tb.id}" title="${esc(t('archive.title'))}">${ico('book')} ${esc(t('archive.short'))}</button>` : ''}
           <button class="ghost small icon-only" data-tmenu="${tb.id}" aria-label="${esc(t('table.settings'))}" title="${esc(t('table.settings'))}">⋯</button></div>
         <div class="tc-members">${tb.members.map(m => `<span class="tc-member ${m.online ? 'on' : ''}" title="${esc(m.username)}">${avatar(m.username, m.avatar, m.equipped)}</span>`).join('')}</div>
-        ${cur ? `<a class="tc-now g-${cur.game}" href="${gameUrl(cur.game, cur.code)}" data-go="${cur.game}:${cur.code}"><span class="ag-ico">${gameIcon(cur.game)}</span>
+        ${cur ? `<a class="tc-now g-${cur.game}" ${roomLink(cur.game, `room=${cur.code}&join=1`)} data-go="${cur.game}:${cur.code}"><span class="ag-ico">${gameIcon(cur.game)}</span>
           <span class="tc-text"><b>${esc(t('table.now', { game: gameTitle(cur.game) }))}</b>
           <span class="muted small-text">${esc(t(cur.phase === 'lobby' ? 'active.lobby' : 'active.playing'))} · ${cur.players.map(p => esc(p.name)).join(', ') || esc(t('table.empty'))}</span></span>
           <span class="ag-go">${esc(t('table.join'))} →</span></a>` : ''}
@@ -1543,14 +1635,15 @@ function renderTables() {
 
 // Someone at one of my tables started the next game: follow them there (or offer to, mid-game).
 async function followTable(call, mine = false) {
-  const url = gameUrl(call.game, call.code);
+  const search = `room=${call.code}&join=1`;
+  const go = async () => { await Site.hooks.leave(); keepRoomLink(gameInfoOf(call.game).path, search); location.href = roomUrl(call.game, search); };
   if (!mine && Site.hooks.busy()) {
     const box = $('#tableCall');
     box.innerHTML = `<span>${gameIcon(call.game)} ${esc(t('table.call', { name: call.by, table: call.table, game: gameTitle(call.game) }))}</span>
-      <a class="primary small btn-link" href="${url}">${esc(t('table.go'))}</a><button class="ghost small" type="button" aria-label="×">×</button>`;
+      <a class="primary small btn-link" ${roomLink(call.game, search)}>${esc(t('table.go'))}</a><button class="ghost small" type="button" aria-label="×">×</button>`;
     box.classList.remove('hidden');
     box.querySelector('button').onclick = () => box.classList.add('hidden');
-    box.querySelector('a').onclick = async e => { e.preventDefault(); await Site.hooks.leave(); location.href = url; };
+    box.querySelector('a').onclick = e => { e.preventDefault(); go(); };
     if (alertsOn) chime();
     return;
   }
@@ -1559,8 +1652,7 @@ async function followTable(call, mine = false) {
     if (alertsOn) chime();
     await new Promise(r => setTimeout(r, 1200));
   }
-  await Site.hooks.leave();
-  location.href = url;
+  await go();
 }
 
 // ---------- Mafia rounds: the AI's live notes, and who votes together (from the votes) ----------
@@ -1670,7 +1762,7 @@ function nightFacts(night) {
     const len = g.endedAt - (g.startedAt || g.endedAt);
     if (!longest || len > longest.len) longest = { len, game: g.game };
     if (g.game === 'mafia') {
-      if (g.winner === 'mafia') mafiaWins++; else townWins++;
+      if (g.winner === 'mafia') mafiaWins++; else if (g.winner === 'town') townWins++;
       const first = (g.timeline || []).find(e => e.killed || e.out);
       if (first) { const n = first.killed || first.out; firstOut[n] = (firstOut[n] || 0) + 1; }
     }
@@ -1688,15 +1780,17 @@ function nightFacts(night) {
   return facts;
 }
 
+const mafiaResult = g => t({ mafia: 'archive.mafiaWon', town: 'archive.townWon', draw: 'archive.draw' }[g.winner]);
+
 function gameHtml(g) {
   const length = t('archive.minutes', { n: mins(g.endedAt - (g.startedAt || g.endedAt)) });
   if (g.game === 'mafia') {
-    const win = g.winner === 'mafia' ? t('archive.mafiaWon') : t('archive.townWon');
+    const win = mafiaResult(g);
     const players = g.players.map(p => `<span class="tag ${p.team === 'mafia' ? 'mafia' : 'town'} ${p.won ? '' : 'lost'}" title="${esc(t('role.' + p.role))}">${esc(p.name)} · ${esc(t('role.' + p.role))}${p.survived ? '' : ' ✝'}</span>`).join('');
     const tl = (g.timeline || []).map(e => (e.type === 'night'
       ? `<li>${esc(t('archive.night', { n: e.day }))}: ${e.killed ? esc(t(g.family ? 'archive.outFamily' : 'archive.killed', { name: e.killed })) : esc(t(e.saved ? 'archive.saved' : 'archive.quietNight'))}</li>`
       : `<li>${esc(t('archive.day', { n: e.day }))}: ${e.out ? esc(t('archive.votedOut', { name: e.out })) : esc(t('archive.noVote'))}</li>`)).join('');
-    return `<div class="arch-game"><div class="arch-head">${ico('hat')}<b>${esc(t('site.mafia'))}</b><span class="tag ${g.winner === 'mafia' ? 'mafia' : 'town'}">${esc(win)}</span>
+    return `<div class="arch-game"><div class="arch-head">${ico('hat')}<b>${esc(t('site.mafia'))}</b>${g.club ? `<span class="tag">${esc(t('club.mode.club'))}</span>` : ''}<span class="tag ${g.winner === 'mafia' ? 'mafia' : g.winner === 'town' ? 'town' : ''}">${esc(win)}</span>
       <span class="muted small-text">${fmtTime(g.startedAt || g.endedAt)} · ${esc(length)} · ${esc(t('archive.days', { n: g.days }))}</span></div>
       <div class="arch-players">${players}</div>${tl ? `<ol class="arch-timeline">${tl}</ol>` : ''}
       ${roundsHtml(g.roundNotes, g.insights)}${insightsHtml(g.insights)}${transcriptHtml(g.transcript)}</div>`;
@@ -1730,7 +1824,7 @@ function nightSummaryText(night) {
   const lines = [`${fmtNightDate(night.start)} — ${t('archive.gamesN', { n: night.games.length })}`];
   for (const [ico_, label, value] of nightFacts(night)) lines.push(`${ico_} ${label}: ${value}`);
   for (const g of night.games) lines.push(g.game === 'mafia'
-    ? `🎩 ${t('site.mafia')}: ${g.winner === 'mafia' ? t('archive.mafiaWon') : t('archive.townWon')}`
+    ? `🎩 ${t('site.mafia')}: ${mafiaResult(g)}`
     : `${{ spy: '🕵️', cit: '🏰', poker: '♠️' }[g.game] || '🎲'} ${gameTitle(g.game)}: ${t('archive.winner', { name: g.winner || '—' })}`);
   return lines.join('\n');
 }
@@ -1805,10 +1899,19 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
   Site.urlRoom = urlRoom;
   Object.assign(Site.hooks, hooks);
   socket.on('gift', refreshAccount);
+  // the table shows a newer picture of us than the profile button (Discord's comes after the sign-in)
+  let shown;
+  socket.on('state', s => {
+    const me = account && [...s.players, ...(s.spectators || [])].find(p => p.userId === account.id);
+    if (me && me.avatar !== account.avatar && me.avatar !== shown) { shown = me.avatar; refreshAccount(); }
+  });
   renderInvite();
   socket.on('tableGame', call => { loadTables(); followTable(call, account && call.byId === account.id); });
   // the admin reset this account's password: every open page goes back to the login form
-  socket.on('loggedOut', () => { store.set(AUTH_KEY, null); account = null; renderAccount(); toast(t('toast.loggedOut')); });
+  socket.on('loggedOut', r => {
+    if (r && r.deleted) return accountGone();
+    store.set(AUTH_KEY, null); account = null; renderAccount(); toast(t('toast.loggedOut'));
+  });
   renderAuthMode();
   renderAlertsBtn();
   (async () => {
@@ -1830,7 +1933,7 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
     if (!account) { if (Site.game !== 'hub') $('#authUser').focus({ preventScroll: true }); return; }
     // a table link (?table=…), possibly kept from before logging in
     const table = await joinPendingTable();
-    if (table || qs.get('join')) history.replaceState(null, '', location.pathname + (code ? `?room=${code}` : ''));
+    if (table || qs.get('join')) history.replaceState(null, '', location.pathname + (code && !streamerOn() ? `?room=${code}` : ''));
     // An invite link goes straight to that table, as it does for a guest who has just typed a name:
     // to a seat, or to watch if the game has begun. (The server gives back a seat we already have.)
     if (code && !(await send('join', { code })).ok) history.replaceState(null, '', location.pathname);
@@ -1845,7 +1948,19 @@ async function joinPendingTable() {
   if (r.ok) { toast(t('table.joined', { name: r.table.name }), 'info'); loadTables(); }
   return table;
 }
+// what the page was opened with; in streamer mode the room comes from keepRoomLink(), and leaves the address
 const qs = new URLSearchParams(location.search);
+if (streamerOn()) {
+  const named = qs.has('room') || qs.has('table'); // an address with a room of its own, such as an invitation, wins
+  try {
+    const link = JSON.parse(store.get(ROOM_LINK_KEY));
+    if (link && link.path === location.pathname) {
+      setTimeout(() => store.set(ROOM_LINK_KEY, null), 5000); // not at once: in a new tab WebKit can start the page twice
+      if (!named && Date.now() - link.at < 20000) for (const [k, v] of new URLSearchParams(link.search)) qs.set(k, v); // an older one was never followed
+    }
+  } catch {}
+  if (named) history.replaceState(null, '', location.pathname);
+}
 // an invite link (?invite=…) opens the registration form with the code filled in
 if (qs.get('invite')) {
   authMode = 'register';

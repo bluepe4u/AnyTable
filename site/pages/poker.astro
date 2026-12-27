@@ -14,7 +14,7 @@ const game = {
   bodyClass: 'poker ds-game', // a running game keeps the design system's look too
   rules: true,
   css: ['/poker/poker.css'],
-  scripts: ['/poker/poker-i18n.js', '/common.js', '/voice.js', '/talk.js', '/results.js', '/bots.js', '/poker/hand.js', '/poker/fair.js', '/poker/stickers.js', '/poker/poker.js'],
+  scripts: ['/poker/poker-i18n.js', '/common.js', '/streamer.js', '/voice.js', '/talk.js', '/results.js', '/bots.js', '/poker/hand.js', '/poker/fair.js', '/poker/stickers.js', '/poker/poker.js'],
   modules: ['/ds/table.js', '/poker/table3d.js'],
   facts: [
     ['players', 'Players', '2–9'],
@@ -36,6 +36,11 @@ const game = {
       ['The story of each hand', 'All-in odds, the card that decided it, and what the board would have been.'],
       ['Chips, never money', "Everyone gets free chips to start and more every day. They can't be bought or cashed out."],
     ],
+    stream: {
+      intro: 'Streamer mode keeps your cards off your stream, so nobody at the table can see them there. You need a computer for it.',
+      open: "When the first hand is dealt, open the secret window with the button below the table. If it doesn't open, allow pop-ups for this site.",
+      show: 'Show only the game window on your stream. Your cards and the moves you choose early are in the secret one. You bet in the game window as usual.',
+    },
     faq: [
       ['Is it real money?', 'No. You play for free chips with no money value: 500 to start and a bonus every day.'],
       ['What does "provably fair" mean?', "Before every hand the server locks in a secret seed, and each player's browser adds its own. After the session the seeds are revealed, so any deck can be recomputed."],

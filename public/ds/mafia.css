@@ -167,4 +167,43 @@
 /* ---------- 7. streamer mode ---------- */
 .ds.on-mafia.streamer-night #table .seat-head { filter: blur(6px); }
 .ds.on-mafia.streamer-night #table .seat { filter: none; }
-.ds.on-mafia.secret-window { background: var(--floor); --floor: #242060; } .ds.on-mafia.secret-window .secret-head { color: #fff; background: none; border: 0; padding: 4px 6px; } .secret-window .secret-head .muted { color: #dcd9ff; }
+.ds.on-mafia.secret-window { --floor: #242060; } .ds.on-mafia.secret-window .secret-head { color: #fff; }
+
+/* ---------- 8. the competitive game (club.js): the judge's card holds every move ---------- */
+.game-mode .seg { display: grid; grid-template-columns: 1fr 1fr; } .game-mode .seg button { min-height: 48px; font-size: var(--t-body); font-weight: 700; } .game-mode .seg button:disabled { opacity: .6; } .game-mode p { margin: 8px 2px 14px; }
+.ds.on-mafia.club .casual-only, .ds.on-mafia.club [data-tab="rounds"] { display: none; } .ds.on-mafia.club .settings-rest { grid-template-columns: 1fr; } .ds.on-mafia.club #hostSettings:not(.hidden) + .summary { display: flex; margin-top: 16px; }
+/* the seats: here a player is their number */
+.ds.on-mafia.club .seat .num { display: grid; place-items: center; order: -1; min-width: 28px; height: 28px; padding: 0 5px; border-radius: 99px; background: var(--ink); color: #fff; font: 800 1rem/1 var(--text-font); } .ds.on-mafia.club .seat.me .num { color: #fff; } .ds.on-mafia.club .seat.dead .num { background: #8f89ab; }
+.ds.on-mafia.club .seat .voted { display: none; } /* the number is there */
+.ds.on-mafia.club .seat .votes { max-width: 100%; max-height: none; white-space: normal; line-height: 1.6; }
+.club-named { background: var(--yellow) !important; color: var(--ink) !important; } .club-fouls { background: #ffdfd8 !important; color: #a3200c !important; letter-spacing: 1px; }
+.ds.on-mafia.club .phase-panel { scroll-margin-top: 72px; }
+/* a player in a text: the round number of their seat, then the name */
+.club-who { display: inline-block; max-width: 100%; } .club-no { display: inline-block; min-width: 1.7em; padding: 0 .4em; box-sizing: border-box; margin-right: .4em; border-radius: 99px; background: var(--ink); color: #fff; font: 800 .82em/1.7 var(--text-font); text-align: center; letter-spacing: 0; vertical-align: .06em; } .club-who.bare > .club-no { margin-right: 0; } .phase-card .club-no { background: #fff; color: var(--ink); }
+.ds.on-mafia.club .order span.done { text-decoration: none; color: var(--ink-2); } .ds.on-mafia .club-chips.small span { background: none; padding: 0; } .ds.on-mafia .club-chips .club-no, .ds.on-mafia.club .votes .club-no, .vote-voters .club-no { font-size: .92em; }
+/* what a check found, covered until the button is held */
+.club-peek { display: inline-grid !important; justify-items: center; align-items: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none !important; } .club-peek > * { grid-area: 1 / 1; } .club-peek:not(.held) b, .club-peek.held span { visibility: hidden; }
+.club-notes { clear: both; margin: 8px 0 0 !important; }
+/* ten numbers, two rows of five on a phone */
+.club-below { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; min-width: 0; } .club-below p { margin: 0; } .club-line { font-size: var(--t-small); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; } .club-line b { font-weight: 800; } .club-cuts { color: var(--warn); }
+.ds.on-mafia .club-lines .order { flex: 0 1 auto; } .club-lines { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+.club-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; min-height: 52px; }
+.club-pad { display: grid; grid-auto-rows: 1fr; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 640px; }
+.ds .club-pad button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; min-height: 56px; margin: 0; padding: 5px 4px; border-radius: 14px; background: var(--lilac); color: var(--ink); box-shadow: 0 3px 0 var(--lilac-edge); overflow: hidden; }
+.club-pad b { font: 400 1.25rem/1 var(--title); } .club-pad span { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font-size: var(--t-min); font-weight: 600; line-height: 1.15; }
+.ds .club-pad button.on, .ds .club-pad button.on:hover:not(:disabled) { background: var(--ink); color: #fff; box-shadow: 0 3px 0 #000; } .ds .club-pad button:disabled:not(.on) { opacity: .42; box-shadow: none; }
+.club-pad i { position: absolute; top: 4px; right: 6px; font: 800 .75rem/1 var(--text-font); color: var(--yellow); }
+.ds.on-mafia .club-chips { align-items: center; } .club-chips > b { font-size: var(--t-small); margin-right: 2px; } .ds.on-mafia .club-chips span { font-size: var(--t-small); padding: 5px 12px; } .ds.on-mafia .club-chips span b { font-weight: 800; margin-left: 3px; } .ds.on-mafia .club-chips.small span { font-size: var(--t-min); min-width: 26px; padding: 4px 8px; text-align: center; }
+.ds.on-mafia .club-vote { min-width: 210px; }
+.club-motion { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; border-radius: var(--r-1); background: #ffdfd8; color: var(--ink); font-size: var(--t-small); } .club-motion p { margin: 0; flex: 1 1 200px; } .club-motion button { min-height: 44px; }
+.club-order .club-pad { margin-bottom: 10px; } .club-order p { margin: 0 0 12px; }
+#sNight > .club-pad, #sNight > .club-line { margin: 10px 0 12px; }
+/* the score sheet */
+.ds .club-note .tag { margin: 0; } .club-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.club-table { width: 100%; border-collapse: collapse; font-size: .9375rem; font-variant-numeric: tabular-nums; } .club-table th { text-align: right; font-size: var(--t-min); font-weight: 700; color: var(--ink-2); padding: 4px 8px; } .club-table td { text-align: right; padding: 8px; border-top: 1px solid var(--border); } .club-table :is(th, td):nth-child(1) { width: 28px; text-align: left; } .club-table :is(th, td):nth-child(2) { text-align: left; overflow-wrap: anywhere; } .club-table .me td { background: #fff3cf; }
+/* beside the table there is room for one row; the card keeps its height, so the table stays where it is */
+@media (min-width: 700px) { .phase-panel .club-pad { grid-template-columns: repeat(10, minmax(0, 1fr)); max-width: none; } }
+@media (min-width: 1101px) and (min-height: 860px) { .ds.on-mafia.club .phase-panel { min-height: 270px; align-content: center; } }
+@media (min-width: 1101px) { .ds.on-mafia.club .seat { max-width: 220px; } }
+@media (max-width: 1100px) { .ds.on-mafia.club .seat .avatar-wrap { display: none; } .ds.on-mafia.club .seat .name { padding: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; } } /* the number stands for the picture, and the whole name fits */
+@media (max-width: 560px) { .club-pad { gap: 6px; } .ds .club-pad button { padding-inline: 1px; } .club-table :is(th, td) { padding-inline: 4px; } .club-table :is(th, td):nth-child(1) { width: 20px; } .ds.on-mafia .club-ask button, .ds.on-mafia .club-motion button { flex: 1 1 100%; } }

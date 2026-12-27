@@ -200,8 +200,7 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
 
   // stats pages
   app.get('/api/mono/leaderboard', api(req => {
-    currentUser(req);
-    return { users: Object.values(users.users).filter(u => !u.guest).map(u => users.publicProfile(u)) };
+    return { users: users.board(currentUser(req)) };
   }));
 
   setInterval(() => {
@@ -215,7 +214,7 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
   // a room as the admin and the "back to my game" button see it
   const summary = room => ({
     game: 'mono', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
-    players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot })), spectators: room.spectators.length,
+    players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot, left: !!p.left })), spectators: room.spectators.length,
   });
 
   return {
@@ -262,6 +261,8 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
     },
     refreshUser: userId => { for (const room of rooms.values()) if (room.byUser(userId)) broadcast(room); },
     shutdown: () => { saveNow(); shuttingDown = true; },
+    // for deleting an account (src/forget.js); saveRooms throws if it can't
+    rooms, voice, saveRooms: () => saved.save([...rooms.values()]),
   };
 }
 

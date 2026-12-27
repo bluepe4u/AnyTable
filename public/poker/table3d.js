@@ -200,7 +200,7 @@ function drawCards({ h, newHand, fresh, hl, paid }) {
         const side = k ? 1 : -1, gone = mine && h.folded[pid];
         const lit = open && hl.cards.has(hole[k]);
         const to = [cx + side * s * (mine ? .53 : .45), Math.sin(lean) * .7 * s + THICK * s * (1 + k * 1.1) + (lit ? .1 : 0), cz + k * .01, lean, side * (mine ? -.04 : -.1), s];
-        const delay = newHand ? (k * n + order) * 110 + 250 : 0, id = `${h.n}:${pid}:${k}`;
+        const delay = newHand ? (k * n + order) * 110 + 250 : 0, id = `${h.n}:${pid}:${k}${mine && !hole ? ':down' : ''}`; // in streamer mode my cards lie face down until shown
         const c = place(id, to, newHand ? { from: [deck[0], .6, deck[1], 0, 1.4, s * .7], delay } : null);
         paintCard(c, hole && hole[k], gone ? 'dim' : lookOf(hole && hole[k]));
         if (hole) turnUp(c, newHand ? { delay: delay + 2 * n * 110 + 200 } : {});
