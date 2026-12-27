@@ -75,12 +75,102 @@
     another.dataset.games = '';
     // the page fills the foot again and again
     new MutationObserver(() => { if (another.parentNode !== foot) foot.prepend(another); }).observe(foot, { childList: true });
+    houseRules($, say);
+    panels($, say);
+    for (const box of document.querySelectorAll('.sheet-body, .rules-body, .lobby-players, .side-more, .tab-panel, .chat-list, .sp-panel, #privateLog, .action-panel, .cit-side .log')) Pages.add(box);
+  }
+
+  // The lobby shows the rules in short. All of them open in a window of their own, as wide as Discord's,
+  // so that they are in sight together.
+  function houseRules($, say) {
+    const card = document.querySelector('.lobby-setup'), fields = $('hostSettings') || $('settingsBox');
+    const make = (tag, props) => Object.assign(document.createElement(tag), props);
+    const box = make('div', { id: 'houseRules', className: 'overlay hidden', innerHTML: '<div class="sheet"><div class="sheet-head"><h2 id="houseTitle"></h2></div><div class="sheet-body"></div></div>' });
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', 'houseTitle');
+    const head = box.querySelector('.sheet-head'), close = say(make('button', { className: 'ghost small', type: 'button' }), 'ui.close');
+    const open = say(make('button', { id: 'openRules', type: 'button' }), 'dc.rules.open');
+    say(head.firstChild, 'dc.rules');
+    if ($('resetRules')) head.append($('resetRules'));
+    head.append(close);
+    // how long a game of Tycoon is, and which Mafia: these stay in the lobby
+    if ($('gameLength')) card.append($('gameLength'));
+    if ($('setupSummary')) card.append($('setupSummary'));
+    if ($('settingsBox')) { say(card.querySelector('h2'), 'ui.gameSetup'); kingdoms(card, fields); }
+    box.querySelector('.sheet-body').append(fields);
+    card.append(open);
+    $('lobby').append(box); // still in the lobby: its styles and hints are for what's in there
+    const shut = () => { if (!box.classList.contains('hidden')) { box.classList.add('hidden'); if (open.offsetParent) open.focus(); } };
+    open.onclick = () => { box.classList.remove('hidden'); close.focus(); };
+    close.onclick = shut;
+    box.addEventListener('pointerdown', e => { if (e.target === box) shut(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+    new MutationObserver(() => { if (document.body.dataset.phase !== 'lobby') box.classList.add('hidden'); }).observe(document.body, { attributes: true, attributeFilter: ['data-phase'] });
+  }
+  // Kingdoms has no summary of its own: the characters of this game, and what matters most in words
+  function kingdoms(card, fields) {
+    const cast = document.createElement('div'), sum = document.createElement('ul');
+    cast.className = 'dc-cast';
+    sum.className = 'summary';
+    card.append(cast, sum);
+    const draw = () => {
+      if (typeof CARDS === 'undefined' || !CARDS || !state || !state.settings) return;
+      const s = state.settings;
+      const chars = Object.entries(CARDS.rankChoices).map(([rank, all]) => (all.length > 1 ? s.chars[rank] : all[0])).filter(c => c !== 'none');
+      cast.innerHTML = chars.map(c => charHtml(c, { size: 'tile', attrs: `title="${esc(cName(c))}"`, extra: '' })).join('');
+      sum.innerHTML = [
+        `${t('cit.set.districtsToEnd')}: ${s.districtsToEnd}`, `${t('cit.set.startGold')}: ${s.startGold}`, `${t('cit.set.startCards')}: ${s.startCards}`,
+        `${t('cit.set.group.uniques')}: ${s.uniqueCount}`, `${t('cit.set.turnSeconds')}: ${s.turnSeconds ? t('mono.seconds', { n: s.turnSeconds }) : '∞'}`,
+      ].map(x => `<li>${esc(x)}</li>`).join('');
+    };
+    new MutationObserver(draw).observe(fields, { childList: true });
+    draw();
+  }
+
+  // The panels beside the tables. What doesn't belong to the turn goes where it isn't in the way.
+  function panels($, say) {
+    // Tycoon: the 3D switch, ending turns by itself and giving up are in the settings menu
+    const tools = document.querySelector('.panel.tools');
+    if (tools) $('settingsMenu').append(tools);
+    // Spy: the places, the points and the rounds before are three tabs of one card
+    const right = document.querySelector('.sp-right');
+    if (right) {
+      const places = right.querySelector('.sp-places'), table = $('spyPlayers').closest('.card'), past = $('historyBox');
+      const tabs = document.createElement('div');
+      tabs.className = 'tabs sp-tabs';
+      tabs.setAttribute('role', 'tablist');
+      const show = i => { right.dataset.show = i; [...tabs.children].forEach((b, n) => { b.classList.toggle('active', n === i); b.setAttribute('aria-selected', n === i); }); };
+      ['spy.locations', 'dc.points', 'spy.history'].forEach((key, i) => {
+        const b = say(document.createElement('button'), key);
+        b.type = 'button';
+        b.setAttribute('role', 'tab');
+        b.onclick = () => show(i);
+        tabs.append(b);
+      });
+      const card = document.createElement('div');
+      card.className = 'card sp-tabbed';
+      places.before(card);
+      card.append(tabs, places, table, past);
+      for (const x of [places, table, past]) x.classList.replace('card', 'sp-panel');
+      show(0);
+    }
+    // the results: who won on the left, what happened on the right
+    const body = $('resultsBody'), more = document.createElement('div');
+    more.className = 'res-more';
+    Pages.add(more);
+    new MutationObserver(() => {
+      const list = body.querySelector(':scope > .results'), rest = [...body.children].filter(e => e !== list && e !== more && !e.classList.contains('dc-pages'));
+      if (!list || !rest.length) { if (!rest.length && more.parentNode === body && !more.children.length) more.remove(); return; }
+      more.replaceChildren(...rest);
+      list.after(more);
+    }).observe(body, { childList: true });
   }
   // The words that differ in Discord, put into the site's dictionary as soon as it is there and
   // before the page's own scripts read it. No voice of ours in Discord: the talk button is for reactions.
   function words() {
-    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
-    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
+    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'dc.rules': 'House rules', 'dc.rules.open': 'All house rules', 'dc.points': 'Points', 'dc.pageBack': 'Previous page', 'dc.pageNext': 'Next page', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
+    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'dc.rules': 'Правила стола', 'dc.rules.open': 'Все правила стола', 'dc.points': 'Очки', 'dc.pageBack': 'Предыдущая страница', 'dc.pageNext': 'Следующая страница', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
   }
 
   // ---------- the page Discord opens ----------

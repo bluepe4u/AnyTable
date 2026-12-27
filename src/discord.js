@@ -102,7 +102,7 @@ const PAGE_HEAD = `<style>
 .game-nav, .brand-switch, #siteFooter, #voiceSlot, #gameVoiceSlot, #inviteQr, #shareLink,
 a[href^="/poker/"], [data-rules="poker"], [data-ptab="poker"], #emailForm, #passwordForm,
 .player-section:has(> #recoveryBtn), #logoutBtn { display: none !important; }
-</style><link rel="stylesheet" href="/ds/discord.css"><script src="/discord.js"></script>`;
+</style><link rel="stylesheet" href="/ds/discord.css"><script src="/ds/pages.js"></script><script src="/discord.js"></script>`;
 
 // Discord names can hold anything; ours are letters, digits, spaces and _ . -
 function cleanName(...names) {

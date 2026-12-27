@@ -99,6 +99,84 @@ test('every game fits the box, from the lobby to the table', { timeout: 120000 }
   }));
 });
 
+// Every screen of a computer's window with a full table: nothing scrolls, and what is too long has arrows
+// under it that lead to all of it.
+const scrolling = () => {
+  const out = [], name = e => (e.id ? `#${e.id}` : `${e.tagName.toLowerCase()}.${[...e.classList].join('.')}`);
+  for (const e of [document.scrollingElement, ...document.querySelectorAll('body *')]) {
+    if (e !== document.scrollingElement && (!e.checkVisibility() || !e.clientHeight)) continue;
+    const s = getComputedStyle(e), y = e.scrollHeight - e.clientHeight, x = e.scrollWidth - e.clientWidth;
+    if (e === document.scrollingElement ? y > 1 : (/auto|scroll/.test(s.overflowY) && y > 2) || (/auto|scroll/.test(s.overflowX) && x > 2)) out.push(`${name(e)} scrolls, ${y} px down, ${x} aside`);
+    if (e.matches('.dc-fit') && !e.querySelector(':scope > .dc-fit') && (y > 2 || x > 2) && !e.parentElement.querySelector(':scope > .dc-pages')) out.push(`${name(e)} is cut and has no arrows`);
+  }
+  return out;
+};
+const fitsNow = async (p, what) => { let out; for (let i = 0; i < 20; i++) { out = await p.inGame(scrolling); if (!out.length) return; await p.waitForTimeout(100); } assert.deepEqual(out, [], what); };
+test('nothing scrolls: the lobby, all house rules, the rules, a full table, the results', { timeout: 180000 }, async () => {
+  await Promise.all([['mafia', 11], ['spy', 11], ['mono', 7], ['cit', 7]].map(async ([game, bots]) => {
+    const ann = await visit('Ann', `i-noscroll-${game}`, { context: { locale: game === 'cit' ? 'ru-RU' : 'en-US' } });
+    await pick(ann, game);
+    await fitsNow(ann, `${game}: the lobby`);
+    for (let n = 0; n < bots; n++) assert.ok((await ann.inGame(() => send('addBot', { lang: 'en' }))).ok);
+    await until(ann, `document.querySelectorAll('#lobbyPlayers > :not(.empty)').length === ${bots + 1}`, `${game}: not everybody came`);
+    await fitsNow(ann, `${game}: the lobby with everybody`);
+    assert.equal(await ann.inGame(inside, '#startBtn'), true, `${game}: the start`);
+    // the rules of the table: every one of them can be reached
+    await ann.game.locator('#openRules').click();
+    await fitsNow(ann, `${game}: all house rules`);
+    const last = ann.game.locator('#houseRules .sheet-body').locator('input:not([type=hidden]), select, button').filter({ visible: true }).last();
+    for (const next = ann.game.locator('#houseRules .dc-pages button').last(); await next.count() && await next.isEnabled();) await next.click();
+    const [box, sheet] = [await last.boundingBox(), await ann.game.locator('#houseRules .sheet').boundingBox()];
+    assert.ok(box.y > sheet.y && box.y + box.height <= sheet.y + sheet.height, `${game}: the last rule is out of sight`);
+    await ann.keyboard.press('Escape');
+    await ann.game.locator('#houseRules').waitFor({ state: 'hidden' });
+    await ann.inGame(() => openRules());
+    await fitsNow(ann, `${game}: the rules`);
+    await ann.keyboard.press('Escape');
+    await ann.inGame(() => document.querySelector('#startBtn').click());
+    await ann.game.locator('#game').waitFor();
+    if (game === 'mafia') { await ann.game.locator('#revealCard').click(); await ann.game.locator('#revealDone').click(); }
+    await fitsNow(ann, `${game}: the table`);
+    if (game === 'mafia') for (const tab of ['log', 'votes', 'rounds', 'notes', 'chat']) { await ann.game.locator(`[data-tab="${tab}"]`).click(); await fitsNow(ann, `mafia: ${tab}`); }
+    if (game === 'spy') for (const tab of [1, 0]) { await ann.game.locator('.sp-tabs button').nth(tab).click(); await fitsNow(ann, `spy: tab ${tab}`); }
+    // Kingdoms opens the choice of a character by itself when it's Ann's turn, over the button
+    await ann.inGame(() => document.querySelector('#settingsBtn').click());
+    await fitsNow(ann, `${game}: the settings menu`);
+    if (game === 'mono') assert.equal(await ann.game.locator('#settingsMenu #resignBtn').isVisible(), true, 'giving up is in the menu');
+    await done(ann);
+  }));
+});
+test('a page of a long list never ends in the middle of a line', { timeout: 60000 }, async () => {
+  const ann = await visit('Ann', 'i-pages-1');
+  await pick(ann, 'mafia');
+  // what a long evening leaves: twelve players and a recap of six nights
+  await ann.inGame(() => {
+    const step = n => `<section class="recap-step night"><h4>Night ${n}</h4><ul>${`<li>What somebody did, in night ${n}</li>`.repeat(3 + n % 3)}</ul></section>`;
+    document.querySelector('#resultsBody').innerHTML = `<ol class="results">${'<li><span class="res-who"><b>Bot</b></span></li>'.repeat(12)}</ol><h3>Recap</h3><div class="recap-steps">${[1, 2, 3, 4, 5, 6].map(step).join('')}</div>`;
+    document.querySelector('#results').classList.remove('hidden');
+  });
+  const nav = ann.game.locator('#results .dc-pages');
+  await nav.waitFor();
+  await fitsNow(ann, 'the results');
+  const shown = () => {
+    const box = document.querySelector('.res-more'), r = box.getBoundingClientRect(), low = r.bottom - parseFloat(box.style.clipPath.split(' ')[2]);
+    const steps = [...box.querySelectorAll('.recap-step')].map(e => e.getBoundingClientRect());
+    return { whole: steps.map((s, i) => (s.top >= r.top - 7 && s.bottom <= low + 7 ? i : -1)).filter(i => i >= 0), cut: steps.filter(s => s.top < low - 1 && s.bottom > low + 7).length };
+  };
+  const seen = new Set();
+  for (let turns = 0; ; turns++) {
+    assert.ok(turns < 10, 'the pages never end');
+    const page = await ann.inGame(shown);
+    assert.equal(page.cut, 0, `page ${turns + 1} ends in the middle of a night`);
+    page.whole.forEach(i => seen.add(i));
+    if (await nav.locator('button').last().isDisabled()) break;
+    if (turns % 2) await ann.game.locator('.res-more').hover().then(() => ann.mouse.wheel(0, 120)); else await nav.locator('button').last().click();
+    await ann.waitForTimeout(350);
+  }
+  assert.deepEqual([...seen].sort(), [0, 1, 2, 3, 4, 5], 'every night was on some page');
+  await done(ann);
+});
+
 // The page itself didn't scroll, so nothing showed it: from seven cards on, the hand was below the window
 test('Kingdoms: a hand of any size stays in the window', { timeout: 90000 }, async () => {
   await Promise.all([['laptop', 3], ['monitor', 6]].map(async ([box, bots]) => {
