@@ -26,6 +26,105 @@ const DICT = {
     'blurb.doctor': 'Each night, protect one player from being killed, or nobody. Never the same player two nights in a row, and yourself only once per game.',
     'blurb.hooker': 'Each night, visit one player and sing them to sleep. Their night action is cancelled — and if you visit any Mafia member, nobody is killed that night.',
 
+    // competitive Mafia (club.js)
+    'role.don': 'Don', 'role.sheriff': 'Sheriff',
+    'club.mode.casual': 'Casual', 'club.mode.club': 'Competitive',
+    'club.mode.casualHint': 'For 4 to 12 friends, with your own roles and clocks.',
+    'club.mode.hint': 'The strict game for ten that clubs play. The site is the judge.',
+    'club.fillBots': 'Fill with bots',
+    'club.missing': p => `${p.n} more player${p.n === 1 ? '' : 's'} needed: this game is for exactly ten.`,
+    'club.sum.roles': 'Ten seats and roles, drawn at random: 6 citizens, the Sheriff, the Don and 2 Mafia',
+    'club.sum.speech': 'One minute per speech, with one nomination',
+    'club.sum.vote': 'Votes are final and go in the order of nomination',
+    'club.sum.night': 'The Mafia shoot without seeing each other’s choice',
+    'club.sum.fouls': 'You can cut in three times; the third costs your next speech',
+    'club.sum.points': 'Points after every game, roles hidden until the end',
+    'club.sum.voice': 'Voice chat: only the speaker is heard',
+    'club.sum.noVoice': 'Voice chat is off: talk in a call of your own, the site keeps the turns',
+    'club.blurb.citizen': 'Listen, remember who says what, and vote the Mafia out.',
+    'club.blurb.sheriff': 'Each night you learn whether one player is with the Mafia. Tell the town when it helps.',
+    'club.blurb.mafia': 'Agree on your targets the first night. Later you only kill if all of you pick the same player.',
+    'club.blurb.don': 'You lead the Mafia. Give them a list of targets, and look for the Sheriff each night.',
+    'club.don': '{who} (Don)',
+    'club.phase.deal': 'The deal', 'club.phase.plan': 'First night', 'club.phase.shot': 'Night {n}', 'club.phase.checks': 'Night {n}',
+    'club.phase.speech': 'Day {n} · Speeches', 'club.phase.defence': 'Day {n} · Second vote', 'club.phase.vote': 'Day {n} · Vote', 'club.phase.lift': 'Day {n} · Vote',
+    'club.phase.words': 'Last words', 'club.phase.best': 'Best move', 'club.phase.over': 'Game over',
+    'club.day': 'Day {n}', 'club.day.first': 'First to speak: {who}',
+    'club.waitOthers': 'Waiting for the others',
+    'club.deal.title': 'Look at your role', 'club.deal.text': 'Remember it, and your number. Then press the button.', 'club.deal.watch': 'The players are looking at their roles.', 'club.deal.done': 'I’ve seen it',
+    'club.plan.title': 'Meet your Mafia', 'club.plan.mafia': 'Only you hear each other. Agree whom to kill: from now on you can’t talk at night.',
+    'club.plan.don': 'Only you hear each other. Pick up to five targets in order; your Mafia will see the list every night.',
+    'club.plan.list': 'Targets', 'club.plan.empty': 'the Don hasn’t picked yet', 'club.plan.with': 'With you', 'club.plan.done': 'We’ve agreed', 'club.plan.others': 'The Mafia are meeting. They can talk at night only this once.',
+    'club.shot.now': 'The Mafia’s shot', 'club.shot.title': 'Pick whom to kill', 'club.shot.yours': 'Your shot: {who}', 'club.shot.text': 'It works only if all of you pick the same player.',
+    'club.night.others': 'The Mafia shoot, then the Don and the Sheriff check.', 'club.night.out': 'You’re out. Stay quiet and watch how it ends.',
+    'club.check.now.don': 'The Don’s check', 'club.check.now.sheriff': 'The Sheriff’s check', 'club.check.yours': 'You checked {who}', 'club.check.kept': 'The answer stays on your role card.', 'club.peek': 'Hold to see the answer',
+    'club.check.don': 'Look for the Sheriff', 'club.check.sheriff': 'Look for the Mafia', 'club.check.btn': 'Check {who}', 'club.check.done': 'Only you know this.',
+    'club.found.mafia': 'Mafia', 'club.found.town': 'not Mafia', 'club.found.sheriff': 'the Sheriff', 'club.found.notSheriff': 'not the Sheriff',
+    'club.checked': p => `${clubName(p)}: ${t('club.found.' + p.found)}`,
+    'club.speech.now': 'Speaking now', 'club.speech.you': 'Everyone hears you.', 'club.next': 'Next',
+    'club.silent.now': 'No speech this time', 'club.silent.text': 'Three cut-ins cost this player a speech.', 'club.silent.you': 'Three cut-ins cost you this speech. You can still nominate.',
+    'club.nominated': 'Nominated', 'club.nominate.title': 'Nominate one player for the vote, if you want', 'club.nominate.btn': 'Nominate {who}', 'club.nominate.done': 'You nominated {who}.', 'club.noVoteToday': 'A player was removed, so there is no vote.',
+    'club.cutIn': 'Cut in ({n} left)', 'club.cutIn.now': 'You’re heard for 5 seconds', 'club.cutIn.none': 'No cut-ins left', 'club.cutIn.other': '{who} cuts in',
+    'club.defence.now': 'Speaks before the second vote', 'club.defence.you': 'Half a minute to say why you should stay.',
+    'club.vote.again': 'The second vote', 'club.vote.call': 'Who votes for {who}?', 'club.vote.btn': 'Vote for {who}', 'club.vote.done': 'Voted', 'club.vote.yours': 'Your vote: {who}', 'club.vote.rest': 'One vote, and it’s final. If you don’t vote, it goes to {who}.',
+    'club.lift.title': 'Should all of them leave? {who}', 'club.lift.text': 'They leave if more than half of the living players say yes.', 'club.lift.yes': 'Yes, all of them', 'club.lift.no': 'No, they stay', 'club.lift.done': 'Your answer is in.',
+    'club.words.you': 'One last minute. Everyone hears you.',
+    'club.best.now': 'Best move', 'club.best.you': 'You were killed first. Name up to three players you think are Mafia. Two right earn ¼ of a point, three earn ½.', 'club.best.text': 'Killed first, this player may name three suspects.', 'club.best.skip': 'Name nobody', 'club.best.done': p => `Name ${p.n === 1 ? 'this player' : `these ${p.n}`}`, 'club.best.named': 'Suspects',
+    'club.news.noVote': 'The night comes next.', 'club.news.noVote.removed': 'No vote: a player was removed', 'club.news.noVote.nobody': 'No vote: nobody was nominated', 'club.news.noVote.one': 'No vote: one nominee isn’t enough on the first day',
+    'club.news.tie': 'A tie: {who}', 'club.news.tie.sub': 'Each of them speaks, then you vote again.', 'club.news.tieAgain': 'The same tie again', 'club.news.tieAgain.sub': 'Now you decide whether all of them leave.',
+    'club.news.votedOut': 'Voted out: {who}', 'club.news.lifted': 'They all leave: {who}', 'club.news.stay': 'Nobody leaves', 'club.news.killed': 'Killed in the night: {who}', 'club.news.miss': 'Nobody was killed',
+    'club.motion': '{by} asks to remove {who} from the game.', 'club.motion.count': '{n} of {need} needed', 'club.motion.agree': 'I agree', 'club.motion.agreed': 'You agreed',
+    'club.order.title': 'Order at the table', 'club.order.text': 'If someone insults others or spoils the game, more than half of the living players can remove them. That costs the table a vote.', 'club.order.btn': 'Remove a player', 'club.order.send': 'Ask to remove {who}',
+    'club.seat.nominated': 'nominated', 'club.seat.fouls': 'Cut-ins used: {n} of {max}', 'club.seat.muted': 'no next speech',
+    'club.create': 'Competitive table for ten', 'club.seatNo': 'seat {n}', 'club.count': p => `${p.n} vote${p.n === 1 ? '' : 's'}`,
+    'club.out.shot': 'killed', 'club.out.vote': 'voted out', 'club.out.table': 'removed', 'club.out.left': 'left',
+    'club.votes.again': 'second vote', 'club.votes.lift': 'All leave', 'club.chatClosed': 'The chat is closed in a competitive game: everything is said out loud.',
+    'club.score.how': 'A win is 1 point. The first one killed earns ¼ or ½ for naming two or three Mafia. Players who left or were removed get nothing.', 'club.score.best': 'best move +{n}',
+    'club.standings': 'Standings', 'club.standings.name': 'Player', 'club.standings.games': 'Games', 'club.standings.wins': 'Wins', 'club.standings.points': 'Points',
+    'club.story.shot': '{by} shot at {to}', 'club.story.check': '{by} checked {to}: {found}', 'club.story.best': '{by} suspected {who}', 'club.story.out': 'Out: {who}.', 'club.story.removed': 'Left or removed: {who}.',
+    'club.alert.best': 'Name your suspects',
+    'club.log.begun': 'Seats and roles are drawn. The first night begins.', 'club.log.day': p => `Day ${p.day}. ${clubName(p)} speaks first.`,
+    'club.log.nominated': p => `${clubName(p.by)} nominated ${clubName(p.target)}.`,
+    'club.log.noVote.removed': 'No vote: a player was removed.', 'club.log.noVote.nobody': 'No vote: nobody was nominated.', 'club.log.noVote.one': 'No vote on the first day: only one player was nominated.',
+    'club.log.tally': p => `Votes: ${p.tally.map(x => `${clubName(x)} ${x.votes}`).join(', ')}.`, 'club.log.votedOut': p => `Voted out: ${clubNames(p.who)}.`, 'club.log.lifted': p => `They all leave: ${clubNames(p.who)}.`,
+    'club.log.lift': '{yes} of {of} wanted all of them out.', 'club.log.stay': p => `They stay: ${clubNames(p.who)}.`,
+    'club.log.night': 'Night {day}.', 'club.log.killed': p => `${clubName(p)} was killed.`, 'club.log.miss': 'Nobody was killed.', 'club.log.best': p => `${clubName(p)} suspected ${clubNames(p.who)}.`,
+    'club.log.foul': p => `${clubName(p)} cut in (${p.fouls} of ${p.max}).`, 'club.log.removed.table': p => `The table removed ${clubName(p)}.`, 'club.log.removed.left': p => `${clubName(p)} left the game.`,
+    'club.log.won.town': 'The town has won.', 'club.log.won.mafia': 'The Mafia have won.', 'club.log.won.draw': 'A draw: three nights without anybody leaving.',
+    'end.draw': 'A draw!', 'archive.draw': 'A draw',
+    'err.clubTen': 'Competitive Mafia is for exactly {n} players', 'err.clubNotYourTurn': 'It’s not your turn', 'err.clubNominatedOnce': 'You can nominate only one player per speech', 'err.clubAlreadyNominated': 'This player is already nominated',
+    'err.clubVoted': 'You’ve already voted', 'err.clubTooLate': 'Too late: the next name is being called', 'err.clubCheckedOnce': 'Only one check a night', 'err.clubNoCutIn': 'You can’t cut in now', 'err.clubNoFoulsLeft': 'You’ve used all {n} cut-ins', 'err.clubNotNow': 'You can’t do that now', 'err.clubNoSay': 'The site is the judge in a competitive game',
+    'rules.club': `## The goal
+The town wins when the Don and both Mafia are out. The Mafia win when they are at least half of the living players. Three nights in a row with nobody leaving are a draw.
+
+## Ten roles
+- 6 citizens — no night move.
+- Sheriff — each night learns whether one player is with the Mafia.
+- Don — leads the Mafia and each night checks whether one player is the Sheriff.
+- 2 Mafia — know each other and the Don.
+
+## The first night
+The Mafia meet for one minute and agree on their targets. Nobody is killed, and nobody is checked.
+
+## The day
+Everyone speaks for one minute, in the order of the seats; each day the next seat begins. Only the speaker is heard. In your own speech you may nominate one player.
+
+## The vote
+The names are called in the order of nomination. You have one vote and can’t take it back. If you haven’t voted by the last name, your vote goes there. On the first day a single nominee isn’t voted on.
+After a tie the tied players speak for half a minute, and you vote again. If the tie stays the same, you vote on all of them leaving; that takes more than half of the living players. Whoever leaves has one minute of last words. Roles stay hidden.
+
+## The night
+Each Mafia picks a target without seeing the others’ choice. The player is killed only if all of them picked the same one. Then the Don and the Sheriff check. Whoever is killed on the first of these nights may name three suspects, unless the day before cost the table two players.
+
+## Cutting in
+You can cut into a speech three times a game, for five seconds each. The third time costs your next speech.
+
+## Order
+More than half of the living players can remove someone who spoils the game. The vote of that day, or the next one, is then cancelled. Whoever leaves or is offline for two minutes is out.
+
+## Points
+1 for a win. The player killed first earns ¼ for two right suspects and ½ for three.`,
+
     'ui.language': 'Language',
     'ui.watch': 'Watch',
     'ui.spectators': 'Watching',
@@ -1384,6 +1483,8 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "seo.mafia.a1": "From 4 to 12. The site picks a balanced set of roles for your group.",
     "seo.mafia.q2": "Do we need a host?",
     "seo.mafia.a2": "No. The site runs the nights and days, so everyone gets to play.",
+    "seo.mafia.q3": "Is there a competitive mode?",
+    "seo.mafia.a3": "Yes, for exactly ten players. Choose \"Competitive\" in the lobby: seats and roles are drawn, only the speaker is heard, and the site keeps the time, the votes, the fouls and the points. You can practise with bots.",
     "seo.poker.h": "Free Texas hold'em with your friends",
     "seo.poker.intro": "A private no-limit hold'em table for your group, right in the browser. Invite friends with a link, play for free chips and replay the biggest hands. Every deck is provably fair: after the session, anyone can check that the cards weren't stacked.",
     "seo.poker.s0": "Open a table and share the link: 2–9 players.",
@@ -1453,6 +1554,8 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.mafia.f2": "Citizens, mafia, cop, doctor and singer, in a set that fits your group.",
     "gp.mafia.f3t": "The whole story after",
     "gp.mafia.f3": "The recap shows every role and every night move.",
+    "gp.mafia.f4t": "Competitive Mafia for ten",
+    "gp.mafia.f4": "The strict game clubs play: the Don and the Sheriff, timed speeches, nominations, fouls and points. The site is the judge.",
     "gp.mafia.streamIntro": "Streamer mode keeps your role, your night moves and the secret chats off your stream, so viewers can't give you away. You need a computer for it.",
     "gp.mafia.st2": "When the game starts, open the secret window from your role card. If it doesn't open, allow pop-ups for this site.",
     "gp.mafia.st3": "Show only the game window on your stream. Your role and your night moves are in the secret one.",
@@ -1529,6 +1632,105 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'blurb.cop': 'Каждую ночь проверяйте одного игрока и узнавайте, мафия ли он.',
     'blurb.doctor': 'Каждую ночь защищайте одного игрока от убийства или никого. Нельзя лечить одного и того же игрока две ночи подряд, а себя — только один раз за игру.',
     'blurb.hooker': 'Каждую ночь навещайте одного игрока. Его ночное действие отменяется, а если это мафия — этой ночью никто не умрёт.',
+
+    // спортивная мафия (club.js)
+    'role.don': 'Дон', 'role.sheriff': 'Шериф',
+    'club.mode.casual': 'Обычная', 'club.mode.club': 'Спортивная',
+    'club.mode.casualHint': 'Для компании от 4 до 12 человек, роли и время выбираете сами.',
+    'club.mode.hint': 'Строгая игра на десятерых, как в клубах. Судит сайт.',
+    'club.fillBots': 'Дополнить ботами',
+    'club.missing': p => `${ruPlural(p.n, 'Нужен', 'Нужны', 'Нужно')} ещё ${p.n} ${ruPlural(p.n, 'игрок', 'игрока', 'игроков')}: в этой игре ровно десять мест.`,
+    'club.sum.roles': 'Места и роли по жребию: 6 мирных, шериф, дон и 2 мафии',
+    'club.sum.speech': 'Минута на речь, за речь можно выставить одного игрока',
+    'club.sum.vote': 'Голосование в порядке выставления, голос изменить нельзя',
+    'club.sum.night': 'Мафия стреляет, не видя выбора друг друга',
+    'club.sum.fouls': 'Перебить можно три раза; третий лишает следующей речи',
+    'club.sum.points': 'Баллы после каждой игры, роли скрыты до конца',
+    'club.sum.voice': 'Голосовой чат: слышно только того, кто говорит',
+    'club.sum.noVoice': 'Голосовой чат выключен: созвонитесь сами, а очередь ведёт сайт',
+    'club.blurb.citizen': 'Слушайте, запоминайте, кто что говорит, и голосуйте против мафии.',
+    'club.blurb.sheriff': 'Каждую ночь вы узнаёте про одного игрока, мафия ли он. Расскажите об этом, когда это поможет городу.',
+    'club.blurb.mafia': 'Договоритесь о целях в первую ночь. Потом выстрел сработает, только если все выберут одного игрока.',
+    'club.blurb.don': 'Вы главный в мафии. Назначьте список целей и каждую ночь ищите шерифа.',
+    'club.don': '{who} (дон)',
+    'club.phase.deal': 'Раздача ролей', 'club.phase.plan': 'Первая ночь', 'club.phase.shot': 'Ночь {n}', 'club.phase.checks': 'Ночь {n}',
+    'club.phase.speech': 'День {n} · Речи', 'club.phase.defence': 'День {n} · Переголосование', 'club.phase.vote': 'День {n} · Голосование', 'club.phase.lift': 'День {n} · Голосование',
+    'club.phase.words': 'Последнее слово', 'club.phase.best': 'Лучший ход', 'club.phase.over': 'Игра окончена',
+    'club.day': 'День {n}', 'club.day.first': 'Первым говорит {who}',
+    'club.waitOthers': 'Ждём остальных',
+    'club.deal.title': 'Посмотрите свою роль', 'club.deal.text': 'Запомните её и свой номер, потом нажмите кнопку.', 'club.deal.watch': 'Игроки смотрят свои роли.', 'club.deal.done': 'Роль запомнил(а)',
+    'club.plan.title': 'Знакомство мафии', 'club.plan.mafia': 'Слышите друг друга только вы. Договоритесь, в кого стрелять: больше ночью говорить нельзя.',
+    'club.plan.don': 'Слышите друг друга только вы. Выберите до пяти целей по порядку: мафия будет видеть этот список каждую ночь.',
+    'club.plan.list': 'Цели', 'club.plan.empty': 'дон ещё не выбрал', 'club.plan.with': 'С вами', 'club.plan.done': 'Договорились', 'club.plan.others': 'Мафия знакомится. Говорить ночью она может только сейчас.',
+    'club.shot.now': 'Выстрел мафии', 'club.shot.title': 'Выберите, в кого стрелять', 'club.shot.yours': 'Ваш выстрел: {who}', 'club.shot.text': 'Сработает, только если вся мафия выберет одного игрока.',
+    'club.night.others': 'Мафия стреляет, потом проверяют дон и шериф.', 'club.night.out': 'Вы выбыли. Не подсказывайте и смотрите, чем кончится.',
+    'club.check.now.don': 'Проверка дона', 'club.check.now.sheriff': 'Проверка шерифа', 'club.check.yours': 'Вы проверили: {who}', 'club.check.kept': 'Ответ останется на карточке роли.', 'club.peek': 'Держите, чтобы увидеть ответ',
+    'club.check.don': 'Найдите шерифа', 'club.check.sheriff': 'Найдите мафию', 'club.check.btn': 'Проверить: {who}', 'club.check.done': 'Об этом знаете только вы.',
+    'club.found.mafia': 'мафия', 'club.found.town': 'не мафия', 'club.found.sheriff': 'шериф', 'club.found.notSheriff': 'не шериф',
+    'club.checked': p => `${clubName(p)}: ${t('club.found.' + p.found)}`,
+    'club.speech.now': 'Сейчас говорит', 'club.speech.you': 'Вас слышат все.', 'club.next': 'Дальше',
+    'club.silent.now': 'Без речи', 'club.silent.text': 'Игрок трижды перебил других и пропускает речь.', 'club.silent.you': 'Вы трижды перебили других и пропускаете речь. Выставить игрока можно.',
+    'club.nominated': 'Выставлены', 'club.nominate.title': 'Можно выставить одного игрока на голосование', 'club.nominate.btn': 'Выставить: {who}', 'club.nominate.done': 'Вы выставили: {who}.', 'club.noVoteToday': 'Игрок удалён, поэтому голосования не будет.',
+    'club.cutIn': p => `Перебить (ещё ${p.n})`, 'club.cutIn.now': 'Вас слышно 5 секунд', 'club.cutIn.none': 'Перебивать больше нельзя', 'club.cutIn.other': 'Перебивает {who}',
+    'club.defence.now': 'Говорит перед переголосованием', 'club.defence.you': 'Полминуты, чтобы объяснить, почему вам нужно остаться.',
+    'club.vote.again': 'Переголосование', 'club.vote.call': 'Голосуем: {who}', 'club.vote.btn': 'Проголосовать: {who}', 'club.vote.done': 'Голос отдан', 'club.vote.yours': 'Ваш голос: {who}', 'club.vote.rest': 'Голос один, изменить его нельзя. Не проголосуете — он достанется игроку {who}.',
+    'club.lift.title': 'Пусть уйдут все? {who}', 'club.lift.text': 'Они уйдут, если «да» скажут больше половины живых.', 'club.lift.yes': 'Да, все', 'club.lift.no': 'Нет, остаются', 'club.lift.done': 'Ответ принят.',
+    'club.words.you': 'Последняя минута. Вас слышат все.',
+    'club.best.now': 'Лучший ход', 'club.best.you': 'Вас убили первым. Назовите до трёх игроков, которых считаете мафией. Двое верно — ¼ балла, трое — ½.', 'club.best.text': 'Первый убитый может назвать трёх подозреваемых.', 'club.best.skip': 'Никого не называть', 'club.best.done': p => `Назвать (${p.n})`, 'club.best.named': 'Подозреваемые',
+    'club.news.noVote': 'Наступает ночь.', 'club.news.noVote.removed': 'Без голосования: игрок удалён', 'club.news.noVote.nobody': 'Без голосования: никого не выставили', 'club.news.noVote.one': 'Без голосования: в первый день одного выставленного мало',
+    'club.news.tie': 'Поровну: {who}', 'club.news.tie.sub': 'Каждый из них скажет слово, потом голосуем ещё раз.', 'club.news.tieAgain': 'Снова поровну', 'club.news.tieAgain.sub': 'Теперь решите, уйдут ли они все.',
+    'club.news.votedOut': 'По голосованию уходит: {who}', 'club.news.lifted': 'Уходят все: {who}', 'club.news.stay': 'Никто не уходит', 'club.news.killed': 'Ночью убит(а): {who}', 'club.news.miss': 'Никто не убит',
+    'club.motion': '{by} просит удалить из игры: {who}.', 'club.motion.count': 'голосов {n} из {need}', 'club.motion.agree': 'Согласен(на)', 'club.motion.agreed': 'Вы согласились',
+    'club.order.title': 'Порядок за столом', 'club.order.text': 'Если кто-то оскорбляет других или портит игру, больше половины живых могут его удалить. Стол теряет одно голосование.', 'club.order.btn': 'Удалить игрока', 'club.order.send': 'Предложить удалить: {who}',
+    'club.seat.nominated': 'выставлен(а)', 'club.seat.fouls': 'Перебил(а): {n} из {max}', 'club.seat.muted': 'без следующей речи',
+    'club.create': 'Спортивный стол на десятерых', 'club.seatNo': 'место {n}', 'club.count': p => `${p.n} ${ruPlural(p.n, 'голос', 'голоса', 'голосов')}`,
+    'club.out.shot': 'убит(а)', 'club.out.vote': 'по голосованию', 'club.out.table': 'удалён(а)', 'club.out.left': 'покинул(а) игру',
+    'club.votes.again': 'переголосование', 'club.votes.lift': 'Уходят все', 'club.chatClosed': 'В спортивной игре чат закрыт: всё говорится вслух.',
+    'club.score.how': 'Победа — 1 балл. Первый убитый получает ¼ или ½ балла, если назвал двух или трёх мафиози. Кто ушёл или удалён, баллов не получает.', 'club.score.best': 'лучший ход +{n}',
+    'club.standings': 'Таблица', 'club.standings.name': 'Игрок', 'club.standings.games': 'Игры', 'club.standings.wins': 'Победы', 'club.standings.points': 'Баллы',
+    'club.story.shot': '{by} стреляет: {to}', 'club.story.check': '{by} проверяет: {to} — {found}', 'club.story.best': '{by} подозревает: {who}', 'club.story.out': 'Уходит: {who}.', 'club.story.removed': 'Вышли или удалены: {who}.',
+    'club.alert.best': 'Назовите подозреваемых',
+    'club.log.begun': 'Места и роли розданы. Наступает первая ночь.', 'club.log.day': p => `День ${p.day}. Первым говорит ${clubName(p)}.`,
+    'club.log.nominated': p => `${clubName(p.by)} выставляет: ${clubName(p.target)}.`,
+    'club.log.noVote.removed': 'Без голосования: игрок удалён.', 'club.log.noVote.nobody': 'Без голосования: никого не выставили.', 'club.log.noVote.one': 'В первый день без голосования: выставлен только один игрок.',
+    'club.log.tally': p => `Голоса: ${p.tally.map(x => `${clubName(x)} — ${x.votes}`).join(', ')}.`, 'club.log.votedOut': p => `По голосованию уходит: ${clubNames(p.who)}.`, 'club.log.lifted': p => `Уходят все: ${clubNames(p.who)}.`,
+    'club.log.lift': 'За то, чтобы ушли все: {yes} из {of}.', 'club.log.stay': p => `Остаются: ${clubNames(p.who)}.`,
+    'club.log.night': 'Ночь {day}.', 'club.log.killed': p => `Ночью убит(а): ${clubName(p)}.`, 'club.log.miss': 'Никто не убит.', 'club.log.best': p => `${clubName(p)} подозревает: ${clubNames(p.who)}.`,
+    'club.log.foul': p => `${clubName(p)} перебивает (${p.fouls} из ${p.max}).`, 'club.log.removed.table': p => `Стол удалил из игры: ${clubName(p)}.`, 'club.log.removed.left': p => `Вышел из игры: ${clubName(p)}.`,
+    'club.log.won.town': 'Победили мирные.', 'club.log.won.mafia': 'Победила мафия.', 'club.log.won.draw': 'Ничья: три ночи подряд никто не ушёл.',
+    'end.draw': 'Ничья!', 'archive.draw': 'Ничья',
+    'err.clubTen': 'В спортивной мафии ровно {n} игроков', 'err.clubNotYourTurn': 'Сейчас не ваша очередь', 'err.clubNominatedOnce': 'За речь можно выставить только одного игрока', 'err.clubAlreadyNominated': 'Этого игрока уже выставили',
+    'err.clubVoted': 'Вы уже проголосовали', 'err.clubTooLate': 'Поздно: голосуют уже за следующего', 'err.clubCheckedOnce': 'За ночь только одна проверка', 'err.clubNoCutIn': 'Сейчас перебить нельзя', 'err.clubNoFoulsLeft': 'Вы уже перебивали {n} раза', 'err.clubNotNow': 'Сейчас так нельзя', 'err.clubNoSay': 'В спортивной игре судит сайт',
+    'rules.club': `## Цель
+Город побеждает, когда ушли дон и обе мафии. Мафия побеждает, когда её не меньше половины живых. Если три ночи подряд никто не уходит, это ничья.
+
+## Десять ролей
+- 6 мирных жителей — ночного хода нет.
+- Шериф — каждую ночь узнаёт про одного игрока, мафия ли он.
+- Дон — главный в мафии, каждую ночь проверяет, не шериф ли один из игроков.
+- 2 мафии — знают друг друга и дона.
+
+## Первая ночь
+Мафия знакомится одну минуту и договаривается о целях. Никого не убивают и никого не проверяют.
+
+## День
+Все говорят по минуте в порядке мест; каждый день начинает следующее место. Слышно только того, кто говорит. В своей речи можно выставить одного игрока.
+
+## Голосование
+Имена называются в порядке выставления. Голос один, изменить его нельзя. Кто не проголосовал до последнего имени, голосует за него. В первый день одного выставленного не голосуют.
+Если голосов поровну, эти игроки говорят по полминуты и голосование повторяется. Если снова поровну у тех же, решаете, уйдут ли они все: нужно больше половины живых. У того, кто уходит, минута на последнее слово. Роли остаются скрытыми.
+
+## Ночь
+Каждый в мафии выбирает цель, не видя выбора остальных. Игрок убит, только если все выбрали его. Потом проверяют дон и шериф. Убитый в первую из таких ночей может назвать трёх подозреваемых, если днём до этого не ушли двое.
+
+## Перебить
+За игру можно трижды перебить чужую речь, каждый раз на пять секунд. Третий раз лишает следующей речи.
+
+## Порядок
+Больше половины живых могут удалить того, кто портит игру. Голосование этого или следующего дня тогда отменяется. Кто вышел или две минуты не в сети, выбывает.
+
+## Баллы
+1 за победу. Первый убитый получает ¼ балла за двух верно названных и ½ за трёх.`,
 
     'ui.language': 'Язык',
     'ui.watch': 'Смотреть',
@@ -2891,6 +3093,8 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "seo.mafia.a1": "От 4 до 12. Сайт сам подберёт сбалансированный набор ролей.",
     "seo.mafia.q2": "Нужен ли ведущий?",
     "seo.mafia.a2": "Нет. Ночи и дни ведёт сайт, так что играют все.",
+    "seo.mafia.q3": "Есть ли спортивная мафия?",
+    "seo.mafia.a3": "Да, ровно на десять игроков. Выберите в лобби «Спортивная»: места и роли раздаются по жребию, слышно только того, кто говорит, а сайт следит за временем, голосами, фолами и баллами. Потренироваться можно с ботами.",
     "seo.poker.h": "Бесплатный техасский холдем с друзьями",
     "seo.poker.intro": "Приватный стол безлимитного холдема для вашей компании прямо в браузере. Позовите друзей по ссылке, играйте на бесплатные фишки и пересматривайте самые яркие раздачи. Каждая колода доказуемо честная: после игры любой может убедиться, что карты не подтасованы.",
     "seo.poker.s0": "Откройте стол и поделитесь ссылкой: 2–9 игроков.",
@@ -2960,6 +3164,8 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.mafia.f2": "Мирные, мафия, комиссар, доктор и путана — в наборе под вашу компанию.",
     "gp.mafia.f3t": "Разбор после игры",
     "gp.mafia.f3": "В конце видны все роли и все ночные ходы.",
+    "gp.mafia.f4t": "Спортивная мафия на десятерых",
+    "gp.mafia.f4": "Строгая игра, как в клубах: дон и шериф, речи по времени, выставление, фолы и баллы. Судит сайт.",
     "gp.mafia.streamIntro": "Режим стримера убирает со стрима вашу роль, ночные ходы и тайные чаты, чтобы зрители вас не выдали. Для него нужен компьютер.",
     "gp.mafia.st2": "Когда игра начнётся, откройте секретное окно из карточки роли. Если оно не открылось, разрешите всплывающие окна для этого сайта.",
     "gp.mafia.st3": "Показывайте на стриме только окно игры. Ваша роль и ночные ходы будут в секретном.",
@@ -3053,6 +3259,12 @@ function t(key, params = {}) {
   if (v === undefined) return key;
   return nameInLang(typeof v === 'function' ? v(params) : v.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m)));
 }
+
+// A player inside a text of the competitive game. The marks around the seat number and the name are
+// turned into a round number badge by Club.rich(), and into "Clara (seat 1)" by Club.plain();
+// the stream picture has its own say() (live/live.js).
+const clubName = p => `\uE000${p.n}\uE001${p.name}\uE002`;
+const clubNames = list => list.map(clubName).join(', ');
 
 function tally(p) {
   const parts = p.tally.map(([name, c]) => `${name} ${c}`);

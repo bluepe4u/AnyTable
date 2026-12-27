@@ -67,6 +67,7 @@ const Site = {
   urlRoom: () => '',
   hooks: {
     onAccount() {}, onLang() {}, onItems() {}, celebrate() {},
+    rules: tab => tab, // which rules a tab opens: Mafia has a second set
     busy: () => false, // in the middle of a game: a table's call shows a banner instead of moving
     leave: async () => {}, // leave the current room (before following the table to a new one)
   },
@@ -409,7 +410,7 @@ function openRules(game) {
   // line by line: "## " is a heading, "- " lines make a list, anything else is a paragraph
   let html = '';
   let list = false;
-  for (const line of t('rules.' + rulesTab).split('\n').map(l => l.trim()).filter(Boolean)) {
+  for (const line of t('rules.' + Site.hooks.rules(rulesTab)).split('\n').map(l => l.trim()).filter(Boolean)) {
     const item = line.startsWith('- ');
     if (list && !item) { html += '</ul>'; list = false; }
     if (line.startsWith('## ')) html += `<h3>${esc(line.slice(3))}</h3>`;
@@ -1760,7 +1761,7 @@ function nightFacts(night) {
     const len = g.endedAt - (g.startedAt || g.endedAt);
     if (!longest || len > longest.len) longest = { len, game: g.game };
     if (g.game === 'mafia') {
-      if (g.winner === 'mafia') mafiaWins++; else townWins++;
+      if (g.winner === 'mafia') mafiaWins++; else if (g.winner === 'town') townWins++;
       const first = (g.timeline || []).find(e => e.killed || e.out);
       if (first) { const n = first.killed || first.out; firstOut[n] = (firstOut[n] || 0) + 1; }
     }
@@ -1778,15 +1779,17 @@ function nightFacts(night) {
   return facts;
 }
 
+const mafiaResult = g => t({ mafia: 'archive.mafiaWon', town: 'archive.townWon', draw: 'archive.draw' }[g.winner]);
+
 function gameHtml(g) {
   const length = t('archive.minutes', { n: mins(g.endedAt - (g.startedAt || g.endedAt)) });
   if (g.game === 'mafia') {
-    const win = g.winner === 'mafia' ? t('archive.mafiaWon') : t('archive.townWon');
+    const win = mafiaResult(g);
     const players = g.players.map(p => `<span class="tag ${p.team === 'mafia' ? 'mafia' : 'town'} ${p.won ? '' : 'lost'}" title="${esc(t('role.' + p.role))}">${esc(p.name)} · ${esc(t('role.' + p.role))}${p.survived ? '' : ' ✝'}</span>`).join('');
     const tl = (g.timeline || []).map(e => (e.type === 'night'
       ? `<li>${esc(t('archive.night', { n: e.day }))}: ${e.killed ? esc(t(g.family ? 'archive.outFamily' : 'archive.killed', { name: e.killed })) : esc(t(e.saved ? 'archive.saved' : 'archive.quietNight'))}</li>`
       : `<li>${esc(t('archive.day', { n: e.day }))}: ${e.out ? esc(t('archive.votedOut', { name: e.out })) : esc(t('archive.noVote'))}</li>`)).join('');
-    return `<div class="arch-game"><div class="arch-head">${ico('hat')}<b>${esc(t('site.mafia'))}</b><span class="tag ${g.winner === 'mafia' ? 'mafia' : 'town'}">${esc(win)}</span>
+    return `<div class="arch-game"><div class="arch-head">${ico('hat')}<b>${esc(t('site.mafia'))}</b>${g.club ? `<span class="tag">${esc(t('club.mode.club'))}</span>` : ''}<span class="tag ${g.winner === 'mafia' ? 'mafia' : g.winner === 'town' ? 'town' : ''}">${esc(win)}</span>
       <span class="muted small-text">${fmtTime(g.startedAt || g.endedAt)} · ${esc(length)} · ${esc(t('archive.days', { n: g.days }))}</span></div>
       <div class="arch-players">${players}</div>${tl ? `<ol class="arch-timeline">${tl}</ol>` : ''}
       ${roundsHtml(g.roundNotes, g.insights)}${insightsHtml(g.insights)}${transcriptHtml(g.transcript)}</div>`;
@@ -1820,7 +1823,7 @@ function nightSummaryText(night) {
   const lines = [`${fmtNightDate(night.start)} — ${t('archive.gamesN', { n: night.games.length })}`];
   for (const [ico_, label, value] of nightFacts(night)) lines.push(`${ico_} ${label}: ${value}`);
   for (const g of night.games) lines.push(g.game === 'mafia'
-    ? `🎩 ${t('site.mafia')}: ${g.winner === 'mafia' ? t('archive.mafiaWon') : t('archive.townWon')}`
+    ? `🎩 ${t('site.mafia')}: ${mafiaResult(g)}`
     : `${{ spy: '🕵️', cit: '🏰', poker: '♠️' }[g.game] || '🎲'} ${gameTitle(g.game)}: ${t('archive.winner', { name: g.winner || '—' })}`);
   return lines.join('\n');
 }

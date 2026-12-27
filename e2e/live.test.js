@@ -101,6 +101,59 @@ test('the copied link shows the game to the viewers, and the streamer keeps play
   await page.context().close();
 });
 
+test('a competitive game: whose turn it is, the nominated, the votes and the end', async () => {
+  const { page, link } = await streamer('Streamer club');
+  const live = await obs(link);
+  await page.click('#liveClose');
+  await page.click('#clubBtn');
+  await page.locator('#lobby').waitFor();
+  await clearDialogs(page);
+  await page.click('#fillBots');
+  await page.waitForFunction(() => state.players.length === 10);
+  const code = await page.evaluate(() => state.code);
+  await page.click('#startBtn');
+  await live.locator('#stage[data-phase="night"]').waitFor();
+  // on to a step of the game: `move` is made by the server, for players who are bots or the streamer
+  const on = async (stage, count = 0) => {
+    await server.room(code, (room, [to, n]) => {
+      const c = room.club;
+      for (let i = 0; i < 80 && (c.s.stage !== to || c.s.nominated.length < n); i++) {
+        if (c.s.stage === 'speech' && c.s.nominated.length < 2) { const t = room.players.find(p => p.alive && !c.s.nominated.some(x => x.target === p.id)); if (!c.s.nominated.some(x => x.by === c.s.turn)) c.nominate(c.s.turn, t.id); }
+        c.next();
+      }
+    }, [stage, count]);
+    await live.waitForFunction(to => view.club && view.club.step === to, stage);
+  };
+  const text = sel => live.locator(sel).innerText();
+  assert.equal(await text('#title'), 'The deal');
+  await on('plan');
+  assert.match(await text('#sub'), /^The Mafia are meeting/);
+  await on('speech', 2);
+  assert.equal(await live.locator('.seat.speaking').count(), 1);
+  assert.equal(await live.locator('.tag', { hasText: 'nominated' }).count(), 2);
+  assert.match(await text('#sub'), /^Day 1 · Speaking now · next: \d+\s/);
+  await picture(live, 'live-club-1-speech');
+  await on('vote');
+  assert.match(await text('#title'), /^Who votes for \d+\s.+\?$/);
+  await on('news');
+  await picture(live, 'live-club-2-news');
+  assert.equal(await live.locator('.votes .chip').count(), 10, 'every vote is there when the call is over');
+  await on('shot');
+  assert.equal(await text('#title'), 'The town sleeps…');
+  await on('speech');
+  await picture(live, 'live-club-3-day');
+  assert.doesNotMatch(await live.evaluate(() => document.body.innerText + document.body.innerHTML), /[\uE000-\uE002]|undefined|club\.\w/, 'every text was drawn');
+  assert.deepEqual(await live.evaluate(() => view.players.map(p => p.role)), Array(10).fill(null));
+  await server.room(code, room => { for (const p of room.players) if (['don', 'mafia'].includes(p.role)) room.leave(p.id); });
+  await live.locator('#stage[data-phase="ended"]').waitFor();
+  assert.equal(await text('#title'), 'Town wins!');
+  await live.waitForFunction(() => [...document.querySelectorAll('.piece img')].filter(i => i.complete && i.naturalWidth).length === 10);
+  await picture(live, 'live-club-4-end');
+  assert.deepEqual(live.errors, []);
+  assert.deepEqual(page.errors, []);
+  await Promise.all([live.context().close(), page.context().close()]);
+});
+
 test('a new link switches the old picture off', async () => {
   const { page, link } = await streamer('Streamer two');
   const live = await obs(link);
@@ -149,7 +202,7 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [800, 600]]) {
     test(`a full table is readable at ${width}x${height}, ${lang}`, async () => {
       const page = await obs(`${server.url}/live/?lang=${lang}#wrong`, { width, height });
       await page.locator('#stage[data-phase="gone"]').waitFor();
-      const show = change => page.evaluate(({ change: c }) => {
+      const show = change => page.evaluate(async ({ change: c }) => {
         const names = ['Александра Великая', 'WWWWWWWWWWWWWWWWWWWW', 'Mo', 'Maximilian the Third', 'Bo', 'Константин Невский', 'Eva', 'Christopher Robinson', 'Ян', 'Wilhelmina Winterbottom'.slice(0, 20), 'Li', 'Аполлинария Иванова'];
         view = {
           game: 'mafia', phase: 'vote', day: 3, family: false, until: Date.now() + 200000, seconds: 360, winner: null,
@@ -158,19 +211,26 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [800, 600]]) {
           votes: names.map((_, from) => ({ from, to: from === 9 ? 1 : 9 })), ...c,
         };
         draw(null);
+        await document.fonts.ready; // measured in the page's own letters, which load when a text first needs them
+        refit();
         const box = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, text: e.innerText }; };
         return {
           plates: [...document.querySelectorAll('.plate')].map(box), size: Math.min(...[...document.querySelectorAll('.name')].map(e => parseFloat(getComputedStyle(e).fontSize))),
-          texts: ['#title', '#sub'].map(s => box(document.querySelector(s))), banner: box(document.querySelector('.banner')),
+          texts: ['#title', '#sub'].map(s => { const e = document.querySelector(s); return { ...box(e), over: e.scrollWidth - e.clientWidth }; }), banner: box(document.querySelector('.banner')),
           story: getComputedStyle(document.querySelector('aside')).display === 'none' ? null : box(document.querySelector('#story')),
         };
       }, { change });
-      for (const change of [{}, { phase: 'speech', votes: undefined, speaker: 1, next: 3 }]) {
+      const club = { nominated: [1, 3, 8], silent: true, called: null, news: null, leave: null };
+      const story = ['votedOut', 'killed', 'stay', 'killed', 'noVote.one', 'miss', 'removed.table', 'killed'].map((key, i) => ({ day: 1 + (i >> 1), key: `club.log.${key}`, params: { n: 2, name: 'WWWWWWWWWWWWWWWWWWWW', who: key === 'stay' ? [{ n: 2, name: 'W' }, { n: 4, name: 'M' }] : [{ n: 2, name: 'WWWWWWWWWWWWWWWWWWWW' }] } }));
+      for (const change of [{}, { phase: 'speech', votes: undefined, speaker: 1, next: 3 },
+        { phase: 'speech', votes: undefined, speaker: 1, next: 3, story, club: { ...club, step: 'speech' } },
+        { story, club: { ...club, step: 'vote', called: 1, again: true } }, { story, club: { ...club, step: 'lift', leave: [1, 3, 8] } },
+        { phase: 'speech', votes: undefined, story, club: { ...club, step: 'news', news: { kind: 'votedOut', who: [1] } } }]) {
         const { plates, texts, banner, story, size } = await show(change);
         assert.equal(plates.length, 12);
         for (const p of plates) assert.ok(p.x >= 0 && p.r <= width && p.y >= banner.b && p.b <= height, `on the picture: ${JSON.stringify(p)}`);
         for (const a of plates) for (const b of plates) assert.ok(a === b || a.r <= b.x || b.r <= a.x || a.b <= b.y || b.b <= a.y, `${a.text} covers ${b.text}`);
-        for (const text of texts) assert.ok(text.r <= banner.r && text.b <= banner.b, `${text.text} fits`);
+        for (const text of texts) assert.ok(text.r <= banner.r && text.b <= banner.b && text.over <= 1, `${text.text} fits`);
         // letters of at least 18 pixels on a 1080p picture
         assert.ok(size >= Math.floor(height * 18 / 1080), `the smallest name is ${size}px`);
         // the camera's corner: a quarter of the width, 16:9

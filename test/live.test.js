@@ -119,6 +119,85 @@ test('two deals that look the same at the table give the same pictures', async t
   assert.deepStrictEqual(pictures[0], pictures[1]);
 });
 
+// a competitive game for ten; `room.club.next()` is its clock
+const TEN = [...NAMES, 'Gus', 'Hal', 'Ida', 'Jon'];
+const CLUB = ['don', 'mafia', 'mafia', 'sheriff', 'citizen', 'citizen', 'citizen', 'citizen', 'citizen', 'citizen'];
+async function clubTable(t, roles) {
+  const s = await site(t), people = TEN.map(s.user), room = s.room(people);
+  const obs = await s.obs(s.users.liveKey(people[0]));
+  room.updateSettings(room.players[0].id, { club: true, revealRoleOnDeath: true });
+  room.start(room.players[0].id);
+  room.players.forEach((p, i) => { p.role = roles[i]; });
+  return { s, room, obs, at: n => room.players[n - 1], to: stage => { for (let i = 0; i < 40 && room.club.s.stage !== stage; i++) room.club.next(); assert.strictEqual(room.club.s.stage, stage); } };
+}
+
+test('competitive: a vote is in the picture only when its call is over, and no role before the end', async t => {
+  const { s, room, obs, at, to } = await clubTable(t, CLUB);
+  await settle();
+  assert.deepStrictEqual([obs.last().phase, obs.last().club.step, obs.last().family], ['night', 'deal', false]);
+  room.clubMove(at(1).id, 'done');
+  to('speech');
+  for (const [by, target] of [[1, 5], [2, 6], [3, 7]]) { room.clubMove(at(by).id, 'nominate', at(target).id); room.club.next(); }
+  await settle();
+  assert.deepStrictEqual([obs.last().speaker, obs.last().next, obs.last().club.nominated], [3, 4, [4, 5, 6]]);
+  to('vote');
+  room.clubMove(at(4).id, 'castVote', at(5).id);
+  await settle();
+  assert.deepStrictEqual([obs.last().club.called, obs.last().votes], [4, []], 'nobody sees a vote during its call');
+  room.club.next();
+  await settle();
+  assert.deepStrictEqual([obs.last().club.called, obs.last().votes], [5, [{ from: 3, to: 4 }]]);
+  for (let n = 1; n <= 10; n++) if (n !== 4) room.clubMove(at(n).id, 'castVote', at(6).id);
+  await settle();
+  assert.deepStrictEqual([obs.last().club.news, obs.last().votes.length], [{ kind: 'votedOut', who: [5] }, 10]);
+  to('shot');
+  for (const n of [1, 2, 3]) room.clubMove(at(n).id, 'shoot', at(4).id);
+  to('words');
+  await settle();
+  assert.deepStrictEqual([obs.last().speaker, obs.last().players[3].alive], [3, false]);
+  assert.deepStrictEqual(obs.last().story, [
+    { day: 1, key: 'club.log.votedOut', params: { who: [{ n: 6, name: at(6).name }] } },
+    { day: 1, key: 'club.log.killed', params: { n: 4, name: at(4).name } },
+  ]);
+  assert.ok(obs.seen.every(v => v.players.every(p => p.role === null)), 'no role before the end, whatever the casual game is set to');
+  for (const n of [5, 7, 8, 9, 10]) if (room.phase !== 'ended') room.leave(at(n).id);
+  await settle();
+  assert.strictEqual(obs.last().winner, 'mafia');
+  assert.deepStrictEqual(obs.last().players.map(p => p.role), CLUB);
+  const all = JSON.stringify(obs.seen);
+  for (const text of [room.code, room.gameId, ...room.players.flatMap(p => [p.id, p.token, p.userId])]) assert.ok(text && !all.includes(text), `${text} is not in the picture`);
+  assert.strictEqual(s.rooms.size, 1);
+});
+
+test('competitive: the picture and its traffic tell nothing about a secret move', async t => {
+  const pictures = [];
+  for (const roles of [CLUB, ['citizen', 'sheriff', 'don', 'citizen', 'mafia', 'citizen', 'mafia', 'citizen', 'citizen', 'citizen']]) {
+    const { room, obs, at, to } = await clubTable(t, roles);
+    const by = role => room.players.find(p => p.role === role);
+    const quietly = async (what, move) => {
+      await settle();
+      const sent = obs.events.length;
+      move();
+      await settle();
+      assert.strictEqual(obs.events.length, sent, `${what} sends nothing`);
+    };
+    to('plan');
+    await quietly('the Don’s list', () => room.clubMove(by('don').id, 'setPlan', [at(9).id]));
+    to('speech');
+    for (const n of [1, 2]) { room.clubMove(at(n).id, 'nominate', at(n + 7).id); room.club.next(); }
+    to('vote');
+    await quietly('a vote', () => room.clubMove(at(3).id, 'castVote', at(8).id));
+    to('shot');
+    await quietly('a shot', () => room.clubMove(by('mafia').id, 'shoot', at(10).id));
+    to('checks');
+    await quietly('a check', () => room.clubMove(by('sheriff').id, 'check', at(1).id));
+    to('speech');
+    await settle();
+    pictures.push(obs.seen.map(v => ({ ...v, until: !!v.until, players: v.players.map(p => ({ ...p, name: '', avatar: null, streamer: false })), story: v.story.map(e => ({ ...e, params: { ...e.params, name: '', who: e.params.who?.map(x => x.n) } })) }))); // the seats are drawn anew each time
+  }
+  assert.deepStrictEqual(pictures[0], pictures[1]);
+});
+
 test('a move at night sends nothing: the traffic does not tell who has a role', async t => {
   const s = await site(t), people = NAMES.map(s.user), room = s.room(people);
   const obs = await s.obs(s.users.liveKey(people[0]));

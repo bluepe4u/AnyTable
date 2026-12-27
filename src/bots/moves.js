@@ -12,7 +12,42 @@ const shuffled = list => list.map(x => [Math.random(), x]).sort((a, b) => a[0] -
 // the same answer from every bot (0 to 1), so they can agree without talking
 const agreed = text => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h ^ (h >>> 15)) >>> 0) / 2 ** 32; };
 
+// the competitive game: bots have nothing to say, so their speeches are short
+function club(s) {
+  const c = s.club;
+  const me = s.me;
+  const move = (name, value) => ['club', { move: name, value }];
+  const mean = p => p.role === 'mafia' || p.role === 'don'; // as far as this bot can see
+  const others = s.players.filter(p => p.alive && p.id !== me.id);
+  const luck = agreed(`${s.gameId}${me.id}${c.day}${c.stage}`);
+  if (c.turn === me.id) {
+    if (c.stage === 'best') return [c.best ? move('endTurn') : move('bestMove', shuffled(s.players.filter(p => p.id !== me.id)).slice(0, 3).map(p => p.id))];
+    const found = c.checks.filter(x => x.yes).map(x => x.target);
+    const open = others.filter(p => !(mean(me) && mean(p)) && !c.nominated.some(n => n.target === p.id));
+    const name = open.find(p => me.role === 'sheriff' && found.includes(p.id)) || (luck < 0.5 ? pick(open) : null);
+    const mayName = c.stage === 'speech' && name && !c.nominated.some(n => n.by === me.id);
+    return [...(mayName ? [move('nominate', name.id)] : []), move('endTurn')];
+  }
+  if (!me.alive) return [];
+  if (['deal', 'plan'].includes(c.stage)) return !c.done && (c.stage === 'deal' || mean(me)) ? [move('done')] : [];
+  if (c.stage === 'vote' && !c.vote.mine) {
+    const names = c.vote.candidates.filter(id => !mean(me) || !mean(s.players.find(p => p.id === id)));
+    return names[Math.floor(luck * names.length)] === c.vote.candidates[c.vote.index] ? [move('castVote', c.vote.candidates[c.vote.index])] : [];
+  }
+  if (c.stage === 'lift' && !c.lift.voted) return [move('liftVote', luck < 0.4)];
+  if (c.stage === 'shot' && mean(me)) {
+    const targets = others.filter(p => !mean(p)).sort((a, b) => agreed(`${s.gameId}${c.day}${a.id}`) - agreed(`${s.gameId}${c.day}${b.id}`));
+    const target = c.plan.find(id => others.some(p => p.id === id)) || targets[0]?.id;
+    return target && c.shot !== target ? [move('shoot', target)] : [];
+  }
+  if (c.stage === 'checks' && ['don', 'sheriff'].includes(me.role) && !c.checks.some(x => x.day === c.day)) {
+    return shuffled(others.filter(p => !(mean(me) && mean(p)) && !c.checks.some(x => x.target === p.id))).map(p => move('check', p.id));
+  }
+  return [];
+}
+
 function mafia(s) {
+  if (s.club) return club(s);
   const me = s.me;
   if (!me.alive) return [];
   if (s.phase === 'night') {

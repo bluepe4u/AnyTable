@@ -202,7 +202,8 @@ Room codes are masked, have no QR picture and stay out of links and the address 
 know is in a separate "secret window" that you keep out of the stream capture, and so are the moves
 that would give it away:
 - Mafia: role, teammates, night moves, results, secret chats, and where the Mafia's night voices play.
-  The game window looks the same whatever your role, with the night blurred.
+  The game window looks the same whatever your role, with the night blurred. Competitive Mafia too: the
+  Don's list, the shot, and the checks with their answers.
 - Find the spy: your card, the places you cross out, naming the place, and the final vote.
 - Poker: your cards, the name of your hand and the choices you make before your turn.
 - Kingdoms: your character, your hand, the cards you draw, and building from your hand.
@@ -216,7 +217,8 @@ page again after a reload (`public/secret.js`).
 normal page, and the viewers get a page of their own, `/live/`, added once as a browser source
 (1920 x 1080). It shows the table, who speaks, the votes, what happened so far and, at the end, the
 roles; the bottom right corner is free for a camera. The link is private to the account, follows it from
-room to room, and can be replaced in the same window.
+room to room, and can be replaced in the same window. In a competitive game a vote is shown once its call
+is over, as at the table.
 - `src/live.js` lists what a picture may hold, and the link takes no moves: no room code, chat, role or
   night move ever reaches it. A new game needs a view of its own there and `picture: true` in its
   `Streamer.use()`.
@@ -377,6 +379,34 @@ Default counts by player count (host can override in the lobby):
 **Host:** plays like everyone else. Host-only actions (start, remove player, force end night, end someone else's speech, skip to vote, close voting, back to lobby) sit in a separate panel and each needs a confirmation dialog plus a 1.5 s press-and-hold. Cancel is focused by default, Esc cancels, and the dialog closes itself if the game moves on.
 
 **Win:** Town wins when no Mafia remain; Mafia wins when they are at least as many as the town.
+
+### Competitive Mafia
+
+A second mode of the same room (Casual / Competitive in the lobby, or "Competitive table for ten" on
+the Mafia page): the strict game clubs play, for exactly ten, by voice. The site is the judge and the
+host has no say once it runs. Empty seats can be filled with bots.
+
+- **Roles:** six citizens, the Sheriff, the Don and two Mafia. Seats and roles are drawn, and roles stay
+  hidden until the end.
+- **First night:** everyone looks at their role, then the Mafia talk for a minute, once, and the Don can
+  leave them a list of up to five targets. Nobody is shot or checked.
+- **Day:** a minute of speech each, one nomination per speech, then a vote in the order of nomination.
+  A vote is final, and whoever doesn't vote votes for the last name. One nomination on day 1 means no
+  vote. After a tie the tied speak for 30 seconds and there's a second vote; the same tie again
+  asks whether all of them leave.
+- **Night:** the Mafia pick blind and only the same pick by all of them kills; then the Don looks for
+  the Sheriff and the Sheriff for the Mafia. Three nights in a row with nobody leaving is a draw.
+  Teammates and past checks are only on the role card, while it's held. Outside a player's own night
+  step, a glance at their page doesn't tell their side.
+- **Order:** only the speaker is heard. Cutting in gives five seconds and a foul; the third foul costs the
+  next speech and there is no fourth. More than half of the living can remove a player, which costs
+  the table a vote. A lost connection ends a turn after 15 seconds and the game after two minutes.
+- **Points:** 1 for a win, and the first one killed names three suspects for ¼ (two right) or ½ (three).
+  A saved table adds up its games into standings. Games with bots don't count.
+
+`src/mafia-club.js` holds the rules and every clock (`SECONDS`; no I/O, tested in
+`test/mafia-club.test.js`), run by the room in `src/game.js`; `public/club.js` draws the judge's card and
+the score sheet. Who may be heard goes through `Room.floor()` and is kept by the players' browsers.
 
 ## Structure
 
