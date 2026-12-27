@@ -163,6 +163,11 @@ Without both, `/discord/` doesn't exist. How it works is at the top of `src/disc
 long each start took, step by step and without names: `journalctl -u mafia | grep Discord`. Discord puts
 its own security header in place of ours, so test any idea that needs one of our headers there.
 
+A player's Discord profile shows which game is on. That needs five square pictures in the portal, under Rich
+Presence, Art Assets, named `houseruled`, `mafia`, `spy`, `tycoon` and `kingdoms`, and the player's yes when
+Discord asks. If Discord refuses our app the permission, players get in without it; the log says so
+(`Discord status`).
+
 Discord shows the games in a small wide box, so their pages look different there: `public/ds/discord.css`
 holds everything that differs, and `public/discord.js` draws the choice of games. On a computer a page is
 always laid out about 1320 by 740 and scaled to the box; a small box gets the layout of a phone held

@@ -716,6 +716,7 @@ const allSockets = () => [...io.sockets.sockets.values(), ...mono.sockets(), ...
 const roomSummary = room => ({
   game: 'mafia', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
   players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot, left: !!p.left })), spectators: room.spectators.length,
+  round: room.day, startedAt: room.startedAt, max: room.seats,
 });
 
 function newCode() {
