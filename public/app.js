@@ -474,9 +474,9 @@ const peek = on => {
   roleShown = on;
   if (state && state.me && state.phase !== 'lobby') renderGame();
 };
-roleCardEl.addEventListener('pointerdown', e => { e.preventDefault(); roleCardEl.setPointerCapture(e.pointerId); peek(true); });
+roleCardEl.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; e.preventDefault(); roleCardEl.setPointerCapture(e.pointerId); peek(true); }); // not for streamer mode's button in the card: it needs its own click
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) roleCardEl.addEventListener(ev, () => peek(false));
-roleCardEl.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); peek(true); } });
+roleCardEl.addEventListener('keydown', e => { if (!e.target.closest('button') && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); peek(true); } });
 roleCardEl.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') peek(false); });
 roleCardEl.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('blur', () => peek(false));
