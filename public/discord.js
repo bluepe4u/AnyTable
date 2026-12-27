@@ -276,10 +276,11 @@
 
     // ---------- the shared room ----------
     // the group's room now; follow it, unless the player is in the middle of a game or choosing
+    const roomNow = async () => (await call(`room?instance=${encodeURIComponent(instance)}`)).room;
     async function look() {
       if (working) return;
       const before = JSON.stringify(room);
-      const next = (await call(`room?instance=${encodeURIComponent(instance)}`)).room;
+      const next = await roomNow();
       if (working) return;
       room = next;
       const moved = room && room.code !== seat;
@@ -342,7 +343,8 @@
       working = true;
       for (const b of document.querySelectorAll('.dc-game')) b.disabled = true;
       try {
-        if (alone()) await leaveSeat();
+        // what we know can be from before the game began: nobody gives up a seat for that
+        if (alone()) { room = await roomNow(); if (alone()) await leaveSeat(); }
         room = (await call('room', { instance, game, was: room && room.code })).room;
         if (room) enter();
       } catch (e) {
@@ -435,11 +437,12 @@
     // ---------- what the game's page asks for ----------
     window.houseruled = {
       text,
-      pick() {
+      async pick() {
         if (!token) return;
         chosen = true;
-        picker();
-        look().catch(() => {});
+        // which games can be picked depends on the table as it is now, not as it was some seconds ago
+        await Promise.race([look().catch(() => {}), new Promise(done => setTimeout(done, 1500))]);
+        if (chosen) picker();
       },
       seated() { chosen = false; showGame(); ready(); fit(); mark('seat'); requestAnimationFrame(() => report('seat')); },
       // what the game's page stands on, for the edges a phone keeps free

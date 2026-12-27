@@ -54,6 +54,8 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 
 /* ---------- 2. every game's page: the bar ---------- */
 .ds[class*="on-"] .topbar :is(#topRoom, #leaveBtn, #boardBtn, .top-me) { display: none; }
+/* it moves the cards to a second browser window, which Discord may not let a game open */
+.ds[class*="on-"] #settingsMenu :is(.set-row:has(#streamerBtn), #streamerOpen) { display: none; }
 .ds[class*="on-"] .topbar { padding-block: 9px 7px; flex-wrap: nowrap; }
 .ds .dc-games-btn { margin: 0; flex: none; min-height: 44px; border-radius: 14px; background: var(--white); color: var(--ink); } .ds .dc-games-btn:hover:not(:disabled) { background: var(--white); }
 .ds .dc-title { margin: 0 0 0 4px; font: 400 1.75rem/1 var(--title); color: var(--on-floor); white-space: nowrap; } .ds:not([data-phase="lobby"]) .dc-title { display: none; }

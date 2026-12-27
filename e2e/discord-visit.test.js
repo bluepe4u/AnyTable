@@ -78,6 +78,11 @@ test('every game fits the box, from the lobby to the table', { timeout: 120000 }
     for (const sel of ['#startBtn', '#homeBtn', '#copyLink', '.lobby-players']) assert.equal(await ann.inGame(inside, sel), true, `${game}: ${sel}`);
     // the website's ways: the room's code, the way out, the leaderboard
     for (const sel of ['#topRoom', '#leaveBtn', '#boardBtn', '.invite']) assert.equal(await ann.game.locator(sel).first().isVisible(), false, `${game}: ${sel}`);
+    await ann.game.locator('#settingsBtn').click();
+    await ann.game.locator('#settingsMenu').waitFor();
+    assert.equal(await ann.game.locator('#streamerBtn').isVisible(), false, `${game}: streamer mode needs a second window`);
+    await ann.game.locator('#settingsBtn').click();
+    await ann.game.locator('#settingsMenu').waitFor({ state: 'hidden' });
     await begin(ann, 4);
     if (game === 'mafia') { await ann.game.locator('#revealCard').click(); await ann.game.locator('#revealDone').click(); }
     if (game === 'cit') await ann.inGame(() => { for (const o of document.querySelectorAll('.overlay')) o.classList.add('hidden'); });
@@ -241,10 +246,21 @@ test("a friend whose connection drops doesn't lose the game to another one", { t
   const [rosa, sam] = await Promise.all(['Rosa', 'Sam'].map(n => visit(n, 'i-dropped-1')));
   await pick(rosa, 'mono');
   await sam.game.locator('#lobby').waitFor();
+  let answers;
+  const held = new Promise(done => { answers = done; });
+  await sam.route(/\/api\/discord\/room\?/, async r => { await held; await r.continue(); });
   await quiet(sam);
   await begin(rosa, 1);
   await sam.game.locator('#game').waitFor();
   const code = await rosa.inGame(() => state.code);
+  // what the page knew of the table before the game began decides nothing
+  const open = () => sam.shell.locator('.dc-game:not([disabled])').filter({ visible: true }).count();
+  await sam.game.locator('#homeBtn').click();
+  await sam.waitForTimeout(300);
+  assert.equal(await open(), 0, 'nothing to pick before the server has answered');
+  answers();
+  await sam.shell.locator('.dc-game').first().waitFor();
+  assert.equal(await open(), 0, 'the game has begun');
   const address = sam.url(); // the same account when he is back
   await sam.goto('about:blank');
   await until(rosa, () => state.players.some(p => p.name === 'Sam' && !p.connected), 'Sam is still there');
