@@ -239,11 +239,13 @@ test('an Activity shares one room, also when two people pick at once', async t =
   live.phase = 'night';
   live.players = [{ name: 'Dana', connected: true }, { name: 'Eve', connected: false }];
   assert.deepStrictEqual((await call(`room?instance=${instance}`, eve)).room.players, ['Dana']);
+  assert.strictEqual((await call(`room?instance=${instance}`, eve)).room.seats, 2, 'Eve still has her seat');
   const pick = { instance, game: 'mono', was: a.room.code };
   assert.strictEqual((await call('room', eve, pick)).error, 'err.tableBusy');
   live.players[0].connected = false;
   live.players.push({ name: 'Bot Anna', connected: true, bot: true }); // bots don't hold a table
   const seen = async who => (await call(`room?instance=${instance}`, who)).room;
+  assert.strictEqual((await seen(eve)).seats, 2, 'bots are not counted');
   assert.deepStrictEqual([(await seen(eve)).players, (await seen(eve)).join], [[], false], 'a game nobody is in is not opened by itself');
   live.seats = [Object.values(users.users).find(u => u.username === 'Dana').id];
   assert.strictEqual((await seen(token)).join, true, 'but Dana, back after a reload, goes to her seat');

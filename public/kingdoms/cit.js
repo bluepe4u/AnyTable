@@ -556,7 +556,8 @@ function fitRow2(row, n) {
   fitRow(row, n, { aspect: 0.92, min: 26, max: 62 });
   row.classList.add('tiny');
 }
-new ResizeObserver(() => { if (state && state.game && !$('#game').classList.contains('hidden')) fitTable(); }).observe(document.body);
+// in the next frame: fitting changes the size it watches, which the browser reports as an error
+new ResizeObserver(() => requestAnimationFrame(() => { if (state && state.game && !$('#game').classList.contains('hidden')) fitTable(); })).observe(document.body);
 fitsScreen.addEventListener('change', () => fitTable());
 
 // ---------- hover card: an opponent's city in detail ----------

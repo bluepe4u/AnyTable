@@ -236,3 +236,23 @@ test('alone with bots: another game is asked about, then the table changes', { t
   assert.notEqual(await ann.inGame(() => state.code), code);
   await done(ann);
 });
+
+test("a friend whose connection drops doesn't lose the game to another one", { timeout: 60000 }, async () => {
+  const [rosa, sam] = await Promise.all(['Rosa', 'Sam'].map(n => visit(n, 'i-dropped-1')));
+  await pick(rosa, 'mono');
+  await sam.game.locator('#lobby').waitFor();
+  await quiet(sam);
+  await begin(rosa, 1);
+  await sam.game.locator('#game').waitFor();
+  const code = await rosa.inGame(() => state.code);
+  const address = sam.url(); // the same account when he is back
+  await sam.goto('about:blank');
+  await until(rosa, () => state.players.some(p => p.name === 'Sam' && !p.connected), 'Sam is still there');
+  await rosa.game.locator('#homeBtn').click();
+  await rosa.shell.locator('#leaveNow').waitFor(); // her own seat she can give up
+  assert.equal(await rosa.shell.locator('.dc-game:not([disabled])').count(), 0, "not Sam's game");
+  await sam.goto(address);
+  await sam.game.locator('#game').waitFor();
+  assert.deepEqual(await sam.inGame(() => [state.code, state.players.find(p => p.id === state.me.id).name]), [code, 'Sam']);
+  await done(rosa, sam);
+});

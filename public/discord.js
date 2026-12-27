@@ -351,9 +351,10 @@
       } finally { working = false; }
     }
 
-    // in the middle of a game with nobody but bots: free to drop it for another one
+    // in the middle of a game with nobody but bots: free to drop it for another one. Someone whose
+    // connection dropped still has a seat, and comes back to it
     const seated = () => !!room && seat === room.code && phase() !== 'home';
-    const alone = () => seated() && midGame() && room.players.length < 2;
+    const alone = () => seated() && midGame() && room.seats < 2;
     // the game's own page gives the seat up; it then asks for this choice of games by itself
     async function leaveSeat() {
       await $('game').firstChild.contentWindow.send('leave');

@@ -496,6 +496,7 @@ function tokenXY(sq, k, n) {
   const dx = n > 1 ? Math.cos(angle) * spread : 0;
   const dy = n > 1 ? Math.sin(angle) * spread : 0;
   const box = el.offsetParent;
+  if (!box) return [0, 0]; // out of sight: Discord's choice of games lies over the page
   return [box.offsetLeft + box.clientLeft + el.offsetLeft + w / 2 + dx, box.offsetTop + box.clientTop + el.offsetTop + h / 2 + dy];
 }
 const tf = ([x, y], lift = 0, scale = 1) => `translate(${x}px, ${y - lift}px) translate(-50%, -50%) scale(${scale})`;
@@ -565,7 +566,8 @@ async function leapTo(pid, el, sq, ms, cls) {
 async function playPath(lm, { afterDice }) {
   const pid = lm.pid;
   const el = tokenEl(pid);
-  const quick = !el || reducedMotion() || document.hidden || moveBacklog > 2;
+  // no width: the frame around the page is hidden (Discord)
+  const quick = !el || reducedMotion() || document.hidden || !innerWidth || moveBacklog > 2;
   const draws = lm.segs.filter(sg => sg.kind === 'draw');
   if (quick) {
     if (draws.length) showCard(draws[draws.length - 1]);

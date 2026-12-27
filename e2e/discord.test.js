@@ -307,8 +307,9 @@ test('another Discord account in the same browser does not get the seat of the o
   await ann.addInitScript(() => {
     let io, last;
     const note = s => { const now = s.me && [...s.players, ...s.spectators].find(p => p.id === s.me.id)?.name; if (now && now !== last) held(last = now); };
-    // listening from the moment the page makes its socket
-    Object.defineProperty(window, 'io', { set(v) { io = v; }, get: () => io && ((...args) => io(...args).on('state', note)) });
+    // listening from the moment the page makes its socket. WebKit can run this twice in one window: in the
+    // empty page a frame starts with, and in the real one
+    Object.defineProperty(window, 'io', { configurable: true, set(v) { io = v; }, get: () => io && ((...args) => io(...args).on('state', note)) });
   });
   await ann.opens('Zoe');
   await ann.game.locator('#game').waitFor();
