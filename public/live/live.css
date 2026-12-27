@@ -29,7 +29,7 @@ body { overflow: hidden; }
 
 /* ---------- what is going on ---------- */
 .banner { position: absolute; left: 3rem; top: 3rem; right: 3rem; height: 15rem; display: flex; align-items: center; gap: 2.6rem; padding: 0 3.4rem 0 2rem; border-radius: 3.6rem; background: #fff; box-shadow: 0 .8rem 0 rgba(27, 21, 48, .3); }
-.banner > div:last-child { min-width: 0; }
+.banner > div:last-child { flex: 1; min-width: 0; } /* all the room there is, however long the texts are: they are fitted into it */
 .banner h1 { font-size: 5.4rem; white-space: nowrap; }
 .banner p { margin-top: .5rem; font-size: 3.1rem; color: var(--ink-2); white-space: nowrap; }
 .clock { flex: none; position: relative; width: 11rem; height: 11rem; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--c, var(--violet)) calc(var(--p, 1) * 360deg), var(--lilac) 0); font-size: 3.1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -37,7 +37,7 @@ body { overflow: hidden; }
 .clock span { position: relative; }
 .clock.low { --c: var(--red); color: #b3200c; }
 .clock.none { display: none; }
-.clock.none + div { padding-left: 1.6rem; }
+.clock.none + div { margin-left: 1.6rem; }
 
 /* ---------- the table ---------- */
 #table { position: absolute; left: 3rem; top: 21rem; right: 3rem; bottom: 2rem; }

@@ -13,6 +13,7 @@ const { SQUARES } = require('../src/monopoly/board');
 const { seeded, table, wholeGame } = require('../test/play-kingdoms');
 const town = require('../test/play-tycoon');
 
+process.env.TEST_SOFTWARE_WEBGL = '1'; // flat tables: WebKit calls a 3D file cut off by going to another game a script error
 let browser, server;
 before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
 after(async () => { await browser?.close(); await server?.stop(); });
@@ -440,11 +441,13 @@ test('Tycoon: a piece walks before anything comes of its roll, then the streets,
   await move(room => { room.start(room.hostId); room.g.order = room.players.map(p => p.id); room.g.turnIdx = 0; room.beginTurn(room.g.order[0]); });
   const title = async text => { await live.waitForFunction(x => $('#title').textContent === x, text).catch(async () => assert.equal(await live.locator('#title').innerText(), text)); };
   const cash = name => live.locator('.seat', { has: live.locator('.name', { hasText: name }) }).locator('.count').innerText(), desk = () => live.locator('.desk').innerText().then(x => x.replace(/\s+/g, ' '));
-  // what is drawn while the piece is on its way, and the first thing that is there once it has come: seen at every frame
+  // what is drawn while the piece is on its way, seen at every frame, and the walk itself to look at afterwards
   const watch = () => live.evaluate(() => {
     window.frames = [];
-    const look = () => { frames.push({ title: $('#title').textContent, cash: [...document.querySelectorAll('.seat .count')].map(e => e.textContent).join(), desk: $('.desk').innerText.trim(), x: $('.walker').getBoundingClientRect().x }); window.watching = requestAnimationFrame(look); };
+    const look = () => { frames.push({ title: $('#title').textContent, cash: [...document.querySelectorAll('.seat .count')].map(e => e.textContent).join(), desk: $('.desk').innerText.trim() }); window.watching = requestAnimationFrame(look); };
     look();
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (...args) { const walk = animate.apply(this, args); if (this.matches('.walker')) window.walk = walk; return walk; };
   });
   const seen = () => live.evaluate(() => { cancelAnimationFrame(watching); return frames; });
   await title(`${me} is about to roll`);
@@ -454,8 +457,18 @@ test('Tycoon: a piece walks before anything comes of its roll, then the streets,
   await page.evaluate(() => send('roll'));
   await title(`${me} is deciding: Chocolate Sq`);
   const way = (await seen()).filter(f => f.title === `${me} is on the move`);
-  assert.ok(way.length > 3 && way.every(f => f.cash === '$1,500,$1,500,$1,500' && !f.desk), 'until it has come nobody sees where it goes');
-  assert.ok(new Set(way.map(f => Math.round(f.x))).size > 3, 'the piece really moves');
+  assert.ok(way.length && way.every(f => f.cash === '$1,500,$1,500,$1,500' && !f.desk), 'until it has come nobody sees where it goes');
+  const steps = await live.evaluate(() => { // a slow machine draws only a few frames of it, so it's played again and stopped after each step
+    const squares = [...$('.squares').children].slice(0, 11).map(e => e.getBoundingClientRect()); // the row it starts in
+    walk.pause();
+    return [900, 1070, 1240, 1410].map(ms => {
+      walk.currentTime = ms;
+      const { x, width } = walk.effect.target.getBoundingClientRect(), middle = x + width / 2;
+      return squares.findIndex(r => middle > r.left && middle < r.right);
+    });
+  });
+  assert.deepEqual(steps, [0, 1, 2, 3], 'it goes from square to square');
+  await live.evaluate(() => walk.cancel());
   assert.match(await desk(), /^Chocolate Square Price \$70 Rent \$5$/i);
   await picture(live, 'live-tycoon-2-buy');
   await page.evaluate(() => send('buy'));
