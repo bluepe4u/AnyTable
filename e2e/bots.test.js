@@ -94,7 +94,7 @@ test('one person plays each game with bots', { concurrency: true, timeout: 20000
     t.test('Poker for a few hands, and again with bots that lost their chips', async () => {
       const p = await open('poker');
       await p.play(v => v.game.handN >= 3);
-      await p.send('finish');
+      assert.equal((await p.send('finish')).ok, true, p.refused.at(-1));
       await p.play(ended);
       await p.send('restart');
       await until('back in the lobby', () => p.view.phase === 'lobby');
