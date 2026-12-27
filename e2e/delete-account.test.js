@@ -121,7 +121,14 @@ test('a guest types the name, and not while a game is running', { timeout: 90000
   await clearDialogs(page);
   await openDeletion(page);
   assert.equal(await page.locator('#deleteForm .danger').count(), 0, 'nothing to press');
-  await page.click(`#deleteForm a[href*="room=${code}"]`); // the way back to it
+  assert.match(await page.locator('#deleteForm a').getAttribute('href'), new RegExp(`room=${code}`));
+  // on a stream the code stays hidden, and the way back to the game works all the same
+  await page.evaluate(() => localStorage.setItem('mafia.streamer', 'on'));
+  await openPage(page, server.url);
+  await visible(page, '#playCard');
+  await openDeletion(page);
+  assert.ok(!(await page.locator('#deleteForm').innerHTML()).replace(/data-room-link="[^"]*"/, '').includes(code));
+  await page.click('#deleteForm a');
   await visible(page, '#game');
   await page.evaluate(() => send('leave'));
   await openPage(page, server.url);

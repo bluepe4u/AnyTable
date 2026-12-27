@@ -1133,20 +1133,24 @@ body[data-theme="mono"]:not(.halloween) { --accent: #9ca3af; --accent-soft: rgba
 .rounds-list { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
 
 /* ---------- streamer mode ---------- */
-.qr.masked { filter: blur(9px); }
+body.streamer #joinCode { -webkit-text-security: disc; }
+#streamerBtn[aria-pressed="true"], #streamerBtn[aria-pressed="true"]:hover { background: var(--ink); color: #fff; }
 body.streamer-night #table .seat { filter: blur(7px) saturate(.4); pointer-events: none; transition: filter .4s; }
 body.streamer-night #table .felt { filter: blur(3px); }
 body.streamer .room-pill .code { letter-spacing: .2em; }
 .role-box #secretBtn { margin-top: 10px; }
-.secret-window { padding: 14px; background: var(--bg, #0a0a0f); }
-.secret-root { display: flex; flex-direction: column; gap: 12px; max-width: 520px; margin: 0 auto; }
+.ds.secret-window { display: block; padding: 14px; background: var(--floor); }
+.secret-window > :not(.toast) { max-width: 520px; margin: 0 auto; }
+.secret-window:not(.lost) #secretLost, .secret-window.lost #secretRoot { display: none; }
+.secret-root { display: flex; flex-direction: column; gap: 12px; }
 .secret-root .card { padding: 14px 16px; }
 .secret-root h3 { margin: 0 0 8px; }
-.secret-head { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 12px; background: rgba(229, 72, 77, .14); border: 1px solid rgba(229, 72, 77, .4); }
+.secret-head { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px 12px; color: var(--on-floor); }
 .s-targets { display: flex; flex-direction: column; gap: 6px; }
 .s-targets button { text-align: left; }
 .s-chat { list-style: none; margin: 0 0 8px; padding: 0; max-height: 220px; overflow-y: auto; font-size: .88rem; line-height: 1.5; display: flex; flex-direction: column; gap: 2px; }
 .secret-root form input { flex: 1; min-width: 0; }
+.secret-root p { margin: 0 0 10px; }
 
 /* poker: the best hand in a profile, as small cards */
 .mini-cards { display: inline-flex; gap: 3px; vertical-align: middle; }

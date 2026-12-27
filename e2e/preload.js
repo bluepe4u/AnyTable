@@ -34,3 +34,10 @@ process.on('message', ({ id, op, code, body }) => {
     process.send({ id, error: e.stack });
   }
 });
+
+// the rooms of the other games, for op 'room'
+const others = [require('../src/spyfall/game').SpyRoom, require('../src/poker/game').PokerRoom, require('../src/citadels/game').CitRoom];
+for (const { prototype } of others) {
+  const { touch: changed } = prototype;
+  prototype.touch = function () { rooms.set(this.code, this); return changed.call(this); };
+}
