@@ -303,6 +303,22 @@ test('alone with bots: another game is asked about, then the table changes', { t
   await done(ann);
 });
 
+test('a friend who left a game for good no longer keeps the others from changing it', { timeout: 90000 }, async () => {
+  await Promise.all(Object.entries({ mafia: 2, mono: 1, spy: 1, cit: 1 }).map(async ([game, bots]) => {
+    const [ann, ben] = [await visit('Ann', `i-left-${game}`), await visit('Ben', `i-left-${game}`, { box: 'phone' })];
+    await pick(ann, game);
+    await ben.game.locator('#lobby').waitFor();
+    await begin(ann, bots);
+    await ben.game.locator('#game').waitFor();
+    await ann.inGame(() => document.querySelector('#homeBtn').click());
+    await ann.shell.locator('.dc-now').waitFor();
+    assert.equal(await ann.shell.locator('.dc-game:not([disabled])').count(), 0, `${game}: Ben is still playing`);
+    assert.ok((await ben.inGame(() => send('leave', {}))).ok);
+    await ann.shell.locator('.dc-game:not([disabled])').nth(3).waitFor();
+    await done(ann, ben);
+  }));
+});
+
 test("a friend whose connection drops doesn't lose the game to another one", { timeout: 60000 }, async () => {
   const [rosa, sam] = await Promise.all(['Rosa', 'Sam'].map(n => visit(n, 'i-dropped-1')));
   await pick(rosa, 'mono');
