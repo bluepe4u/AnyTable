@@ -72,9 +72,9 @@ function busy(s, user, { was } = {}) {
   s.users.setAvatar(ann, PNG);
   s.users.recordGame([user, ann].map(u => ({ userId: u.id, role: 'cop', team: 'town', won: true, survived: true, players: 5 })));
   s.users.addBadge(ann, '🐸', 'Frog', user.id);
-  s.users.applyRating(ann.id, 0, 1, user.id);
-  s.users.applyRating(user.id, 0, -1, ann.id);
-  s.users.applyRating(bea.id, 0, 1, ann.id);
+  // who rated whom, from when there were likes: still stored, though nothing reads it
+  const ratingLog = [[user, ann], [ann, user], [ann, bea]].map(([from, to]) => ({ from: from.id, to: to.id }));
+  dbFor(s.dir).q.set.run('users.ratingLog', JSON.stringify(ratingLog));
   s.users.addChips(ann, 5, 'gift', { from: user.id });
   const open = s.users.createInvite(user.id);
   const half = s.users.createInvite(user.id, { maxUses: 5 });
@@ -125,7 +125,7 @@ function busy(s, user, { was } = {}) {
     { kind: 'lot', from: user.id, to: bea.id, title: 'long done', status: 'received' },
     { kind: 'lot', from: ann.id, to: bea.id, title: 'theirs' },
   ]);
-  return { ann, bea, open, half, owned, left, joined, alone, lobby, ended, watched, past };
+  return { ann, bea, ratingLog, open, half, owned, left, joined, alone, lobby, ended, watched, past };
 }
 
 for (const [kind, make] of [
@@ -139,7 +139,7 @@ for (const [kind, make] of [
     const was = kind === 'a website account' ? 'Quibble' : undefined;
     const b = busy(s, user, { was });
     // the files from before the database, still lying there
-    fs.writeFileSync(path.join(s.dir, 'users.json.migrated'), JSON.stringify({ users: copy(s.users.users), sessions: s.users.sessions, invites: s.users.invites, ratingLog: s.users.ratingLog }));
+    fs.writeFileSync(path.join(s.dir, 'users.json.migrated'), JSON.stringify({ users: copy(s.users.users), sessions: s.users.sessions, invites: s.users.invites, ratingLog: b.ratingLog }));
     fs.writeFileSync(path.join(s.dir, 'archive.json.migrated'), JSON.stringify({ games: s.archive.games }));
     fs.writeFileSync(path.join(s.dir, 'rooms.json.migrated'), JSON.stringify([...s.mafia.rooms.values()]));
     await s.kv.set('verify:aaa', JSON.stringify({ id: user.id, email: user.email }), 1000);
@@ -161,7 +161,7 @@ for (const [kind, make] of [
     rest[b.ann.id].badges[0].by = null;
     rest[b.ann.id].chipLog.find(x => x.from).from = null;
     assert.deepStrictEqual(now.users.users, rest);
-    assert.deepStrictEqual(now.users.ratingLog.map(r => r.to), [b.bea.id]);
+    assert.deepStrictEqual(JSON.parse(dbFor(s.dir).q.get.get('users.ratingLog').value), [{ from: b.ann.id, to: b.bea.id }]);
     // the same games, with another name in one place each
     const name = was || user.username;
     const swap = x => JSON.parse(JSON.stringify(x).replaceAll(user.id, '?').replace(new RegExp(name, 'gi'), 'Deleted player').replaceAll('"?"', 'null'));
@@ -307,15 +307,6 @@ test('stopped halfway, the account is still there, and deleting it again finishe
   const now = again.restart();
   assert.deepStrictEqual(leftovers(s.dir, ['Zorander', user.id, 'secret.person@example.com']), []);
   assert.deepStrictEqual(now.archive.games[0].players.map(p => p.name), ['Deleted player', 'Ann', 'Dot']);
-});
-
-test('ratings go too, also when nothing reads them any more', async () => {
-  const s = site();
-  const [ann, bea, cid] = ['Ann', 'Bea', 'Cid'].map(n => member(s, n));
-  s.save();
-  dbFor(s.dir).q.set.run('users.ratingLog', JSON.stringify([{ from: bea.id, to: ann.id }, { from: ann.id, to: bea.id }, { from: ann.id, to: cid.id }]));
-  await s.forget(bea);
-  assert.deepStrictEqual(JSON.parse(dbFor(s.dir).q.get.get('users.ratingLog').value), [{ from: ann.id, to: cid.id }]);
 });
 
 test('an unpaid settlement keeps the name for the other player until it is settled', async () => {

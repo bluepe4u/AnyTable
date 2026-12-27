@@ -14,7 +14,7 @@ const { startServer, guest, visitor, openPage, clearDialogs, SIZES } = require('
 const today = new Date().toLocaleDateString('sv'); // had the daily chips: no message about them
 const account = (id, username, more = {}) => {
   const salt = `salt-${id}`;
-  return { id, username, email: `${username.toLowerCase()}@example.com`, emailVerified: true, salt, hash: crypto.scryptSync('secret1', salt, 64).toString('hex'), avatar: null, likes: 0, dislikes: 0, createdAt: 1, chips: 100, chipLog: [], daily: { last: today, streak: 1 }, ...more };
+  return { id, username, email: `${username.toLowerCase()}@example.com`, emailVerified: true, salt, hash: crypto.scryptSync('secret1', salt, 64).toString('hex'), avatar: null, createdAt: 1, chips: 100, chipLog: [], daily: { last: today, streak: 1 }, ...more };
 };
 const IDS = { ada: 'a'.repeat(16), rob: 'b'.repeat(16), cleo: 'c'.repeat(16), dina: 'd'.repeat(16) };
 // what an older version left behind: Rob was called Bertram when he played with Cleo

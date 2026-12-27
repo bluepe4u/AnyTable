@@ -231,7 +231,7 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, k
     }
   }
 
-  // Who rated whom. Cleaned where it's stored, as the users' store may not read it (any more).
+  // Who rated whom, from when games had likes: still stored, though the users' store doesn't read it.
   function forgetRatings({ id }) {
     const saved = new Saved(dataDir, 'users', { ratingLog: 'value' });
     const { ratingLog } = saved.load();

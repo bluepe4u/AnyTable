@@ -17,8 +17,6 @@ const MIN_PASSWORD = 4;
 const MAX_AVATAR_BYTES = 1024 * 1024;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 10;
-const RATING_LOG_KEEP = 5000;
-const LOWEST_SCORE = -10; // the bottom decency status starts here
 // signup: anyone may create an account (off: only with an invite from the admin)
 const DEFAULT_FEATURES = { family: false, voice: true, transcripts: true, signup: true };
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
@@ -82,11 +80,10 @@ const emptyStats = () => ({
 
 class UserStore {
   constructor(dir) {
-    this.store = new Saved(dir, 'users', { users: 'map', sessions: 'map', invites: 'map', ratingLog: 'value', features: 'value' }, 'users.json');
+    this.store = new Saved(dir, 'users', { users: 'map', sessions: 'map', invites: 'map', features: 'value' }, 'users.json');
     this.avatarDir = path.join(dir, 'avatars');
-    this.users = {}; // id -> { id, username, salt, hash, avatar, likes, dislikes, createdAt }
+    this.users = {}; // id -> { id, username, salt, hash, avatar, createdAt }
     this.sessions = {}; // sha256(token) -> userId
-    this.ratingLog = []; // [{ from, to, value, at }]: who rated whom, for the admin
     this.invites = {}; // code -> { createdBy, createdAt, maxUses, uses, usedBy, tableId, admin }
     // site-wide switches from the admin panel; a feature that's off is hidden in every lobby
     this.features = { ...DEFAULT_FEATURES };
@@ -95,7 +92,6 @@ class UserStore {
     const data = this.store.load();
     this.users = data.users || {};
     this.sessions = data.sessions || {};
-    this.ratingLog = data.ratingLog || [];
     this.invites = data.invites || {};
     this.features = { ...DEFAULT_FEATURES, ...data.features };
   }
@@ -104,7 +100,7 @@ class UserStore {
   write() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
-    this.store.save({ users: this.users, sessions: this.sessions, ratingLog: this.ratingLog, invites: this.invites, features: this.features });
+    this.store.save({ users: this.users, sessions: this.sessions, invites: this.invites, features: this.features });
   }
 
   saveNow() {
@@ -159,7 +155,7 @@ class UserStore {
     const mail = invite?.admin && !email ? null : this.cleanEmail(email);
     if (password.length < MIN_PASSWORD) throw new GameError('err.passwordShort', { min: MIN_PASSWORD });
     if (this.byName(username)) throw new GameError('err.usernameTaken');
-    const user = { id: crypto.randomBytes(8).toString('hex'), username, email: mail, emailVerified: false, ...hashPassword(password), avatar: null, likes: 0, dislikes: 0, createdAt: Date.now() };
+    const user = { id: crypto.randomBytes(8).toString('hex'), username, email: mail, emailVerified: false, ...hashPassword(password), avatar: null, createdAt: Date.now() };
     if (invite?.admin) user.admin = true;
     this.users[user.id] = user;
     if (invite) {
@@ -181,7 +177,7 @@ class UserStore {
     if (!USERNAME_RE.test(base)) throw new GameError('err.usernameInvalid', { min: 2, max: 20 });
     let username = base;
     for (let n = 2; this.byName(username); n++) username = `${base} ${n}`;
-    const user = { id: crypto.randomBytes(8).toString('hex'), username, guest: true, avatar: null, likes: 0, dislikes: 0, createdAt: Date.now(), lastSeen: Date.now() };
+    const user = { id: crypto.randomBytes(8).toString('hex'), username, guest: true, avatar: null, createdAt: Date.now(), lastSeen: Date.now() };
     this.users[user.id] = user;
     this.claimDaily(user); // the welcome chips (and today's bonus), so a poker buy-in works at once
     return { user, token: this.newSession(user) };
@@ -455,43 +451,12 @@ class UserStore {
     this.save();
   }
 
-  // Apply a change of one player's rating of another: old/new are -1, 0 or 1.
-  applyRating(targetId, oldValue, newValue, fromId = null) {
-    const u = this.users[targetId];
-    if (!u) return;
-    u.likes += (newValue === 1) - (oldValue === 1);
-    u.dislikes += (newValue === -1) - (oldValue === -1);
-    if (fromId) {
-      this.ratingLog.push({ from: fromId, to: targetId, value: newValue, at: Date.now() });
-      if (this.ratingLog.length > RATING_LOG_KEEP) this.ratingLog.splice(0, this.ratingLog.length - RATING_LOG_KEEP);
-    }
-    this.save();
-  }
-
-  // Who currently dislikes this user: each rater's latest rating per game counts, as logged.
-  dislikedBy(userId) {
-    const latest = new Map();
-    for (const r of this.ratingLog) if (r.to === userId) latest.set(r.from, r.value);
-    return [...latest].filter(([, v]) => v === -1).map(([from]) => this.users[from]?.username).filter(Boolean);
-  }
-
   // ---------- admin ----------
   adminView(user) {
     return {
       ...this.publicProfile(user),
       email: user.email || null, emailVerified: !!user.emailVerified,
-      rawLikes: user.likes, rawDislikes: user.dislikes,
-      bonus: user.bonus || 0, dislikeShield: !!user.dislikeShield, admin: !!user.admin,
-      dislikedBy: this.dislikedBy(user.id),
     };
-  }
-
-  setKarma(user, { bonus, dislikeShield, lowest }) {
-    if (bonus !== undefined) user.bonus = Math.max(-1000, Math.min(1000, Math.round(Number(bonus) || 0)));
-    if (dislikeShield !== undefined) user.dislikeShield = !!dislikeShield;
-    // put the user right at the start of the lowest status, whatever their ratings
-    if (lowest) user.bonus = LOWEST_SCORE - (this.publicProfile({ ...user, bonus: 0 }).score);
-    this.save();
   }
 
   gift(user, itemId) {
@@ -731,17 +696,11 @@ class UserStore {
   // What other players (and the user) get to see.
   publicProfile(user) {
     if (!user) return null;
-    // with the dislike shield, every dislike comes with a like, so dislikes never lower the score
-    const likes = user.likes + (user.dislikeShield ? user.dislikes : 0);
     const inventory = (user.inventory || []).filter(i => ITEMS[i]);
     return {
       id: user.id,
       username: user.username,
       avatar: user.avatar ? `/avatars/${user.avatar}` : null,
-      likes,
-      dislikes: user.dislikes,
-      // guests aren't rated: no score, no decency status
-      score: user.guest ? null : likes - user.dislikes + (user.bonus || 0),
       guest: !!user.guest,
       stats: { ...emptyStats(), ...user.stats },
       monoStats: { ...emptyMonoStats(), ...user.monoStats },
