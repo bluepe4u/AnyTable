@@ -1463,15 +1463,15 @@ async function renderAdminUsers() {
   }
 }
 
-// ---------- site features (admin): switch family mode, voice chat, transcripts on or off ----------
+// ---------- site features (admin): switch sign-up, family mode, voice chat on or off ----------
 async function renderAdminFeatures() {
   const res = await fetch('/api/features').then(r => r.json()).catch(() => null);
   if (!res || !res.ok || adminTab !== 'features') return;
   const f = res.features;
   const body = $('#adminBody');
   body.innerHTML = `<p class="muted small-text">${esc(t('features.hint'))}</p>
-    <div class="checks feature-list">${['signup', 'voice', 'transcripts', 'family'].map(k => `
-      <label class="check"><input type="checkbox" class="switch" data-feature="${k}" ${f[k] ? 'checked' : ''} ${k === 'transcripts' && !f.voice ? 'disabled' : ''}>
+    <div class="checks feature-list">${['signup', 'voice', 'family'].map(k => `
+      <label class="check"><input type="checkbox" class="switch" data-feature="${k}" ${f[k] ? 'checked' : ''}>
         <span>${esc(t('features.' + k))}</span><small class="hint">${esc(t('features.' + k + '.hint'))}</small></label>`).join('')}</div>`;
   for (const input of body.querySelectorAll('[data-feature]')) {
     input.onchange = async () => {
@@ -1655,24 +1655,8 @@ async function followTable(call, mine = false) {
   await go();
 }
 
-// ---------- Mafia rounds: the AI's live notes, and who votes together (from the votes) ----------
-// One day's note: summary, who accused / defended whom, who seems to play together, quotes.
-function roundNoteHtml(r, retro) {
-  const n = r.note;
-  const dots = k => '●'.repeat(k) + '○'.repeat(3 - k);
-  return `<section class="round-note">
-    <h4>${esc(t('archive.day', { n: r.day }))}</h4>
-    <p>${esc(n.summary)}</p>
-    ${n.accusations.length ? `<div class="rn-block"><span class="rn-label">${esc(t('rounds.accused'))}</span><ul>${n.accusations.map(a => `<li><b>${esc(a.from)}</b> → <b>${esc(a.to)}</b> <span class="rn-dots" title="${esc(t('rounds.strength'))}">${dots(a.strength)}</span>${a.why ? ` <span class="muted">${esc(a.why)}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
-    ${n.defenses.length ? `<div class="rn-block"><span class="rn-label">${esc(t('rounds.defended'))}</span><ul>${n.defenses.map(d => `<li><b>${esc(d.from)}</b> 🛡 <b>${esc(d.to)}</b></li>`).join('')}</ul></div>` : ''}
-    ${n.alliances.length ? `<div class="rn-block"><span class="rn-label">${esc(t('rounds.together'))}</span><ul>${n.alliances.map(a => `<li><b>${a.players.map(esc).join(' + ')}</b>${a.why ? ` <span class="muted">${esc(a.why)}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
-    ${n.suspects.length ? `<div class="rn-block"><span class="rn-label">${esc(t('rounds.suspects'))}</span><div class="badge-row">${n.suspects.map(x => `<span class="badge-chip">${esc(x.name)}${x.by.length ? ` <span class="muted">← ${x.by.map(esc).join(', ')}</span>` : ''}</span>`).join('')}</div></div>` : ''}
-    ${n.quotes.length ? `<div class="rn-quotes">${n.quotes.map(q => `<blockquote>«${esc(q.text)}» <span class="muted">— ${esc(q.name)}</span></blockquote>`).join('')}</div>` : ''}
-    ${retro ? `<p class="rn-retro">✨ ${esc(retro)}</p>` : ''}
-  </section>`;
-}
-
-// Pairs who voted for the same target most often, from the actual votes (no AI involved).
+// ---------- Mafia: who votes together ----------
+// Pairs who voted for the same target most often.
 // history: [{ type: 'vote', votes: { voterId: targetId | 'skip' } }], name(id)
 function votePairs(history, name) {
   const pair = {};
@@ -1692,41 +1676,8 @@ function votePairs(history, name) {
 }
 function votePairsHtml(pairs) {
   if (!pairs.length) return '';
-  return `<div class="rn-block vote-pairs"><span class="rn-label">${esc(t('rounds.votedTogether'))}</span>
-    <ul>${pairs.map(p => `<li><b>${p.names.map(esc).join(' + ')}</b> <span class="muted">${esc(t('rounds.votedOf', { n: p.same, of: p.both }))}</span></li>`).join('')}</ul></div>`;
-}
-
-// ---------- after a Mafia game: the AI's read and the voice transcript ----------
-function insightsHtml(ins) {
-  if (!ins) return '';
-  const line = p => `<li><b>${esc(p.name)}</b> — ${esc(p.line)}${p.accused && p.accused.length ? ` <span class="muted small-text">(${esc(t('insights.accused', { names: p.accused.join(', ') }))})</span>` : ''}</li>`;
-  return `<section class="insights">
-    <h3>✨ ${esc(t('insights.title'))}</h3>
-    <p>${esc(ins.summary)}</p>
-    ${ins.mvp || ins.bestBluff ? `<div class="badge-row">${ins.mvp ? `<span class="badge-chip">🏆 ${esc(t('insights.mvp'))}: ${esc(ins.mvp)}</span>` : ''}${ins.bestBluff ? `<span class="badge-chip">🎭 ${esc(t('insights.bluff'))}: ${esc(ins.bestBluff)}</span>` : ''}</div>` : ''}
-    ${ins.moments.length ? `<ul class="insight-moments">${ins.moments.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
-    ${ins.players.length ? `<ul class="insight-players">${ins.players.map(line).join('')}</ul>` : ''}
-    ${ins.pairs && ins.pairs.length ? `<div class="rn-block"><span class="rn-label">${esc(t('rounds.realPairs'))}</span><ul>${ins.pairs.map(p => `<li><b>${p.players.map(esc).join(' + ')}</b> — ${esc(p.note)}</li>`).join('')}</ul></div>` : ''}
-    <p class="muted small-text">${esc(t('insights.note'))}</p>
-  </section>`;
-}
-// all of a game's round notes, with the AI's look back at each day once roles are known
-function roundsHtml(notes, ins) {
-  if (!notes || !notes.length) return '';
-  const retro = day => ins && ins.rounds && (ins.rounds.find(r => r.day === day) || {}).note;
-  return `<details class="transcript rounds-details"><summary>${esc(t('rounds.title', { n: notes.length }))}</summary><div class="rounds-list">${notes.map(r => roundNoteHtml(r, retro(r.day))).join('')}</div></details>`;
-}
-function transcriptHtml(lines) {
-  if (!lines || !lines.length) return '';
-  const tag = l => (l.channel === 'mafia' ? ` <span class="tag mafia">${esc(t('voice.ch.mafia'))}</span>` : l.channel === 'dead' ? ` <span class="tag">${esc(t('voice.ch.out'))}</span>` : '');
-  let last = '';
-  const rows = lines.map(l => {
-    const head = `${l.phase}:${l.day}`;
-    const sep = head !== last ? `<li class="tr-sep">${esc(t(l.phase === 'night' ? 'archive.night' : 'archive.day', { n: l.day }))}</li>` : '';
-    last = head;
-    return `${sep}<li><b>${esc(l.name)}</b>${tag(l)}: ${esc(l.text)}</li>`;
-  }).join('');
-  return `<details class="transcript"><summary>${esc(t('transcript.title', { n: lines.length }))}</summary><ol class="tr-lines">${rows}</ol></details>`;
+  return `<div class="rn-block vote-pairs"><span class="rn-label">${esc(t('votes.together'))}</span>
+    <ul>${pairs.map(p => `<li><b>${p.names.map(esc).join(' + ')}</b> <span class="muted">${esc(t('votes.sameOf', { n: p.same, of: p.both }))}</span></li>`).join('')}</ul></div>`;
 }
 
 // ---------- the game night archive ----------
@@ -1792,8 +1743,7 @@ function gameHtml(g) {
       : `<li>${esc(t('archive.day', { n: e.day }))}: ${e.out ? esc(t('archive.votedOut', { name: e.out })) : esc(t('archive.noVote'))}</li>`)).join('');
     return `<div class="arch-game"><div class="arch-head">${ico('hat')}<b>${esc(t('site.mafia'))}</b>${g.club ? `<span class="tag">${esc(t('club.mode.club'))}</span>` : ''}<span class="tag ${g.winner === 'mafia' ? 'mafia' : g.winner === 'town' ? 'town' : ''}">${esc(win)}</span>
       <span class="muted small-text">${fmtTime(g.startedAt || g.endedAt)} · ${esc(length)} · ${esc(t('archive.days', { n: g.days }))}</span></div>
-      <div class="arch-players">${players}</div>${tl ? `<ol class="arch-timeline">${tl}</ol>` : ''}
-      ${roundsHtml(g.roundNotes, g.insights)}${insightsHtml(g.insights)}${transcriptHtml(g.transcript)}</div>`;
+      <div class="arch-players">${players}</div>${tl ? `<ol class="arch-timeline">${tl}</ol>` : ''}</div>`;
   }
   if (g.game === 'spy') {
     const ranked = g.players.map(p => `<li><b>${esc(p.name)}</b><span class="spacer"></span><span>${esc(t('spy.points', { n: p.points }))}</span></li>`).join('');

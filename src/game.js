@@ -47,15 +47,13 @@ const REACT_MIN_GAP_MS = 600;
 const SAVED_FIELDS = [
   'code', 'players', 'spectators', 'hostId', 'settings', 'phase', 'day', 'gameId', 'nightActions', 'lastDoctorTarget',
   'doctorSelfHealUsed', 'speech', 'lastStarterSeat', 'votes', 'voteEndsAt', 'nightEndsAt', 'log', 'privateLog', 'history', 'chat',
-  'revealedRoles', 'winner', 'lastActivity', 'tableId', 'startedAt', 'transcript', 'insights', 'roundNotes', 'formerly', 'club', 'standings',
+  'revealedRoles', 'winner', 'lastActivity', 'tableId', 'startedAt', 'formerly', 'club', 'standings',
 ];
 // what a player's page may ask of the competitive game (mafia-club.js)
 const CLUB_MOVES = [
   'done', 'endTurn', 'nominate', 'castVote', 'liftVote', 'setPlan', 'shoot', 'check', 'bestMove', 'cutIn', 'proposeRemoval', 'agreeRemoval',
 ];
 const CLUB_ROLE_INFO = Object.fromEntries(Object.entries(TEAM).map(([role, team]) => [role, { team }]));
-const TRANSCRIPT_KEEP = 3000; // lines per game
-const TRANSCRIPT_MAX_CHARS = 600; // per line
 
 const id = (bytes = 6) => crypto.randomBytes(bytes).toString('hex');
 
@@ -119,10 +117,8 @@ class Room {
   constructor({
     code, rng = Math.random, onChange = () => {}, setTimer = setTimeout, clearTimer = clearTimeout,
     profileOf = () => null, onGameEnd = () => {}, onStart = () => {}, onArchive = () => {}, tableId = null,
-    features = () => ({ family: true, voice: true, transcripts: true }),
-    onRound = () => {}, onClubEnd = () => {},
+    features = () => ({ family: true, voice: true }), onClubEnd = () => {},
   } = {}) {
-    this.onRound = onRound; // (room, day) after each day's vote: the AI notes for that round
     this.onClubEnd = onClubEnd; // (room, score sheet) after a competitive game; gives back the table's standings, if there is a table
     this.standings = []; // points from the competitive games of this group (mafia-club.js, addScores)
     this.code = code;
@@ -145,7 +141,6 @@ class Room {
     this.settings = {
       speechSeconds: 60, voteSeconds: 360, nightSeconds: 240, revealRoleOnDeath: true, firstNightKill: true, roleCounts: null,
       family: false, // gentler words
-      transcripts: false, // speech-to-text of the voice chat (everyone is told), shown after the game
       voice: true, // voice chat in this room (when the admin has it on for the site)
       club: false, // the competitive ten-player game (mafia-club.js), which ignores the clocks and roles above
       oneSpeaker: true, // during a speech only the speaker is heard (see floor())
@@ -181,11 +176,6 @@ class Room {
     // what happened each night and vote: [{ type: 'night', day, actions, killed, saved } | { type: 'vote', day, votes, out }]
     // night entries stay secret until the game ends; votes are open anyway
     this.history = [];
-    // speech-to-text lines from the voice chat (when the host turned transcripts on): secret until the end
-    this.transcript = []; // [{ pid, name, text, at, phase, day, channel }]
-    this.insights = null; // the AI's read of the game, added after it ends
-    // the AI's notes after each day's vote, from public speech only (no roles): everyone sees them
-    this.roundNotes = []; // [{ day, note }]
     this.winner = null;
     if (this.timer) this.clearTimer(this.timer);
     this.timer = null;
@@ -463,7 +453,6 @@ class Room {
     if (s.family !== undefined) { this.assert(!s.family || f.family, 'err.featureOff'); this.settings.family = !!s.family; }
     if (s.voice !== undefined) { this.assert(!s.voice || f.voice, 'err.featureOff'); this.settings.voice = !!s.voice; }
     if (s.oneSpeaker !== undefined) this.settings.oneSpeaker = !!s.oneSpeaker;
-    if (s.transcripts !== undefined) { this.assert(!s.transcripts || (f.voice && f.transcripts), 'err.featureOff'); this.settings.transcripts = !!s.transcripts; }
     if (s.roleCounts !== undefined) {
       if (s.roleCounts === null) {
         this.settings.roleCounts = null;
@@ -868,7 +857,6 @@ class Room {
     const tallyParam = ranked.map(([t, c]) => [this.player(t).name, c]);
     const outId = voteOutcome(this.votes);
     this.history.push({ type: 'vote', day: this.day, votes: { ...this.votes }, out: outId });
-    this.onRound(this, this.day);
     if (outId) {
       const out = this.player(outId);
       out.alive = false;
@@ -1001,73 +989,6 @@ class Room {
     });
   }
 
-  // A line of speech recognised on a player's own device (each phone transcribes only its owner).
-  // when: { phase, day } the clip was spoken in (it may arrive after the phase changed)
-  addTranscript(pid, text, when = {}) {
-    this.assert(this.settings.transcripts && this.settings.voice !== false && !this.club, 'err.transcriptsOff');
-    this.assert(this.phase !== PHASES.LOBBY, 'err.gameNotRunning');
-    const m = this.member(pid);
-    this.assert(m, 'err.notInRoom');
-    text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, TRANSCRIPT_MAX_CHARS);
-    if (!text) return;
-    const p = this.player(pid);
-    const phase = when.phase || this.phase;
-    const day = when.day ?? this.day;
-    // out of the game when spoken: dead now, and already out by that moment
-    const outAt = p ? this.outDay(p.id) : null;
-    const wasOut = !p || (!p.alive && !!outAt && (outAt.day < day || (outAt.day === day && outAt.phase === 'night' && phase !== 'night')));
-    const channel = wasOut ? 'dead' : phase === PHASES.NIGHT ? (p.role === ROLES.MAFIA ? 'mafia' : 'night') : 'town';
-    this.transcript.push({ pid, name: m.name, text, at: Date.now(), phase, day, channel });
-    if (this.transcript.length > TRANSCRIPT_KEEP) this.transcript.splice(0, this.transcript.length - TRANSCRIPT_KEEP);
-    this.lastActivity = Date.now(); // no broadcast: nobody sees it until the game ends
-  }
-
-  // when a player left the game: { day, phase: 'night' | 'vote' }
-  outDay(pid) {
-    for (const h of this.history) {
-      if (h.type === 'night' && h.killed === pid) return { day: h.day, phase: 'night' };
-      if (h.type === 'vote' && h.out === pid) return { day: h.day, phase: 'vote' };
-    }
-    return null;
-  }
-
-  // What the AI may read for a live round note: only what the whole table heard that day.
-  roundInput(day) {
-    const name = id => this.player(id)?.name || '?';
-    const vote = this.history.find(h => h.type === 'vote' && h.day === day);
-    const night = this.history.find(h => h.type === 'night' && h.day === day);
-    return {
-      day,
-      alive: this.players.filter(p => { const o = this.outDay(p.id); return !o || o.day > day || (o.day === day && o.phase === 'vote'); }).map(p => p.name),
-      morning: night ? (night.killed ? `${name(night.killed)} was killed at night` : 'nobody died at night') : null,
-      lines: this.transcript.filter(l => l.day === day && l.channel === 'town' && l.phase !== 'night').map(({ name: n, text }) => ({ name: n, text })),
-      votes: vote ? Object.entries(vote.votes).map(([v, tgt]) => [name(v), tgt === 'skip' ? 'skip' : name(tgt)]) : [],
-      out: vote && vote.out ? name(vote.out) : null,
-      earlier: this.roundNotes.filter(r => r.day < day).map(r => `Day ${r.day}: ${r.note.summary}`),
-    };
-  }
-
-  addRoundNote(gameId, day, note) {
-    if (this.gameId !== gameId || this.roundNotes.some(r => r.day === day)) return;
-    this.roundNotes.push({ day, note });
-    this.roundNotes.sort((a, b) => a.day - b.day);
-    this.touch();
-  }
-
-  setInsights(gameId, insights) {
-    if (this.gameId !== gameId) return;
-    this.insights = insights;
-    this.touch();
-  }
-
-  // Who else the transcript names, speaking or spoken of: people who watched or left, and names the host
-  // has changed. The archive notes them, as deleting an account has to find them there too.
-  alsoNamed() {
-    const said = this.transcript.map(l => `${l.name}\n${l.text}`).join('\n').toLowerCase();
-    const others = [...this.spectators, ...this.formerly].filter(p => p.userId && said.includes(p.name.toLowerCase()));
-    return [...new Map(others.map(({ userId, name }) => [`${userId} ${name}`, { userId, name }])).values()];
-  }
-
   // A finished game for the archive: who played what, and how the days went.
   archiveRecord(winner) {
     const name = id => this.player(id)?.name || '?';
@@ -1079,10 +1000,7 @@ class Room {
       players: this.players.filter(p => p.role).map(p => ({
         userId: p.userId || null, name: p.name, role: p.role, team: teamOf(p), survived: p.alive, won: teamOf(p) === winner,
       })),
-      named: this.alsoNamed(),
       gameId: this.gameId,
-      roundNotes: this.roundNotes,
-      transcript: this.transcript.map(({ name, text, at, phase, day, channel }) => ({ name, text, at, phase, day, channel })),
       timeline: this.club ? this.club.timeline(name) : this.history.map(h => (h.type === 'vote'
         ? { type: 'vote', day: h.day, out: h.out ? name(h.out) : null }
         : { type: 'night', day: h.day, killed: h.killed ? name(h.killed) : null, saved: !!h.saved })),
@@ -1122,7 +1040,7 @@ class Room {
       gameId: this.gameId,
       hostId: this.hostId,
       serverNow: Date.now(),
-      settings: { ...this.settings, ...(this.settings.club ? { transcripts: false, family: false } : {}) }, // the competitive game has neither yet
+      settings: { ...this.settings, ...(this.settings.club ? { family: false } : {}) }, // the competitive game doesn't have it yet
       features: this.features(),
       roleCounts: this.effectiveRoleCounts(),
       roleCountsError: this.phase === PHASES.LOBBY ? this.setupError() : null,
@@ -1157,9 +1075,6 @@ class Room {
       log: this.log,
       privateLog: this.privateLog[pid] || [],
       winner: this.winner,
-      transcript: ended ? this.transcript : undefined,
-      insights: ended ? this.insights : undefined,
-      roundNotes: this.roundNotes,
       history: ended ? this.history : this.history.filter(h => h.type === 'vote'),
       // the Mafia's chat is theirs alone until the game ends
       chat: {

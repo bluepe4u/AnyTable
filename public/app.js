@@ -208,9 +208,6 @@ Voice.init({
   socket,
   route: voiceRoute,
   channel: voiceChannel,
-  transcripts: () => !!(state && state.settings && state.settings.transcripts && state.phase !== 'lobby'),
-  // what a recorded clip belongs to (the server keeps Mafia night talk secret until the end)
-  clipMeta: () => (state && ['night', 'speech', 'vote'].includes(state.phase) ? { code: state.code, phase: state.phase, day: state.day } : null),
   // streamer mode at night: nobody glows (a glowing teammate would give the Mafia away) and the
   // Mafia's voices can play on another output (headphones the stream doesn't capture)
   glow: () => !(hideSecrets() && state.phase === 'night'),
@@ -320,8 +317,7 @@ $('#revealRole').addEventListener('change', e => send('settings', { revealRoleOn
 $('#firstNightKill').addEventListener('change', e => send('settings', { firstNightKill: e.target.checked }));
 $('#familyMode').addEventListener('change', e => send('settings', { family: e.target.checked }));
 $('#oneSpeaker').addEventListener('change', e => send('settings', { oneSpeaker: e.target.checked }));
-$('#transcripts').addEventListener('change', e => send('settings', { transcripts: e.target.checked }));
-$('#voiceOn').addEventListener('change', e => send('settings', { voice: e.target.checked, ...(e.target.checked ? {} : { transcripts: false }) }));
+$('#voiceOn').addEventListener('change', e => send('settings', { voice: e.target.checked }));
 
 function setIfNotFocused(el, prop, value) {
   if (document.activeElement !== el) el[prop] = value;
@@ -360,7 +356,6 @@ function renderLobby() {
     t(s.revealRoleOnDeath ? 'sum.reveal' : 'sum.noReveal'),
     s.family ? t('sum.family') : '',
     state.features && state.features.voice ? t(s.voice !== false ? 'sum.voiceOn' : 'sum.voiceOff') : '',
-    s.transcripts ? t('sum.transcripts') : '',
   ].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('');
   const rce = state.roleCountsError;
   $('#roleError').textContent = state.players.length >= state.minPlayers && rce ? t(rce.key, rce.params) : '';
@@ -394,7 +389,6 @@ function renderLobby() {
     $('#revealRole').checked = s.revealRoleOnDeath;
     $('#firstNightKill').checked = s.firstNightKill;
     $('#familyMode').checked = !!s.family;
-    $('#transcripts').checked = !!s.transcripts;
     $('#voiceOn').checked = s.voice !== false;
     // switches the admin turned off for the whole site aren't offered at all
     const f = state.features || {};
@@ -402,7 +396,6 @@ function renderLobby() {
     $('#voiceOn').closest('label').classList.toggle('hidden', !f.voice);
     $('#oneSpeaker').checked = s.oneSpeaker !== false;
     $('#oneSpeaker').closest('label').classList.toggle('hidden', !(f.voice && s.voice !== false));
-    $('#transcripts').closest('label').classList.toggle('hidden', !(f.voice && f.transcripts && s.voice !== false));
   }
   Club.lobby();
 }
@@ -834,15 +827,15 @@ $('#revealDone').onclick = () => {
 
 // ---------- sidebar tabs: log, votes, notes ----------
 let tab = store.get(TAB_KEY) || 'chat';
+if (tab === 'rounds') tab = 'votes'; // a tab from before, still remembered by some browsers
 function renderTabs() {
-  if (state && state.club && tab === 'rounds') tab = 'votes'; // no such tab in the competitive game
   for (const b of $$('[data-tab]')) {
     b.classList.toggle('active', b.dataset.tab === tab);
     b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   }
   for (const p of $$('[data-panel]')) p.classList.toggle('hidden', p.dataset.panel !== tab);
 }
-for (const b of $$('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; store.set(TAB_KEY, tab); renderTabs(); renderChat(); if (state && state.me) renderRoundsPanel(); };
+for (const b of $$('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; store.set(TAB_KEY, tab); renderTabs(); renderChat(); };
 
 // votes grouped by target, biggest first
 function groupVotes(votes) {
@@ -860,21 +853,6 @@ function voteRows(entry) {
   return rows.join('');
 }
 
-// the Rounds tab: the AI's notes after each day (public speech only) and who votes together
-const rounds = { game: null, seen: 0, toasted: 0 }; // notes already read / announced in this game
-function renderRoundsPanel() {
-  const notes = state.roundNotes || [];
-  if (rounds.game !== state.gameId) Object.assign(rounds, { game: state.gameId, seen: notes.length, toasted: notes.length });
-  const waiting = state.settings.transcripts && state.phase !== 'lobby' && state.phase !== 'ended';
-  $('#roundsPanel').innerHTML = `${votePairsHtml(votePairs(state.history, nameOf))}
-    ${notes.slice().reverse().map(r => roundNoteHtml(r)).join('')}
-    ${!notes.length ? `<p class="muted small-text">${esc(t(waiting ? 'rounds.waiting' : 'rounds.empty'))}</p>` : ''}`;
-  if (notes.length > rounds.toasted) { rounds.toasted = notes.length; if (tab !== 'rounds') toast(t('rounds.ready', { n: notes.at(-1).day }), 'info'); }
-  if (tab === 'rounds') rounds.seen = notes.length;
-  $('#roundsBadge').classList.toggle('hidden', notes.length <= rounds.seen);
-  $('#roundsBadge').textContent = notes.length - rounds.seen;
-}
-
 function renderVotesPanel() {
   if (state.club) { $('#votesPanel').innerHTML = Club.votes(); return; }
   const entries = state.history.filter(h => h.type === 'vote').slice();
@@ -885,7 +863,7 @@ function renderVotesPanel() {
       <div class="vote-day-head">${esc(t('votes.day', { n: e.day }))}${e.live ? `<span class="tag host">${esc(t('votes.live'))}</span>` : ''}
         ${e.out ? `<span class="muted">· ${esc(nameOf(e.out))} ${esc(t('votes.out'))}</span>` : ''}</div>
       ${voteRows(e)}
-    </section>`).join('');
+    </section>`).join('') + votePairsHtml(votePairs(state.history, nameOf));
 }
 
 // ---------- chat: everyone by day, the Mafia at night ----------
@@ -1060,10 +1038,7 @@ Results.use(() => {
     title: t('end.' + state.winner),
     rows: [...state.players].sort((a, b) => won(b) - won(a)).map(p => ({ first: won(p), icon: avatar(p.name, p.avatar, p.cos), who: esc(p.name), value: roleTag(p.role) })),
     more: `<h3>${esc(t('recap.title'))}</h3>
-    <div class="recap-steps">${sections}</div>
-    ${roundsHtml(state.roundNotes, state.insights)}
-    ${state.insights ? insightsHtml(state.insights) : state.transcript && state.transcript.length >= 3 ? `<p class="muted small-text insights-wait">✨ ${esc(t('insights.wait'))}</p>` : ''}
-    ${transcriptHtml(state.transcript)}`,
+    <div class="recap-steps">${sections}</div>`,
   };
 });
 
@@ -1179,7 +1154,6 @@ function renderGame() {
   Club.order($('#clubPanel'));
   renderTabs();
   renderVotesPanel();
-  renderRoundsPanel();
   $('#log').innerHTML = state.log.slice().reverse().map(e => `<li>${Club.rich(t(e.key, e.params))}</li>`).join('');
   const privately = hideSecrets() || state.club ? [] : state.privateLog; // the competitive game keeps them under the role
   $('#privateBox').classList.toggle('hidden', !privately.length);

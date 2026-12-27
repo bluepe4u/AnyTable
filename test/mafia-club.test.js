@@ -71,13 +71,13 @@ const firstDay = g => { g.to('speech'); assert.equal(g.s.day, 1); };
 // a day without a vote and the night after it
 const quietDay = (g, night) => { g.to('speech'); g.speeches(); g.night(night); };
 
-test('gentler words and transcripts, chosen for the casual game, are off here and kept for it', t => {
+test('gentler words, chosen for the casual game, are off here and kept for it', t => {
   const g = table(t, { start: false });
-  Object.assign(g.room.settings, { family: true, transcripts: true });
-  const seen = () => { const { family, transcripts } = g.room.viewFor(g.host).settings; return [family, transcripts]; };
-  assert.deepEqual(seen(), [false, false]);
+  g.room.settings.family = true;
+  const seen = () => g.room.viewFor(g.host).settings.family;
+  assert.equal(seen(), false);
   g.room.updateSettings(g.host, { club: false });
-  assert.deepEqual(seen(), [true, true]);
+  assert.equal(seen(), true);
 });
 
 test('no page ever gets a half-dealt game', t => {
