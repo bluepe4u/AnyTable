@@ -79,6 +79,7 @@ function seen(s) {
 }
 let naming = null; // the spy names the place in the secret window: true while choosing, then its id
 Streamer.use({
+  picture: true,
   room: () => state && state.me && state.code,
   render: () => { if (state) state = seen(full); render(); },
   secrets: () => !!(state && state.me && state.phase === 'playing' && full.game.card),
