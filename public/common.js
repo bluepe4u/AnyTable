@@ -82,6 +82,9 @@ const gameTitle = game => t(gameInfoOf(game).name);
 const STREAMER_KEY = 'mafia.streamer'; // from when only Mafia had it
 const ROOM_LINK_KEY = 'site.roomLink';
 const streamerOn = () => store.get(STREAMER_KEY) === 'on';
+// a game keeps my role and cards off its page: in streamer mode, and in the little window Discord shows
+// while I read another channel (discord.js)
+const secretsAway = () => streamerOn() || document.body.classList.contains('dc-glance');
 const codeText = code => (streamerOn() ? '••••' : code);
 const roomUrl = (game, search) => gameInfoOf(game).path + (streamerOn() ? '' : `?${search}`);
 const roomLink = (game, search) => `href="${roomUrl(game, search)}" data-room-link="${search}"`;

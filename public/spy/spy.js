@@ -73,7 +73,7 @@ function leftRoom() {
 
 // ---------- streamer mode (public/streamer.js): my card and my secret vote are only in the secret window ----------
 function seen(s) {
-  if (!streamerOn() || s.phase !== 'playing' || !s.game.card) return s;
+  if (!secretsAway() || s.phase !== 'playing' || !s.game.card) return s;
   const r = s.game.round;
   return { ...s, game: { ...s.game, card: { hidden: true }, round: { ...r, final: r.final && { ...r.final, mine: null } } } };
 }

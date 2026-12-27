@@ -146,6 +146,46 @@ test('the little window tells nobody a role in Mafia', { timeout: 60000 }, async
   await done(...pages);
 });
 
+test('the little window shows nothing of the player\'s own cards', { timeout: 90000 }, async () => {
+  // the game's part of the page, drawn from two different secrets the server could have sent
+  const drawn = changes => {
+    const real = full;
+    const pages = changes.map(change => {
+      full = structuredClone(real);
+      const g = full.game;
+      if (g.card) g.card = change ? { spy: true } : { location: g.deck[1], role: 2 };
+      else {
+        g.me.hand = g.me.hand.map((_, i) => `${change ? 'manor' : 'temple'}.${i}`);
+        if (g.sel?.options) g.sel.options = change ? g.chars.slice(0, 3) : g.chars.slice(-2);
+        const secret = g.chars.filter(c => !g.revealed.includes(c));
+        g.me.chars = g.players[full.me.id].chars = secret.slice(change ? 0 : -1).slice(0, 1);
+      }
+      state = seen(full);
+      for (let i = 0; i < 2; i++) render();
+      return document.querySelector('#game').outerHTML.replace(/\s+/g, ' ');
+    });
+    full = real; state = seen(full); render();
+    return pages[0] === pages[1];
+  };
+  await Promise.all(['cit', 'spy'].map(async game => {
+    const ann = await visit('Ann', `i-cards-${game}`);
+    await pick(ann, game);
+    if (game === 'cit') await ann.inGame(() => send('settings', { turnSeconds: 0, pickSeconds: 0 }));
+    await begin(ann, 3);
+    await until(ann, () => !!(full.game.card || full.game.me?.hand), `${game}: no cards`);
+    if (game === 'spy') await ann.inGame(() => peek(true)); // the card is held up
+    assert.equal(await ann.inGame(drawn, [0, 1]), false, `${game}: the big window shows them`);
+    await ann.evaluate(() => setLayout(1));
+    await ann.setViewportSize(stand.BOXES.floating);
+    await until(ann, () => document.body.classList.contains('dc-glance'), 'never little');
+    assert.equal(await ann.inGame(drawn, [0, 1]), true, `${game}: the little one doesn't`);
+    assert.equal(await ann.game.locator('button').filter({ visible: true }).count(), 0, `${game}: nor a button`);
+    await ann.evaluate(() => setLayout(0));
+    await until(ann, () => (state.game.card ? !state.game.card.hidden : !!state.game.me.hand), `${game}: the cards didn't come back`);
+    await done(ann);
+  }));
+});
+
 test('one comes late, one reloads, one leaves, and everybody goes on to the next game', { timeout: 120000 }, async () => {
   // names nobody else has in these tests: a taken one gets a number
   const [nora, omar, pia] = await Promise.all(['Nora', 'Omar', 'Pia'].map(n => visit(n, 'i-evening-1')));

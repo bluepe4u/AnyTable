@@ -132,7 +132,7 @@ function leftRoom() {
 const my = () => full.game.me; // my own cards, whatever this window may show
 function seen(s) {
   const g = s.game;
-  if (!streamerOn() || s.phase !== 'playing' || !g || !g.me) return s;
+  if (!secretsAway() || s.phase !== 'playing' || !g || !g.me) return s;
   const known = chars => chars.filter(c => g.revealed.includes(c));
   const me = g.players[s.me.id];
   return { ...s, game: { ...g,

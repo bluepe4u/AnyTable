@@ -17,7 +17,7 @@ const Streamer = (() => {
   let win = null; // the secret window, once it's ours
   let fresh = true;
   const isOpen = () => !!(win && !win.closed);
-  const hides = () => streamerOn() && !!cfg && !!cfg.draw && cfg.secrets();
+  const hides = () => secretsAway() && !!cfg && !!cfg.draw && cfg.secrets();
 
   // ---------- the switch ----------
   $('#settingsMenu').insertAdjacentHTML('beforeend', `<div class="set-row"><span data-i18n="streamer.title"></span><button id="streamerBtn" class="icon-btn" type="button">${ICON}</button></div>
@@ -162,6 +162,7 @@ const Streamer = (() => {
       if (streamerOn() && location.search.includes('room=')) address(); // the code came with the link
       draw();
     },
+    redraw: () => cfg && cfg.render(), // Discord's little window has come or gone
     hides, open, adopt, draw, parts, note, move, invite, address,
     button: (id = '', cls = '') => `<button class="${cls}" ${id ? `id="${id}"` : ''} type="button" data-secret-open>${esc(t('streamer.openSecret'))}</button>`,
     icon: ICON,

@@ -321,7 +321,7 @@
       const page = frame.contentDocument?.body;
       if (page && page.classList.contains('dc-glance') !== glance) {
         page.classList.toggle('dc-glance', glance);
-        frame.contentWindow.MafiaTable?.draw(); // its 3D table leaves the player's own pick out there
+        frame.contentWindow.Streamer?.redraw(); // without the player's cards and role there
       }
       const scale = page => Math.min(2, w / page.w, h / page.h), whole = scale(DESK);
       const k = glance ? whole : onPhone ? 1 : whole < .7 ? scale(SMALL) : whole;
