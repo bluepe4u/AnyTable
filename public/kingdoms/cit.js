@@ -639,7 +639,9 @@ function fitRow2(row, n) {
   row.classList.add('tiny');
 }
 // in the next frame: fitting changes the size it watches, which the browser reports as an error
-new ResizeObserver(() => requestAnimationFrame(() => { if (state && state.game && !$('#game').classList.contains('hidden')) fitTable(); })).observe(document.body);
+const fitting = new ResizeObserver(() => requestAnimationFrame(() => { if (state && state.game && !$('#game').classList.contains('hidden')) fitTable(); }));
+fitting.observe(document.body);
+fitting.observe($('#myBoard')); // on a phone in Discord it gives way when the panel under it grows, by a picture that comes later, too
 fitsScreen.addEventListener('change', () => fitTable());
 // a hand that changed while another tab was open in Discord had no size to fit: public/discord.js tells when it's back
 addEventListener('resize', () => fitTable());

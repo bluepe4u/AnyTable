@@ -118,7 +118,10 @@ const outside = () => {
   return [...document.querySelectorAll(`#${document.body.dataset.phase === 'lobby' ? 'lobby' : 'game'} :is(button, li, .seat, .dcard, .pcard)`)]
     .filter(e => e.checkVisibility() && !e.closest('.overlay, .dc-fit.paged, .feed, .summary, .dc-pages'))
     .filter(e => { const r = e.getBoundingClientRect(); return r.height && (r.bottom > innerHeight - bar + 2 || r.right > innerWidth + 2 || r.left < -2 || r.top < -2); })
-    .map(e => `${e.id || e.className || e.tagName} is outside`);
+    .map(e => `${e.id || e.className || e.tagName} is outside`)
+    // nothing hangs over the edge of its own place, under the panel next to it
+    .concat([['.seat > button', '.seat'], ['.seat > .meta', '.seat'], ['#myBoard .card-btn', '#myBoard'], ['.mboard', '.board-area']].flatMap(([what, where]) => [...document.querySelectorAll(what)]
+      .filter(e => e.checkVisibility() && e.offsetHeight && e.getBoundingClientRect().bottom > e.closest(where).getBoundingClientRect().bottom + 1).map(() => `${what} is lower than its ${where}`)));
 };
 const check = async (p, what) => { let out; for (let i = 0; i < 20; i++) { out = [...await p.inGame(scrolling), ...await p.inGame(outside)]; if (!out.length) return; await p.waitForTimeout(100); } assert.deepEqual(out, [], what); };
 const fits = async (p, what, boxes = []) => {
@@ -162,6 +165,14 @@ for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['s
     if (boxes.length) for (const at of (await ann.inGame(() => [...document.querySelectorAll('.dc-tabs button')].map((b, i) => b.checkVisibility() ? i : -1).filter(i => i >= 0))).reverse()) {
       await ann.inGame(i => document.querySelectorAll('.dc-tabs button')[i].click(), at);
       await fitsNow(ann, `${game}: tab ${at} of the table`);
+    }
+    // a panel that grows takes its room from the board or from the city, and they shrink
+    const panel = { mono: '#turnPanel', cit: '.cit-side' }[game];
+    if (panel && boxes.length) {
+      const grown = px => ann.inGame(([s, h]) => { document.querySelector(s).style.minHeight = h; }, [panel, px]);
+      await grown('min(280px, 45vh)');
+      await fitsNow(ann, `${game}: a high panel`);
+      await grown('');
     }
     if (game === 'mafia' && boxes.length) await ann.inGame(() => document.querySelectorAll('.dc-tabs button')[2].click());
     if (game === 'mafia') for (const tab of ['log', 'votes', 'rounds', 'notes', 'chat']) { await ann.inGame(name => document.querySelector(`[data-tab="${name}"]`).click(), tab); await fitsNow(ann, `mafia: ${tab}`); }
