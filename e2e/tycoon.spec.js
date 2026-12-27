@@ -10,10 +10,10 @@ const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visib
 const gone = (page, sel) => page.locator(sel).first().waitFor({ state: 'hidden', timeout: PATIENCE });
 const waitFor = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: PATIENCE });
 
-function waitForAnimations(page, selector, subtree = false) {
-  return waitFor(page, ({ selector, subtree }) =>
-    document.querySelector(selector).getAnimations({ subtree }).every(a => a.playState !== 'running'),
-  { selector, subtree });
+// WebKit can report "finished" while the previous frame's transform still applies.
+// These animations have no fill, so wait until the browser drops them before measuring.
+function waitForAnimations(page, selector) {
+  return waitFor(page, sel => document.querySelector(sel).getAnimations({ subtree: true }).length === 0, selector);
 }
 
 // Mobile browsers can expand innerWidth to fit overflowing content. Keep
@@ -103,7 +103,7 @@ for (const size of Object.keys(SIZES)) {
     await server.dice(g.code, [1, 2, 'bus']);
     await page.click('#rollBtn');
     await visible(page, '[data-bus="2"]');
-    await waitForAnimations(page, '#dice', true); // the dice come to rest
+    await waitForAnimations(page, '#dice'); // the dice come to rest
     await check('the bus');
     await page.click('[data-bus="2"]');
     await visible(page, '#declineBtn');
@@ -421,7 +421,7 @@ for (const { width, height, locale } of cases) {
     });
     const asked = g.at(await server.room(g.code, room => room.g.order[1]));
     await visible(asked, '#dealSheet [data-deal="accept"]');
-    await waitForAnimations(asked, '#dealSheet', true);
+    await waitForAnimations(asked, '#dealSheet');
     await reachableOn(asked, 'an offer', '#dealSheet [data-deal="accept"]', '#dealSheet [data-deal="decline"]');
     await asked.click('#dealSheet [data-deal="decline"]');
     await gone(asked, '#dealSheet');
