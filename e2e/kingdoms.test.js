@@ -19,7 +19,7 @@ const nextMove = () => {
   const card = [...document.querySelectorAll('#cardModal:not(.hidden) [data-build="gold"]:not(:disabled)')].length;
   if (card) return { press: '#cardActions [data-build="gold"]' };
   const g = state.game;
-  if (g.stage === 'select') return { press: on('#pickBody [data-pick]') };
+  if (g.stage === 'select') return { press: on('#pickBody [data-pick]') || on('#actionPanel [data-act="openPick"]') };
   if (!g.turn || g.turn.pid !== state.me.id) return {};
   const poor = !g.me.hand.some(c => !g.me.buildProblems[c]);
   const affordable = g.me.hand.find(c => !g.me.buildProblems[c] && g.me.buildCosts[c] <= g.players[state.me.id].gold);
