@@ -18,12 +18,14 @@ let canvas, renderer, canAdd = false, seen = true, stopped = false;
 export const scene = new T.Scene();
 
 const camera = new T.PerspectiveCamera(24, 1, .5, 300);
-const lamp = () => {
+// A phone's screen is dense, its graphics chip weak and its battery small
+const phone = matchMedia('(pointer:coarse)').matches;
+const lamp = fine => {
   const l = new T.DirectionalLight('#fff', 1);
-  l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -.0005; l.shadow.normalBias = .02; l.shadow.radius = 5;
+  l.castShadow = true; l.shadow.mapSize.setScalar(fine ? 2048 : 1024); l.shadow.bias = -.0005; l.shadow.normalBias = .02; l.shadow.radius = 5;
   Object.assign(l.shadow.camera, {near:1, far:90}); scene.add(l, l.target); return l;
 };
-const key = lamp(), dome = lamp(), hemi = new T.HemisphereLight('#fff', '#fff', 1);
+const key = lamp(true), dome = lamp(!phone), hemi = new T.HemisphereLight('#fff', '#fff', 1);
 dome.visible = false; scene.add(hemi);
 export const light = {key:2.4, sky:1.32, keyC:new T.Color('#fff2de'), skyC:new T.Color('#eef2ff'), env:.27, dir:new T.Vector3(-6,11,4), ext:12, at:null}; // `at`: where the lamps point if not where the camera looks
 export const floorC = new T.Color('#f7604f');
@@ -116,7 +118,9 @@ export const wait = ms => new Promise(r => setTimeout(r, ms));
 const cam = {pos:new T.Vector3(0,15,17), at:new T.Vector3(), ox:0, oy:0}, want = {pos:new T.Vector3(), at:new T.Vector3(), ox:0, oy:0};
 let shot = null, first = true, fit = null, V3 = new T.Vector3();
 const grown = new ResizeObserver(() => aim());   // a taller panel leaves less room: fit again
-const box = () => [canvas.clientWidth||1, canvas.clientHeight||1];
+// The canvas's size, read when the camera is aimed: asking for it at every point would make the browser lay the page out again and again
+let wide = 1, high = 1;
+const box = () => { wide = canvas.clientWidth||1; high = canvas.clientHeight||1; return [wide, high]; };
 /** Show `box` (two corners, in scene units) from direction `dir`, filling the element `el`, or what `rect()` returns.
  *  `fov` is the lens in degrees: a small one sees a wide row straight on. `dist` fixes the camera's distance instead and
  *  fits by the lens, so the view is the same picture at any size and a still one (stills/) lies exactly over it. `cut` goes there at once instead of gliding.
@@ -139,9 +143,9 @@ function aim() {
   touch();
 }
 /** Where a point of the scene is on the canvas, in CSS pixels. */
-export const project = v => { const [W,H]=box(); V3.copy(v).project(camera); return [(V3.x+1)/2*W, (1-V3.y)/2*H]; };
+export const project = v => { V3.copy(v).project(camera); return [(V3.x+1)/2*wide, (1-V3.y)/2*high]; };
 /** The same for where the camera is going, right after frame(). */
-export const lands = v => { const [W,H]=box(); V3.copy(v).project(fit); return [(V3.x+1)/2*W-want.ox, (1-V3.y)/2*H-want.oy]; };
+export const lands = v => { V3.copy(v).project(fit); return [(V3.x+1)/2*wide-want.ox, (1-V3.y)/2*high-want.oy]; };
 // A damped spring for `glide`: it follows a goal that moves without a jolt, and never swings past it.
 const speed = {pos:new T.Vector3(), at:new T.Vector3(), ox:0, oy:0}, J = new T.Vector3();
 const rest = () => { speed.pos.set(0,0,0); speed.at.set(0,0,0); speed.ox=speed.oy=0; };
@@ -167,11 +171,11 @@ const outM = new T.ShaderMaterial({uniforms:{a:{value:live.texture}, b:{value:su
   c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c+(h(gl_FragCoord.xy)-.5)*.006,1.);}`});
 const quad = new T.Mesh(new T.PlaneGeometry(2,2), outM); qs.add(quad);
 const hal = (i,b) => { let f=1,r=0; while (i) { f/=b; r+=f*(i%b); i=Math.floor(i/b); } return r; };
-// A phone's screen is dense and its graphics memory small: smooth edges come from the soft frames there,
+// Smooth edges come from the soft frames on a phone, half as many are enough on its small screen,
 // and the canvas stays under `MOST` pixels however wide the page makes it.
-const phone = matchMedia('(pointer:coarse)').matches, MOST = phone ? 2.6e6 : Infinity;
+const N = phone ? 36 : 72, MOST = phone ? 2.6e6 : Infinity;
 if (phone && devicePixelRatio>1.5) live.samples = 2;
-let dpr = Math.min(devicePixelRatio||1, 2), scale = dpr, PW, PH, n = 0, slow = 0, crawl = 0, drew = false; const N = 72;
+let dpr = Math.min(devicePixelRatio||1, 2), scale = dpr, PW, PH, n = 0, slow = 0, crawl = 0, drew = false;
 // How badly drawing crawls: very slow frames in a row add up, the slower the more, and one good frame
 // clears it. Frames that prepare new shaders don't count, as those take long on any computer.
 // Nor do frames drawn while nobody sees the page, or the first one after: some browsers hold those back on purpose.

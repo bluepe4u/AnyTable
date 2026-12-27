@@ -63,11 +63,14 @@ test('competitive Mafia', async t => {
     await don.click('#clubBtn');
     await don.locator('#lobby').waitFor();
     const code = (await don.textContent('#topCode')).trim();
+    // the invitation seats a player at once; who wants to watch types the code on the game's page
+    await sheriff.goto(`${server.url}/mafia/?room=${code}`);
+    await watcher.goto(`${server.url}/mafia/`);
+    await watcher.locator('#joinCode').waitFor();
+    await clearDialogs(watcher);
+    await watcher.fill('#joinCode', code);
+    await watcher.click('#watchBtn');
     for (const p of [sheriff, watcher]) {
-      await p.goto(`${server.url}/mafia/?room=${code}`);
-      await p.locator('#joinCode').waitFor();
-      await clearDialogs(p);
-      await p.click(p === watcher ? '#watchBtn' : '#joinBtn');
       await p.locator('#lobby').waitFor();
       await clearDialogs(p);
     }

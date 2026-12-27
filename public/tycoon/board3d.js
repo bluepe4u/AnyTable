@@ -324,7 +324,8 @@ function overlay() {
   for (const [pid, { obj }] of pawns) {
     const el = document.querySelector(`#tokens [data-token="${pid}"]`); if (!el) continue;
     const [x, y] = on(obj.position.x, TOP + obj.position.y + .98, obj.position.z), near = (on(obj.position.x + 1, TOP + obj.position.y + .98, obj.position.z)[0] - x) / w * 13.3; // 1 with the whole board in view
-    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -62%) scale(${Math.max(1, near).toFixed(2)})`;
+    const spot = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -62%) scale(${Math.max(1, near).toFixed(2)})`;
+    if (el.spot !== spot || !el.style.transform) el.style.transform = el.spot = spot;
   }
   if (follow && halo.visible) halo.position.set(follow.obj.position.x, .07, follow.obj.position.z);
 }
