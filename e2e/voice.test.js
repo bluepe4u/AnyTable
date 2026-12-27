@@ -65,8 +65,10 @@ test('players hear each other only while someone talks, also after a lost connec
   await joinVoice(b);
   await Promise.all([connected(a, 1), connected(b, 1)]);
   assert.equal(await hears(b, a), false, 'nothing is sent while nobody talks');
+  await b.evaluate(() => { const { duck } = Sounds; window.ducked = false; Sounds.duck = on => { ducked = on; duck(on); }; });
   await talk(a, true);
   assert.equal(await hears(b, a), true);
+  await b.waitForFunction(() => ducked); // the game's sounds make room
   await b.waitForFunction(id => [...document.querySelectorAll('style')].some(s => s.textContent.includes(`[data-pid="${id}"] .avatar`)), await idOf(a));
   await talk(a, false);
   await a.waitForTimeout(300);
@@ -263,6 +265,12 @@ test('a table opened to strangers while its players talk: whoever comes next is 
     'tables.json': { tables: { ABCDEFGH: { id: 'ABCDEFGH', name: 'Friends', ownerId: 'uAnn', members: ['uAnn', 'uBob'], createdAt: 1, current: null, history: [] } } },
   } });
   try {
+    // Started before any page is open: an open page of a member goes to the new game by itself.
+    const { code } = await (await fetch(`${own.url}/api/tables/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tokenAnn' },
+      body: JSON.stringify({ id: 'ABCDEFGH', game: 'mafia' }),
+    })).json();
     const [ann, bob, cid] = await Promise.all(names.map(async n => {
       const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce' });
       await context.addInitScript(token => {
@@ -279,7 +287,6 @@ test('a table opened to strangers while its players talk: whoever comes next is 
       await page.locator('#createBtn').waitFor();
       return page;
     }));
-    const { code } = await ann.evaluate(() => api('tables/start', { id: 'ABCDEFGH', game: 'mafia' }));
     const enter = async page => {
       await page.goto(`${own.url}/mafia/?room=${code}&join=1`);
       await page.locator('#lobby').waitFor();

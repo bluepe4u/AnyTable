@@ -15,16 +15,6 @@ let homeView = false; // back on the home screen while still in a room
 let targeting = null; // picking a district in the cities: { title, can(pid, card) -> null | { cost }, pick(pid, card) }
 
 
-// ---------- sound effects (muted with the bell, like the alerts) ----------
-const beep = (f, at = 0, dur = 0.15, type = 'triangle', vol = 0.06) => alertsOn && tone({ f, at, dur, type, vol, attack: 0.01 });
-const SFX = {
-  coin: () => { beep(988, 0, 0.1); beep(1319, 0.07, 0.25); },
-  build: () => { beep(196, 0, 0.12, 'square', 0.04); beep(262, 0.09, 0.22, 'triangle', 0.06); },
-  pick: () => { beep(523, 0, 0.1); beep(784, 0.08, 0.2); },
-  bad: () => { beep(330, 0, 0.18, 'sine', 0.07); beep(220, 0.12, 0.3, 'sine', 0.06); },
-  win: () => [523, 659, 784, 1046].forEach((f, i) => beep(f, i * 0.1, 0.5)),
-};
-
 // ---------- icons ----------
 const drawIcon = paths => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 const ICONS = {
@@ -1004,7 +994,7 @@ function syncPickModal(force) {
   const options = g && state.phase === 'playing' && g.stage === 'select' && g.sel.options;
   const key = options ? `${g.round}:${g.sel.step}` : null;
   if (!options) { pickShownFor = null; return closeOverlay('pickModal'); }
-  if (key !== pickShownFor) { pickShownFor = key; pickDismissed = false; SFX.pick(); }
+  if (key !== pickShownFor) { pickShownFor = key; pickDismissed = false; }
   if (pickDismissed && !force) return;
   $('#pickBody').innerHTML = `
     <div class="pick-grid">${byRank(options).map(c => `<button class="choose-item" data-pick="${c}">${charHtml(c, { size: 'full', cls: phone.matches ? 'strip' : '' })}</button>`).join('')}</div>
@@ -1044,25 +1034,25 @@ Results.use(() => {
 $('#topRules').onclick = () => openRules('cit');
 $('#homeRules').onclick = () => openRules('cit');
 
-// ---------- effects: sounds and freshly built districts ----------
+// ---------- effects: sounds (public/sounds.js) and freshly built districts ----------
 const freshCards = new Set();
 function fxOnState(prev, s) {
   const g = s.game;
   if (!g || !prev || !prev.game || prev.gameId !== s.gameId) return;
   const me = s.me && s.me.id;
   freshCards.clear();
+  const builders = [];
   for (const pid of g.order) {
     const before = new Set(prev.game.players[pid] ? prev.game.players[pid].city : []);
-    for (const c of g.players[pid].city) if (!before.has(c)) freshCards.add(c);
+    for (const c of g.players[pid].city) if (!before.has(c)) { freshCards.add(c); builders.push(pid); }
   }
   if (g.me && prev.game.me) for (const c of g.me.hand) if (!prev.game.me.hand.includes(c)) freshCards.add(c);
-  if (freshCards.size && [...freshCards].some(c => g.order.some(p => g.players[p].city.includes(c)))) SFX.build();
+  if (builders.length) Sounds.play('cit.build', { quiet: !builders.includes(me) });
   const deltas = g.order.map(pid => [pid, g.players[pid].gold - (prev.game.players[pid] ? prev.game.players[pid].gold : g.players[pid].gold)]).filter(([, d]) => d);
   if (deltas.length && !reducedMotion()) requestAnimationFrame(() => { for (const [pid, d] of deltas) goldPop(pid, d); });
   const mine = g.players[me], before = prev.game.players[me];
-  if (mine && before && mine.gold > before.gold) SFX.coin();
-  if (mine && before && mine.gold < before.gold && !freshCards.size) SFX.bad();
-  if (s.phase === 'ended' && prev.phase !== 'ended') SFX.win();
+  if (mine && before && mine.gold > before.gold) Sounds.play('cit.coin');
+  if (s.phase === 'ended' && prev.phase !== 'ended') Sounds.play('cit.win');
   if (freshCards.size) setTimeout(() => { freshCards.clear(); }, 1600);
 }
 
