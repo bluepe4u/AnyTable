@@ -2043,12 +2043,15 @@ Site.setHome = function setHome(home) {
 // The screen stays on while a game runs in view, also for those who only watch. One request at a time:
 // Safari grants it only just after a press, and a browser may take the lock back, for example on low
 // battery. In both cases the player's next press asks again.
+// In another site's frame, such as Discord's, that site has to allow it. Safari writes every refusal to the
+// console as an error, so there we ask only if the browser can say that it's allowed (Chromium can).
+const mayLockScreen = window === window.top || !!document.featurePolicy?.allowsFeature('screen-wake-lock');
 let screenLock = null, keepAwake = false, lockMissing = false;
 let wakeChange = Promise.resolve();
 function updateWakeLock() {
   const { phase } = document.body.dataset;
   const wanted = !document.hidden && !!phase && !['home', 'lobby', 'ended'].includes(phase);
-  if (wanted === keepAwake || !navigator.wakeLock) return;
+  if (wanted === keepAwake || !mayLockScreen || !navigator.wakeLock) return;
   keepAwake = wanted;
   lockMissing = false;
   // Queue changes behind any pending request so a late lock is released when play stops.
