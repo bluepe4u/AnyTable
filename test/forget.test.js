@@ -234,7 +234,7 @@ test('someone who only watched and talked is taken out of the transcript, also o
   s.archive.add({ game: 'mafia', startedAt: 1, endedAt: 1, winner: 'town', players: [seat(ann)], transcript: [line('Wil', 'an earlier Wil')], timeline: [] });
   await s.forget(wil);
   assert.deepStrictEqual(s.archive.games.map(g => g.transcript[0].name), ['Deleted player', 'Wil']);
-  assert.deepStrictEqual([room.transcript[0].name, room.transcript[0].userId, room.watchersHeard()], ['Deleted player', null, []]);
+  assert.deepStrictEqual([room.transcript[0].name, room.formerly, room.watchersHeard()], ['Deleted player', [], []]);
 });
 
 test('a running game holds the account until its player leaves; the game goes on without them', async () => {
@@ -388,21 +388,32 @@ test('what the AI is still writing, or transcribing, comes back without the name
   assert.strictEqual(now(null), null);
 });
 
-test('the log of a lobby forgets who stopped the start and left without a word', async () => {
-  const s = site();
-  const host = member(s, 'Ann');
-  const user = member(s, 'Zorander');
-  const room = s.mafia.add('STOP');
-  const owner = s.join(room, host);
-  const me = s.join(room, user);
-  for (const name of ['Bo', 'Cy', 'Di']) room.join(name);
-  const stop = () => { room.startCountdown(owner.id); room.cancelCountdown(me.id); };
-  stop();
-  delete room.log[0].userId; // as saved before the log noted whose word it was
-  room.rename(owner.id, me.id, 'Zed'); // the host may call them something else
-  stop();
-  room.leave(me.id);
-  await s.forget(user);
-  assert.deepStrictEqual(room.log.map(e => [e.params.name, e.userId ?? null]), [['Deleted player', null], ['Deleted player', null]]);
-  assert.deepStrictEqual(leftovers(s.dir, ['zorander', 'zed', user.id]), []);
+test('a lobby forgets who was there and left, whatever the host called them', async () => {
+  for (const saved of ['now', 'before rooms noted who left']) {
+    const s = site();
+    const user = member(s, 'Zorander');
+    const room = s.mafia.add('LEFT');
+    const owner = s.join(room, member(s, 'Ann'));
+    const me = s.join(room, user);
+    const other = s.join(room, member(s, 'Zorander 2'));
+    for (const name of ['Bo', 'Cy']) room.join(name);
+    const act = () => { // stops the start, and is talked about
+      room.startCountdown(owner.id);
+      room.cancelCountdown(me.id);
+      room.lastChatAt = {};
+      room.sendChat(owner.id, 'town', `${room.member(me.id).name}, wait for Zorander 2`);
+    };
+    act();
+    if (saved === 'now') for (const name of ['Zed', 'Zip']) { room.rename(owner.id, me.id, name); act(); room.sendChat(me.id, 'town', 'Zorander here'); }
+    room.leave(me.id);
+    if (saved === 'now') room.leave(other.id); // still told apart by the name
+    else delete room.formerly;
+    s.save();
+    await s.forget(user);
+    assert.ok(room.log.length && room.log.every(e => e.params.name === 'Deleted player'), saved);
+    assert.ok(room.chat.town.every(l => l.from === owner.id ? l.text === 'Deleted player, wait for Zorander 2' : l.name === 'Deleted player' && l.text === 'Deleted player here'), saved);
+    assert.deepStrictEqual([leftovers(s.dir, ['zed', 'zip', user.id]), leftovers(s.dir, ['zorander"', 'zorander,', 'zorander here'])], [[], []], saved);
+    if (saved === 'now') assert.deepStrictEqual(room.formerly.map(p => p.name), ['Zorander 2']);
+    assert.ok(!('formerly' in room.viewFor(owner.id)), 'nobody is told');
+  }
 });

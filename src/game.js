@@ -35,6 +35,7 @@ const NOBODY = 'none'; // night choice for the Mafia (kill nobody) and the Docto
 const CAN_PICK_NOBODY = ['mafia', 'doctor'];
 const CHAT_MAX_LEN = 300;
 const CHAT_KEEP = 150; // messages kept per channel
+const FORMERLY_KEEP = 500;
 const CHAT_MIN_GAP_MS = 400; // per player, against accidental floods
 const MAX_SPECTATORS = 20;
 const COUNTDOWN_MS = 5000;
@@ -45,7 +46,7 @@ const REACT_MIN_GAP_MS = 600;
 const SAVED_FIELDS = [
   'code', 'players', 'spectators', 'hostId', 'settings', 'phase', 'day', 'gameId', 'nightActions', 'lastDoctorTarget',
   'doctorSelfHealUsed', 'speech', 'lastStarterSeat', 'votes', 'voteEndsAt', 'nightEndsAt', 'log', 'privateLog', 'history', 'chat',
-  'revealedRoles', 'ratings', 'winner', 'lastActivity', 'tableId', 'startedAt', 'transcript', 'insights', 'roundNotes',
+  'revealedRoles', 'ratings', 'winner', 'lastActivity', 'tableId', 'startedAt', 'transcript', 'insights', 'roundNotes', 'formerly',
 ];
 const TRANSCRIPT_KEEP = 3000; // lines per game
 const TRANSCRIPT_MAX_CHARS = 600; // per line
@@ -163,12 +164,15 @@ class Room {
     this.revealedRoles = {}; // playerId -> true once they've shown their role in the graveyard chat
     this.ratings = {}; // raterPlayerId -> { targetPlayerId: 1 | -1 }, after the game
     this.log = []; // public events { day, phase, text }
+    // [{ id, userId, name }]: who left, and names the host has changed. The log and the chat still hold
+    // them, and deleting an account has to find them there (src/forget.js); never sent to the browsers
+    this.formerly = [];
     this.privateLog = {}; // playerId -> [{ day, text }]
     // what happened each night and vote: [{ type: 'night', day, actions, killed, saved } | { type: 'vote', day, votes, out }]
     // night entries stay secret until the game ends; votes are open anyway
     this.history = [];
     // speech-to-text lines from the voice chat (when the host turned transcripts on): secret until the end
-    this.transcript = []; // [{ pid, name, text, at, phase, day, channel, userId (of someone watching) }]
+    this.transcript = []; // [{ pid, name, text, at, phase, day, channel }]
     this.insights = null; // the AI's read of the game, added after it ends
     // the AI's notes after each day's vote, from public speech only (no roles): everyone sees them
     this.roundNotes = []; // [{ day, note }]
@@ -247,8 +251,8 @@ class Room {
   }
 
   // Log entries are { key, params }; the client renders them in the viewer's language.
-  addPublic(key, params = {}, by = {}) {
-    this.log.push({ day: this.day, phase: this.phase, key, params, ...by });
+  addPublic(key, params = {}) {
+    this.log.push({ day: this.day, phase: this.phase, key, params });
   }
 
   addPrivate(pid, key, params = {}) {
@@ -344,19 +348,24 @@ class Room {
     this.countdownEndsAt = null;
     this.cancelTimer();
     if (pid !== undefined) {
-      const { name, userId } = this.member(pid);
-      this.addPublic('log.countdownCancelled', { name }, { userId }); // they may leave the lobby, and it stays
+      this.addPublic('log.countdownCancelled', { name: this.member(pid).name });
       this.touch();
     }
   }
 
+  remember({ id: pid, userId, name }) {
+    if (userId) this.formerly = [...this.formerly, { id: pid, userId, name }].slice(-FORMERLY_KEEP);
+  }
+
   leave(pid) {
     if (this.spectator(pid)) {
+      this.remember(this.spectator(pid));
       this.spectators = this.spectators.filter(x => x.id !== pid);
     } else {
       const p = this.player(pid);
       if (!p) return;
       if (this.phase === PHASES.LOBBY) {
+        this.remember(p);
         this.removePlayer(pid);
         this.cancelCountdown();
       } else {
@@ -928,7 +937,7 @@ class Room {
     const outAt = p ? this.outDay(p.id) : null;
     const wasOut = !p || (!p.alive && !!outAt && (outAt.day < day || (outAt.day === day && outAt.phase === 'night' && phase !== 'night')));
     const channel = wasOut ? 'dead' : phase === PHASES.NIGHT ? (p.role === ROLES.MAFIA ? 'mafia' : 'night') : 'town';
-    this.transcript.push({ pid, name: m.name, text, at: Date.now(), phase, day, channel, ...(p ? {} : { userId: m.userId }) });
+    this.transcript.push({ pid, name: m.name, text, at: Date.now(), phase, day, channel });
     if (this.transcript.length > TRANSCRIPT_KEEP) this.transcript.splice(0, this.transcript.length - TRANSCRIPT_KEEP);
     this.lastActivity = Date.now(); // no broadcast: nobody sees it until the game ends
   }
@@ -973,7 +982,9 @@ class Room {
 
   // whose voice is in the transcript without having played
   watchersHeard() {
-    return [...new Map(this.transcript.filter(l => l.userId).map(l => [l.userId, { userId: l.userId, name: l.name }])).values()];
+    const heard = new Set(this.transcript.map(l => l.pid));
+    const watched = [...this.formerly, ...this.spectators].filter(p => p.userId && heard.has(p.id) && !this.player(p.id));
+    return [...new Map(watched.map(p => [p.userId, { userId: p.userId, name: p.name }])).values()];
   }
 
   // A finished game for the archive: who played what, and how the days went.
@@ -1005,6 +1016,7 @@ class Room {
     name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
     this.assert(name, 'err.nameRequired');
     this.assert(![...this.players, ...this.spectators].some(p => p.id !== targetId && p.name.toLowerCase() === name.toLowerCase()), 'err.nameTaken');
+    this.remember(target);
     target.name = name;
     this.touch();
   }

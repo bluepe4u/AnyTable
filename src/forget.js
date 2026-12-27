@@ -140,17 +140,19 @@ function forgetInRoom(room, user, label) {
   const people = [...room.players, ...(room.spectators || [])];
   const me = people.find(p => p.userId === user.id);
   const others = people.filter(p => p !== me).map(p => p.name);
-  const byThem = (x, name) => x.userId === user.id || (name === user.username && !others.includes(name));
-  const lines = [...Object.values(room.chat || {}).flat(), ...(room.transcript || [])];
-  // what they said, here or before they left (the host may have called them something else then)
-  const said = lines.filter(l => (me && (l.from === me.id || l.pid === me.id)) || byThem(l, l.name));
-  // what they did: a log also names people who left without a word
-  const did = [...(room.log || []), ...(room.g?.log || [])].filter(e => byThem(e, e.params?.name));
-  if (!me && !said.length && !did.length) return false;
+  // Mafia notes who left, and names the host has changed. In rooms saved before it did, the name
+  // tells, unless somebody else here has it
+  const formerly = room.formerly || [];
+  const mine = [...(me ? [me] : []), ...formerly.filter(p => p.userId === user.id)];
+  const ids = new Set(mine.map(p => p.id));
+  const theirs = name => name === user.username && !others.includes(name);
+  const said = [...Object.values(room.chat || {}).flat(), ...(room.transcript || [])].filter(l => ids.has(l.from) || ids.has(l.pid) || theirs(l.name));
+  if (!mine.length && !said.length && !(room.log || []).some(e => theirs(e.params?.name))) return false;
   const written = [room.log, room.privateLog, room.chat, room.transcript, room.roundNotes, room.insights, room.g?.log, room.g?.fairLog];
-  for (const name of namesOf(user, [...(me ? [me.name] : []), ...said.map(l => l.name), ...did.map(e => e.params.name)], others)) for (const part of written) rename(part, name, label, others);
+  const around = [...others, ...formerly.filter(p => p.userId !== user.id).map(p => p.name)];
+  for (const name of namesOf(user, [...mine, ...said].map(x => x.name), others)) for (const part of written) rename(part, name, label, around);
   for (const l of said) l.name = label;
-  unlink([said, did], user.id);
+  if (room.formerly) room.formerly = formerly.filter(p => p.userId !== user.id);
   // the token is what a browser takes its seat back with
   if (me) Object.assign(me, { name: label, userId: null, token: crypto.randomBytes(16).toString('hex') });
   return true;
