@@ -189,7 +189,7 @@ for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['s
       assert.ok(Math.min(top, right, bottom, left) >= 0, `mono: a long card on a ${box} is ${JSON.stringify({ top, right, bottom, left })} from the edges`);
     }
     if (game === 'mafia' && boxes.length) await ann.inGame(() => document.querySelectorAll('.dc-tabs button')[2].click());
-    if (game === 'mafia') for (const tab of ['log', 'votes', 'rounds', 'notes', 'chat']) { await ann.inGame(name => document.querySelector(`[data-tab="${name}"]`).click(), tab); await fitsNow(ann, `mafia: ${tab}`); }
+    if (game === 'mafia') for (const tab of (await ann.inGame(() => [...document.querySelectorAll('[data-tab]')].map(b => b.dataset.tab))).reverse()) { await ann.inGame(name => document.querySelector(`[data-tab="${name}"]`).click(), tab); await fitsNow(ann, `mafia: ${tab}`); }
     if (game === 'spy' && boxes.length) await ann.inGame(() => document.querySelectorAll('.dc-tabs button')[1].click());
     if (game === 'spy') for (const tab of [1, 0]) { await ann.inGame(at => document.querySelectorAll('.sp-tabs button')[at].click(), tab); await fitsNow(ann, `spy: tab ${tab}`); }
     // Kingdoms opens the choice of a character by itself when it's Ann's turn, over the button
