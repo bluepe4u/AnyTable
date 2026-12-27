@@ -333,7 +333,16 @@ onFrame.push(overlay);
 
 // ---------- the camera: the whole board, or the part of it zoom.js asks for ----------
 const WHOLE = [[-HALF - RIM, 0, -HALF - RIM], [HALF + RIM, .9, HALF + RIM]];
+// The canvas is larger than the board's place, so nothing that sticks out is cut off. In the close view its sides
+// fade out, but not where they reach the edge of the screen, as on a phone.
+function spread() {
+  const at = boardEl.getBoundingClientRect(), room = [at.left, innerWidth - at.right];
+  const [x, y] = boardEl.clientWidth > 560 || Math.min(...room) > 70 ? [60, 60] : [10, 24];
+  Object.assign(canvas.style, { left: `${-x}px`, top: `${-y}px`, width: `calc(100% + ${2 * x}px)`, height: `calc(100% + ${2 * y}px)` });
+  room.forEach((r, i) => canvas.style.setProperty(i ? '--fade-right' : '--fade-left', r - x < 12 ? '0px' : x > 20 ? '40px' : '24px'));
+}
 function look(p, glide = 900) {
+  spread();
   const box = p ? [[p.x - HALF, 0, p.y - HALF], [p.x + p.size - HALF, .9, p.y + p.size - HALF]] : WHOLE;
   frame({ el: boardEl, box, dir: [0, p ? 1.9 : 2.35, 1], glide });
 }
@@ -345,9 +354,7 @@ const viewBtn = document.getElementById('viewBtn');
 let run = 0;
 async function on() {
   const me = ++run; body.classList.add('board-soon');
-  const pad = boardEl.clientWidth > 560 ? [60, 60] : [10, 24]; canvas.className = 'board-canvas';
-  Object.assign(canvas.style, { left: `${-pad[0]}px`, top: `${-pad[1]}px`, width: `calc(100% + ${2 * pad[0]}px)`, height: `calc(100% + ${2 * pad[1]}px)` });
-  canvas.style.setProperty('--fade', pad[0] > 20 ? '40px' : '0px'); // a phone's board reaches the edge of the screen
+  canvas.className = 'board-canvas'; spread();
   try {
     while (!BOARD || !state || !state.game) { await new Promise(r => setTimeout(r, 60)); if (me !== run) return; }
     await load(['die', 'house', 'tree', 'pawn']); if (me !== run) return;

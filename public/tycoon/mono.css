@@ -251,8 +251,8 @@
 .mono:not(.board-3d) .mboard > :is(.squares, .board-center, .tokens) { transform: var(--zoom, none); transform-origin: 0 0; transition: transform .9s cubic-bezier(.25, .5, .3, 1); }
 .mono:not(.board-3d) .mboard > .board-center { transform-origin: -20.4225% -20.4225%; } /* the board's corner: the middle starts 14.5% into it */
 .mono.board-close:not(.board-3d) .mboard { clip-path: inset(0 0 -14px round 18px); }
-/* 3D: the board goes on past its place, so it fades out there. `--fade`: how wide, set by board3d.js */
-.board-close .board-canvas { mask: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent) intersect, linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+/* 3D: the board goes on past its place, so it fades out there. How wide at the sides, board3d.js says */
+.board-close .board-canvas { mask: linear-gradient(90deg, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent) intersect, linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 
 /* ---------- a street's window ---------- */
 .sq-card { width: min(360px, 100%); max-height: 100%; overflow-y: auto; border-radius: var(--r-3); background: var(--paper); box-shadow: 0 10px 0 rgba(27, 21, 48, .5); padding-bottom: 16px; display: flex; flex-direction: column; animation: pop .25s cubic-bezier(.2, 1.2, .4, 1); } .sq-card > * { flex: none; }
