@@ -377,14 +377,33 @@ function renderGame() {
   fitTable();
   document.dispatchEvent(new Event('cit:table')); // table3d.js puts its pieces where the cards are
   renderPop();
-  $('#log').innerHTML = g.log.slice().reverse().map(e => `<li>${esc(logText(e))}</li>`).join('');
+  const log = g.log.slice().reverse().map(e => `<li>${esc(logText(e))}</li>`).join('');
+  if ($('#log').drawnFrom !== log) $('#log').innerHTML = $('#log').drawnFrom = log;
   syncPickModal();
+}
+
+// Puts a list on the page, one element for each piece of HTML, and gives back the elements that are new:
+// drawing the whole table again after every move made slow phones stutter.
+function patch(box, parts) {
+  const changed = [];
+  parts.forEach((html, i) => {
+    const old = box.children[i];
+    if (old && old.drawnFrom === html) return;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html.trim();
+    const el = tpl.content.firstElementChild;
+    el.drawnFrom = html;
+    if (old) old.replaceWith(el); else box.append(el);
+    changed.push(el);
+  });
+  while (box.children.length > parts.length) box.lastElementChild.remove();
+  return changed;
 }
 
 function renderTrack() {
   const g = G();
   const mineChars = iPlay() ? g.me.chars : [];
-  $('#charTrack').innerHTML = g.chars.map(c => {
+  const tiles = patch($('#charTrack'), g.chars.map(c => {
     const rank = rankOf(c);
     const out = g.sel && g.sel.faceUp.includes(c);
     const owner = g.order.find(p => gp(p).chars.includes(c));
@@ -404,8 +423,8 @@ function renderTrack() {
       attrs: `data-char-info="${c}" data-you="${esc(t('tag.you'))}" title="${esc(cName(c))}"`,
       extra: `${marks}${who}`,
     });
-  }).join('');
-  for (const el of $$('#charTrack [data-char-info]')) el.onclick = () => openCharInfo(el.dataset.charInfo);
+  }));
+  for (const el of tiles) el.onclick = () => openCharInfo(el.dataset.charInfo);
 }
 
 // ---------- the cities: the others' at the top, mine with my gold and hand below ----------
@@ -500,13 +519,13 @@ function renderOpponents() {
   const start = me ? g.order.indexOf(me) : 0;
   // in seat order, starting from the player on my left
   const seats = g.order.map((_, i) => g.order[(start + i) % g.order.length]).filter(pid => pid !== me);
-  $('#opponents').innerHTML = seats.map(pid => `
+  const mats = patch($('#opponents'), seats.map(pid => `
     <div class="opp ${seatClass(pid)}" data-pid="${pid}" tabindex="0">
       <div class="city-head">${seatIdHtml(pid)}<span class="city-stats">${goldChip(pid)}${handChip(pid)}${sizeChip(pid)}</span></div>
       <div class="opp-colors">${pipsHtml(pid)}<span class="opp-score" title="${esc(t('cit.pop.scoreHint'))}">${esc(t('cit.score.now', { n: visibleScore(pid).total }))}</span></div>
       <div class="city-row">${cityCardsHtml(pid)}</div>
-    </div>`).join('');
-  bindCityClicks($('#opponents'));
+    </div>`));
+  mats.forEach(bindCityClicks);
 }
 
 // the cards in my hand, each a button, with what building it takes

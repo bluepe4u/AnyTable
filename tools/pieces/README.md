@@ -11,7 +11,7 @@ Run from here, with Python and `pip install bpy` (Blender as a package, no windo
     node stills.js mats-phone         # the home page's mats and the round tables (mats, table-poker) lie exactly
     node stills.js table-poker        # over the live 3D; after new words on the mats draw `mats` again (a test checks)
 
-`shrink.mjs` needs `@gltf-transform/core`, `/extensions` and `/functions`, which aren't in
+`shrink.mjs` needs `@gltf-transform/core`, `/extensions`, `/functions` and `meshoptimizer`, which aren't in
 `package.json` because nothing else uses them: `npm install --no-save` them first.
 
 A model from anywhere else works too: save it as `public/ds/pieces/<name>.glb`, about the same size
