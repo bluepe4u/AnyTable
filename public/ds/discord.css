@@ -76,7 +76,7 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .ds #lobby .lobby-chat { display: none; } /* the channel has its own */
   .ds #lobby .lobby-setup { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 0 22px 20px; }
   .ds #lobby .lobby-setup > .card-head { position: sticky; top: 0; z-index: 1; margin: 0 -22px 14px; padding: 16px 22px 10px; background: var(--white); }
-  .ds #lobby .lobby-go { order: 1; flex: none; padding: 14px 16px; }
+  .ds #lobby .lobby-go { order: 5; flex: none; padding: 14px 16px; } /* under the setup, whatever ds.css does on narrow pages */
   .ds #lobby .lobby-acts { position: static; margin: 0; padding: 0; box-shadow: none; }
   .ds #lobby .list { gap: 8px; margin-bottom: 10px; } .ds #lobby .list li { min-height: 52px; padding: 6px 8px 6px 11px; }
   .ds #lobby .piece-box { display: flex; align-items: center; gap: 14px; margin-top: 12px; } .ds #lobby .piece-box h3 { margin: 0; font-size: 1rem; white-space: nowrap; }
@@ -84,7 +84,7 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .ds #lobby :is(.lobby-setup, .lobby-players) { scrollbar-width: thin; scrollbar-color: var(--lilac-edge) transparent; }
 }
 @media (min-width: 640px) and (orientation: landscape) and (max-height: 500px) { /* a phone on its side, or Discord's smallest window */
-  .ds #lobby { height: calc(100dvh - 52px); padding: 0 14px 12px; }
+  .ds #lobby { height: calc(100dvh - 60px); padding: 0 14px 10px; }
   .ds .lobby-grid { gap: 0 14px; }
   .ds #lobby .lobby-col { gap: 10px; }
   .ds #lobby .lobby-left .table-stage { display: none; }
@@ -105,7 +105,7 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 
 /* ---------- 4. the reactions open inside the bar, not over the players ---------- */
 @media (min-width: 901px) {
-  .ds .talk-pop { width: auto; padding: 4px 6px; border-radius: 14px; transform: translate(-100%, -56px); margin-left: -8px; box-shadow: none; }
+  .ds .talk-pop { width: auto; padding: 4px 6px; border-radius: 14px; transform: translate(calc(-8px - var(--talk-w, 130px)), -56px); box-shadow: none; }
   .ds .talk-react, .ds .talk-react.wide { display: flex; gap: 2px; }
   .ds .talk-react .react-btn, .ds .talk-react.wide .react-btn { width: auto; min-width: 38px; min-height: 38px; height: 38px; padding: 0 7px; font-size: 1.35rem; }
 }
@@ -128,15 +128,27 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .dc .sp-table { flex: 1 1 0; height: auto; min-height: 220px; }
   .dc .sp-left > .card { flex: none; }
   .dc.spyfall #game .card { padding: 16px 18px; }
-  .dc .spy-card { min-height: 112px; }
+  .dc .spy-card { min-height: 92px; }
   .dc .sp-places .small-text { display: none; }
-  .dc .sp-places .loc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .dc .sp-places .loc-grid button { min-height: 36px; padding: 4px 6px; font-size: var(--t-min); line-height: 1.15; }
+  .dc .sp-places .loc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .dc .sp-places .loc-grid button { min-height: 33px; padding: 2px 6px; font-size: var(--t-min); line-height: 1.15; }
   /* Kingdoms */
   .dc .cit-layout { height: 100%; align-items: stretch; } .dc .cit-main > #cities { flex: 1 0 auto; } .dc :is(.cit-main, .cit-side) { max-height: 100%; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 6px 8px 16px; } .dc :is(.cit-main, .cit-side) > * { flex: none; }
+  .dc .pick-sheet { width: auto; min-width: min(720px, 100%); max-width: min(1240px, 100%); } /* all the characters in one row */
+  .dc .pick-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 200px); justify-content: center; gap: 12px; }
+  .dc .result-city .dcard.sm { --w: 82px; }
   /* Mafia */
   .ds.on-mafia.dc .game-grid { height: 100%; min-height: 0; padding-bottom: 16px; }
   .ds.on-mafia.dc .sidebar .grow { flex: 1 0 300px; }
+}
+
+@media (max-height: 500px) and (min-width: 640px) { /* a card's words show without scrolling on a phone on its side */
+  .dc .pick-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 190px); justify-content: center; gap: 10px; }
+  .dc .pick-grid .ccard.full .cc-art { height: 84px; } .dc .pick-grid .ccard.full { font-size: var(--t-min); padding-bottom: 8px; }
+}
+@media (min-width: 641px) and (max-width: 800px) { .dc .ccard.tile .cc-name { font-size: .6875rem; letter-spacing: -.02em; overflow-wrap: normal; } } /* nine characters in a row */
+@media (max-width: 1000px), (max-height: 500px) { /* Mafia's seats on a phone: a whole name in two lines, not "Bot …" */
+  .ds.on-mafia.dc .seat .name { white-space: normal; overflow-wrap: anywhere; font-size: .875rem; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }
 
 /* ---------- 6. the little window ---------- */
@@ -144,6 +156,7 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 .ds.dc.dc-glance :is(.topbar, .toast, .overlay, .players-col, .side-more, .actions, .sp-right, .sp-acts, .sidebar, .pp-acts, .order, .lobby-right, .lobby-players) { display: none !important; }
 .ds.dc.dc-glance :is(#lobby, #game) { height: 100dvh; padding-top: 12px; }
 .ds.dc.dc-glance .lobby-grid { grid-template-columns: minmax(0, 1fr); }
-.ds.dc.dc-glance :is(.turn-info, .sp-status, .phase-panel, .seat-tag, .sp-tag) { zoom: 1.7; }
+.ds.dc.dc-glance :is(.turn-info, .sp-status, .phase-panel) { zoom: 1.7; }
+.ds.dc.dc-glance :is(.seat-tag, .sp-tag) { font-size: 1.7rem; max-width: 280px; } /* no zoom: it would move them off their seats */
 .ds.dc.dc-glance .mono-layout { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; }
 .ds.dc.dc-glance :is(.sp-layout, .game-grid) { grid-template-columns: minmax(0, 1fr) !important; }

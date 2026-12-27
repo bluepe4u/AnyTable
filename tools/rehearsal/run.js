@@ -19,7 +19,7 @@ const FLAT = !!process.env.FLAT; // without the 3D: much faster
 const SHOTS = Number(process.env.SHOTS || 14); // pictures of the game itself
 const KIND = { mafia: 'mafia', tycoon: 'mono', spy: 'spy', kingdoms: 'cit' };
 // short games, so a rehearsal reaches the end
-const SHORT = { tycoon: { roundLimit: Number(process.env.ROUNDS || 4), turnSeconds: 60 }, kingdoms: { citySize: 4 }, spy: { rounds: 1 } };
+const SHORT = { tycoon: { roundLimit: Number(process.env.ROUNDS || 5), turnSeconds: 60 }, kingdoms: { districtsToEnd: 5 }, spy: { rounds: 1 } };
 const BOTS = { mafia: 5, tycoon: 3, spy: 3, kingdoms: 3 };
 
 // what makes a moment new, from the player's own view of the room
@@ -39,10 +39,7 @@ async function visit(browser, discord, spec) {
   const note = x => { if (!notes.includes(x)) notes.push(x); };
   const instance = `i-${tag}`;
   const context = { locale: lang === 'ru' ? 'ru-RU' : 'en-US', deviceScaleFactor: SCALE };
-  const before = async page => {
-    if (!FLAT) await page.addInitScript(() => { if (/^\/(mafia|spy|tycoon|kingdoms)\//.test(location.pathname) && !/3d/.test(location.search)) history.replaceState(null, '', `${location.href}&3d`); });
-  };
-  const join = (name, i) => stand.open(browser, discord, name, instance, { box: i ? 'laptop' : box, context, before });
+  const join = (name, i) => stand.open(browser, discord, name, instance, { box: i ? 'laptop' : box, context, draw: !FLAT });
   const me = await join(names[0], 0);
   let n = 0;
   const shot = async name => {
@@ -83,6 +80,8 @@ async function visit(browser, discord, spec) {
   for (let s; (s = await me.inGame(() => state)).phase !== 'ended' && Date.now() < until;) {
     const key = moment(game, s);
     if (!seen.has(key) && seen.size < SHOTS) { seen.add(key); await shot(key); }
+    // Spy waits on its revealed round for the host's button
+    if (game === 'spy' && s.game?.round?.stage === 'reveal') await me.inGame(() => document.querySelector('#nextBtn')?.click());
     for (const p of all) {
       const view = await p.inGame(() => state);
       for (const [event, payload] of nextMoves(KIND[game], view, { squares: SQUARES, groups: GROUPS }, () => true).slice(0, 4)) {

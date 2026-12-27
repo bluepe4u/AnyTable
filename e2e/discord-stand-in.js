@@ -116,9 +116,10 @@ async function startDiscord(server) {
 
 let ids = 0;
 // Someone who opens the Activity. `box`: a name in BOXES. `context`: more options for the browser's
-// context. The returned page has `shell` (the page Discord opens), `game` (the game's page inside it),
+// context. `draw`: the 3D too, on a machine without a graphics card (as ?3d does on the website; a game's
+// page in Discord drops that from its address before the 3D reads it). The returned page has `shell` (the page Discord opens), `game` (the game's page inside it),
 // inGame(fn, arg) and inShell(fn, arg), which run a function there, asked(cmd) and `errors`.
-async function open(browser, discord, name, instance, { box = 'laptop', query = '', context: options = {}, before } = {}) {
+async function open(browser, discord, name, instance, { box = 'laptop', query = '', context: options = {}, before, draw } = {}) {
   const { width, height, phone = false, insets, layout = 0 } = BOXES[box];
   const context = await browser.newContext({
     ignoreHTTPSErrors: true, proxy: discord.proxy, locale: 'en-US', reducedMotion: 'reduce',
@@ -133,6 +134,11 @@ async function open(browser, discord, name, instance, { box = 'laptop', query = 
     const set = () => ['top', 'right', 'bottom', 'left'].forEach((s, i) => document.documentElement.style.setProperty(`--discord-safe-area-inset-${s}`, `${sides[i]}px`));
     if (document.documentElement) set(); else document.addEventListener('DOMContentLoaded', set);
   }, insets);
+  if (draw) await page.route('**/ds/stage.js*', async route => {
+    const response = await route.fetch(), body = await response.text(), drawn = body.replace(/^const always = .*$/m, 'const always = true;');
+    if (drawn === body) throw new Error('stage.js no longer has its "always" switch');
+    await route.fulfill({ response, body: drawn });
+  });
   if (before) await before(page);
   page.opens = who => page.goto(`https://discord.com/channels/1/2?user=${ID.slice(0, 14)}${1000 + ++ids}&name=${encodeURIComponent(who)}&instance=${instance}&layout=${layout}${phone ? '&platform=mobile' : ''}${query}`);
   await page.opens(name);

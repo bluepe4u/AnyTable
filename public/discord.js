@@ -21,6 +21,8 @@
     document.addEventListener('load', e => { if (/\/i18n\.js/.test(e.target.src || '')) words(); }, true);
     // before the page's own handlers
     document.addEventListener('click', e => {
+      const talk = e.target.closest?.('#talkBtn'); // the reactions open to its left, inside the bar
+      if (talk) document.body.style.setProperty('--talk-w', `${talk.offsetWidth}px`);
       const el = e.target.closest?.('a[href], #copyLink, #topRoom, #homeBtn, [data-games]');
       if (!el) return;
       const handled = () => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -307,14 +309,16 @@
     }
     // Discord's box is about 1140 by 640 on a laptop and 1500 by 840 on a monitor, always wide. The
     // games' pages are made for a window of 1320 by 740, so they are drawn that large and scaled to
-    // the box: the same picture on every computer. A phone gets the page as it is.
-    const DESK = { w: 1320, h: 740 }, onPhone = params.get('platform') === 'mobile';
+    // the box: the same picture on every computer. In a small box that would be too small to read, so
+    // there they are laid out as on a phone held sideways. A phone gets the page as it is.
+    const DESK = { w: 1320, h: 740 }, SMALL = { w: 711, h: 400 }, onPhone = params.get('platform') === 'mobile';
     function fit() {
       const box = $('game'), frame = box.firstChild;
       if (!frame || box.hidden) return;
       const { clientWidth: w, clientHeight: h } = box;
       frame.contentDocument?.body?.classList.toggle('dc-glance', glance);
-      const k = onPhone && !glance ? 1 : Math.max(glance ? .1 : .7, Math.min(2, w / DESK.w, h / DESK.h));
+      const scale = page => Math.min(2, w / page.w, h / page.h), whole = scale(DESK);
+      const k = glance ? whole : onPhone ? 1 : whole < .7 ? scale(SMALL) : whole;
       frame.style.cssText = k === 1 ? '' : `width:${w / k}px;height:${h / k}px;transform:scale(${k});transform-origin:0 0`;
     }
     window.addEventListener('resize', fit);
