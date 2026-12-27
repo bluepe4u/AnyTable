@@ -15,9 +15,13 @@ const SMALL = { width: 390, height: 664 }; // what a phone's browser leaves of t
 const adult = page => page.context().addInitScript(() => localStorage.setItem('pk.age18', '1'));
 
 /** A player with an open room; `bots` join it and the game starts. */
-async function table(game, { bots = 0, ...options } = {}) {
+async function table(game, { bots = 0, flat = false, ...options } = {}) {
   const host = await guest(browser, server, 'Danil', 'phone', { viewport: SMALL, reducedMotion: 'reduce', ...options });
   await adult(host);
+  if (flat) await host.addInitScript(() => { // a device that draws no 3D
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return type === 'webgl2' ? null : getContext.call(this, type, ...rest); };
+  });
   await host.goto(`${server.url}/${game}/`);
   await host.locator('#createBtn').waitFor();
   await clearDialogs(host);
@@ -64,7 +68,8 @@ for (const game of ['mafia', 'spy', 'poker', 'tycoon', 'kingdoms']) {
     await friend.waitForFunction(() => !location.search);
     await friend.locator('#createBtn').waitFor();
 
-    assert.deepEqual([...host.errors, ...friend.errors], []);
+    // (WebKit's note about a file it was still loading as the friend went to the next page is no script error)
+    assert.deepEqual([...host.errors, ...friend.errors].filter(e => !e.endsWith('due to access control checks.')), []);
     await Promise.all([host, friend, newcomer].map(p => p.context().close()));
   });
 }
@@ -132,7 +137,8 @@ test('poker: the bet fits its panel on a computer', async () => {
 });
 
 test('poker: at the showdown the names of the hands leave the cards uncovered on a computer', async () => {
-  const { host } = await table('poker', { bots: 3, viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+  // on the flat table, whose cards the page can measure; the 3D ones are only in the picture
+  const { host } = await table('poker', { bots: 3, flat: true, viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
   await host.waitForFunction(() => H()?.stage === 'betting');
   // everybody turns their cards over at once: a hand that ends so would take many deals to come by
   const covered = await host.evaluate(() => {
