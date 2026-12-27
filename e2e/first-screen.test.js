@@ -184,6 +184,39 @@ test('poker: at the showdown the names of the hands leave the cards uncovered on
   await host.context().close();
 });
 
+for (const locale of ['en-US', 'ru-RU']) {
+  test(`spy: whole names around the phone table (${locale})`, async () => {
+    const { host } = await table('spy', { bots: 9, locale, flat: true });
+    const order = await host.evaluate(() => {
+      socket.disconnect();
+      return [state.me.id, ...state.game.order.filter(id => id !== state.me.id)];
+    });
+    for (const width of [360, 390]) {
+      await host.setViewportSize({ width, height: SMALL.height });
+      for (let n = 3; n <= 10; n++) {
+        const problems = await host.evaluate(async ids => {
+          state.game.order = ids;
+          state.game.round.asker = ids[1];
+          const names = lang === 'ru' ? ['Бот Клара', 'Александрина', 'Константин П'] : ['Bot Boris', 'Maximilian W', 'ChristopherW'];
+          ids.forEach((id, i) => { member(id).name = names[i % names.length]; });
+          renderGame();
+          await document.fonts.ready;
+          const tags = [...document.querySelectorAll('.sp-tag')];
+          const boxes = tags.map(el => el.getBoundingClientRect());
+          return tags.filter((el, i) => {
+            const b = el.querySelector('b'), a = boxes[i];
+            return b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 ||
+              a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight ||
+              boxes.some((r, j) => j !== i && a.left < r.right && a.right > r.left && a.top < r.bottom && a.bottom > r.top);
+          }).map(el => el.textContent);
+        }, order.slice(0, n));
+        assert.deepEqual(problems, [], `${width}px, ${n} players: ${problems}`);
+      }
+    }
+    await host.context().close();
+  });
+}
+
 test('spy: on a phone everybody I can ask is above my card', async () => {
   const { host } = await table('spy', { bots: 4 });
   const pick = host.locator('.sp-pick button');
