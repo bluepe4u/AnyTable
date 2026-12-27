@@ -11,15 +11,34 @@ const Pages = (() => {
   const WHOLE = 'li, tr, label, button, p, h2, h3, h4, input, select, textarea, img, svg, .row, .rank-row, .recap-step, .dcard, .panel-head';
   const books = new Map(); // box -> { page, starts, nav, tail }
 
+  // the lines of the text that stands in `el` itself, for a text longer than a page. Letters may reach
+  // into the next line, which is no reason to keep two lines together.
+  function lines(el) {
+    const rows = [];
+    for (const node of el.childNodes) {
+      if (node.nodeType !== 3 || !node.data.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) if (r.width) rows.push([r.top, r.bottom, false]);
+    }
+    rows.sort((a, b) => a[0] - b[0]);
+    rows.forEach((row, i) => { const next = rows.slice(i + 1).find(x => x[0] > row[0] + 2); if (next) row[1] = Math.min(row[1], next[0]); });
+    return rows;
+  }
+
   // where each page starts, in pixels from the top of the content
   function cut(box, total, room) {
     const zero = box.getBoundingClientRect().top + box.clientTop - box.scrollTop, spans = [];
     const walk = el => {
+      const own = lines(el);
+      for (const [top, bottom] of own) spans.push([top - zero, bottom - zero, false]);
+      // a picture higher than a page: piece by piece
+      if (!own.length && !el.children.length) { const r = el.getBoundingClientRect(); for (let y = r.top - zero; y < r.bottom - zero - 1; y += room) spans.push([y, Math.min(y + room, r.bottom - zero), false]); }
       for (const c of el.children) {
         const r = c.getBoundingClientRect();
         if (!r.height || !r.width) { if (getComputedStyle(c).display === 'contents') walk(c); continue; }
         const span = [r.top - zero, r.bottom - zero, /^H[2-4]$/.test(c.tagName)];
-        if (r.height <= room && (!c.children.length || c.matches(WHOLE))) spans.push(span); else if (c.children.length) walk(c);
+        if (r.height <= room && (!c.children.length || c.matches(WHOLE))) spans.push(span); else walk(c);
       }
     };
     walk(box);
@@ -27,7 +46,7 @@ const Pages = (() => {
     // a heading stays with what it's about
     spans.forEach((s, i) => { if (s[2]) { const next = spans.slice(i + 1).find(x => x[0] >= s[1] - 1); if (next && next[1] - s[0] <= room) s[1] = Math.max(s[1], next[1]); } });
     const starts = [0];
-    while (starts.length < 60) {
+    while (starts.length < 400) {
       const from = starts[starts.length - 1];
       if (total - from <= room + 1) break;
       let to = from + room;

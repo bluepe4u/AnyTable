@@ -232,6 +232,34 @@ test('a page of a long list never ends in the middle of a line', { timeout: 6000
     await ann.waitForTimeout(350);
   }
   assert.deepEqual([...seen].sort(), [0, 1, 2, 3, 4, 5], 'every night was on some page');
+  // a text higher than a page is turned line by line: every word can be read, and none is cut
+  await ann.turn('small-phone');
+  await ann.inGame(() => { document.querySelector('#resultsBody').innerHTML = `<p>Before</p><p id="long">${Array.from({ length: 420 }, (_, i) => `word${i}`).join(' ')}</p><p>After</p>`; });
+  await until(ann, () => innerWidth < innerHeight && document.querySelector('#results .dc-pages'), 'a long text got no pages');
+  await ann.waitForTimeout(300);
+  const words = () => {
+    const box = document.querySelector('#resultsBody'), r = box.getBoundingClientRect(), low = r.bottom - parseFloat(box.style.clipPath.split(' ')[2]);
+    const text = document.querySelector('#long').firstChild, out = [];
+    for (const word of text.data.matchAll(/word(\d+)/g)) {
+      const range = document.createRange();
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      const w = range.getBoundingClientRect(), middle = (w.top + w.bottom) / 2;
+      if (w.top >= r.top - 3 && w.bottom <= low + 3) out.push(+word[1]); else if (middle > r.top && middle < low) return `${word[0]} is cut`;
+    }
+    return out;
+  };
+  const read = new Set();
+  for (let turns = 0; ; turns++) {
+    assert.ok(turns < 20, 'the pages of a long text never end');
+    const page = await ann.inGame(words);
+    assert.ok(Array.isArray(page), `page ${turns + 1} of a long text: ${page}`);
+    page.forEach(n => read.add(n));
+    if (await nav.locator('button').last().isDisabled()) break;
+    await nav.locator('button').last().click();
+    await ann.waitForTimeout(250);
+  }
+  assert.equal(read.size, 420, 'every word was on some page');
   await done(ann);
 });
 
