@@ -23,6 +23,7 @@ body { overflow: hidden; }
 #stage[data-phase="night"] { background: #242060; }
 #stage[data-game="spy"] { --ground: #f79ec5; --rim: #ff8fc0; --rim-2: #c9517f; --text: var(--ink); --text-2: #4b2440; --bar: rgba(255, 255, 255, .5); }
 #stage[data-game="poker"] { --ground: #1fb877; --rim: #fff3dc; --rim-2: #cfb98c; --text: var(--ink); --text-2: #0e3d28; --bar: rgba(255, 255, 255, .5); }
+#stage[data-game="kingdoms"] { --ground: #6fc9f7; --rim: #38a6ea; --rim-2: #1c6ca6; --text: var(--ink); --text-2: #10395a; --bar: rgba(255, 255, 255, .5); }
 #stage h1, #stage h2 { font-family: var(--title); font-weight: 400; line-height: 1.08; letter-spacing: -.01em; }
 
 /* ---------- what is going on ---------- */
@@ -46,7 +47,7 @@ body { overflow: hidden; }
 #stage[data-phase="night"] .moon { opacity: 1; }
 #stage[data-phase="night"] .mat { background: radial-gradient(closest-side, #b9ae9c 61%, #33309e 61.6%); box-shadow: 0 2.4rem 0 #1b1852; }
 #stage[data-phase="vote"] .hat { opacity: .25; }
-:is([data-game="spy"], [data-game="poker"]) :is(.hat, .moon), .glass, #stage:not([data-game="poker"]) .token { display: none; }
+:is([data-game="spy"], [data-game="poker"], [data-game="kingdoms"]) :is(.hat, .moon), .glass, #stage:not([data-game="poker"], [data-game="kingdoms"]) .token { display: none; }
 /* seen from right above, turned to whoever it's about, and then laid flat like the table */
 [data-game="spy"] .glass { position: absolute; left: 50%; top: 50%; width: 44%; aspect-ratio: 1; display: grid; place-items: center; transform: translate(-50%, -50%) scaleY(var(--flat)); filter: drop-shadow(0 1.1rem 0 rgba(27, 21, 48, .2)); transition: opacity .5s; }
 .glass img { display: block; width: 100%; transform: rotate(var(--turn, 0deg)); transition: transform .9s cubic-bezier(.3, 1.3, .5, 1); }
@@ -159,6 +160,46 @@ body { overflow: hidden; }
 .bet b { font-weight: 800; font-variant-numeric: tabular-nums; } .bet .long { font-size: 2.2rem; }
 .dealer { display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: 50%; background: var(--ivory); box-shadow: 0 .4rem 0 var(--rim-2); font: 400 2.2rem/1 var(--title); transition: left .7s, top .7s; } .dealer[hidden] { display: none; }
 
+/* ---------- Kingdoms: no table, a mat for everyone with their city on it. Its sizes come from kingdoms.js ---------- */
+#stage[data-game="kingdoms"]:not([data-phase="lobby"]) .mat { display: none; }
+.land { --mat: var(--ivory); --edge: #d8b98a; width: var(--w); height: var(--h); transform: none; display: flex; align-items: center; gap: calc(.8rem * var(--s)); padding: 1.2rem 1.2rem calc(var(--h) - 1.2rem - var(--head)) calc(1.2rem + var(--whos)); border-radius: 2.4rem; background: var(--mat); box-shadow: 0 .8rem 0 var(--edge); }
+.land.acting { --mat: #ffd669; --edge: #c98a00; }
+.land.won { box-shadow: 0 0 0 .6rem var(--yellow), 0 1.3rem 0 var(--edge); }
+.land :is(.piece, .plate) { display: contents; }
+.land .plate > :is(img, .face) { width: calc(4.2rem * var(--s)); height: calc(4.2rem * var(--s)); font-size: calc(2.2rem * var(--s)); box-shadow: 0 0 0 .3rem var(--seat); }
+.land .plate > .crown { position: absolute; left: calc(var(--whos) - 5.8rem); top: -2.1rem; z-index: 1; width: 6.4rem; height: auto; border-radius: 0; box-shadow: none; transform: rotate(9deg); }
+.land .name { order: 1; font-size: calc(2.7rem * var(--s)); } .land .name.two { max-height: 2.15em; font-size: calc(2.1rem * var(--s)); line-height: 1.05; white-space: normal; }
+.land .tags { left: calc(1.6rem + var(--whos)); top: -1.5rem; transform: none; } .land .tag { line-height: 1.3; box-shadow: 0 0 0 .25rem var(--mat); }
+.land .count { order: 6; flex: none; position: static; min-width: calc(8.6rem * var(--s)); padding: 0 1.2rem; background: var(--ink); box-shadow: none; color: #fff; font-size: calc(2.4rem * var(--s)); line-height: calc(4.2rem * var(--s)); }
+.land.won .count { background: var(--yellow); color: var(--ink); }
+.stat { order: 4; flex: none; display: flex; align-items: center; gap: .6rem; font-size: calc(2.5rem * var(--s)); font-variant-numeric: tabular-nums; } .stat b { font-weight: 800; }
+.stat.gold { margin-left: auto; } .stat.hand { order: 5; }
+.stat.gold i { width: 1.2em; height: 1.2em; border: .18em solid var(--yellow); border-radius: 50%; background: #c98a00; box-shadow: 0 0 0 .16rem var(--ink); }
+.stat.hand i { width: .85em; height: 1.2em; margin-right: .2em; border-radius: .2em; background: var(--violet); box-shadow: 0 0 0 .16rem #fff, .25em .1em 0 .16rem var(--ink); }
+
+.who { position: absolute; left: 1.2rem; top: 1.2rem; bottom: 1.2rem; display: flex; gap: 1rem; }
+.hero { position: relative; width: var(--hero); border-radius: 1.4rem; overflow: hidden; }
+.hero.none { border: .4rem dashed rgba(27, 21, 48, .28); } .acting .hero.none { border-color: var(--ink); }
+.hero.back { display: grid; place-items: center; border: .5rem solid #fff; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .16) 0 .35rem, transparent .35rem 1.1rem), var(--violet); box-shadow: 0 .3rem 0 rgba(27, 21, 48, .35); animation: drop .4s cubic-bezier(.2, 1.3, .5, 1) backwards; }
+.hero.back img { left: 0; width: 64%; height: auto; transform: none; }
+.hero.open { display: flex; flex-direction: column; background: var(--ink); color: #fff; box-shadow: 0 .3rem 0 rgba(27, 21, 48, .35); animation: turn .5s ease-out backwards; }
+.hero .art { flex: 1; min-height: 0; } .hero .art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.hero .rank { position: absolute; left: .7rem; top: .3rem; font: 400 calc(2.8rem * var(--s))/1.1 var(--title); text-shadow: 0 .3rem 0 rgba(27, 21, 48, .6); }
+.hero > b { flex: none; padding: .3rem .4rem .5rem; font-size: max(1.8rem, min(2.8rem, var(--hero) * .155)); font-weight: 700; line-height: 1.05; text-align: center; }
+.hero .marks { position: absolute; left: 0; right: 0; top: 46%; display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+.hero .mark { padding: 0 .5rem .15rem; font-size: 1.65rem; }
+.hero.dead .art { filter: grayscale(1) brightness(.75); }
+.mark { padding: 0 .9rem .15rem; border-radius: 2rem; background: var(--ink); color: #fff; font-size: 1.8rem; font-weight: 700; line-height: 1.3; white-space: nowrap; } .mark.killed { background: #b3200c; } .mark.bewitched { background: #6a25c9; }
+
+.city { position: absolute; left: calc(1.2rem + var(--whos)); right: 1.2rem; top: calc(2.1rem + var(--head)); bottom: 1.2rem; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .8rem; }
+.place, .plot { position: relative; width: calc(var(--cw) - .02rem); height: var(--ch); border-radius: 1.1rem; }
+.plot { background: rgba(27, 21, 48, .07); border: .3rem dashed rgba(27, 21, 48, .2); }
+.place { --cc: #8b3df0; overflow: hidden; display: flex; flex-direction: column; background: var(--cc); color: #fff; border: .4rem solid var(--cc); box-shadow: 0 .3rem 0 rgba(27, 21, 48, .3); animation: drop .45s cubic-bezier(.2, 1.4, .5, 1) backwards; }
+.c-noble { --cc: #ffc21a; } .c-religious { --cc: #4744db; } .c-trade { --cc: #0f9f63; } .c-military { --cc: #f2402b; } .place.c-noble { color: var(--ink); }
+.place img { display: block; flex: 1; min-height: 0; width: 100%; object-fit: cover; object-position: 50% 62%; border-radius: .7rem; }
+.place b { display: none; } .named .place b { display: block; flex: none; padding: .1rem .2rem .3rem; font-size: max(1.8rem, min(2.4rem, var(--cw) * .15)); font-weight: 700; line-height: 1.05; text-align: center; }
+.cost, .twice { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 0 0 1.1rem 0; background: var(--cc); font-size: 2.2rem; font-weight: 800; line-height: 1; } .twice { left: auto; right: 0; width: 3.4rem; border-radius: 0 0 0 1.1rem; }
+
 /* ---------- beside the table: whose site it is, and what happened. The corner below stays empty for the camera ---------- */
 .logo { display: block; width: 100%; height: 7.4rem; fill: var(--text); }
 .logo .line { fill: var(--red); }
@@ -166,8 +207,18 @@ body { overflow: hidden; }
 #story { list-style: none; margin-top: 2.4rem; display: flex; flex-direction: column; gap: .9rem; }
 #story li { display: flex; align-items: baseline; gap: 1.4rem; padding: .9rem 1.8rem; border-radius: 1.8rem; background: var(--bar); font-size: 2.3rem; }
 #story small { flex: none; width: 8.4rem; font-size: 1.9rem; font-weight: 700; color: var(--text-2); }
-[data-game="poker"] #story small { width: 5.6rem; }
+[data-game="poker"] #story small { width: 5.6rem; } [data-game="kingdoms"] #story small { width: 8.8rem; white-space: nowrap; }
 #story b { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+
+/* Kingdoms' characters in the order they are called, or the scores */
+#heroes { list-style: none; margin-top: 1.6rem; padding: 1.1rem; border-radius: 2.6rem; background: #fff; box-shadow: 0 .8rem 0 rgba(27, 21, 48, .3); font-size: 2.4rem; } #heroes:empty { display: none; }
+#heroes li { display: flex; align-items: center; gap: .8rem; height: 4.1rem; padding: 0 .8rem 0 .5rem; border-radius: 1.5rem; }
+#heroes small { flex: none; width: 3.2rem; font: 400 2.3rem/1 var(--title); text-align: center; }
+#heroes b { min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#heroes i { font-size: 2rem; font-style: normal; } #heroes .chip { width: 3.3rem; height: 3.3rem; font-size: 1.8rem; }
+#heroes li:is(.called, .out) { color: #746d89; } #heroes .out b { text-decoration: line-through; } #heroes .now { background: var(--yellow); }
+#heroes.scores li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 0 .4em; height: auto; padding: .28em .5em .36em .2em; }
+#heroes.scores small { width: auto; font-size: 1em; } #heroes.scores b { margin: 0; } .scores em { font-style: normal; font-weight: 800; } .scores p { grid-column: 2 / 4; font-size: .76em; line-height: 1.2; }
 
 #places { margin-top: 1.6rem; padding: 1.8rem 1.4rem 1.6rem 2.2rem; border-radius: 2.6rem; background: #fff; color: var(--ink); box-shadow: 0 .8rem 0 rgba(27, 21, 48, .3); }
 #places h2 { margin-bottom: 1rem; font-size: 3.2rem; }
@@ -185,6 +236,7 @@ body { overflow: hidden; }
 #moment.on .moment-card { transform: none; }
 .picture { flex: none; display: grid; } .picture :is(img, svg) { height: 21rem; fill: var(--seat); }
 [data-game="spy"] .picture img { height: 15rem; margin: 3rem -2rem 3rem -1rem; transform: rotate(-42deg); }
+[data-game="kingdoms"] .picture img[src*="/cards/"] { border-radius: 2.4rem; }
 .moment-card p { font-size: 3rem; color: #d9d4ff; }
 .moment-card :is(h2, b) { text-wrap: balance; }
 .moment-card h2 { margin: .6rem 0; font-size: 6.4rem; overflow-wrap: anywhere; }

@@ -15,7 +15,7 @@ const { Bots, people, personHere } = require('../bots');
 
 const ROOM_IDLE_MS = 60 * 60 * 1000;
 
-function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, strangers, onArchive = () => {}, onStart = () => {} }) {
+function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, strangers, onArchive = () => {}, onStart = () => {}, onRoom = () => {} }) {
   const voiceAllowed = room => users.features.voice && room.settings.voice !== false;
   const nsp = io.of('/citadels');
   const voice = createVoiceHub(nsp, { strangers });
@@ -43,8 +43,17 @@ function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, 
     }
   }
 
+  // onRoom: `room` changed, or without one: a room is gone (the stream picture follows, src/live.js).
+  // A room changes while it is restored too: it isn't in the list yet, and there is no picture either.
+  function dropRoom(room) {
+    room.dispose();
+    rooms.delete(room.code);
+    onRoom();
+    scheduleSave();
+  }
+
   const roomOptions = () => ({
-    onChange: room => { broadcast(room); bots.update(room); scheduleSave(); },
+    onChange: room => { broadcast(room); if (rooms.get(room.code) === room) onRoom(room); bots.update(room); scheduleSave(); },
     profileOf: userId => users.publicProfile(users.users[userId]),
     onGameEnd: results => users.recordCitGame(results),
     onArchive,
@@ -146,7 +155,7 @@ function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, 
       socket.data.playerId = null;
       room.leave(pid);
       // nobody can miss a room where only bots are left
-      if (room.withBots() && !people(room).some(p => p.id !== pid)) { room.dispose(); rooms.delete(room.code); scheduleSave(); }
+      if (room.withBots() && !people(room).some(p => p.id !== pid)) dropRoom(room);
     });
     on('addBot', ({ lang }) => { const { room, pid } = ctx(); bots.add(room, pid, lang); });
     on('kick', ({ playerId }) => {
@@ -193,8 +202,8 @@ function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, 
 
   setInterval(() => {
     const now = Date.now();
-    for (const [code, room] of rooms) {
-      if (!personHere(room) && now - room.lastActivity > ROOM_IDLE_MS) { room.dispose(); rooms.delete(code); scheduleSave(); }
+    for (const room of rooms.values()) {
+      if (!personHere(room) && now - room.lastActivity > ROOM_IDLE_MS) dropRoom(room);
     }
   }, 30 * 1000).unref();
 
@@ -239,9 +248,7 @@ function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, 
         sock.leave(code);
         sock.emit('kicked', { closed: true });
       }
-      room.dispose();
-      rooms.delete(code);
-      scheduleSave();
+      dropRoom(room);
       return true;
     },
     refreshUser: userId => { for (const room of rooms.values()) if (room.byUser(userId)) broadcast(room); },

@@ -225,7 +225,7 @@ The switch, the codes and the window are in `public/streamer.js`. A game page ke
 in `full` and draws `state = seen(full)`, a copy without the player's secrets. The window finds the game
 page again after a reload (`public/secret.js`).
 
-**Stream picture (Mafia, Find the spy and Poker, gear menu):** for streamers with OBS or a similar
+**Stream picture (Mafia, Find the spy, Poker and Kingdoms, gear menu):** for streamers with OBS or a similar
 program. They play in the normal page, and the viewers get a page of their own, `/live/`, added once as a
 browser source (1920 x 1080). The bottom right corner is free for a camera. The link is private to the account, follows
 it from room to room and from game to game, and can be replaced in the same window.
@@ -237,11 +237,15 @@ it from room to room and from game to game, and can be replaced in the same wind
   open only when everyone at the table sees them; viewers never see the streamer's before that. The
   chances in an all-in are there if the table's house rules have them. The winner is named when the
   last card has turned over, as in the game.
+- Kingdoms: a mat for everyone with their city, gold and points, the characters in the order they are
+  called, who was killed, robbed or bewitched, what happened last and, at the end, the scores. A hand is
+  only a number, and a character is face down until it is called. The points leave out what a hand
+  would add, so they can't give a Hidden Door away.
 - `src/live.js` lists what a picture may hold, and the link takes no moves: no room code, chat, role,
   card or secret move ever reaches it. A new game needs a view of its own there, its rooms in
   `createLive()` (server.js), a file in `public/live/` and `picture: true` in its `Streamer.use()`.
-- `public/live/` draws it: `live.js` what is the same for every game, `mafia.js`, `spy.js` and `poker.js`
-  the rest. OBS 30 has Chromium 103, so newer CSS and JavaScript don't work there, and OBS makes the page's `body`
+- `public/live/` draws it: `live.js` what is the same for every game, `mafia.js`, `spy.js`, `poker.js`
+  and `kingdoms.js` the rest. OBS 30 has Chromium 103, so newer CSS and JavaScript don't work there, and OBS makes the page's `body`
   see-through.
 
 ## Магнат (Tycoon)
