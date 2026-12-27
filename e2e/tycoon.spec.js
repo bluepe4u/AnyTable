@@ -16,6 +16,9 @@ function waitForAnimations(page, selector) {
   return waitFor(page, sel => document.querySelector(sel).getAnimations({ subtree: true }).length === 0, selector);
 }
 
+// During a move the board is shown larger than its place (zoom.js), and goes back by itself.
+const wholeBoard = page => waitFor(page, () => !document.body.classList.contains('board-close'));
+
 // Mobile browsers can expand innerWidth to fit overflowing content. Keep
 // the requested viewport as a hard limit and report what extended past it.
 async function checkWidth(page, what) {
@@ -85,6 +88,7 @@ for (const size of Object.keys(SIZES)) {
     const page = await g.turn();
     const check = async what => {
       await checkWidth(page, what);
+      await wholeBoard(page);
       const bad = await page.evaluate(() => {
         const rect = el => el.getBoundingClientRect();
         const squares = [...document.querySelectorAll('#squares .sq')].map(rect);
@@ -506,5 +510,82 @@ test('the host removes a player who is gone; a game left for good is no longer o
   await visible(leaver, '#createBtn');
   await leaver.waitForTimeout(500);
   assert.equal((await leaver.textContent('body')).includes(`Room ${g.code}`), false);
+  await g.close();
+});
+
+for (const size of Object.keys(SIZES)) {
+  // On the flat board: WebKit draws the 3D one in software here, a few pictures a second, and its camera may not
+  // arrive in time to be measured. tycoon-3d.test.js checks where that camera goes.
+  test(`${size}: the board comes closer for a move and a building, and goes back by itself`, async ({ play, server }) => {
+    const flat = { cookies: [], origins: [{ origin: server.url, localStorage: [{ name: 'mono.flat', value: 'on' }] }] };
+    const g = await play({ size, options: { storageState: flat } });
+    const page = await g.turn();
+    const pid = await page.evaluate(() => state.me.id);
+    await server.room(g.code, room => {
+      for (const sq of [1, 3]) room.g.props[sq] = { owner: room.g.turn.pid, houses: 0, mortgaged: false };
+      room.touch();
+    });
+    // How big a square is, whether it is inside the board's frame, and whether the page grew.
+    const look = sq => page.evaluate(sq => {
+      const r = document.querySelector(`#squares [data-sq="${sq}"]`).getBoundingClientRect(), b = document.querySelector('#board').getBoundingClientRect();
+      return { size: r.width / b.width, inside: r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1, page: document.documentElement.scrollHeight };
+    }, sq);
+    const before = await look(7);
+    // The page is as long as its panels are, and those change with the turn: only the board may not add to it.
+    const settled = sq => waitFor(page, ([sq, size]) => {
+      const r = document.querySelector(`#squares [data-sq="${sq}"]`).getBoundingClientRect(), b = document.querySelector('#board').getBoundingClientRect();
+      return document.body.classList.contains('board-close') && r.width / b.width > size * 1.5 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+    }, [sq, before.size]);
+    await server.dice(g.code, [4, 5]);
+    await page.click('#rollBtn');
+    await waitFor(page, pid => document.querySelector(`#tokens [data-token="${pid}"].moving`), pid);
+    await settled(9);
+    await checkWidth(page, 'while the board is close');
+    const { bottom, end } = await page.evaluate(() => ({ bottom: document.querySelector('#game').getBoundingClientRect().bottom + scrollY, end: document.documentElement.scrollHeight }));
+    assert.ok(end <= Math.max(bottom, page.viewportSize().height) + 1, `the page got longer: ${end}, the game ends at ${bottom}`);
+    await wholeBoard(page);
+    assert.ok(Math.abs((await look(7)).size - before.size) < .005, 'the whole board is back');
+
+    await page.click('#buildBox [data-build="1"]');
+    await settled(1);
+    await wholeBoard(page);
+    await g.close();
+  });
+}
+
+test('the whole board stays for whoever looks around on it, switches the zoom off or asks for less motion', async ({ play, server }) => {
+  const g = await play();
+  const page = await g.turn(), other = await g.other();
+  const watch = p => p.evaluate(() => {
+    window.wasClose = false;
+    new MutationObserver(() => { if (document.body.classList.contains('board-close')) window.wasClose = true; }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  });
+  const landed = (p, sq) => waitFor(p, sq => !Object.values(moving).some(Boolean) && Object.values(shownPos).includes(sq), sq);
+  await other.emulateMedia({ reducedMotion: 'reduce' });
+  await watch(other);
+  await watch(page);
+  // a mouse moving over the board, first
+  const board = await page.locator('#board').boundingBox();
+  await page.mouse.move(board.x + 200, board.y + 200);
+  await server.dice(g.code, [2, 2], [2, 3]);
+  await page.keyboard.press('Space');
+  await waitFor(page, () => document.body.classList.contains('board-close'));
+  await page.mouse.move(board.x + 260, board.y + 260);
+  await wholeBoard(page);
+  await landed(page, 4);
+  // then the switch in the settings
+  await page.click('#settingsBtn');
+  await page.click('.zoom-row span');
+  assert.equal(await page.isChecked('#zoomSwitch'), false);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { window.wasClose = false; });
+  await page.click('#rollBtn');
+  await landed(page, 9);
+  assert.equal(await page.evaluate(() => window.wasClose), false, 'switched off');
+  await landed(other, 9);
+  assert.equal(await other.evaluate(() => window.wasClose), false, 'less motion');
+  await page.reload();
+  await visible(page, '#board');
+  assert.equal(await page.isChecked('#zoomSwitch'), false, 'the choice is kept');
   await g.close();
 });

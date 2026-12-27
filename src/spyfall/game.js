@@ -68,8 +68,13 @@ class SpyRoom {
     const r = room.g && room.g.round;
     if (room.phase === 'playing' && r) {
       if (r.stage === 'talk') r.endsAt = Math.max(r.endsAt, Date.now() + 60 * 1000);
-      if (r.stage === 'accuse') r.accusation.endsAt = Date.now() + ACCUSE_MS;
-      if (r.stage === 'final') r.final.endsAt = Date.now() + FINAL_MS;
+      if (r.stage === 'accuse' || r.stage === 'final') {
+        // Old saves may only be waiting for players who left. Let the timer finish those
+        // votes after startup, when the server is ready to receive room changes.
+        const vote = r.stage === 'accuse' ? r.accusation : r.final;
+        const duration = r.stage === 'accuse' ? ACCUSE_MS : FINAL_MS;
+        vote.endsAt = Date.now() + (room.waitingForVotes(vote) ? duration : 0);
+      }
       room.armTimer();
     }
     return room;
@@ -126,12 +131,13 @@ class SpyRoom {
     if (this.spectator(pid)) this.spectators = this.spectators.filter(x => x.id !== pid);
     else if (this.player(pid)) {
       if (this.phase === 'lobby') this.players = this.players.filter(x => x.id !== pid);
-      else Object.assign(this.player(pid), { connected: false, left: true }); // stays in the game: votes wait for the clock
+      else Object.assign(this.player(pid), { connected: false, left: true }); // keep the seat and any votes already cast
     }
     if (this.hostId === pid && (!this.member(pid) || this.phase === 'lobby')) {
       this.hostId = (this.players.find(p => p.id !== pid && !p.bot) || this.spectators.find(p => p.id !== pid))?.id || null;
     }
     this.touch();
+    this.maybeResolveVote();
   }
 
   setConnected(pid, connected) {
@@ -333,6 +339,18 @@ class SpyRoom {
     }, ASKER_AWAY_MS) };
   }
 
+  // Only an explicit departure ends the wait. Keep all players in the tally, just as
+  // at timeout. An accusation excludes its target, a final vote has no target.
+  waitingForVotes(vote) {
+    return this.players.some(p => !p.left && p.id !== vote.target && vote.votes[p.id] === undefined);
+  }
+
+  maybeResolveVote() {
+    const r = this.round;
+    if (r?.stage === 'accuse' && !this.waitingForVotes(r.accusation)) this.resolveAccusation();
+    else if (r?.stage === 'final' && !this.waitingForVotes(r.final)) this.resolveFinal();
+  }
+
   // ---------- accusations: once per player per round; everyone else votes ----------
   accuse(pid, targetId) {
     this.requireStage('talk');
@@ -344,7 +362,7 @@ class SpyRoom {
     r.accusation = { by: pid, target: targetId, votes: { [pid]: true }, endsAt: Date.now() + ACCUSE_MS };
     r.stage = 'accuse';
     this.touch();
-    this.maybeResolveAccusation();
+    this.maybeResolveVote();
   }
 
   voteAccusation(pid, yes) {
@@ -354,14 +372,13 @@ class SpyRoom {
     this.assert(pid !== a.target, 'err.spy.cantVoteOnYourself');
     a.votes[pid] = !!yes;
     this.touch();
-    this.maybeResolveAccusation();
+    this.maybeResolveVote();
   }
 
-  maybeResolveAccusation(force = false) {
+  resolveAccusation() {
     const r = this.round;
     const a = r.accusation;
     const voters = this.players.filter(p => p.id !== a.target).map(p => p.id);
-    if (!force && voters.some(v => a.votes[v] === undefined)) return;
     const yes = voters.filter(v => a.votes[v] === true).length;
     const passed = this.settings.verdict === 'unanimous' ? yes === voters.length : yes * 2 > voters.length;
     if (passed) {
@@ -395,6 +412,7 @@ class SpyRoom {
     r.accusation = null;
     r.final = { votes: {}, endsAt: Date.now() + FINAL_MS };
     this.touch();
+    this.maybeResolveVote();
   }
 
   finalVote(pid, targetId) {
@@ -403,7 +421,7 @@ class SpyRoom {
     this.assert(targetId !== pid && this.player(targetId), 'err.invalidTarget');
     this.round.final.votes[pid] = targetId;
     this.touch();
-    if (this.players.every(p => this.round.final.votes[p.id])) this.resolveFinal();
+    this.maybeResolveVote();
   }
 
   resolveFinal() {
@@ -488,7 +506,7 @@ class SpyRoom {
       const cur = this.round;
       if (this.phase !== 'playing' || !cur || cur.n !== n || cur.stage !== stage) return;
       if (stage === 'talk') this.startFinal();
-      else if (stage === 'accuse') this.maybeResolveAccusation(true);
+      else if (stage === 'accuse') this.resolveAccusation();
       else this.resolveFinal();
     }, Math.max(0, at - Date.now()));
   }

@@ -189,6 +189,106 @@ test('time out: the final vote (secret until counted), a tie or a miss lets the 
   assert.strictEqual(s.room.g.scores[s.by.Cid], POINTS.spyTime);
 });
 
+for (const stage of ['accuse', 'final']) {
+  const caught = stage === 'accuse' ? 'caught' : 'finalCaught';
+
+  // Ann names the spy, Dan. In the final vote he names her too, so the same voters remain.
+  function ballot(n = 4, verdict = 'unanimous') {
+    const { room, by, makeSpy, timers } = setup(n, { verdict });
+    makeSpy(by.Dan);
+    const start = () => {
+      if (stage === 'accuse') room.accuse(by.Ann, by.Dan);
+      else {
+        room.startFinal();
+        room.finalVote(by.Ann, by.Dan);
+        room.finalVote(by.Dan, by.Ann);
+      }
+    };
+    const vote = pid => stage === 'accuse' ? room.voteAccusation(pid, true) : room.finalVote(pid, by.Dan);
+    return { room, by, timers, start, vote };
+  }
+
+  test(stage + ': a player who already left does not delay the vote but prevents unanimity', () => {
+    const { room, by, start, vote } = ballot();
+    room.leave(by.Cid);
+    start();
+    assert.strictEqual(room.round.stage, stage);
+    vote(by.Bob);
+    if (stage === 'accuse') {
+      assert.strictEqual(room.round.stage, 'talk');
+      assert.strictEqual(room.round.lastAccusation.passed, false);
+    } else {
+      assert.strictEqual(room.round.stage, 'reveal');
+      assert.strictEqual(room.round.result.reason, 'finalMissed');
+    }
+  });
+
+  test(stage + ': the last missing voter leaves and earlier votes still count', () => {
+    const { room, by, start, vote } = ballot(5, 'majority');
+    start();
+    vote(by.Bob);
+    room.leave(by.Bob);
+    vote(by.Cid);
+    assert.strictEqual(room.round.stage, stage);
+    room.leave(by.Eve);
+    assert.strictEqual(room.round.stage, 'reveal');
+    assert.strictEqual(room.round.result.reason, caught);
+  });
+
+  test(stage + ': wait for a disconnected player and for one who returns after leaving', () => {
+    const { room, by, start, vote } = ballot();
+    start();
+    const deadline = () => (room.round.accusation || room.round.final).endsAt;
+    const original = deadline();
+    room.setConnected(by.Bob, false);
+    room.leave(by.Cid);
+    assert.strictEqual(room.round.stage, stage);
+    room.setConnected(by.Cid, true);
+    room.setConnected(by.Bob, true);
+    vote(by.Bob);
+    assert.strictEqual(room.round.stage, stage);
+    assert.strictEqual(deadline(), original);
+    vote(by.Cid);
+    assert.strictEqual(room.round.result.reason, caught);
+  });
+
+  test(stage + ': an old save finishes on startup only if all missing voters left', () => {
+    const { room, by, timers, start, vote } = ballot(4, 'majority');
+    start();
+    vote(by.Bob);
+    room.setConnected(by.Cid, false);
+    const restore = () => SpyRoom.restore(JSON.parse(JSON.stringify(room)), {
+      setTimer: room.setTimer, clearTimer: room.clearTimer,
+    });
+    const offline = restore();
+    assert.strictEqual(offline.round.stage, stage);
+    assert.ok(timers.at(-1).ms > 0);
+    timers.at(-1).fn(); // what a timeout would decide
+
+    // Earlier versions saved this same vote even after Cid left for good.
+    room.player(by.Cid).left = true;
+    const saved = restore();
+    assert.strictEqual(timers.at(-1).ms, 0);
+    timers.at(-1).fn();
+    assert.strictEqual(saved.round.stage, 'reveal');
+    assert.deepStrictEqual(saved.round.result, offline.round.result);
+    assert.deepStrictEqual(saved.g.scores, offline.g.scores);
+  });
+}
+
+test('accusation waits for the bot after the accused leaves and ignores spectators', () => {
+  const room = new SpyRoom({ setTimer: () => 0, clearTimer: () => {} });
+  const ann = room.join('Ann'), bob = room.join('Bob'), bot = room.join('Bot', { bot: 1 });
+  room.join('Watcher', { spectate: true });
+  room.start(ann.id);
+  room.accuse(ann.id, bob.id);
+  room.leave(bob.id);
+  assert.strictEqual(room.round.stage, 'accuse');
+  room.voteAccusation(bot.id, true);
+  assert.strictEqual(room.round.stage, 'reveal');
+  assert.strictEqual(room.round.result.accused, bob.id);
+});
+
 test('rounds: the host moves on; after the last round the game ends with winners, stats and an archive record', () => {
   const { room, by, makeSpy, results, archived } = setup(3, { rounds: 2 });
   makeSpy(by.Cid);

@@ -20,9 +20,19 @@ async function checkWidth(page) {
   assert.ok(width <= page.viewportSize().width, `sideways scroll: ${width}px on a phone`);
 }
 
+// The board comes closer during a move (zoom.js); its corners are in view again a moment later.
+const wholeBoard = page => page.locator('body:not(.board-close)').waitFor();
+
+// How wide the board will be on the screen once the camera has arrived, in canvas pixels.
+const boardWidth = page => page.evaluate(async () => {
+  const { T, lands } = await import(document.querySelector('[href^="/ds/stage.js"]').href);
+  return lands(new T.Vector3(6, 0, 6))[0] - lands(new T.Vector3(-6, 0, 6))[0];
+});
+
 // Measure the printed plane in the visible Three.js scene, independently of #squares.
 // Hit-test just inside and just outside each edge, allowing for subpixel rounding.
 async function checkBoard(host, position) {
+  await wholeBoard(host);
   await host.locator('#board').scrollIntoViewIfNeeded();
   // Wait for the camera to finish moving from the lobby, without waiting for all the soft shadows.
   const stage = await host.evaluateHandle(() => import(document.querySelector('[href^="/ds/stage.js"]').href));
@@ -172,9 +182,14 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   await checkCard(host, 20);
 
   await server.dice(code, [3, 3], [1, 2]); // doubles give the host another roll on the flat board
+  const whole = await boardWidth(host);
   await host.tap('#rollBtn');
+  await host.locator('body.board-close').waitFor();
+  const near = await boardWidth(host);
+  assert.ok(near > whole * 1.2, `the camera comes closer for a move: ${whole} to ${near}`);
   await host.locator('#buyBtn').waitFor();
   await checkBoard(host, 6);
+  assert.ok(Math.abs(await boardWidth(host) - whole) < 1, 'and shows the whole board again');
   await host.tap('#buyBtn');
   await host.locator('#rollBtn').waitFor();
 

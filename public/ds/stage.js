@@ -27,7 +27,7 @@ const lamp = fine => {
 };
 const key = lamp(true), dome = lamp(!phone), hemi = new T.HemisphereLight('#fff', '#fff', 1);
 dome.visible = false; scene.add(hemi);
-export const light = {key:2.4, sky:1.32, keyC:new T.Color('#fff2de'), skyC:new T.Color('#eef2ff'), env:.27, dir:new T.Vector3(-6,11,4), ext:12};
+export const light = {key:2.4, sky:1.32, keyC:new T.Color('#fff2de'), skyC:new T.Color('#eef2ff'), env:.27, dir:new T.Vector3(-6,11,4), ext:12, at:null}; // `at`: where the lamps point if not where the camera looks
 export const floorC = new T.Color('#f7604f');
 const floor = new T.Mesh(new T.PlaneGeometry(400,400), new T.MeshLambertMaterial());
 floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
@@ -123,7 +123,8 @@ let wide = 1, high = 1;
 const box = () => { wide = canvas.clientWidth||1; high = canvas.clientHeight||1; return [wide, high]; };
 /** Show `box` (two corners, in scene units) from direction `dir`, filling the element `el`, or what `rect()` returns.
  *  `fov` is the lens in degrees: a small one sees a wide row straight on. `dist` fixes the camera's distance instead and
- *  fits by the lens, so the view is the same picture at any size and a still one (stills/) lies exactly over it. `cut` goes there at once instead of gliding. */
+ *  fits by the lens, so the view is the same picture at any size and a still one (stills/) lies exactly over it. `cut` goes there at once instead of gliding.
+ *  `glide`: set off softly and arrive in about that many milliseconds, for a camera that follows a game. */
 export function frame(s) { if (shot?.el != s.el) { grown.disconnect(); grown.observe(s.el); } shot = s; aim(); }
 function aim() {
   if (!shot || !canvas) return;
@@ -138,13 +139,21 @@ function aim() {
   if (D) lens(b); want.pos.copy(at).addScaledVector(dir,D||b); want.at.copy(at);
   want.ox=(B[0]+B[2])/2-(r.left+r.right)/2; want.oy=(B[1]+B[3])/2-(r.top+r.bottom)/2;
   k.position.copy(want.pos); k.updateMatrixWorld(); fit=k;
-  if (first || calm || shot.cut) { cam.pos.copy(want.pos); cam.at.copy(want.at); cam.ox=want.ox; cam.oy=want.oy; first=false; }
+  if (first || calm || shot.cut) { cam.pos.copy(want.pos); cam.at.copy(want.at); cam.ox=want.ox; cam.oy=want.oy; first=false; rest(); }
   touch();
 }
 /** Where a point of the scene is on the canvas, in CSS pixels. */
 export const project = v => { V3.copy(v).project(camera); return [(V3.x+1)/2*wide, (1-V3.y)/2*high]; };
 /** The same for where the camera is going, right after frame(). */
 export const lands = v => { V3.copy(v).project(fit); return [(V3.x+1)/2*wide-want.ox, (1-V3.y)/2*high-want.oy]; };
+// A damped spring for `glide`: it follows a goal that moves without a jolt, and never swings past it.
+const speed = {pos:new T.Vector3(), at:new T.Vector3(), ox:0, oy:0}, J = new T.Vector3();
+const rest = () => { speed.pos.set(0,0,0); speed.at.set(0,0,0); speed.ox=speed.oy=0; };
+function spring(dt, ms) {
+  const w=5/ms, e=Math.exp(-w*dt);
+  for (const k of ['pos','at']) { const v=speed[k], c=cam[k].sub(want[k]); J.copy(v).addScaledVector(c,w); v.addScaledVector(J,-w*dt).multiplyScalar(e); c.addScaledVector(J,dt).multiplyScalar(e).add(want[k]); }
+  for (const k of ['ox','oy']) { const c=cam[k]-want[k], j=speed[k]+c*w; speed[k]=(speed[k]-j*w*dt)*e; cam[k]=want[k]+(c+j*dt)*e; }
+}
 const ray = new T.Raycaster();
 /** The object of `list` under a pointer event, or null. */
 export function pick(e, list) {
@@ -190,7 +199,7 @@ function place(jx=0, jy=0) {
   camera.aspect=PW/PH; camera.position.copy(cam.pos); camera.lookAt(cam.at);
   camera.setViewOffset(PW,PH,cam.ox*scale+jx,cam.oy*scale+jy,PW,PH); camera.updateMatrixWorld();
 }
-const sun = (l,v) => { l.target.position.copy(cam.at); l.position.copy(v).normalize().multiplyScalar(40).add(cam.at); const e=light.ext, c=l.shadow.camera; if (c.right!=e) { Object.assign(c,{left:-e,right:e,top:e,bottom:-e}); c.updateProjectionMatrix(); } };
+const sun = (l,v) => { const at=light.at||cam.at; l.target.position.copy(at); l.position.copy(v).normalize().multiplyScalar(40).add(at); const e=light.ext, c=l.shadow.camera; if (c.right!=e) { Object.assign(c,{left:-e,right:e,top:e,bottom:-e}); c.updateProjectionMatrix(); } };
 // The page around the canvas has the floor's colour, so where no shadow falls the floor must come
 // out as exactly that colour: undo the light that falls on it and the output's soft highlights.
 const bright = new T.Color(), raw = new T.Color();
@@ -271,7 +280,10 @@ function draw(now) {
   }
   for (const t of [...tweens]) { if (now<t.t0) continue; const p=Math.min(1,(now-t.t0)/t.ms); t.fn(t.e(p)); dirty=true; if (p==1) { tweens.delete(t); t.done(); } }
   const f=1-Math.exp(-dt/170), far=cam.pos.distanceTo(want.pos)+cam.at.distanceTo(want.at)+Math.abs(cam.ox-want.ox)/60+Math.abs(cam.oy-want.oy)/60;
-  if (far>.004) { cam.pos.lerp(want.pos,f); cam.at.lerp(want.at,f); cam.ox+=(want.ox-cam.ox)*f; cam.oy+=(want.oy-cam.oy)*f; dirty=true; }
+  if (far>.004) {
+    if (shot?.glide) spring(dt,shot.glide); else { cam.pos.lerp(want.pos,f); cam.at.lerp(want.at,f); cam.ox+=(want.ox-cam.ox)*f; cam.oy+=(want.oy-cam.oy)*f; }
+    dirty=true;
+  } else rest();
   if (!shot) return; // nothing to show yet
   if (dirty) {
     dirty=false; drew=true; quick();
@@ -321,5 +333,6 @@ export function mount(el) {
   const gl = renderer.getContext(); gl.getExtension('EXT_color_buffer_float'); canAdd = !!gl.getExtension('EXT_float_blend');
   el.addEventListener('webglcontextlost', () => stop('the graphics driver dropped the page'));
   new ResizeObserver(() => { resize=true; touch(); }).observe(el); size();
-  new IntersectionObserver(([e]) => { if (canvas) { seen = e.isIntersecting; wake(); } }).observe(el); wake();
+  new IntersectionObserver(all => { if (canvas) { seen = all.at(-1).isIntersecting; wake(); } }).observe(el); // on a busy page several come at once, the newest last
+  wake();
 }
