@@ -279,6 +279,39 @@ test('a page of a long list never ends in the middle of a line', { timeout: 6000
   await done(ann);
 });
 
+// On a phone the chat is behind a tab, so a message is read only once that tab is open
+test('Mafia on a phone: a message behind another tab leaves a dot, and the chat opens at the newest one', { timeout: 60000 }, async () => {
+  const ann = await visit('Ann', 'i-unread-1', { box: 'small-phone' });
+  await pick(ann, 'mafia');
+  await begin(ann, 5);
+  await ann.game.locator('#revealCard').click();
+  await ann.game.locator('#revealDone').click();
+  await ann.inGame(() => { tab = 'chat'; renderTabs(); });
+  const code = await ann.inGame(() => state.code);
+  const write = (from, to) => server.room(code, (room, [first, last]) => {
+    const bot = room.players.at(-1);
+    for (let n = first; n <= last; n++) room.chat.town.push({ id: `m${n}`, from: bot.id, name: bot.name, text: `Message ${n}, long enough for a line of its own`, at: Date.now(), day: room.day, phase: room.phase });
+    room.onChange(room);
+  }, [from, to]);
+  const dot = () => document.querySelectorAll('.dc-tabs button')[2].classList.contains('new');
+  assert.equal(await ann.inGame(dot), false, 'nothing is new yet');
+  await write(1, 30);
+  await until(ann, dot, 'no dot for thirty messages');
+  assert.equal(await ann.inGame(() => chatSeen.town), 0, 'messages out of sight counted as read');
+  // (a question to Ann may bring the table back in between, and a new phase another channel)
+  const newest = n => {
+    if (document.querySelector('#game').dataset.at !== '2') document.querySelectorAll('.dc-tabs button')[2].click();
+    if (chatChannel !== 'town') document.querySelector('[data-channel="town"]').click();
+    const last = [...document.querySelectorAll('#chatList .bubble')].at(-1), box = document.querySelector('#chatList').getBoundingClientRect(), r = last?.getBoundingClientRect();
+    return chatSeen.town === n && last.textContent.startsWith(`Message ${n},`) && r.top >= box.top && r.bottom <= box.bottom + 1 && !document.querySelectorAll('.dc-tabs button')[2].classList.contains('new');
+  };
+  const reads = async n => { for (let i = 0; i < 50; i++) { if (await ann.inGame(newest, n)) return true; await ann.waitForTimeout(100); } return false; };
+  assert.ok(await reads(30), 'the chat opened at old messages, or left them unread');
+  await write(31, 33);
+  assert.ok(await reads(33), 'the open chat stayed behind');
+  await done(ann);
+});
+
 // The page itself didn't scroll, so nothing showed it: from seven cards on, the hand was below the window
 test('Kingdoms: a hand of any size stays in the window', { timeout: 90000 }, async () => {
   await Promise.all([['laptop', 3], ['monitor', 6], ['phone', 6], ['small-phone', 6], ['sideways', 6]].map(async ([box, bots]) => {

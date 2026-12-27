@@ -95,13 +95,15 @@ const Pages = (() => {
   function fit(box, book) {
     box.style.removeProperty('--tail');
     if (box.classList.contains('paged')) box.classList.remove('paged');
-    const height = box.clientHeight;
-    if (!height || !box.offsetParent) { book.page = 0; book.nav.remove(); return; }
+    // a chat opens at its newest message and stays with it, everything else opens at its start
+    const height = box.clientHeight, first = box.matches('.chat-list') ? Infinity : 0;
+    if (first && book.page >= book.starts.length - 1) book.page = first;
+    if (!height || !box.offsetParent) { book.page = first; book.nav.remove(); return; }
     book.columns = getComputedStyle(box).columnCount !== 'auto';
     const total = book.columns ? box.scrollWidth : box.scrollHeight;
     // a box whose inside is turned already isn't turned itself
     if (total <= (book.columns ? box.clientWidth : height) + 2 || [...box.children].some(c => c.classList.contains('dc-fit') && getComputedStyle(c).overflowY === 'hidden')) {
-      book.page = 0; book.starts = [0]; book.nav.remove();
+      book.page = first; book.starts = [0]; book.nav.remove();
       box.style.clipPath = '';
       if (place(box, book)) box.scrollTo(0, 0);
       return;

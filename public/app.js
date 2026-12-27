@@ -836,6 +836,7 @@ function renderTabs() {
   for (const p of $$('[data-panel]')) p.classList.toggle('hidden', p.dataset.panel !== tab);
 }
 for (const b of $$('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; store.set(TAB_KEY, tab); renderTabs(); renderChat(); };
+window.addEventListener('resize', () => { if (state && state.me && state.phase !== 'lobby') renderChat(); }); // the chat may be in sight only now
 
 // votes grouped by target, biggest first
 function groupVotes(votes) {
@@ -875,7 +876,8 @@ let chatRendered = '';
 const chatShown = {}; // channel -> ids already on screen, so only new messages animate in
 
 const chatMessages = ch => (state && state.chat && state.chat[ch]) || [];
-const chatVisible = () => !!state && (state.phase === 'lobby' || tab === 'chat');
+// (on a phone in Discord the whole side column is behind a tab of its own: public/discord.js)
+const chatVisible = () => !!state && (state.phase === 'lobby' || (tab === 'chat' && $('#chat').getClientRects().length > 0));
 
 function chatSection(m) {
   if (m.phase === 'lobby') return t('phase.lobby');
