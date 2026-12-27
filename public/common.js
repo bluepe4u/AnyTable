@@ -1113,16 +1113,6 @@ function pokerStatsHtml(u) {
       <div class="recent-games">${c.recent.map(r => `<span class="recent ${r.won ? 'won' : 'lost'}"><b>${r.place}</b><span>${esc(t('cit.place', { n: r.place }))} / ${r.players}</span><span class="muted">${chips(r.net)}</span></span>`).join('')}</div>
     </section>`;
 }
-// a hand's name: ranks as words in the current language ("K" -> "Kings" / "короли")
-function pkNameParams(p = {}) {
-  const out = {};
-  for (const [k, v] of Object.entries(p)) {
-    out[k] = t('pk.r.' + v);
-    out[k + 's'] = t('pk.rs.' + v);
-    out[k + 'g'] = t('pk.rg.' + v);
-  }
-  return out;
-}
 
 function itemPreview(id) {
   const it = ITEMS[id] || {};
