@@ -22,8 +22,8 @@ const MATS = { phone: 2600, mid: 1900, big: 2600 }, MARGIN = { mats: .03, table:
 const PICTURES = {
   mafia: [600, 600], poker: [600, 600], spy: [600, 600], tycoon: [600, 600], kingdoms: [600, 600],
   room: [600, 450], friends: [600, 450], again: [600, 450],
-  // Mafia's roles, and what lies on its table, cut out of their background
-  'role-citizen': [360, 440], 'role-mafia': [360, 440], 'role-cop': [360, 440], 'role-doctor': [360, 440], 'role-hooker': [360, 440],
+  // Mafia's roles, and what lies on its table, cut out of their background (the Cop's glass reaches out sideways)
+  'role-citizen': [360, 440], 'role-mafia': [360, 440], 'role-cop': [560, 440], 'role-doctor': [360, 440], 'role-hooker': [360, 440],
   'cut-hat': [360, 360], 'cut-moon': [360, 360],
   'cut-glass': [760, 360], // Find the spy's
 };
@@ -46,7 +46,7 @@ async function draw([name, w, h, ground]) { // runs in the page
     const r = await import('/ds/roles.js'), [kind, what] = name.split('-'); await s.load(r.ROLE_PIECES);
     scene.children.find(o => o.geometry?.type === 'PlaneGeometry').visible = false;
     floorC.set(ground); light.ext = 4;
-    if (kind === 'role') { dir = [.12, .34, 1]; box = [[-1, 0, -.6], [1, 2.05, .8]]; scene.add(r.roleFigure(what, r.ROLE_PAINT[what])); }
+    if (kind === 'role') { dir = [.12, .34, 1]; box = what === 'cop' ? [[-1, -.4, -.6], [1.8, 2.05, .8]] : [[-1, 0, -.6], [1, 2.05, .8]]; scene.add(r.roleFigure(what, r.ROLE_PAINT[what])); }
     else scene.add(what === 'moon' ? put(piece('moon'), 0, .9, 0, .2, 1.3) : g.hero('mafia'));
   } else if (g.COLORS[name]) { floorC.set(g.COLORS[name]); scene.add(g.hero(name)); }
   else {
