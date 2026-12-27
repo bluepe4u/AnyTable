@@ -8,12 +8,12 @@ tables, the blog (`/blog/`) and the admin panel. Old addresses (`/?room=…` for
 `/citadels/`, `/spyfall/`) redirect.
 
 **Playing without an account:** an invite link (or "Play now") needs only a name. Guests get chips
-and stats at once, aren't rated and aren't on the leaderboard; after a finished game they're offered
+and stats at once, but aren't on the leaderboard; after a finished game they're offered
 to save an account, which keeps everything. Unsaved guests quiet for a month are removed.
 
 **Playing with bots:** "Play with bots" on a game's page starts a game at once, and the host can add bots in
 any lobby. A bot is marked by its name and robot picture. A game with bots counts for nothing: no statistics,
-no site chips (Poker deals chips just for that game), no archive, no ratings, and it doesn't hold back an update of the
+no site chips (Poker deals chips just for that game), no archive, and it doesn't hold back an update of the
 site. Bots move only while a person is in the room. The code is in `src/bots/` and `public/bots.js`.
 
 ## Run
@@ -191,7 +191,7 @@ where the Mafia's night voices play) that you keep out of the stream capture.
 ## Магнат (Tycoon)
 
 The site also hosts Tycoon, a property-trading board game, at `/tycoon/` (switch games from the menu on the logo). It shares
-accounts, photos and decency status with Mafia, and keeps its own stats and leaderboard.
+accounts and photos with Mafia, and keeps its own stats and leaderboard.
 
 - For 2–8 players: a town of our own, 40 squares whose street names fit their colour, colours that run
   from cold (cheap) to hot (expensive), our own prices and rents, shown in $ in English and ₽ in Russian (`src/monopoly/board.js`), 15 Rumours and 15 Post cards, salary at Start,
@@ -360,7 +360,7 @@ Default counts by player count (host can override in the lobby):
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
 - `public/` — the games' scripts, styles and pictures (vanilla JS, no build step); `public/common.js`
   holds what all the games share: login, avatars and cosmetics, sounds and turn alerts, the profile
-  window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, decency, gifts, renames,
+  window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, gifts, renames,
   password resets), gifts and the "back to my game" banner
 - `src/assets.js` — how a page gets to the browser fast. While sending, it puts a version on the address
   of every file a page, a style or a script names (`/ds/ds.css?v=…`), so browsers keep the file for
