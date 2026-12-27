@@ -160,3 +160,6 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 .ds.dc.dc-glance :is(.seat-tag, .sp-tag) { font-size: 1.7rem; max-width: 280px; } /* no zoom: it would move them off their seats */
 .ds.dc.dc-glance .mono-layout { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; }
 .ds.dc.dc-glance :is(.sp-layout, .game-grid) { grid-template-columns: minmax(0, 1fr) !important; }
+/* Mafia: others may see this window while its player looks elsewhere, so nothing in it tells a role */
+.ds.on-mafia.dc.dc-glance .seat > :not(.seat-head), .ds.on-mafia.dc.dc-glance .mark-btn, .ds.on-mafia.dc.dc-glance[data-phase="night"] .pp-text > :not(.big, .pp-day) { display: none; }
+.ds.on-mafia.dc.dc-glance .seat { max-width: none; } .ds.on-mafia.dc.dc-glance .seat .seat-head { zoom: 1.5; } .ds.on-mafia.dc.dc-glance .seat .name { flex: none; }

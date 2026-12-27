@@ -109,6 +109,31 @@ test('the little window shows the table, and the bar comes back with the big one
   await done(ann);
 });
 
+test('the little window tells nobody a role in Mafia', { timeout: 60000 }, async () => {
+  const pages = [await visit('Ann', 'i-secret-1')];
+  await pick(pages[0], 'mafia');
+  for (const n of ['Ben', 'Cat', 'Dan']) pages.push(await visit(n, 'i-secret-1'));
+  await Promise.all(pages.map(p => p.game.locator('#lobby').waitFor()));
+  await pages[0].inGame(() => send('settings', { roleCounts: { mafia: 1, cop: 1, doctor: 1, hooker: 0 } }));
+  await begin(pages[0], 0);
+  await until(pages[0], () => state.phase === 'night', 'no night');
+  const seen = await Promise.all(pages.map(async p => {
+    await p.game.locator('#game').waitFor();
+    await quiet(p);
+    await p.inGame(() => { for (const o of document.querySelectorAll('.overlay')) o.classList.add('hidden'); });
+    await p.evaluate(() => setLayout(1));
+    await p.setViewportSize(stand.BOXES.floating);
+    await p.game.locator('.topbar').waitFor({ state: 'hidden' });
+    return p.inGame(() => ({
+      buttons: [...document.querySelectorAll('button')].filter(b => b.checkVisibility()).map(b => b.outerHTML.slice(0, 80)),
+      words: document.querySelector('.pp-text').innerText.replace(/\s+/g, ' ').trim(), names: [...document.querySelectorAll('.seat')].map(e => e.innerText.replace(/\s+/g, ' ')).sort().join(),
+    }));
+  }));
+  assert.deepEqual(seen[0].buttons, []);
+  for (const other of seen.slice(1)) assert.deepEqual(other, seen[0]); // four roles, one picture
+  await done(...pages);
+});
+
 test('one comes late, one reloads, one leaves, and everybody goes on to the next game', { timeout: 120000 }, async () => {
   const [ann, ben, cat] = await Promise.all(['Ann', 'Ben', 'Cat'].map(n => visit(n, 'i-evening-1')));
   await pick(ann, 'spy');
