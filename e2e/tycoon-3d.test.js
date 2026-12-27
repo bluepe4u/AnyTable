@@ -243,6 +243,41 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   assert.deepEqual([...host.errors, ...rival.errors], [], 'script errors on the page');
 });
 
+test('Tycoon draws the board when hidden and shown arrive together', { timeout: 120000 }, async () => {
+  const game = await playIn(browser, server, { size: 'phone', settings: { turnSeconds: 0 } });
+  const page = await game.turn();
+  await page.addInitScript(() => {
+    // Hold the stage off screen until the board has borrowed the canvas from the lobby.
+    window.IntersectionObserver = class extends IntersectionObserver {
+      constructor(callback, options) {
+        super(callback, options);
+        this.observe = target => {
+          if (!(target instanceof HTMLCanvasElement)) return super.observe(target);
+          window.reportVisibility = (...states) => callback(states.map(isIntersecting => ({ target, isIntersecting })));
+          window.reportVisibility(false);
+        };
+      }
+    };
+  });
+  await openPage(page, server.url + '/tycoon/?room=' + game.code + '&3d');
+  await page.locator('body.board-3d #board canvas').waitFor({ timeout: 60000 });
+  await wholeBoard(page);
+  const frames = await page.evaluate(async () => {
+    const { scene, touch } = await import(document.querySelector('[href^="/ds/stage.js"]').href);
+    let draws = 0;
+    scene.onAfterRender = () => { draws++; };
+    const report = async (...states) => {
+      touch();
+      window.reportVisibility(...states);
+      await new Promise(requestAnimationFrame);
+      return draws;
+    };
+    return [await report(false), await report(false, true), await report(true, false)];
+  });
+  assert.deepEqual(frames, [0, 1, 1], 'draw when shown, stop when scrolled away');
+  await game.close();
+});
+
 test('Tycoon falls back only while a later frame stays stuck on screen', { timeout: 120000 }, async () => {
   const game = await playIn(browser, server, { size: 'phone', settings: { turnSeconds: 0 } });
   const page = await game.turn(), rival = await game.other();
