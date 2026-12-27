@@ -11,6 +11,7 @@ const { LOCATIONS } = require('../src/spyfall/locations');
 const { DISTRICTS } = require('../src/citadels/cards');
 const { seeded, table, wholeGame } = require('../test/play-kingdoms');
 
+process.env.TEST_SOFTWARE_WEBGL = '1'; // flat tables: WebKit calls a 3D file cut off by going to another game a script error
 let browser, server;
 before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
 after(async () => { await browser?.close(); await server?.stop(); });
