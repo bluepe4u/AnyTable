@@ -96,6 +96,12 @@ async function checkBoard(host, position) {
 }
 
 async function dismiss(page, button, dialog) {
+  // On slow 3D frames the sheet can look stable at the start of its pop animation.
+  // If it moves between touch and click, Chromium can send the click to the header.
+  await page.waitForFunction(selector => {
+    const panel = document.querySelector(selector)?.closest('.sheet, .sq-card');
+    return panel?.getClientRects().length && !panel.getAnimations().length;
+  }, button);
   await page.tap(button);
   await page.locator(dialog).waitFor({ state: 'hidden' });
 }

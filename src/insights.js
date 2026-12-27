@@ -9,8 +9,8 @@ const MAX_TRANSCRIPT_CHARS = 60000;
 const enabled = () => !!process.env.ANTHROPIC_API_KEY;
 
 function prompt(record, lang) {
-  // English players know the `hooker` role as the Singer
-  const roleWord = role => (role === 'hooker' && lang !== 'ru' ? 'singer' : role);
+  // the text calls the `hooker` role what the players' screens call it
+  const roleWord = role => (role === 'hooker' ? (lang === 'ru' ? 'ночная бабочка' : 'singer') : role);
   const roles = record.players.map(p => `${p.name}: ${roleWord(p.role)}${p.survived ? '' : ' (out)'}`).join('\n');
   const timeline = (record.timeline || []).map(e => (e.type === 'night'
     ? `Night ${e.day}: ${e.killed ? `${e.killed} was killed` : e.saved ? 'the doctor saved the victim' : 'nobody died'}`

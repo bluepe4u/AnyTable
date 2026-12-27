@@ -87,6 +87,8 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
 .pk-act.a-fold { background: #cfe9dc; color: #3e4a57; } .pk-act.a-call, .pk-act.a-check { background: #d5f4e4; color: #0d5c31; } .pk-act:is(.a-bet, .a-raise) { background: var(--yellow); } .pk-act.a-allin { background: var(--red); }
 .pk-hname { white-space: normal; width: max-content; max-width: 176px; text-align: center; line-height: 1.2; border-radius: 13px; } .pk-hname.win { background: var(--yellow); }
 .pk-table:not(.tall) .pk-hname { max-width: 240px; } /* one line: two would reach the board */
+/* a wide table has room for it next to open cards (placeNote in poker.js) */
+.pk-table:not(.tall) .pk-seat.open .pk-note { left: var(--nx, var(--hx)); top: var(--ny, var(--hy)); } .pk-table:not(.tall) .pk-seat.open.bottom .pk-note { transform: translate(-50%, -100%); } .pk-table:not(.tall) .pk-seat.open.bottom .pk-hname { top: auto; bottom: 0; }
 .pk-table.low :is(.pk-act, .pk-hname) { display: none; }
 .pk-seat.me .pk-note { left: calc(var(--hx) - var(--u) * 2.1); }
 .pk-seat.me .pk-hname { display: none; } /* my hand's name is next to my buttons */
@@ -131,11 +133,12 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
 .pk-dock-left { min-width: 0; flex: 0 1 auto; } .pk-dock-right { display: flex; justify-content: flex-end; min-width: 0; flex: 1 1 auto; }
 .pk-mine { display: flex; flex-direction: column; gap: 3px; } .poker .pk-mine .muted { color: var(--ink-2); font-weight: 600; }
 .pk-hand-name { font: 400 clamp(1.1rem, 1.7vw, 1.5rem)/1.12 var(--title); text-wrap: balance; }
-.pk-actions { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: min(100%, 520px); }
+.pk-actions { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: min(100%, 640px); }
 .pk-sizing { display: flex; align-items: center; gap: 10px; } .pk-presets { display: flex; gap: 6px; }
-.poker .pk-presets button { min-height: 40px; padding: 4px 11px; background: var(--lilac); box-shadow: none; font-weight: 800; white-space: nowrap; }
+.ds.poker .pk-presets button { min-height: 40px; padding: 4px 11px; background: var(--lilac); box-shadow: none; font-weight: 800; white-space: nowrap; }
 .pk-slider { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; } .poker .pk-slider button { width: 40px; min-height: 40px; padding: 0; flex: none; font-size: 1.2rem; }
 .pk-slider input[type="range"] { flex: 1 1 60px; min-width: 40px; height: 40px; accent-color: var(--red); } .poker .pk-slider input[type="number"] { width: 82px; min-height: 40px; padding: 4px 8px; font-weight: 800; }
+@media (min-width: 1000px) and (max-width: 1100px) { .poker .pk-slider button { display: none; } .pk-presets { gap: 3px; } .ds.poker .pk-presets button { padding-inline: 6px; } } /* the row fits beside the hand's name */
 .pk-buttons { display: flex; gap: 10px; }
 .poker .pk-b { --c: var(--lilac); --e: var(--lilac-edge); position: relative; flex: 1 1 0; min-width: 0; min-height: 54px; padding: 5px 10px 8px; margin-bottom: var(--edge); border-radius: var(--r-2); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; background: var(--c); color: var(--ink); box-shadow: 0 var(--edge) 0 var(--e); line-height: 1.1; }
 .poker .pk-b:hover:not(:disabled) { background: var(--c); } .poker .pk-b:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 var(--e); }
@@ -242,7 +245,7 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
   .pk-dock:has(.pk-actions) { justify-content: flex-end; } .pk-dock-left { flex: none; } .pk-dock-right { flex: none; justify-content: stretch; }
   .pk-mine { flex-direction: row; align-items: baseline; gap: 8px; } .pk-hand-name { font-size: 1.05rem; } .pk-mine:has(.pk-hand-name) .muted { white-space: nowrap; }
   .pk-actions { width: 100%; gap: 9px; } .pk-dock-right > * { width: 100%; }
-  .pk-sizing { gap: 6px; } .pk-presets { gap: 4px; } .poker .pk-presets button { padding: 4px 6px; font-size: var(--t-min); } .poker .pk-slider button { display: none; } .poker .pk-slider input[type="number"] { width: 68px; font-size: 1rem; padding: 4px 6px; }
+  .pk-sizing { gap: 6px; } .pk-presets { gap: 4px; } .ds.poker .pk-presets button { padding: 4px 6px; font-size: var(--t-min); } .poker .pk-slider button { display: none; } .poker .pk-slider input[type="number"] { width: 68px; font-size: 1rem; padding: 4px 6px; }
   .pk-buttons { gap: 8px; } .poker .pk-b { padding-inline: 6px; flex-direction: column; flex-wrap: nowrap; gap: 1px; } .pk-b b { font-size: .95rem; } .pk-b span { font-size: .95rem; }
   .pk-pre, .pk-extras { align-items: stretch; justify-content: center; text-align: center; } .pk-pre-row { flex-wrap: nowrap; justify-content: stretch; gap: 6px; } .poker .pk-pre-btn { flex: 1 1 0; padding: 6px; font-size: var(--t-small); gap: 6px; }
 }
@@ -288,7 +291,7 @@ body.poker.four-color { --s-d: #2f4fe0; --s-c: #0b7a4b; }
   .poker #game { padding-bottom: 16px; } .pk-layout { display: grid; grid-template: "table dock" auto "side side" auto / minmax(0, 1fr) 280px; gap: 12px; padding-right: 12px; } .pk-table { height: calc(100svh - var(--topbar-h, 60px) - 8px); min-height: 280px; }
   .pk-dock { position: relative; min-height: 0; align-self: center; flex-direction: column; align-items: stretch; justify-content: center; border-radius: var(--r-3); box-shadow: 0 var(--edge) 0 var(--edge-ink); } .pk-dock-left, .pk-dock-right { flex: none; } .pk-sizing { flex-wrap: wrap; } .pk-slider { flex-basis: 100%; } .pk-pre-row { flex-direction: column; } .pk-dock-right > * { width: 100%; }
   .pk-pre, .pk-extras { align-items: stretch; } .pk-buttons { flex-wrap: wrap; }
-  .pk-presets:has(button:nth-child(5)) button:nth-child(2) { display: none; } /* four sizes fit */
+  .pk-presets:has(button:nth-child(5)) button:nth-child(2) { display: none; } .ds.poker .pk-presets button { padding-inline: 6px; } /* four sizes fit */
   /* the result stands over my panel */
   .pk-table.narrow .pk-top { left: calc(100% + 152px) !important; top: 6px !important; transform: translate(-50%, 0); }
   .poker #game:has(.pk-table .pk-res) .pk-dock { align-self: end; align-items: stretch; margin-bottom: 8px; } .poker .pk-table:has(.pk-res) .pk-banner { left: calc(100% + 152px) !important; top: 6px !important; width: 280px; flex-flow: column; align-items: center; } .poker .pk-table:has(.pk-res) :is(.pk-res, .pk-label) { font-size: .875rem; }

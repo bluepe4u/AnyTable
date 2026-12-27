@@ -27,6 +27,8 @@ function cardHtml(c, { cls = '', style = '' } = {}) {
 }
 const backHtml = (cls = '', style = '') => `<div class="pc back ${cls}" ${style ? `style="${style}"` : ''}></div>`;
 const handName = best => t(best.name.key, pkNameParams(best.name.params));
+// at the table, where the cards lie open next to it: "Full house" without its ranks
+const handShort = best => (/\.(high|pair)$/.test(best.name.key) ? handName(best) : t(best.name.key.replace('pk.h.', 'pk.cat.')));
 
 // ---------- socket ----------
 let everConnected = false;
@@ -660,7 +662,7 @@ function updateSeat(el, pid, pos, i, { h, newHand, hl, eq, r, paid, winners, hel
   const folded = dealt && !!h.folded[pid];
   const acting = !!(h && h.stage === 'betting' && h.toAct === pid);
   const showdown = !!(r && !r.uncontested && paid);
-  el.className = ['pk-seat', me && 'me', folded && 'folded', acting && 'acting', winners.has(pid) && 'winner', !dealt && 'idle', L.seats[i].col && 'col', L.seats[i].plate[1] < 0 ? 'top' : 'bottom', pos.x > 62 && 'east'].filter(Boolean).join(' ');
+  el.className = ['pk-seat', me && 'me', folded && 'folded', acting && 'acting', winners.has(pid) && 'winner', !dealt && 'idle', L.seats[i].col && 'col', L.seats[i].plate[1] < 0 ? 'top' : 'bottom', pos.x > 62 && 'east', dealt && h.hole[pid] && !me && 'open'].filter(Boolean).join(' ');
   // the avatar (only when it changes: the sticker bubbles live next to it)
   const avaKey = `${p.name}|${p.avatar}|${JSON.stringify(p.cos)}`;
   const ava = el.querySelector('.pk-ava');
@@ -717,11 +719,18 @@ function updateSeat(el, pid, pos, i, { h, newHand, hl, eq, r, paid, winners, hel
   // the hand's name at the showdown
   const hn = el.querySelector('.pk-hname');
   const best = showdown && r.best[pid];
-  const hnKey = best ? `${h.n}:${winners.has(pid)}` : '';
+  const hnKey = best ? `${h.n}:${winners.has(pid)}:${L.tall}` : '';
   if (hn.dataset.k !== hnKey) {
     hn.dataset.k = hnKey;
     hn.className = `pk-hname ${best ? 'on' : ''} ${best && winners.has(pid) ? 'win' : ''}`;
-    hn.textContent = best ? handName(best) : '';
+    hn.textContent = best ? (L.tall ? handName : handShort)(best) : '';
+  }
+  // next to open cards on a wide table: moved out until it covers none of the board's cards
+  const note = el.querySelector('.pk-note');
+  const nKey = !L.tall && !me && dealt && h.hole[pid] && (best || e !== null) ? `${L.key}:${pid}:${hnKey}` : '';
+  if (note.dataset.k !== nKey) {
+    note.dataset.k = nKey;
+    if (nKey) placeNote(note, L.seats[i], pos, best ? hn : eqEl);
   }
   // what the winner took
   const won = el.querySelector('.pk-won');
@@ -732,6 +741,24 @@ function updateSeat(el, pid, pos, i, { h, newHand, hl, eq, r, paid, winners, hel
     won.className = `pk-won ${net > 0 ? 'on' : ''}`;
     won.textContent = net > 0 ? `+${fmt(net)}` : '';
   }
+}
+
+// the note at open cards on a wide table: right under them at the far side, right over them at mine
+function placeNote(note, seat, pos, tag) {
+  const [x, z] = seat.open;
+  const over = seat.plate[1] >= 0; // the same as .bottom in poker.css
+  const at = L.at([x, z + (over ? (view3d ? -0.84 : -0.7) : view3d ? 0.6 : 0.68) * seat.openSize]); // the edge of the cards
+  const board = L.at(L.board);
+  const top = (at.y / 100) * L.h;
+  const middle = top + (over ? -0.5 : 0.5) * tag.offsetHeight;
+  let left = (at.x / 100) * L.w;
+  // next to the board's cards it moves out until it covers none of them
+  if (Math.abs(x) > L.A * 0.6 && Math.abs(middle - (board.y / 100) * L.h) < L.u * 0.72 + tag.offsetHeight / 2) {
+    const edge = (L.at([Math.sign(x) * 2.85, L.board[1]]).x / 100) * L.w;
+    left = x < 0 ? Math.min(left, edge - 4 - tag.offsetWidth / 2) : Math.max(left, edge + 4 + tag.offsetWidth / 2);
+  }
+  note.style.setProperty('--nx', `${(left - (pos.x / 100) * L.w).toFixed(1)}px`);
+  note.style.setProperty('--ny', `${(top - (pos.y / 100) * L.h).toFixed(1)}px`);
 }
 
 // hole cards: dealt one at a time from the middle; mine turn over; others turn at the showdown;

@@ -236,7 +236,7 @@ function phaseTitle() {
 }
 
 function renderTopbar() {
-  const inRoom = !!(state && state.me);
+  const inRoom = !!(state && state.me) && !homeView;
   $('#topRoom').classList.toggle('hidden', !inRoom);
   $('#leaveBtn').classList.toggle('hidden', !inRoom);
   $('#topPhase').textContent = inRoom ? phaseTitle() : '';
@@ -715,7 +715,7 @@ function renderSeats() {
       <div class="seat-head">
         <span class="avatar-wrap">${avatar(p.name, p.avatar, p.cos)}${voted}</span>
         <span class="num">${p.seat + 1}</span>
-        <div class="name ${nameCls(p.cos)}">${esc(p.name)}</div>
+        <div class="name ${nameCls(p.cos)}" style="--long:${Math.max(...p.name.split(/\s+/).map(w => w.length))}">${esc(p.name)}</div>
         ${markBtn}
       </div>
       ${(showRole && p.role) || meta.length || p.id === me.id || checked || markTag || (club && club.tags) ? `<div class="meta">${p.id === me.id ? tagHtml('tag.you', 'you') : ''}${markTag}${showRole ? roleTag(p.role) : ''}${checked}${club ? club.tags : ''} ${esc(meta.join(' · '))}</div>` : ''}

@@ -672,6 +672,8 @@ More than half of the living players can remove someone who spoils the game. The
     'spy.pickWhom': 'Ask someone out loud, then pick who you asked:',
     'spy.asking': '{name} is asking',
     'spy.askedBy': '{name} asked {to} — now {to} asks someone',
+    'spy.askedYou': '{name} asked you — now you ask someone',
+    'spy.youAsked': 'You asked {to} — now {to} asks someone',
     'spy.dealerStarts': 'The dealer asks first.',
     'spy.askerAway': '{name} is away. In a moment someone else asks',
     'spy.passedOn': '{name} is away, so {to} asks',
@@ -1642,7 +1644,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'role.mafia': 'Мафия',
     'role.cop': 'Комиссар',
     'role.doctor': 'Доктор',
-    'role.hooker': 'Путана',
+    'role.hooker': 'Ночная бабочка',
     'blurb.citizen': 'Вычислите мафию и изгоните её днём на голосовании.',
     'blurb.mafia': 'Каждую ночь договаривайтесь с другими мафиози, кого убить. Вы победите, когда вас станет не меньше, чем мирных.',
     'blurb.cop': 'Каждую ночь проверяйте одного игрока и узнавайте, мафия ли он.',
@@ -2297,6 +2299,8 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'spy.pickWhom': 'Задайте вопрос вслух и отметьте, кого спросили:',
     'spy.asking': 'Спрашивает {name}',
     'spy.askedBy': '{name} спросил(а) {to} — теперь спрашивает {to}',
+    'spy.askedYou': '{name} спросил(а) вас — теперь спрашиваете вы',
+    'spy.youAsked': 'Вы задали вопрос — теперь спрашивает {to}',
     'spy.dealerStarts': 'Первым спрашивает раздающий.',
     'spy.askerAway': '{name} не в игре. Скоро спросит кто-то другой',
     'spy.passedOn': '{name} не в игре, поэтому спрашивает {to}',
@@ -2736,7 +2740,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
 - Мафия — знает своих; вместе выбирают жертву каждую ночь (или никого).
 - Комиссар — каждую ночь проверяет одного игрока и узнаёт, мафия ли он.
 - Доктор — каждую ночь спасает одного игрока (или никого); не одного и того же две ночи подряд, а себя — только раз за игру.
-- Путана — каждую ночь навещает одного игрока и отменяет его ход; если навестила кого-то из мафии — этой ночью никто не умирает.
+- Ночная бабочка — каждую ночь навещает одного игрока и отменяет его ход; если навестила кого-то из мафии — этой ночью никто не умирает.
 
 ## Круг
 Ночь: у кого есть роль, тайно делает ход на своём экране. Утро: приложение объявляет, кто погиб. День: живые по очереди говорят (таймер на экране), потом все голосуют — за игрока или «пропустить».
@@ -2910,7 +2914,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'recap.mafia': 'Мафия ({names}) выбрала {target}',
     'recap.doctor': '{actor} (доктор) лечил(а) {target}',
     'recap.cop': '{actor} (комиссар) проверил(а) {target}: {result}',
-    'recap.hooker': '{actor} (путана) навестил(а) {target}',
+    'recap.hooker': '{actor} (ночная бабочка) навестил(а) {target}',
     'recap.blocked': 'заблокирован(а)',
     'recap.killed': '{name} убит(а).',
     'recap.saved': 'Доктор спас(ла) {name}.',
@@ -2969,7 +2973,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'phase.vote': 'День {n} · Голосование',
     'phase.ended': 'Игра окончена',
 
-    'sum.roles': p => `Роли${p.auto ? ' (авто)' : ''}: мафия — ${p.mafia}, комиссар — ${p.cop}, доктор — ${p.doctor}, путана — ${p.hooker}, мирные — ${p.citizen}`,
+    'sum.roles': p => `Роли${p.auto ? ' (авто)' : ''}: мафия — ${p.mafia}, комиссар — ${p.cop}, доктор — ${p.doctor}, ночная бабочка — ${p.hooker}, мирные — ${p.citizen}`,
     'sum.speech': p => `${p.s} ${ruPlural(p.s, 'секунда', 'секунды', 'секунд')} на речь`,
     'sum.firstNightKill': 'Мафия убивает в первую ночь',
     'sum.noFirstNightKill': 'В первую ночь убийства нет (мафия только знакомится)',
@@ -3046,7 +3050,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'log.gameBegun': 'Игра началась. Роли розданы.',
     'log.nightFalls': 'Наступает ночь {n}. Город засыпает.',
     'log.nightFallsNoKill': 'Наступает ночь {n}. Мафия знакомится — этой ночью убийства нет.',
-    'log.hookerVisited': 'Прошлой ночью вас навестила Путана. Ваше ночное действие не сработало.',
+    'log.hookerVisited': 'Прошлой ночью вас навестила Ночная бабочка. Ваше ночное действие не сработало.',
     'log.copResult': p => `Результат проверки: ${p.name} — ${p.mafia ? 'МАФИЯ' : 'НЕ мафия'}.`,
     'log.morningKilled': p => `Утро ${p.n}: ночью убит игрок ${p.name}${p.role ? ` — роль: ${t('role.' + p.role)}` : ''}.`,
     'log.morningNobody': 'Утро {n}: этой ночью никто не погиб.',
@@ -3069,7 +3073,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'err.settingsLobbyOnly': 'Настройки можно менять только в лобби',
     'err.speechRange': 'Время на речь — от {min} до {max} секунд',
     'err.invalidCount': p => `Неверное количество: ${t('role.' + p.role)}`,
-    'err.singleRoles': 'Комиссар, доктор и путана — не больше одного каждого',
+    'err.singleRoles': 'Комиссар, доктор и ночная бабочка — не больше одного каждого',
     'err.needMafia': 'Нужна хотя бы одна мафия',
     'err.tooManyRoles': 'Ролей больше, чем игроков',
     'err.mafiaTooMany': 'Мафии должно быть меньше половины игроков',
@@ -3193,7 +3197,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.mafia.f1t": "Голос с ночными каналами",
     "gp.mafia.f1": "Общайтесь во встроенном голосовом чате, а ночью мафия слышит только своих.",
     "gp.mafia.f2t": "Классические роли",
-    "gp.mafia.f2": "Мирные, мафия, комиссар, доктор и путана — в наборе под вашу компанию.",
+    "gp.mafia.f2": "Мирные, мафия, комиссар, доктор и ночная бабочка — в наборе под вашу компанию.",
     "gp.mafia.f3t": "Разбор после игры",
     "gp.mafia.f3": "В конце видны все роли и все ночные ходы.",
     "gp.mafia.f4t": "Спортивная мафия на десятерых",

@@ -7,6 +7,7 @@ import { edgeOf, between, dice } from './plan.js';
 const COLOR = { edge: '#5fae4e', grass: '#8bcd6d', pave: '#ecc995', street: '#fff1d8', rim: '#d9ad74', water: '#46aef0', foam: '#d9f3ff', garden: '#79c25c', earth: '#d29b68', square: '#f6dfc2', joint: '#dcb98d', hedge: '#4f9f46', stone: '#e6d6c2' };
 const PLOT = { sacred: COLOR.garden, open: COLOR.garden, work: COLOR.earth, stone: COLOR.stone };
 const plain = c => mat(c, { roughness: .8, clearcoat: 0 });
+const phone = matchMedia('(pointer: coarse)').matches; // the stage draws no finer than two pixels to one there
 
 const brick = new T.BoxGeometry(1, 1, 1).translate(0, .5, 0);
 const part = (geometry, color) => ({ geometry, material: plain(color), matrix: new T.Matrix4() });
@@ -77,7 +78,7 @@ export function drawTown(p, { at, y, s, lean, pieces, seed }) {
   town.add(hill); own.push(hill.geometry);
 
   // ---------- the ground, painted ----------
-  const R = Math.min(3, Math.max(2, devicePixelRatio)), m = w * .4, canvas = document.createElement('canvas');
+  const R = phone ? 2 : Math.min(3, Math.max(2, devicePixelRatio)), m = w * .4, canvas = document.createElement('canvas');
   canvas.width = (p.W + 2 * m) * R; canvas.height = (p.H + 2 * m) * R;
   const c = canvas.getContext('2d');
   c.scale(R, R); c.translate(m, m); c.lineCap = c.lineJoin = 'round';
