@@ -342,10 +342,9 @@ The code and saved games use older ids (`witch`, `thief`, `d.smithy`…); player
   coming by that grows with the streak, achievements in poker and the other games; see
   `src/achievements.js`). The buy-in comes from the wallet and the stack goes back to it. They have
   no money value.
-- There were private USDT tables until December 2026. What is still unpaid from them stays visible to
-  its two players under "Settlements" on the Poker page, where they mark it paid, received or let go
-  (`src/pledges.js`); the button isn't there for anyone else. A USDT session cut off by the update is
-  settled as it stands, and an old room or table setup goes on with site chips.
+- There were private USDT tables until December 2026. The debts noted after them, the addresses to pay
+  to and the marks of who could join are deleted at the start (`forgetDebts` in `src/forget.js`). An old
+  room or table setup goes on with site chips.
 - GGPoker-style controls: presets (2.5/3/4 BB, ⅓ ½ ¾ pot, pot, max), a slider, pre-actions
   (check/fold, call, call any), F/C/R keys, amounts in chips or big blinds, a four-colour deck,
   drawn poker stickers instead of emoji, the hand history with each street's equity.

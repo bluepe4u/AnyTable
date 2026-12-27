@@ -274,64 +274,6 @@ function renderHomeWallet() {
   el.innerHTML = `<span class="muted small-text">${esc(t('pk.chips.balance'))}</span><b class="pk-lot-price">${account && account.chips !== null && account.chips !== undefined ? fmtRaw(account.chips) : '—'}</b>`;
 }
 
-// Unpaid settlements from before USDT tables went (home screen): only the two players see one
-const USDT_NETS = { trc20: 'TRON (TRC-20)', erc20: 'Ethereum (ERC-20)', bep20: 'BNB Chain (BEP-20)' };
-const EXPLORER = { trc20: 'https://tronscan.org/#/transaction/', erc20: 'https://etherscan.io/tx/', bep20: 'https://bscscan.com/tx/' };
-const usd = cents => `${(cents / 100).toFixed(2)} USDT`;
-async function openPledges() {
-  const res = await api('pledges');
-  if (!res.ok) return;
-  const me = account && account.id;
-  const row = p => {
-    const owe = p.from === me;
-    const isUsdt = p.kind === 'usdt';
-    const btns = [];
-    if (owe && p.status === 'owed') {
-      btns.push(isUsdt ? `<input class="pk-tx" data-tx="${p.id}" placeholder="${esc(t('pk.pl.txHash'))}" spellcheck="false"><button class="small primary" data-pl="${p.id}:sent">${esc(t('pk.pl.paid'))}</button>`
-        : `<button class="small" data-pl="${p.id}:sent">${esc(t('pk.pl.sent'))}</button>`);
-    }
-    if (!owe) btns.push(`<button class="primary small" data-pl="${p.id}:received">${esc(t('pk.pl.received'))}</button>`, `<button class="ghost small" data-pl="${p.id}:forgiven">${esc(t('pk.pl.forgive'))}</button>`);
-    if (!owe && isUsdt && p.status === 'sent') btns.push(`<button class="danger small" data-pl="${p.id}:disputed">${esc(t('pk.pl.dispute'))}</button>`);
-    const what = isUsdt ? `<span class="pk-usd">${usd(p.cents)}</span>` : `${esc(p.title)}${p.price ? ` <span class="pk-lot-price">${fmtRaw(p.price)}</span>` : ''}`;
-    const pay = isUsdt && owe && p.status === 'owed'
-      ? `<div class="pk-addr"><span class="muted small-text">${esc(t('pk.pl.payTo', { net: USDT_NETS[p.network] || p.network || '?' }))}</span><code>${esc(p.address || t('pk.pl.noAddress'))}</code>${p.address ? `<button class="ghost small" data-copy="${esc(p.address)}">${esc(t('pk.pl.copy'))}</button>` : ''}</div>` : '';
-    const tx = isUsdt && p.tx ? `<a class="small-text" href="${EXPLORER[p.network] || EXPLORER.trc20}${encodeURIComponent(p.tx)}" target="_blank" rel="noopener">${esc(t('pk.pl.tx'))} ${esc(p.tx.slice(0, 10))}…</a>` : '';
-    return `<li class="pk-pl ${owe ? 'owe' : 'owed'} st-${p.status}">
-      <div><b>${what}</b><span class="muted small-text">${esc(t(owe ? 'pk.pl.youOwe' : 'pk.pl.owesYou', { name: owe ? p.toName : p.fromName }))} · ${esc(fmtTime(p.at))}</span>${pay}${tx}</div>
-      <span class="tag">${esc(t('pk.pl.st.' + p.status))}</span>${btns.join('')}</li>`;
-  };
-  $('#pledgeBody').innerHTML = `<p class="muted small-text">${esc(t('pk.pl.hint'))}</p>
-    ${res.pledges.length ? `<ul class="pk-pl-list">${res.pledges.map(row).join('')}</ul>` : `<p class="muted">${esc(t('pk.pl.none'))}</p>`}`;
-  for (const b of $$('#pledgeBody [data-pl]')) {
-    b.onclick = async () => {
-      const [id, status] = b.dataset.pl.split(':');
-      const txEl = $(`#pledgeBody [data-tx="${id}"]`);
-      if (status === 'forgiven' && !(await askConfirm({ title: t('pk.pl.forgive'), text: t('pk.pl.forgiveText'), danger: true }))) return;
-      if (status === 'disputed' && !(await askConfirm({ title: t('pk.pl.dispute'), text: t('pk.pl.disputeText'), danger: true }))) return;
-      const r = await api('pledges/mark', { id, status, tx: txEl ? txEl.value : undefined });
-      if (r.ok) openPledges();
-      refreshPledgeCount();
-      refreshAccount();
-    };
-  }
-  for (const b of $$('#pledgeBody [data-copy]')) b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast(t('pk.pl.copied'), 'info'); } catch {} };
-  $('#pledgeSheet').classList.remove('hidden');
-}
-async function refreshPledgeCount() {
-  let n = 0;
-  const token = store.get(AUTH_KEY);
-  if (account && token) {
-    try {
-      const res = await fetch('/api/pledges', { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());
-      if (res.ok) n = res.pledges.length;
-    } catch { return; } // offline: leave the button as it was
-  }
-  $('#pledgeCount').textContent = n;
-  $('#homePledges').classList.toggle('hidden', !n);
-}
-$('#homePledges').onclick = openPledges;
-$('#pledgeClose').onclick = () => closeOverlay('pledgeSheet');
-
 // ---------- the table ----------
 // Everything on the table has a place in table units: a card on the board is 1 wide, x goes right and
 // z towards me. The flat table and the 3D one (table3d.js) share these places. L.at() turns a place
@@ -1499,13 +1441,11 @@ Results.use(() => {
     more: `${g.biggest ? `<p class="muted">${esc(t('pk.biggest', { n: fmtRaw(g.biggest.amount), name: nameOf(g.biggest.pid), hand: g.biggest.n }))} · ${esc(t('pk.handsN', { n: g.handN }))}</p>` : ''}
     ${g.history.some(x => x.fair) ? `<button id="resFair" class="ghost">🔒 ${esc(t('pk.fair.check'))}</button>` : ''}
     ${Bots.withBots() ? '' : g.siteChips ? `<p class="muted small-text">${esc(t('pk.chips.back'))}</p>`
-      : state.me.spectator ? '' : `<p class="muted small-text">${esc(t('pk.pl.ended'))}</p><button id="resPledges" class="ghost">${esc(t('pk.pl.title'))}</button>`}`,
+      : state.me.spectator ? '' : `<p class="muted small-text">${esc(t('pk.chips.old'))}</p>`}`,
   };
 }, body => {
-  for (const [id, go] of [['resPledges', openPledges], ['resFair', openFair]]) {
-    const b = body.querySelector(`#${id}`);
-    if (b) b.onclick = () => { closeOverlay('results'); go(); };
-  }
+  const fair = body.querySelector('#resFair');
+  if (fair) fair.onclick = () => { closeOverlay('results'); openFair(); };
 });
 
 function renderGame() {
@@ -1598,7 +1538,7 @@ $('#boardBtn').onclick = openBoard;
 $('#homeBoard').onclick = openBoard;
 $('#boardClose').onclick = () => closeOverlay('boardSheet');
 
-const OVERLAYS = ['fairSheet', 'boardSheet', 'handSheet', 'cheatSheet', 'pledgeSheet', 'walletSheet'];
+const OVERLAYS = ['fairSheet', 'boardSheet', 'handSheet', 'cheatSheet', 'walletSheet'];
 for (const id of OVERLAYS) $('#' + id).addEventListener('pointerdown', e => { if (e.target.id === id) closeOverlay(id); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { for (const id of OVERLAYS) closeOverlay(id); } });
 new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${$('.topbar').offsetHeight}px`)).observe($('.topbar'));
@@ -1609,7 +1549,7 @@ Site.init({
   socket,
   urlRoom: () => urlRoom,
   hooks: {
-    onAccount: () => { render(); refreshPledgeCount(); renderHomeWallet(); },
+    onAccount: () => { render(); renderHomeWallet(); },
     onItems: () => render(),
     onLang: () => { settingsKey = ''; render(); },
     busy: () => !!(state && state.me && state.phase === 'playing' && inHand()),

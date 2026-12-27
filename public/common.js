@@ -622,7 +622,7 @@ async function openDelete(user = null) {
   const form = $('#deleteForm');
   form.innerHTML = `${blocked ? why : `<p><b>${esc(t('delete.lead'))}</b></p>${who}
       <h3>${esc(t('delete.gone'))}</h3>${list([guest ? 'delete.gone.guest' : info.discord ? 'delete.gone.discord' : 'delete.gone.full', 'delete.gone.stats', 'delete.gone.logins'])}
-      <h3>${esc(t('delete.stays'))}</h3>${list(['delete.stays.games', info.tables && 'delete.stays.tables', info.unpaid && 'delete.stays.unpaid', 'delete.stays.backups'])}
+      <h3>${esc(t('delete.stays'))}</h3>${list(['delete.stays.games', info.tables && 'delete.stays.tables', 'delete.stays.backups'])}
       ${!user && info.hasPassword ? `<input type="text" name="username" autocomplete="username" value="${esc(info.name)}" hidden>
       <label class="field"><span>${esc(t('delete.password'))}</span><input name="password" type="password" autocomplete="current-password" required></label>`
     : `<label class="field"><span>${esc(t('delete.typeName', { name: info.name }))}</span><input name="name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" required></label>`}`}

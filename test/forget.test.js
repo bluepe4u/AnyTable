@@ -16,11 +16,10 @@ const { PokerRoom } = require('../src/poker/game');
 const { UserStore } = require('../src/users');
 const { TableStore } = require('../src/tables');
 const { Archive } = require('../src/archive');
-const { Pledges } = require('../src/pledges');
 const { BlogStore } = require('../src/blog');
 const { MemoryKv } = require('../src/kv');
-const { roomStore, dbFor } = require('../src/db');
-const { createForget, forgetSpeech } = require('../src/forget');
+const { roomStore, dbFor, Saved } = require('../src/db');
+const { createForget, forgetSpeech, forgetDebts } = require('../src/forget');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8)]);
 const copy = x => JSON.parse(JSON.stringify(x));
@@ -31,7 +30,7 @@ const options = { setTimer: () => 0, clearTimer: () => {}, wallet: { balance: ()
 function site(t, data = tempStore(t, 'forget-')) {
   const { dir, open } = data;
   const users = open(UserStore);
-  const s = { dir, users, tables: open(TableStore), archive: open(Archive), pledges: open(Pledges), blog: open(BlogStore), kv: new MemoryKv(), sockets: [], closed: [] };
+  const s = { dir, users, tables: open(TableStore), archive: open(Archive), blog: open(BlogStore), kv: new MemoryKv(), sockets: [], closed: [] };
   s.games = [['mafia', Room], ['mono', MonoRoom], ['spy', SpyRoom], ['cit', CitRoom], ['poker', PokerRoom]].map(([game, Kind]) => {
     const saved = roomStore(dir, game, `${game}-rooms.json`);
     const rooms = new Map(saved.load().map(d => [d.code, Kind.restore(d, options)]));
@@ -40,7 +39,7 @@ function site(t, data = tempStore(t, 'forget-')) {
   });
   [s.mafia, s.mono, s.spy, s.cit, s.poker] = s.games;
   Object.assign(s, createForget({ dataDir: dir, ...s, live: { close: id => s.closed.push(id) }, kv: () => s.kv }));
-  s.save = () => { for (const x of [s.users, s.tables, s.archive, s.pledges, s.blog]) x.write(); for (const g of s.games) g.saveRooms(); };
+  s.save = () => { for (const x of [s.users, s.tables, s.archive, s.blog]) x.write(); for (const g of s.games) g.saveRooms(); };
   s.join = (room, user, how) => room.join(user.username, { userId: user.id, ...how });
   s.restart = () => { for (const g of s.games) for (const r of g.rooms.values()) r.dispose(); data.close(); return site(t, data); };
   return s;
@@ -122,10 +121,6 @@ function busy(s, user, { was } = {}) {
   past.sendChat(gone.id, 'town', 'bye');
   past.leave(gone.id);
   s.blog.upsert({ title: 'Hello', body: 'Text', lang: 'en', status: 'draft' }, user.id);
-  s.pledges.add([
-    { kind: 'lot', from: user.id, to: bea.id, title: 'long done', status: 'received' },
-    { kind: 'lot', from: ann.id, to: bea.id, title: 'theirs' },
-  ]);
   return { ann, bea, ratingLog, open, half, owned, left, joined, alone, lobby, ended, watched, past };
 }
 
@@ -195,7 +190,7 @@ for (const [kind, make] of [
     // the name is free, and whoever takes it gets nothing old
     const next = now.users.createGuest('Zorander').user;
     assert.strictEqual(next.username, 'Zorander');
-    assert.deepStrictEqual([now.archive.forUser(next.id), now.tables.mine(next.id), now.pledges.open(next.id)], [[], [], []]);
+    assert.deepStrictEqual([now.archive.forUser(next.id), now.tables.mine(next.id)], [[], []]);
   });
 }
 
@@ -348,42 +343,6 @@ test('stopped halfway, the account is still there, and deleting it again finishe
   assert.deepStrictEqual(now.archive.games[0].players.map(p => p.name), ['Deleted player', 'Ann', 'Dot']);
 });
 
-test('an unpaid settlement keeps the name for the other player until it is settled', async t => {
-  const s = site(t);
-  const [ann, bea] = ['Ann', 'Bea'].map(n => member(s, n));
-  bea.usdt = { network: 'ton', address: 'EQbea' };
-  s.pledges.add([
-    { kind: 'usdt', from: ann.id, to: bea.id, cents: 500 }, { kind: 'lot', from: bea.id, to: ann.id, title: 'a pizza' },
-    { kind: 'lot', from: bea.id, to: ann.id, title: 'eaten', status: 'received' },
-    { kind: 'lot', from: ann.id, to: bea.id, title: 'brought, not confirmed', status: 'sent' },
-  ]);
-  assert.strictEqual(s.preview(bea).unpaid, 3);
-  // the file from before the database knows nothing of what was paid since, and nobody reads it
-  const old = path.join(s.dir, 'pledges.json.migrated');
-  fs.writeFileSync(old, JSON.stringify({ pledges: [{ id: '1', from: ann.id, to: bea.id, status: 'owed' }, { id: '2', from: ann.id, to: 'x', status: 'owed' }] }));
-  await s.forget(bea);
-  assert.deepStrictEqual(JSON.parse(fs.readFileSync(old, 'utf8')).pledges.map(p => p.id), ['2']);
-  const { pledges } = s.restart();
-  assert.deepStrictEqual(pledges.list.map(({ id, at, doneAt, ...p }) => p), [
-    { status: 'owed', kind: 'usdt', from: ann.id, to: null, cents: 500, address: 'EQbea', network: 'ton', toName: 'Bea' },
-    { status: 'owed', kind: 'lot', from: null, to: ann.id, title: 'a pizza', fromName: 'Bea' },
-  ]);
-  const [money, pizza] = pledges.list;
-  assert.throws(() => pledges.mark(pizza.id, ann.id, 'sent'), /invalidTarget/);
-  pledges.mark(money.id, ann.id, 'sent', 'ab'.repeat(32));
-  pledges.mark(pizza.id, ann.id, 'received');
-  assert.deepStrictEqual(pledges.list, [], 'then it goes');
-});
-
-test('an unpaid settlement between two deleted players goes with the second', async t => {
-  const s = site(t);
-  const [ann, bea] = ['Ann', 'Bea'].map(n => member(s, n));
-  s.pledges.add([{ kind: 'lot', from: ann.id, to: bea.id, title: 'a pizza' }]);
-  await s.forget(bea);
-  await s.forget(ann);
-  assert.deepStrictEqual(s.pledges.list, []);
-});
-
 test('the password, or the name for an account without one; wrong ones run out', t => {
   const { users } = site(t);
   const user = users.register('Big Max', 'secret1', null, { email: 'max@example.com' }).user;
@@ -458,4 +417,44 @@ test('speech transcripts and AI notes from before are erased at the start; games
   assert.deepStrictEqual(saved, copy(room));
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'rooms.json.migrated'), 'utf8')), [saved]);
   assert.strictEqual(Room.restore(saved, options).chat.town[0].text, 'hello');
+});
+
+test('poker debts from before are erased at the start: notes, addresses and marks; accounts and rooms keep the rest', t => {
+  const s = site(t);
+  const [ann, bea] = ['Ann', 'Bea'].map(n => member(s, n));
+  s.users.addChips(ann, 250, 'gift');
+  const room = s.poker.add('DEBT');
+  const [a, b] = [ann, bea].map(u => s.join(room, u).id);
+  room.start(a);
+  room.abandon();
+  s.save();
+  const before = { users: copy(s.users.users), room: copy(room) };
+
+  // as the version with those tables saved it, in the database and in the files from before it
+  ann.usdt = { network: 'trc20', address: 'TZebraAnn' };
+  Object.assign(bea, { usdtAccess: true });
+  s.users.write();
+  const old = { ...copy(room), g: { ...copy(room.g), settlement: [{ from: b, to: a, cents: 1250 }], usdt: { [a]: 1250, [b]: -1250 } } };
+  roomStore(s.dir, 'poker', 'poker-rooms.json').save([old]);
+  const notes = [{ id: 'zebra1', kind: 'usdt', from: bea.id, to: ann.id, cents: 1250, address: 'TZebraAnn', status: 'owed' }, { id: 'zebra2', kind: 'lot', from: ann.id, to: bea.id, title: 'a zebra pizza', status: 'received' }];
+  new Saved(s.dir, 'pledges', { pledges: 'list' }).save({ pledges: notes });
+  const file = name => path.join(s.dir, name);
+  for (const name of ['pledges.json', 'pledges.json.migrated']) fs.writeFileSync(file(name), JSON.stringify({ pledges: notes }));
+  fs.writeFileSync(file('users.json.migrated'), JSON.stringify({ users: s.users.users, sessions: {} }));
+  fs.writeFileSync(file('poker-rooms.json.migrated'), JSON.stringify([old]));
+  assert.deepStrictEqual(leftovers(s.dir, ['zebra', '"settlement"']), ['zebra', '"settlement"'], 'the search finds it while it is there');
+
+  forgetDebts({ dataDir: s.dir, users: s.users });
+  assert.deepStrictEqual(leftovers(s.dir, ['zebra', '"settlement"', 'usdt', 'cents']), []);
+  assert.deepStrictEqual([fs.existsSync(file('pledges.json')), fs.existsSync(file('pledges.json.migrated'))], [false, false]);
+  const withoutDebts = { ...before.room, g: { ...before.room.g, offWallet: true } };
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(file('users.json.migrated'), 'utf8')).users, before.users);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(file('poker-rooms.json.migrated'), 'utf8')), [withoutDebts]);
+  const now = s.restart();
+  assert.deepStrictEqual(copy(now.users.users), before.users, 'chips, statistics and logins stay');
+  const again = now.poker.rooms.get('DEBT');
+  assert.deepStrictEqual(copy(again.g), withoutDebts.g);
+  assert.strictEqual(again.viewFor(a).game.siteChips, false, 'its results still say that no site chips came back');
+  forgetDebts({ dataDir: now.dir, users: now.users }); // nothing left to do at the next start
+  assert.deepStrictEqual(copy(now.users.users), before.users);
 });

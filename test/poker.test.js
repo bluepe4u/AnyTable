@@ -392,34 +392,30 @@ function oldUsdtRoom(room, usdtBuyIn = 10) {
   return data;
 }
 
-test('a USDT session saved by an older version is settled as it stands, to the cent, without site chips', () => {
+test('a USDT session saved by an older version ends as it stands: no site chips, and no debts', () => {
   const old = new PokerRoom({ code: 'T', rng: seeded(5), setTimer: () => 1, clearTimer: () => {} });
   const [A, B, C, D] = ['Ann', 'Bob', 'Cid', 'Dan'].map(n => old.join(n, { userId: 'u' + n }).id);
   old.updateSettings(A, { turnSeconds: 0 });
   old.start(A);
   const data = oldUsdtRoom(old);
-  // in the middle of a hand: what is in the pot goes back first. 2000 chips in play = 40 USDT
+  // in the middle of a hand: what is in the pot goes back first
   const stacks = { [A]: 1100, [B]: 650, [C]: 250, [D]: 0 };
   for (const p of [A, B, C, D]) data.g.seats[p].stack = stacks[p] - data.g.hand.total[p];
-  const settled = [];
   const archived = [];
   const w = fakeWallet();
-  const load = saved => PokerRoom.restore(JSON.parse(JSON.stringify(saved)), { setTimer: () => 1, clearTimer: () => {}, wallet: w, onSettle: x => settled.push(x), onArchive: x => archived.push(x) });
+  const load = saved => PokerRoom.restore(JSON.parse(JSON.stringify(saved)), { setTimer: () => 1, clearTimer: () => {}, wallet: w, onArchive: x => archived.push(x) });
   const room = load(data);
   assert.strictEqual(room.phase, 'ended');
   assert.deepStrictEqual(room.g.final.map(x => x.net), [600, 150, -250, -500]);
-  assert.strictEqual(settled.length, 1);
-  assert.strictEqual(settled[0].buyIn, 10);
-  assert.deepStrictEqual(settled[0].transfers, [{ from: 'uDan', to: 'uAnn', cents: 1000 }, { from: 'uCid', to: 'uAnn', cents: 200 }, { from: 'uCid', to: 'uBob', cents: 300 }]);
   assert.strictEqual(archived.length, 1);
   assert.deepStrictEqual(w.bal, {}, 'the buy-ins never came from the wallets');
-  // nobody at the table is told who owes whom, only that no site chips came back
+  // the table is told only that no site chips came back
   const seen = room.viewFor(A);
   assert.strictEqual(seen.game.siteChips, false);
-  assert.ok(!/usdt|cents/i.test(JSON.stringify(seen)));
-  // loaded again after the next restart: nothing is settled twice, and the room goes on with site chips
+  assert.ok(!/usdt|cents|settlement/i.test(JSON.stringify([seen, room])));
+  // loaded again after the next restart: it ended once, and the room goes on with site chips
   const again = load(room);
-  assert.strictEqual(settled.length, 1);
+  assert.strictEqual(archived.length, 1);
   for (const p of again.players) p.connected = true;
   again.restart(A);
   assert.throws(() => again.start(A), /noChips/);

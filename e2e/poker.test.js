@@ -158,60 +158,37 @@ for (const [width, height] of [[390, 844], [320, 568], [844, 390], [667, 375]]) 
   });
 }
 
-test('poker: tables are for site chips only; an unpaid settlement from before shows to its two players', async () => {
-  // Ann, Bob and Cid as the version with USDT tables saved them, Bob owing Ann
-  const names = ['Ann', 'Bob', 'Cid'];
+test('poker: tables are for site chips only, and nothing is left of the debts from before', async () => {
+  // Bob as the version with USDT tables saved him, owing Ann
   const old = await startServer({ files: {
     'users.json': {
-      users: Object.fromEntries(names.map(n => [`u${n}`, { id: `u${n}`, username: n, likes: 0, dislikes: 0, createdAt: 1, chips: 900, usdtAccess: true }])),
-      sessions: Object.fromEntries(names.map(n => [createHash('sha256').update(`token${n}`).digest('hex'), `u${n}`])),
+      users: { uBob: { id: 'uBob', username: 'Bob', likes: 0, dislikes: 0, createdAt: 1, chips: 900, usdtAccess: true } },
+      sessions: { [createHash('sha256').update('tokenBob').digest('hex')]: 'uBob' },
       invites: {}, ratingLog: [], features: {},
     },
     'pledges.json': { pledges: [
       { id: 'p1', kind: 'usdt', from: 'uBob', to: 'uAnn', cents: 1250, network: 'trc20', address: 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE', game: 'poker', code: 'ABCD', at: 1766000000000, status: 'owed', doneAt: null },
-      { id: 'p2', kind: 'usdt', from: 'uBob', to: 'uCid', cents: 700, game: 'poker', code: 'ABCD', at: 1766000000000, status: 'received', doneAt: 1766000000000 },
     ] },
   } });
-  const pages = [];
+  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
   try {
-    for (const n of names) {
-      const context = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
-      await context.addInitScript(token => { localStorage.setItem('mafia.auth', token); localStorage.setItem('pk.age18', '1'); }, `token${n}`);
-      const page = await context.newPage();
-      page.errors = [];
-      page.on('pageerror', e => page.errors.push(e.message));
-      const asked = page.waitForResponse(r => r.url().endsWith('/api/pledges'));
-      await page.goto(`${old.url}/poker/`);
-      await asked;
-      await clearDialogs(page);
-      pages.push(page);
-    }
-    const [ann, bob, cid] = pages;
-    // Bob pays and says so
-    await bob.locator('#pledgeCount', { hasText: '1' }).waitFor();
-    await bob.click('#homePledges');
-    await bob.locator('.pk-pl').first().waitFor();
-    assert.equal(await bob.locator('.pk-pl').count(), 1, 'the settled one is not listed');
-    assert.equal(await bob.textContent('.pk-addr code'), 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE');
-    await bob.fill('.pk-tx', 'ab'.repeat(32));
-    await bob.click('[data-pl="p1:sent"]');
-    await bob.locator('.pk-pl.st-sent').waitFor();
-    // Ann confirms: nothing is left, and her button goes
-    await ann.click('#homePledges');
-    await ann.click('[data-pl="p1:received"]');
-    await ann.locator('#pledgeBody .pk-pl').waitFor({ state: 'detached' });
-    await ann.click('#pledgeClose');
-    await ann.locator('#homePledges').waitFor({ state: 'hidden' });
-    // Cid has nothing unpaid. A table asks for site chips, also when the page is told otherwise
-    assert.equal(await cid.locator('#homePledges').isVisible(), false);
-    await cid.click('#createBtn');
-    await cid.locator('#lobby').waitFor();
-    await cid.evaluate(() => send('settings', { bank: 'usdt', usdtBuyIn: 20, smallBlind: 6 }));
-    await cid.waitForFunction(() => state.settings.smallBlind === 6);
-    assert.equal(await cid.evaluate(() => 'bank' in state.settings || /usdt/i.test(document.querySelector('#lobby').textContent)), false);
-    assert.deepEqual(pages.flatMap(p => p.errors), []);
+    await context.addInitScript(() => { localStorage.setItem('mafia.auth', 'tokenBob'); localStorage.setItem('pk.age18', '1'); });
+    const bob = await context.newPage();
+    const errors = [];
+    bob.on('pageerror', e => errors.push(e.message));
+    await bob.goto(`${old.url}/poker/`);
+    await bob.locator('#homeWallet', { hasText: /\d/ }).waitFor(); // signed in: his chips show
+    await clearDialogs(bob);
+    assert.doesNotMatch(await bob.locator('body').textContent(), /settlement|usdt/i);
+    // a table asks for site chips, also when the page is told otherwise
+    await bob.click('#createBtn');
+    await bob.locator('#lobby').waitFor();
+    await bob.evaluate(() => send('settings', { bank: 'usdt', usdtBuyIn: 20, smallBlind: 6 }));
+    await bob.waitForFunction(() => state.settings.smallBlind === 6);
+    assert.equal(await bob.evaluate(() => 'bank' in state.settings || /usdt/i.test(document.querySelector('#lobby').textContent)), false);
+    assert.deepEqual(errors, []);
   } finally {
-    await Promise.all(pages.map(p => p.context().close()));
+    await context.close();
     await old.stop();
   }
 });
