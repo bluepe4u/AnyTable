@@ -3,6 +3,7 @@ import Page from '../layouts/Page.astro';
 import AuthCard from '../components/AuthCard.astro';
 import PlayCard from '../components/PlayCard.astro';
 import Mats from '../components/Mats.astro';
+import NewRoom from '../components/NewRoom.astro';
 import { GAMES, FONTS, early } from '../games.js';
 
 const page = {
@@ -67,4 +68,6 @@ const MATS = { phone: '(max-width: 900px)', mid: '(min-width: 901px) and (max-wi
         <p><a class="btn soft" href="/blog/" data-i18n="hub.blog">Rules and tips on the blog →</a></p>
       </section>
     </section>
+
+  <NewRoom slot="dialogs" />
 </Page>

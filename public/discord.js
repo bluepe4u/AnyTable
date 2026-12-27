@@ -157,15 +157,54 @@
       show(0);
     }
     // the results: who won on the left, what happened on the right
-    const body = $('resultsBody'), more = document.createElement('div');
-    more.className = 'res-more';
-    Pages.add(more);
+    const body = $('resultsBody'), [who, more] = ['res-list', 'res-more'].map(name => { const e = document.createElement('div'); e.className = name; Pages.add(e); return e; });
     new MutationObserver(() => {
-      const list = body.querySelector(':scope > .results'), rest = [...body.children].filter(e => e !== list && e !== more && !e.classList.contains('dc-pages'));
-      if (!list || !rest.length) { if (!rest.length && more.parentNode === body && !more.children.length) more.remove(); return; }
+      const list = body.querySelector(':scope > .results'); // there only when results.js has just filled the window
+      const rest = [...body.children].filter(e => e !== list && !e.classList.contains('dc-pages'));
+      if (!list || !rest.length) return;
+      who.replaceChildren(list);
       more.replaceChildren(...rest);
-      list.after(more);
+      cities(list, more);
+      body.replaceChildren(who, more);
     }).observe(body, { childList: true });
+  }
+
+  // Kingdoms: eight whole cities don't fit under each other. The list keeps a line for each player, and a
+  // press on one shows that player's city and points beside it; the winner's at first. A phone has no room
+  // for a city and the stars: the stars come first, a press shows the city there, the same press again the stars.
+  let chosen = null; // { game, at, open }: the line pressed last, and if its city has the stars' place
+  function cities(list, more) {
+    const rows = [...list.children].filter(li => li.querySelector('.result-city'));
+    if (!rows.length) return;
+    const city = document.createElement('section');
+    city.className = 'res-city';
+    city.setAttribute('role', 'tabpanel');
+    const hint = document.createElement('p');
+    hint.className = 'res-hint muted';
+    hint.dataset.i18n = 'dc.city';
+    hint.textContent = t('dc.city');
+    list.setAttribute('role', 'tablist');
+    const show = (at, open) => {
+      chosen = { game: state.gameId, at, open };
+      document.getElementById('results').classList.toggle('city-open', open);
+      rows.forEach((li, i) => { li.setAttribute('aria-selected', i === at); li.tabIndex = i === at ? 0 : -1; });
+      city.replaceChildren(...[...rows[at].querySelector('.res-who').children].map(e => e.cloneNode(true)));
+    };
+    rows.forEach((li, i) => {
+      li.setAttribute('role', 'tab');
+      const press = () => show(i, !(chosen.open && chosen.at === i));
+      li.onclick = press;
+      li.onkeydown = e => {
+        const to = { Enter: i, ' ': i, ArrowDown: i + 1, ArrowUp: i - 1 }[e.key];
+        if (to === undefined || !rows[to]) return;
+        e.preventDefault();
+        if (to === i) press(); else show(to, true);
+        rows[to].focus();
+      };
+    });
+    more.prepend(hint, city);
+    const same = chosen?.game === state.gameId && rows[chosen.at];
+    show(same ? chosen.at : 0, !!same && chosen.open);
   }
   // On a phone a table doesn't fit in one screen, so its parts are tabs: at the bottom, or in the bar when
   // the phone lies on its side (discord.css). On a computer everything stays side by side.
@@ -220,8 +259,8 @@
   // The words that differ in Discord, put into the site's dictionary as soon as it is there and
   // before the page's own scripts read it. No voice of ours in Discord: the talk button is for reactions.
   function words() {
-    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'dc.rules': 'House rules', 'dc.rules.open': 'All house rules', 'dc.points': 'Points', 'dc.table': 'Table', 'dc.board': 'Board', 'dc.cities': 'Cities', 'dc.notes': 'Log', 'dc.news': 'News', 'dc.host': 'Host', 'dc.pageBack': 'Previous page', 'dc.pageNext': 'Next page', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
-    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'dc.rules': 'Правила стола', 'dc.rules.open': 'Все правила стола', 'dc.points': 'Очки', 'dc.table': 'Стол', 'dc.board': 'Поле', 'dc.cities': 'Города', 'dc.notes': 'Записи', 'dc.news': 'Новости', 'dc.host': 'Ведущий', 'dc.pageBack': 'Предыдущая страница', 'dc.pageNext': 'Следующая страница', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
+    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'dc.rules': 'House rules', 'dc.rules.open': 'All house rules', 'dc.points': 'Points', 'dc.table': 'Table', 'dc.board': 'Board', 'dc.cities': 'Cities', 'dc.city': 'Tap a player to see their city. Tap again to come back.', 'dc.notes': 'Log', 'dc.news': 'News', 'dc.host': 'Host', 'dc.pageBack': 'Previous page', 'dc.pageNext': 'Next page', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
+    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'dc.rules': 'Правила стола', 'dc.rules.open': 'Все правила стола', 'dc.points': 'Очки', 'dc.table': 'Стол', 'dc.board': 'Поле', 'dc.cities': 'Города', 'dc.city': 'Нажмите на игрока, чтобы увидеть город. Ещё раз, чтобы вернуться.', 'dc.notes': 'Записи', 'dc.news': 'Новости', 'dc.host': 'Ведущий', 'dc.pageBack': 'Предыдущая страница', 'dc.pageNext': 'Следующая страница', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
   }
 
   // ---------- the page Discord opens ----------
