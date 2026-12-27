@@ -149,20 +149,21 @@
   .ds.on-mafia .table.many .votes { white-space: normal; } .ds.on-mafia .table.many .seat > button { min-height: 44px; }
   .skip-tag { position: static; transform: none !important; grid-column: 1 / -1; justify-self: start; }
   /* a name is never cut: it takes two lines, and a long word (--long letters, set in app.js) gets smaller letters */
-  .ds.on-mafia .seat .name { white-space: normal; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere; padding-right: 0; font-size: clamp(.75rem, calc(8rem / var(--long, 8)), 1rem); line-height: 1.15; }
+  .ds.on-mafia:not(.club) .seat .name { white-space: normal; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere; padding-right: 0; font-size: clamp(.75rem, calc(8rem / var(--long, 8)), 1rem); line-height: 1.15; }
 }
 @media (max-width: 560px) {
-  .ds.on-mafia .phase-panel { padding: 12px 14px; display: flow-root; } .ds.on-mafia :is(.big, .winner) { font-size: 1.25rem; } .pp-acts button { flex: 1 1 auto; }
-  /* the text runs round the clock and on under it, so the players start higher */
-  .ds.on-mafia .phase-panel > :is(.timer-wrap, .phase-icon) { float: left; margin: 0 12px 6px 0; } .pp-text { display: block; min-height: 64px; } .pp-text > * + * { margin-top: 4px; } .ds.on-mafia .bar-track { width: auto; overflow: hidden; margin: 6px 0; } .pp-text .bar-track ~ * { clear: left; }
-  .ds.on-mafia .phase-panel > :is(.pp-acts, .order) { clear: both; margin-top: 10px; }
+  .ds.on-mafia .phase-panel { padding: 12px 14px; gap: 10px 12px; } .ds.on-mafia :is(.big, .winner) { font-size: 1.25rem; } .pp-text { flex-basis: 200px; } .pp-acts, .pp-acts button { flex: 1 1 auto; } .pp-acts { flex-basis: 100%; }
+  /* the text runs round the clock and on under it, so the players start higher (the competitive game has its own card) */
+  .ds.on-mafia:not(.club) .phase-panel { display: flow-root; } .ds.on-mafia:not(.club) .phase-panel > :is(.timer-wrap, .phase-icon) { float: left; margin: 0 12px 6px 0; }
+  .ds.on-mafia:not(.club) .pp-text { display: block; min-height: 64px; } .ds.on-mafia:not(.club) .pp-text > * + * { margin-top: 4px; } .ds.on-mafia:not(.club) .bar-track { width: auto; overflow: hidden; margin: 6px 0; } .ds.on-mafia:not(.club) .pp-text .bar-track ~ * { clear: left; }
+  .ds.on-mafia:not(.club) .phase-panel > :is(.pp-acts, .order) { clear: both; margin-top: 10px; }
   .ds.on-mafia :is(.timer-wrap, .timer-ring) { width: 64px; height: 64px; } .ds.on-mafia .timer { font-size: 1.0625rem; } .ds.on-mafia .phase-panel .phase-icon { width: 54px; height: 54px; }
   .ds.on-mafia .table { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ds.on-mafia .seat .num { position: absolute; left: 6px; top: 6px; z-index: 1; min-width: 18px; padding: 3px 4px; border-radius: 99px; background: var(--ink); color: #fff !important; text-align: center; }
+  .ds.on-mafia:not(.club) .seat .num { position: absolute; left: 6px; top: 6px; z-index: 1; min-width: 18px; padding: 3px 4px; border-radius: 99px; background: var(--ink); color: #fff !important; text-align: center; }
   .ds.on-mafia .topbar :is(.phase-chip, .watchers-chip) { display: none; } .pp-day { display: block; }
 }
 
-@media (max-width: 380px) { .ds.on-mafia .seat { padding: 8px; } .ds.on-mafia .seat .num { left: 3px; top: 3px; } .ds.on-mafia .seat .avatar { width: 28px; height: 28px; } .ds.on-mafia .seat .mark-btn { width: 24px !important; height: 24px; } .ds.on-mafia .seat .name { font-size: clamp(.6875rem, calc(5.2rem / var(--long, 8)), .9375rem); } }
+@media (max-width: 380px) { .pp-text { flex-basis: 150px; } .ds.on-mafia .seat { padding: 8px; } .ds.on-mafia:not(.club) .seat .num { left: 3px; top: 3px; } .ds.on-mafia .seat .avatar { width: 28px; height: 28px; } .ds.on-mafia .seat .mark-btn { width: 24px !important; height: 24px; } .ds.on-mafia.club .seat .name { font-size: var(--t-small); } .ds.on-mafia:not(.club) .seat .name { font-size: clamp(.6875rem, calc(5.2rem / var(--long, 8)), .9375rem); } }
 
 /* ---------- 7. streamer mode ---------- */
 .ds.on-mafia.streamer-night #table .seat-head { filter: blur(6px); }

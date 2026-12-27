@@ -15,7 +15,7 @@ const SMALL = { width: 390, height: 664 }; // what a phone's browser leaves of t
 const adult = page => page.context().addInitScript(() => localStorage.setItem('pk.age18', '1'));
 
 /** A player with an open room; `bots` join it and the game starts. */
-async function table(game, { bots = 0, flat = false, ...options } = {}) {
+async function table(game, { bots = 0, flat = false, button = '#createBtn', ...options } = {}) {
   const host = await guest(browser, server, 'Danil', 'phone', { viewport: SMALL, reducedMotion: 'reduce', ...options });
   await adult(host);
   if (flat) await host.addInitScript(() => { // a device that draws no 3D
@@ -23,9 +23,9 @@ async function table(game, { bots = 0, flat = false, ...options } = {}) {
     HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return type === 'webgl2' ? null : getContext.call(this, type, ...rest); };
   });
   await host.goto(`${server.url}/${game}/`);
-  await host.locator('#createBtn').waitFor();
+  await host.locator(button).waitFor();
   await clearDialogs(host);
-  await host.click('#createBtn');
+  await host.click(button);
   await host.locator('#lobby').waitFor();
   if (bots) {
     for (let i = 0; i < bots; i++) await host.evaluate(() => send('addBot', { lang }));
@@ -92,6 +92,21 @@ test('mafia: long names and lists of votes are whole on a phone', async () => {
     assert.deepEqual(cut, [], `${width} px`);
     assert.equal(await host.evaluate(() => document.documentElement.scrollWidth), width);
   }
+  await host.context().close();
+});
+
+test('mafia: in the competitive game no seat number covers a name on a phone', async () => {
+  const { host } = await table('mafia', { button: '#clubBtn' });
+  await host.click('#fillBots');
+  await host.waitForFunction(() => state.players.length === 10);
+  await host.click('#startBtn');
+  await host.locator('#game .seat .num').first().waitFor();
+  const covered = await host.evaluate(() => [...document.querySelectorAll('#game .seat')].filter(seat => {
+    const num = seat.querySelector('.num').getBoundingClientRect(), words = document.createRange();
+    words.selectNodeContents(seat.querySelector('.name'));
+    return [...words.getClientRects()].some(r => r.left < num.right - 1 && r.right > num.left + 1 && r.top < num.bottom - 1 && r.bottom > num.top + 1);
+  }).map(seat => seat.innerText));
+  assert.deepEqual(covered, []);
   await host.context().close();
 });
 
