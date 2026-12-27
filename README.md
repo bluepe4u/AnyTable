@@ -96,7 +96,8 @@ and restarts it if it hangs (`deploy/watchdog.sh`).
 **Stats and errors:** the admin panel's Stats tab shows page views and distinct visitors per day,
 where visitors came from, games started and script errors from the pages, all kept on the server
 (`src/stats.js`): no cookies, no tracking script, no third parties; visitors are counted with a
-daily-salted hash and IPs are never stored.
+daily-salted hash and IPs are never stored. It also shows the stars players give after a game
+(`src/feedback.js`), saved without who gave them and deleted after 90 days.
 
 Old game addresses (`/monopoly/`, `/citadels/`, `/spyfall/`) redirect to the new ones.
 

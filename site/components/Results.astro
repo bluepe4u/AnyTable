@@ -5,6 +5,13 @@
   <div class="sheet results-sheet">
     <div class="sheet-head"><div><p class="res-over" data-i18n="end.over"></p><h2 id="resultsTitle"></h2></div><button id="resultsClose" class="ghost small" type="button" data-i18n="ui.close"></button></div>
     <div id="resultsBody" class="sheet-body"></div>
+    <form id="stars" class="stars hidden" autocomplete="off">
+      <p id="starsNote" role="status"></p>
+      <div class="stars-row" role="group">
+        {[1, 2, 3, 4, 5].map(n => <button type="button" data-star={n}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z" /></svg></button>)}
+      </div>
+      <div id="starsMore" class="stars-more hidden"><input id="starsLine" maxlength="200" data-i18n-placeholder="stars.line"><button type="submit" data-i18n="stars.send"></button></div>
+    </form>
     <div id="resultsFoot" class="res-foot"></div>
   </div>
 </div>

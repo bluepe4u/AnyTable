@@ -224,6 +224,15 @@ for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['s
     });
     await ann.game.locator('#results').waitFor();
     await fitsNow(ann, `${game}: the results`);
+    await ann.inGame(() => document.querySelector('[data-star="4"]').click());
+    await ann.game.locator('#starsMore').waitFor();
+    await fitsNow(ann, `${game}: the results with stars`);
+    // in the computer's window they stand beside the buttons and take nothing from the list of players
+    if (!boxes.length) assert.equal(await ann.inGame(() => {
+      const [list, stars] = ['resultsBody', 'stars'].map(id => document.getElementById(id)), height = list.offsetHeight;
+      stars.classList.add('hidden');
+      return list.offsetHeight - height;
+    }), 0, `${game}: the stars push the list together`);
     assert.equal(await ann.inGame(() => document.querySelectorAll('#results .results li').length), bots + 1, `${game}: everybody is in the results`);
     // a press on a player shows their city, in the same page
     if (game === 'cit') for (const [box, at] of (boxes.length ? boxes : ['']).flatMap(box => [[box, 7], [box, 0]])) {
@@ -236,6 +245,17 @@ for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['s
       }, at);
       assert.deepEqual(seen, { selected: [true], city: seen.city, cards: seen.city, arrows: 0 }, `the city of player ${at + 1} ${box}`);
       assert.ok(seen.city >= 6, 'a whole city');
+    }
+    // a phone has no room for the stars next to a city: they take turns, and a comment that was begun stays
+    if (game === 'cit' && boxes.length) {
+      const shown = () => ann.inGame(() => ['#stars', '#starsLine', '.res-hint', '.res-city'].map(sel => document.querySelector(sel).checkVisibility()));
+      assert.deepEqual(await shown(), [false, false, false, true], 'the city has the place of the stars');
+      await ann.game.locator('#results .results li').first().click();
+      assert.deepEqual(await shown(), [true, true, true, false], 'the same press again brings the stars back');
+      await ann.game.locator('#starsLine').fill('Half a line');
+      await ann.game.locator('#results .results li').nth(3).click();
+      await ann.game.locator('#results .results li').nth(3).click();
+      assert.equal(await ann.game.locator('#starsLine').inputValue(), 'Half a line');
     }
     await done(ann);
   }));

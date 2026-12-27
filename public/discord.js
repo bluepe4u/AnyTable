@@ -102,40 +102,48 @@
   }
 
   // Kingdoms: eight whole cities don't fit under each other. The list keeps a line for each player, and a
-  // press on one shows that player's city and points beside it; the winner's at first.
-  let chosen = null; // { game, at }: the line pressed last
+  // press on one shows that player's city and points beside it; the winner's at first. A phone has no room
+  // for a city and the stars: the stars come first, a press shows the city there, the same press again the stars.
+  let chosen = null; // { game, at, open }: the line pressed last, and if its city has the stars' place
   function cities(list, more) {
     const rows = [...list.children].filter(li => li.querySelector('.result-city'));
     if (!rows.length) return;
     const city = document.createElement('section');
     city.className = 'res-city';
     city.setAttribute('role', 'tabpanel');
+    const hint = document.createElement('p');
+    hint.className = 'res-hint muted';
+    hint.dataset.i18n = 'dc.city';
+    hint.textContent = t('dc.city');
     list.setAttribute('role', 'tablist');
-    const show = at => {
-      chosen = { game: state.gameId, at };
+    const show = (at, open) => {
+      chosen = { game: state.gameId, at, open };
+      document.getElementById('results').classList.toggle('city-open', open);
       rows.forEach((li, i) => { li.setAttribute('aria-selected', i === at); li.tabIndex = i === at ? 0 : -1; });
       city.replaceChildren(...[...rows[at].querySelector('.res-who').children].map(e => e.cloneNode(true)));
     };
     rows.forEach((li, i) => {
       li.setAttribute('role', 'tab');
-      li.onclick = () => show(i);
+      const press = () => show(i, !(chosen.open && chosen.at === i));
+      li.onclick = press;
       li.onkeydown = e => {
         const to = { Enter: i, ' ': i, ArrowDown: i + 1, ArrowUp: i - 1 }[e.key];
         if (to === undefined || !rows[to]) return;
         e.preventDefault();
-        show(to);
+        if (to === i) press(); else show(to, true);
         rows[to].focus();
       };
     });
-    more.prepend(city);
-    show(chosen?.game === state.gameId && rows[chosen.at] ? chosen.at : 0);
+    more.prepend(hint, city);
+    const same = chosen?.game === state.gameId && rows[chosen.at];
+    show(same ? chosen.at : 0, !!same && chosen.open);
   }
 
   // The words that differ in Discord, put into the site's dictionary as soon as it is there and
   // before the page's own scripts read it. No voice of ours in Discord: the talk button is for reactions.
   function words() {
-    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'dc.notes': 'Log', 'dc.pageBack': 'Previous page', 'dc.pageNext': 'Next page', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
-    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'dc.notes': 'Записи', 'dc.pageBack': 'Предыдущая страница', 'dc.pageNext': 'Следующая страница', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
+    Object.assign(DICT.en, { 'dc.city': 'Tap a player to see their city. Tap again to come back.', 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'dc.notes': 'Log', 'dc.pageBack': 'Previous page', 'dc.pageNext': 'Next page', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
+    Object.assign(DICT.ru, { 'dc.city': 'Нажмите на игрока, чтобы увидеть город. Ещё раз, чтобы вернуться.', 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'dc.notes': 'Записи', 'dc.pageBack': 'Предыдущая страница', 'dc.pageNext': 'Следующая страница', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
   }
 
   // ---------- the page Discord opens ----------
