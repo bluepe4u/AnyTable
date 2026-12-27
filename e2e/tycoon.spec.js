@@ -178,6 +178,7 @@ test('Space keeps playing after a press on a switch or a closed window, and pres
   await autoEnd.click();
   assert.equal(await autoEnd.getAttribute('aria-pressed'), 'false');
   // reached with the keyboard: Space is for that button, as anywhere on the web
+  await page.keyboard.press('Shift'); // the focus comes from the keyboard now, so the press before doesn't take it back
   await autoEnd.focus();
   await page.keyboard.press('Space');
   assert.equal(await autoEnd.getAttribute('aria-pressed'), 'true');
