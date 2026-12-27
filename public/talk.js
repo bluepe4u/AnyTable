@@ -63,7 +63,11 @@ const Talk = (() => {
     held = false;
     if (!Voice.joined || !Voice.pushToTalk || e.button) return;
     btn.setPointerCapture?.(e.pointerId);
-    timer = setTimeout(() => { held = true; Voice.press(true); }, HOLD_MS);
+    timer = setTimeout(() => {
+      held = true;
+      if (Voice.blocked) toast(Voice.blocked, 'info'); // it would be odd to talk to nobody without knowing
+      Voice.press(true);
+    }, HOLD_MS);
   });
   const release = () => { clearTimeout(timer); if (held) Voice.press(false); };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, release);
@@ -74,7 +78,7 @@ const Talk = (() => {
   btn.onclick = () => { if (held) { held = false; return; } open(!isOpen()); };
 
   document.addEventListener('pointerdown', e => { if (isOpen() && !e.target.closest('#talkPop, #talkBtn')) open(false); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen()) { open(false); btn.focus(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen()) { if (document.activeElement !== document.body) btn.focus(); open(false); } }); // back to the button only for someone moving with Tab
   window.addEventListener('resize', () => { if (isOpen()) place(); });
   document.addEventListener('voice:change', () => { if (cfg) { paintButton(); if (isOpen()) place(); } });
 

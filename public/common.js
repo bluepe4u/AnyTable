@@ -28,7 +28,7 @@ const $$ = sel => document.querySelectorAll(sel);
 const esc = s => nameInLang(String(s)).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pctOf = (a, b) => (b ? Math.round((100 * a) / b) : 0);
-const money = n => `${Math.round(n).toLocaleString('ru-RU')} ₽`;
+const money = n => (lang === 'ru' ? `${Math.round(n).toLocaleString('ru-RU')} ₽` : `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`);
 const svgIcon = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 const COMMON_ICONS = {
   bell: svgIcon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
@@ -285,6 +285,22 @@ document.addEventListener('keydown', e => {
   closeOverlay('admin');
   $('#siteMenu').classList.add('hidden');
 });
+
+// A button, a switch or a list pressed with the mouse or a finger lets go of the keyboard. Otherwise the next
+// Space, which rolls Tycoon's dice, would press it again. Whoever reached it with Tab keeps their place.
+let lastByKey = false;
+document.addEventListener('keydown', () => { lastByKey = true; }, true);
+document.addEventListener('pointerdown', () => { lastByKey = false; }, true);
+const letGo = (e, what) => {
+  const go = () => {
+    const el = document.activeElement, on = e.target;
+    if (!lastByKey && el && on.closest && el.matches(what) && (el.contains(on) || on.closest('label')?.control === el)) el.blur();
+  };
+  go();
+  setTimeout(go); // the focus may move only after the event
+};
+for (const ev of ['mousedown', 'click']) document.addEventListener(ev, e => letGo(e, 'button, a, summary, [type="checkbox"], [type="radio"]'), true);
+document.addEventListener('change', e => letGo(e, 'select'), true);
 
 // ---------- dialogs: a styled confirm, and a "save this" notice ----------
 document.body.insertAdjacentHTML('beforeend', `<div id="askBox" class="overlay hidden" role="alertdialog" aria-modal="true">

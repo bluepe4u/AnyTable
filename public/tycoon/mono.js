@@ -35,7 +35,7 @@ Site.init({
   },
 });
 $('#homeBtn').onclick = () => { homeView = true; render(); };
-Voice.init({ socket, me: () => state && state.me && state.me.id, route: () => true, channel: () => 'all', transcripts: () => false });
+Voice.init({ socket }); // everyone at the table talks to everyone, watchers too: there is nothing they could give away
 $('#profileBtn').onclick = () => openProfile();
 $('#homeProfile').onclick = () => openProfile();
 
@@ -862,7 +862,8 @@ const kbd = k => `<kbd class="kb">${k}</kbd>`;
 // P pays the Queue fee, 1-3 are the quick bids. Ignored while typing or with a window open.
 document.addEventListener('keydown', e => {
   if (!state || state.phase !== 'playing' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-  if (e.target.closest && e.target.closest('input, textarea, select, button, [contenteditable]')) return;
+  const at = e.target.closest && e.target.closest('input, textarea, select, button, [contenteditable]');
+  if (at && at.getClientRects().length) return; // a closed window may leave the focus on a button nobody sees
   if ($$('.overlay:not(.hidden)').length) return;
   const press = sel => {
     const b = $(sel);
@@ -1364,7 +1365,7 @@ function renderTrade() {
       <div class="side-who">${pieceOf(pid)}<span>${esc(nameOf(pid))}</span><span class="muted" data-cash-of="${key}"></span></div>
       <div class="deed-grid">${tradeable(pid).map(sq => tile(sq, deal[key], key)).join('') || '<span class="muted small-text">—</span>'}</div>
       <label class="tcash">${esc(t('mono.trade.cash'))}
-        <span class="cash-field"><input type="text" inputmode="numeric" autocomplete="off" data-num="${key}Cash" value="${deal[key + 'Cash'] || ''}" placeholder="0"><span class="cash-unit">₽</span></span></label>
+        <span class="cash-field"><input type="text" inputmode="numeric" autocomplete="off" data-num="${key}Cash" value="${deal[key + 'Cash'] || ''}" placeholder="0"><span class="cash-unit">${lang === 'ru' ? '₽' : '$'}</span></span></label>
       <div class="cash-chips">${[50, 100, 500].map(x => `<button type="button" class="chip" data-add="${key}Cash" data-amt="${x}">+${x}</button>`).join('')}<button type="button" class="chip ghost" data-add="${key}Cash" data-amt="0">${esc(t('mono.trade.clear'))}</button></div>
       ${gp(pid).jailCards ? `<label class="tcash">${esc(t('mono.trade.cards'))} <input type="text" inputmode="numeric" data-num="${key}Cards" value="${deal[key + 'Cards'] || ''}" placeholder="0"></label>` : ''}
     </div>`;
