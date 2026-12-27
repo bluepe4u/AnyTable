@@ -20,9 +20,13 @@ async function checkWidth(page) {
   assert.ok(width <= page.viewportSize().width, `sideways scroll: ${width}px on a phone`);
 }
 
+// The board comes closer during a move (zoom.js); its corners are in view again a moment later.
+const wholeBoard = page => page.locator('body:not(.board-close)').waitFor();
+
 // Measure the printed plane in the visible Three.js scene, independently of #squares.
 // Hit-test just inside and just outside each edge, allowing for subpixel rounding.
 async function checkBoard(host, position) {
+  await wholeBoard(host);
   await host.locator('#board').scrollIntoViewIfNeeded();
   // Wait for the camera to finish moving from the lobby, without waiting for all the soft shadows.
   const stage = await host.evaluateHandle(() => import(document.querySelector('[href^="/ds/stage.js"]').href));

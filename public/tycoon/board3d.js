@@ -207,7 +207,7 @@ function build() {
 }
 
 // ---------- keeping up with the game ----------
-const drop1 = (o, y, ms = 480) => { const end = o.position.y; go(ms, k => { o.position.y = end + (1 - k) * y; }, ease.bounce); };
+const drop1 = (o, y, ms = 480, delay = 0) => { const end = o.position.y; o.visible = !delay; go(ms, k => { o.visible = true; o.position.y = end + (1 - k) * y; }, ease.bounce, delay); };
 async function repaint() {
   const key = JSON.stringify([lang, wide(), state.game.props, state.game.order.map(colorOf)]);
   if (key === drawnKey) return;
@@ -235,7 +235,7 @@ function sync() {
       const sx = c.cx - (o[0] || 0) * (c.w / 2 - .18), sz = c.cz - o[1] * (c.d / 2 - .18);
       const objs = n === 5 ? [put(tower(), sx, .06, sz, o[0] ? Math.PI / 2 : 0)] : Array.from({ length: n }, (_, k) => { const d = (k - (n - 1) / 2) * .245; return put(house(), sx + (o[0] ? 0 : d), .06, sz + (o[0] ? d : 0), 0, .8); });
       for (const x of objs) onTop.add(x);
-      if (up && n > had.n) (n === 5 ? objs : objs.slice(had.n)).forEach(x => drop1(x, 2.4, 620));
+      if (up && n > had.n) (n === 5 ? objs : objs.slice(had.n)).forEach(x => drop1(x, 2.4, 620, body.classList.contains('board-close') ? 350 : 0)); // the camera is on its way there
       homes.set(i, { n, objs });
     }
   });
@@ -323,14 +323,22 @@ function overlay() {
   if (m !== laid) { laid = m; squares.style.transform = m; }
   for (const [pid, { obj }] of pawns) {
     const el = document.querySelector(`#tokens [data-token="${pid}"]`); if (!el) continue;
-    const [x, y] = on(obj.position.x, TOP + obj.position.y + .98, obj.position.z); el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -62%)`;
+    const [x, y] = on(obj.position.x, TOP + obj.position.y + .98, obj.position.z), near = (on(obj.position.x + 1, TOP + obj.position.y + .98, obj.position.z)[0] - x) / w * 13.3; // 1 with the whole board in view
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -62%) scale(${Math.max(1, near).toFixed(2)})`;
   }
   if (follow && halo.visible) halo.position.set(follow.obj.position.x, .07, follow.obj.position.z);
 }
 onFrame.push(overlay);
 
+// ---------- the camera: the whole board, or the part of it zoom.js asks for ----------
+const WHOLE = [[-HALF - RIM, 0, -HALF - RIM], [HALF + RIM, .9, HALF + RIM]];
+function look(p, glide = 900) {
+  const box = p ? [[p.x - HALF, 0, p.y - HALF], [p.x + p.size - HALF, .9, p.y + p.size - HALF]] : WHOLE;
+  frame({ el: boardEl, box, dir: [0, p ? 1.9 : 2.35, 1], glide });
+}
+
 // ---------- on and off ----------
-const api = { update: () => { if (BOARD && state && state.game) sync(); }, place, step: (pid, a, b, ms) => hop(pid, a, b, ms, .42), leap: (pid, a, b, ms) => hop(pid, a, b, ms, 2.6), skip: () => { for (const f of [...hurry]) f(); }, dice: roll, draw };
+const api = { update: () => { if (BOARD && state && state.game) sync(); }, place, step: (pid, a, b, ms) => hop(pid, a, b, ms, .42), leap: (pid, a, b, ms) => hop(pid, a, b, ms, 2.6), skip: () => { for (const f of [...hurry]) f(); }, dice: roll, draw, look };
 const floor = () => getComputedStyle(body).getPropertyValue('--floor').trim();
 const viewBtn = document.getElementById('viewBtn');
 let run = 0;
@@ -338,6 +346,7 @@ async function on() {
   const me = ++run; body.classList.add('board-soon');
   const pad = boardEl.clientWidth > 560 ? [60, 60] : [10, 24]; canvas.className = 'board-canvas';
   Object.assign(canvas.style, { left: `${-pad[0]}px`, top: `${-pad[1]}px`, width: `calc(100% + ${2 * pad[0]}px)`, height: `calc(100% + ${2 * pad[1]}px)` });
+  canvas.style.setProperty('--fade', pad[0] > 20 ? '40px' : '0px'); // a phone's board reaches the edge of the screen
   try {
     while (!BOARD || !state || !state.game) { await new Promise(r => setTimeout(r, 60)); if (me !== run) return; }
     await load(['die', 'house', 'tree', 'pawn']); if (me !== run) return;
@@ -346,15 +355,15 @@ async function on() {
     while (!print) { await new Promise(r => setTimeout(r, 30)); if (me !== run) return; }
   } catch (e) { console.warn('No 3D board:', e.message); if (me === run) off(); return; }
   body.classList.add('board-3d'); boardEl.prepend(canvas); world.visible = true; up = true; view3d = api; laid = ''; // eslint-disable-line no-global-assign
-  floorC.set(floor()); light.ext = 9.2;
-  frame({ el: boardEl, box: [[-HALF - RIM, 0, -HALF - RIM], [HALF + RIM, .9, HALF + RIM]], dir: [0, 2.35, 1] });
+  floorC.set(floor()); light.ext = 9.2; light.at = new T.Vector3(); // the shadows stay put while the camera moves
+  look(null, 0);
   sync(); // the game may have moved on while the board was being made
   let n = 0; const shown = () => { if (++n < 2) return touch(); onFrame.splice(onFrame.indexOf(shown), 1); requestAnimationFrame(() => body.classList.remove('board-soon')); }; onFrame.push(shown); touch();
   setTimeout(() => body.classList.remove('board-soon'), 1500);
   store.set(SEEN_KEY, 'yes');
 }
 function off() {
-  run++; up = false; world.visible = false; api.skip(); view3d = null; // eslint-disable-line no-global-assign
+  run++; up = false; world.visible = false; light.at = null; api.skip(); view3d = null; // eslint-disable-line no-global-assign
   body.classList.remove('board-3d', 'board-soon'); squares.style.transform = ''; canvas?.remove();
   if (state && state.game && BOARD) { for (const el of document.querySelectorAll('#tokens .token')) el.style.transform = ''; renderTokens(); fitNames(); }
 }

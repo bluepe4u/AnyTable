@@ -186,6 +186,7 @@ function closeGameWindows() {
   for (const id of ['sqInfo', 'tradeModal', 'logSheet', 'playerMenu', 'dealSheet', 'cardShow']) $('#' + id).classList.add('hidden');
   openSq = null;
   deal = null;
+  Zoom.out();
   document.body.classList.remove('picking');
 }
 
@@ -587,7 +588,7 @@ async function playPath(lm, { afterDice }) {
       let n = ((sg.to - shownPos[pid]) * dir + 40) % 40;
       const per = n > 9 ? 150 : 185;
       while (n-- > 0) {
-        if (!skipAnim) SFX.step();
+        if (!skipAnim) { SFX.step(); Zoom.move(shownPos[pid], sg.to); }
         await stepTo(pid, el, (shownPos[pid] + dir + 40) % 40, per);
       }
       SFX.land();
@@ -599,11 +600,13 @@ async function playPath(lm, { afterDice }) {
     } else if (sg.kind === 'jail') {
       await wait(200);
       SFX.jail();
+      Zoom.move(shownPos[pid], sg.to);
       await leapTo(pid, el, sg.to, 950, 'to-jail');
       flashSquare(sg.to, pid);
     } else {
       await wait(200);
       SFX.leap();
+      Zoom.move(shownPos[pid], sg.to);
       await leapTo(pid, el, sg.to, 800, 'leap');
       SFX.land();
       flashSquare(sg.to, pid);
@@ -630,6 +633,7 @@ function queuePath(lm, opts) {
 
 function skipAnimation() {
   skipAnim = true;
+  Zoom.out();
   if (view3d) view3d.skip();
   for (const el of $$('#tokens .token')) for (const a of el.getAnimations()) a.finish();
 }
@@ -646,6 +650,7 @@ function showCard(c) {
     <button class="card-x" type="button" aria-label="${esc(t('mono.card.close'))}">✕</button>`;
   void cs.offsetWidth;
   cs.classList.add('in');
+  Zoom.out(); // the card lies over the middle of the board
   SFX.card();
   if (view3d) view3d.draw(c.deck);
   cs.querySelector('.card-x').onclick = hideCard;
@@ -663,6 +668,7 @@ function hideCard() {
 
 // where a token lands lights up in the player's colour
 function flashSquare(sq, pid) {
+  Zoom.land(sq);
   const el = $(`#squares [data-sq="${sq}"]`);
   if (!el) return;
   el.style.setProperty('--flash', colorOf(pid));
@@ -683,7 +689,7 @@ function fxOnState(prev, s) {
   if (g.lastDice && g.lastDice.at !== lastDiceAt) {
     freshDice = lastDiceAt !== undefined;
     lastDiceAt = g.lastDice.at;
-    if (freshDice) { animateDice(g.lastDice); SFX.dice(); }
+    if (freshDice) { animateDice(g.lastDice); SFX.dice(); Zoom.roll(shownPos[g.lastDice.pid] ?? gp(g.lastDice.pid).pos); }
     else drawDice(g.lastDice);
   } else if (!g.lastDice) lastDiceAt = null;
   // the first state after loading the page (or a new game) is drawn as it is; later moves play back
@@ -696,6 +702,7 @@ function fxOnState(prev, s) {
   }
   if (!prev || !prev.game) return;
   const me = s.me && s.me.id;
+  if (prev.gameId === s.gameId) Zoom.changes(prev.game, g);
   if (prev.gameId === s.gameId) requestAnimationFrame(() => moneyFx(prev.game, g));
   const pg = prev.game.players[me];
   if (pg && g.players[me]) {
