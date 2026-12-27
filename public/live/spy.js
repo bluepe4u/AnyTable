@@ -52,7 +52,7 @@ const SpyPicture = (() => {
 
   // a voter: their photo, or the first letter of the name, in their colour
   function chip(seat) {
-    const p = view.players.find(x => x.seat === seat), e = paint(el('span', 'chip face', p.avatar ? '' : p.name[0].toUpperCase()), seat);
+    const p = view.players.find(x => x.seat === seat), e = paint(el('span', 'chip face', p.avatar ? '' : [...p.name][0].toUpperCase()), seat);
     if (p.avatar) e.append(picture(p.avatar));
     return e;
   }

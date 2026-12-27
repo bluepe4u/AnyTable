@@ -226,7 +226,7 @@ function draw(was) {
   if (was) game().moments(was);
 }
 // the texts are fitted again when the picture or their letters change: a font loads when a text first needs it
-const refit = () => { if (view) { place(); drawBanner(); drawAside(); } };
+const refit = () => { if (view) { game().middle(); place(); drawBanner(); drawAside(); } };
 addEventListener('resize', refit);
 document.fonts.ready.then(refit);
 document.fonts.addEventListener('loadingdone', refit);
