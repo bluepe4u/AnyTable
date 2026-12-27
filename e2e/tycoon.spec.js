@@ -514,8 +514,11 @@ test('the host removes a player who is gone; a game left for good is no longer o
 });
 
 for (const size of Object.keys(SIZES)) {
+  // On the flat board: WebKit draws the 3D one in software here, a few pictures a second, and its camera may not
+  // arrive in time to be measured. tycoon-3d.test.js checks where that camera goes.
   test(`${size}: the board comes closer for a move and a building, and goes back by itself`, async ({ play, server }) => {
-    const g = await play({ size });
+    const flat = { cookies: [], origins: [{ origin: server.url, localStorage: [{ name: 'mono.flat', value: 'on' }] }] };
+    const g = await play({ size, options: { storageState: flat } });
     const page = await g.turn();
     const pid = await page.evaluate(() => state.me.id);
     await server.room(g.code, room => {
