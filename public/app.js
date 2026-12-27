@@ -1062,6 +1062,7 @@ const hideSecrets = () => Streamer.hides();
 const publicRole = p => state.phase === 'ended' || (!p.alive && state.settings.revealRoleOnDeath);
 const secretChatSeen = {};
 Streamer.use({
+  picture: true,
   room: () => state && state.me && state.code,
   render: () => render(),
   secrets: () => !!(state && state.me && !state.me.spectator && state.phase !== 'lobby' && state.phase !== 'ended'),

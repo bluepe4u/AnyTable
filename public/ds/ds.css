@@ -121,6 +121,12 @@ body.ds {
 @media (max-width: 380px) { .ds .results-sheet h2 { font-size: 1.0625rem; } }
 .res-next { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; } .res-wait { margin: 0; color: var(--ink-2); font-size: var(--t-small); font-weight: 600; }
 .ds .sheet-head h2, .ds .modal-box h2, .ds .sheet h2 { font-size: var(--t-2); }
+/* the stream picture's settings (streamer.js); the dot says that it is open somewhere */
+.live-sheet { width: min(560px, 100%); } .live-sheet .sheet-body { display: flex; flex-direction: column; gap: var(--s-4); } .live-sheet p { margin: 0; }
+.live-sheet ol { margin: 0; padding-left: 1.4em; display: grid; gap: var(--s-2); } .live-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); } .live-acts a { font-weight: 700; }
+.live-state { display: flex; align-items: center; gap: var(--s-2); font-weight: 700; } .live-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--lilac-edge); } .on-air .live-dot { background: #1fb877; }
+.live-note { font-size: var(--t-small); color: var(--ink-2); padding-top: var(--s-3); border-top: 2px solid var(--border); } .live-note button { margin-top: var(--s-2); display: block; }
+.on-air #settingsBtn { position: relative; } .on-air #settingsBtn::after { content: ''; position: absolute; right: 4px; top: 4px; width: 11px; height: 11px; border-radius: 50%; background: #1fb877; box-shadow: 0 0 0 2px var(--white); }
 .ds .toast { background: var(--ink); color: #fff; border: 0; border-radius: var(--r-2); font-weight: 600; box-shadow: 0 var(--edge) 0 rgba(27, 21, 48, .3); }
 .ds .profile-tabs { flex: none; overflow-x: auto; scrollbar-width: none; }
 .ds .profile-tabs button { flex: 1 0 auto; padding-inline: 12px; }
