@@ -85,28 +85,6 @@
     // Tycoon: the 3D switch, ending turns by itself and giving up are in the settings menu
     const tools = document.querySelector('.panel.tools');
     if (tools) $('settingsMenu').append(tools);
-    // Spy: the places, the points and the rounds before are three tabs of one card
-    const right = document.querySelector('.sp-right');
-    if (right) {
-      const places = right.querySelector('.sp-places'), table = $('spyPlayers').closest('.card'), past = $('historyBox');
-      const tabs = document.createElement('div');
-      tabs.className = 'tabs sp-tabs';
-      tabs.setAttribute('role', 'tablist');
-      const show = i => { right.dataset.show = i; [...tabs.children].forEach((b, n) => { b.classList.toggle('active', n === i); b.setAttribute('aria-selected', n === i); }); };
-      ['spy.locations', 'dc.points', 'spy.history'].forEach((key, i) => {
-        const b = say(document.createElement('button'), key);
-        b.type = 'button';
-        b.setAttribute('role', 'tab');
-        b.onclick = () => show(i);
-        tabs.append(b);
-      });
-      const card = document.createElement('div');
-      card.className = 'card sp-tabbed';
-      places.before(card);
-      card.append(tabs, places, table, past);
-      for (const x of [places, table, past]) x.classList.replace('card', 'sp-panel');
-      show(0);
-    }
     // the results: who won on the left, what happened on the right
     const body = $('resultsBody'), more = document.createElement('div');
     more.className = 'res-more';
@@ -171,8 +149,8 @@
   // The words that differ in Discord, put into the site's dictionary as soon as it is there and
   // before the page's own scripts read it. No voice of ours in Discord: the talk button is for reactions.
   function words() {
-    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'dc.points': 'Points', 'dc.table': 'Table', 'dc.board': 'Board', 'dc.cities': 'Cities', 'dc.notes': 'Log', 'dc.news': 'News', 'dc.host': 'Host', 'dc.pageBack': 'Previous page', 'dc.pageNext': 'Next page', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
-    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'dc.points': 'Очки', 'dc.table': 'Стол', 'dc.board': 'Поле', 'dc.cities': 'Города', 'dc.notes': 'Записи', 'dc.news': 'Новости', 'dc.host': 'Ведущий', 'dc.pageBack': 'Предыдущая страница', 'dc.pageNext': 'Следующая страница', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
+    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'dc.table': 'Table', 'dc.board': 'Board', 'dc.cities': 'Cities', 'dc.notes': 'Log', 'dc.news': 'News', 'dc.host': 'Host', 'dc.pageBack': 'Previous page', 'dc.pageNext': 'Next page', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
+    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'dc.table': 'Стол', 'dc.board': 'Поле', 'dc.cities': 'Города', 'dc.notes': 'Записи', 'dc.news': 'Новости', 'dc.host': 'Ведущий', 'dc.pageBack': 'Предыдущая страница', 'dc.pageNext': 'Следующая страница', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
   }
 
   // ---------- the page Discord opens ----------

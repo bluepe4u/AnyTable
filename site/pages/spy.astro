@@ -90,18 +90,22 @@ const game = {
             <button id="nameBtn" class="sp-name-it" data-i18n="spy.nameIt"></button>
             <p class="muted small-text sp-name-hint" data-i18n="spy.nameIt.hint"></p>
           </div>
-          <div class="card sp-places">
-            <div class="card-head"><h2 data-i18n="spy.locations"></h2><span id="locCount" class="count-pill"></span></div>
-            <p class="muted small-text" data-i18n="spy.crossOut"></p>
-            <div id="locGrid" class="loc-grid"></div>
-          </div>
-          <div class="card">
-            <div class="card-head"><h2 data-i18n="spy.table"></h2><span id="roundInfo" class="count-pill"></span></div>
-            <div id="spyPlayers" class="spy-players"></div>
-          </div>
-          <div id="historyBox" class="card hidden">
-            <h2 data-i18n="spy.history"></h2>
-            <ol id="historyList" class="spy-history"></ol>
+          <div class="card sp-tabbed" data-show="places">
+            <div class="tabs sp-tabs" role="tablist">
+              <button type="button" role="tab" data-tab="places" class="active" aria-selected="true" data-i18n="spy.locations"></button>
+              <button type="button" role="tab" data-tab="points" aria-selected="false" data-i18n="spy.board.tab.points"></button>
+              <button type="button" role="tab" data-tab="past" aria-selected="false" data-i18n="spy.history"></button>
+            </div>
+            <div class="sp-panel sp-places">
+              <p class="muted small-text"><span id="locCount"></span> · <span data-i18n="spy.crossOut"></span></p>
+              <div id="locGrid" class="loc-grid"></div>
+            </div>
+            <div class="sp-panel sp-points">
+              <div id="spyPlayers" class="spy-players"></div>
+            </div>
+            <div id="historyBox" class="sp-panel sp-past hidden">
+              <ol id="historyList" class="spy-history"></ol>
+            </div>
           </div>
         </div>
       </div>

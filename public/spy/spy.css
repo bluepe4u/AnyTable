@@ -77,10 +77,16 @@ body.spyfall .spy-mark circle, body.spyfall .spy-mark path { fill: none; stroke:
 .card-big { font: 400 1.6rem/1.15 var(--title); overflow-wrap: anywhere; } .card-role { font-weight: 700; font-size: var(--t-3); } .card-more { margin-top: 6px; font-weight: 600; line-height: 1.4; }
 .sp-name-it { width: 100%; margin-top: var(--s-3); }
 .sp-name-hint { margin: var(--s-2) 0 0; } .sp-name-it.hidden + .sp-name-hint { display: none; }
-.spyfall #game#game[data-stage="ended"] :is(.spy-card-box, .sp-places) { display: none; }
+.spyfall #game#game[data-stage="ended"] :is(.spy-card-box, .sp-places, [data-tab="places"]) { display: none; }
+
+/* ---------- the locations, the points and the rounds before: three tabs of one card ---------- */
+.sp-tabs { margin: 0 0 12px; }
+.sp-tabbed:has(#historyBox.hidden) [data-tab="past"] { display: none; }
+.sp-tabbed:not([data-show="places"]) .sp-places, .sp-tabbed:not([data-show="points"]) .sp-points, .sp-tabbed:not([data-show="past"]) .sp-past { display: none; }
+.sp-places .small-text { margin: 0; }
 
 /* ---------- the locations ---------- */
-.loc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-2); margin-top: var(--s-3); }
+.loc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-2); margin-top: 10px; }
 .spyfall .loc-grid .loc { min-height: 44px; padding: 6px 12px; font-size: var(--t-small); line-height: 1.25; text-align: left; background: var(--surface-2); overflow-wrap: anywhere; }
 @media (hover: hover) { .spyfall .loc-grid .loc:hover { background: var(--lilac); } }
 .spyfall #locGrid .loc.out { background: none; box-shadow: inset 0 0 0 2px var(--border); color: var(--faint); text-decoration: line-through; }
@@ -96,11 +102,28 @@ body.spyfall .spy-mark circle, body.spyfall .spy-mark path { fill: none; stroke:
 .sp-tags { display: flex; flex-wrap: wrap; gap: 4px; } .spyfall .sp-tags .tag { margin: 2px 0 0; background: var(--white); }
 .spyfall .sp-tags .tag.host { background: var(--ink); color: #fff; } .spyfall .sp-tags .tag.mafia { background: var(--red); }
 .sp-score { flex: none; font-weight: 700; }
-.spy-history { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.spy-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
 .spy-history li { padding: 10px 14px; border-radius: var(--r-1); background: var(--surface-2); font-size: var(--t-small); font-weight: 500; } .spy-history b { display: block; font-size: 1rem; }
 .spy-history span:first-of-type::after { content: '.'; } .spy-history span::first-letter { text-transform: uppercase; } .spy-history span { display: inline-block; }
 
-@media (min-width: 901px) { .sp-left { position: sticky; top: 72px; } }
+@media (min-width: 901px) {
+  /* one screen: the table takes what room the words leave, and the tabs' card the rest of its side */
+  .spyfall:not(.dc) #game { height: calc(100dvh - 68px); min-height: 540px; padding-bottom: 26px; }
+  .spyfall:not(.dc) .sp-layout { height: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, clamp(420px, 46vw, 600px)); align-items: stretch; }
+  .spyfall:not(.dc) :is(.sp-left, .sp-right) { min-height: 0; } .spyfall:not(.dc) .sp-left > .card, .spyfall:not(.dc) .spy-card-box { flex: none; }
+  .spyfall:not(.dc) .sp-table { flex: 1 1 0; height: auto; min-height: 0; max-height: 640px; }
+  .spyfall:not(.dc) .spy-card-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; } .spyfall:not(.dc) .spy-card-box h2 { display: none; }
+  .spyfall:not(.dc) .spy-card { grid-row: 1 / 3; margin-top: 0; min-height: 132px; } .spyfall:not(.dc) .sp-name-it { width: 190px; margin: 0; align-self: end; } .spyfall:not(.dc) .sp-name-hint { width: 190px; margin: 4px 0 0; align-self: start; } .spyfall:not(.dc) .spy-card:has(~ .sp-name-it.hidden) { grid-column: 1 / -1; }
+  .spyfall:not(.dc) .sp-tabbed { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; } .spyfall:not(.dc) .sp-tabs { flex: none; } .spyfall:not(.dc) .sp-panel { min-height: 0; overflow-y: auto; }
+  .spyfall:not(.dc) #locGrid { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 7px; } .spyfall:not(.dc) #locGrid .loc { padding: 4px 9px; min-height: 42px; }
+  .spyfall:not(.dc) .spy-players:has(> :nth-child(6)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 901px) and (max-height: 780px) { /* a laptop */
+  .spyfall:not(.dc) #game { padding-bottom: 18px; } .spyfall:not(.dc) .sp-layout { gap: 14px 28px; } .spyfall:not(.dc) :is(.sp-left, .sp-right) { gap: 14px; } .spyfall:not(.dc) #game .card { padding: 14px 18px; }
+  .spyfall:not(.dc) .spy-card { min-height: 104px; } .spyfall:not(.dc) .sp-name-it { min-height: 46px; } .spyfall:not(.dc) .sp-name-hint { font-size: var(--t-min); line-height: 1.25; }
+  .spyfall:not(.dc) #locGrid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 5px; } .spyfall:not(.dc) #locGrid .loc { min-height: 36px; padding: 2px 7px; font-size: var(--t-min); line-height: 1.15; }
+  .spyfall:not(.dc) .spy-player { padding-block: 5px; } .spyfall:not(.dc) .sp-main { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; } .spyfall:not(.dc) .spy-players:has(> :nth-child(11)) { gap: 5px 8px; } .spyfall:not(.dc) .spy-players:has(> :nth-child(11)) .spy-player { padding-block: 1px; } .spyfall:not(.dc) .sp-pick { gap: 8px; } .spyfall:not(.dc) .sp-pick button { min-height: 42px; }
+}
 @media (max-width: 900px) {
   .spyfall #game { padding: 0 14px 112px; }
   .sp-layout { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-4); }

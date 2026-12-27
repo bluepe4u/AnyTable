@@ -222,12 +222,10 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 .ds.on-mafia.dc .sidebar { overflow: visible; margin: 0; padding: 0; height: 100%; min-height: 0; display: flex; flex-direction: column; } .ds.on-mafia.dc .sidebar > * { flex: none; }
 .ds.on-mafia.dc .sidebar > .grow { flex: 1 1 0; min-height: 180px; } .ds.on-mafia.dc #privateBox { flex: 0 1 auto; min-height: 92px; display: flex; flex-direction: column; } .dc #privateLog { max-height: 118px; }
 .ds.on-mafia.dc .host-panel { padding: 10px 14px; } .ds.on-mafia.dc .host-panel :is(h3, p) { display: none; } .ds.on-mafia.dc #hostButtons { gap: 8px; flex-wrap: nowrap; } .ds.on-mafia.dc #hostButtons button { flex: 1 1 0; min-width: 0; padding: 6px 10px; line-height: 1.2; }
-.dc.spyfall #game[data-stage="ended"] .sp-tabs { display: none; } .dc.spyfall #game[data-stage="ended"] .sp-right .sp-panel:has(#spyPlayers) { display: block; }
+.dc.spyfall #game[data-stage="ended"] .sp-tabs { display: none; }
 .dc #settingsMenu .tools { padding: 10px; margin: 0; background: none; box-shadow: none; border-top: 2px solid var(--border); border-radius: 0; }
-.dc .sp-tabbed { display: flex; flex-direction: column; min-height: 0; } .dc .sp-tabs { flex: none; margin-bottom: 12px; } .dc .sp-panel { flex: 1 1 0; min-height: 0; padding: 0; }
-.dc .sp-panel :is(h2, .small-text) { display: none; } .dc .sp-panel .card-head { position: absolute; clip-path: inset(50%); }
-.dc .sp-right:not([data-show="0"]) .sp-places, .dc .sp-right:not([data-show="1"]) .sp-panel:has(#spyPlayers), .dc .sp-right:not([data-show="2"]) #historyBox { display: none; }
-.dc .sp-tabbed:has(#historyBox.hidden) .sp-tabs button:last-child { display: none; }
+.dc .sp-tabbed { display: flex; flex-direction: column; min-height: 0; } .dc .sp-tabs { flex: none; } .dc .sp-panel { flex: 1 1 0; min-height: 0; }
+.dc .sp-places .small-text { display: none; }
 
 /* ---------- 8. phones ----------
    One screen, too: a table's parts are tabs (tabs() in discord.js), at the bottom of an upright phone and
