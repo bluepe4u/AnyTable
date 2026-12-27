@@ -1,6 +1,6 @@
 'use strict';
 
-// The Mafia page tells streamers about streamer mode, and its steps work in a real game against
+// The game pages tell streamers about streamer mode, and Mafia's steps work in a real game against
 // bots: nothing secret is in the game window. PICTURES=<folder> also keeps pictures.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,16 +17,18 @@ const picture = (target, name) => process.env.PICTURES && target.screenshot({ pa
 const TITLES = { 'en-US': 'Playing on stream?', 'ru-RU': 'Играете на стриме?' };
 for (const [size, viewport] of [['phone', { width: 320, height: 568 }], ['computer', { width: 1280, height: 800 }]]) {
   for (const locale of ['en-US', 'ru-RU']) {
-    test(`the steps for streamers are on the Mafia page: ${size}, ${locale}`, async () => {
+    test(`the steps for streamers are on the games' pages: ${size}, ${locale}`, async () => {
       const context = await browser.newContext({ viewport, locale, reducedMotion: 'reduce' });
       const page = await context.newPage();
-      await page.goto(`${server.url}/mafia/`);
-      const part = page.locator('#streaming');
-      await part.scrollIntoViewIfNeeded();
-      assert.equal(await part.locator('h2').textContent(), TITLES[locale]);
-      assert.equal(await part.locator('li').count(), 4);
-      assert.equal(await page.evaluate(() => Math.max(innerWidth, document.documentElement.scrollWidth) - innerWidth), 0, 'the page fits');
-      await picture(part, `streaming-${size}-${locale}`);
+      for (const game of ['mafia', 'spy', 'poker', 'kingdoms']) {
+        await page.goto(`${server.url}/${game}/`);
+        const part = page.locator('#streaming');
+        await part.scrollIntoViewIfNeeded();
+        assert.equal(await part.locator('h2').textContent(), TITLES[locale]);
+        assert.equal(await part.locator('li').count(), 4);
+        assert.equal(await page.evaluate(() => Math.max(innerWidth, document.documentElement.scrollWidth) - innerWidth), 0, 'the page fits');
+        await picture(part, `streaming-${game}-${size}-${locale}`);
+      }
       await context.close();
     });
   }

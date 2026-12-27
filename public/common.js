@@ -75,7 +75,24 @@ const Site = {
 const GAME_INFO = { mafia: { path: '/mafia/', icon: 'hat', name: 'site.mafia' }, mono: { path: '/tycoon/', icon: 'dice', name: 'site.monopoly' }, spy: { path: '/spy/', icon: 'spy', name: 'site.spyfall' }, cit: { path: '/kingdoms/', icon: 'castle', name: 'site.citadels' }, poker: { path: '/poker/', icon: 'chip', name: 'site.poker' } };
 const gameInfoOf = game => GAME_INFO[game] || GAME_INFO.mafia;
 const gameTitle = game => t(gameInfoOf(game).name);
-const gameUrl = (game, code) => `${gameInfoOf(game).path}?room=${code}&join=1`;
+
+// Streamer mode (public/streamer.js) keeps room codes off the screen: viewers could join with one.
+// Links then lead to the game's page only, and the code travels beside them, not in the address:
+// the next page opened at that path takes it, in this tab or a new one.
+const STREAMER_KEY = 'mafia.streamer'; // from when only Mafia had it
+const ROOM_LINK_KEY = 'site.roomLink';
+const streamerOn = () => store.get(STREAMER_KEY) === 'on';
+const codeText = code => (streamerOn() ? '••••' : code);
+const roomUrl = (game, search) => gameInfoOf(game).path + (streamerOn() ? '' : `?${search}`);
+const roomLink = (game, search) => `href="${roomUrl(game, search)}" data-room-link="${search}"`;
+const keepRoomLink = (path, search) => { if (streamerOn()) store.set(ROOM_LINK_KEY, JSON.stringify({ path, search, at: Date.now() })); };
+document.body.classList.toggle('streamer', streamerOn());
+for (const ev of ['click', 'auxclick', 'contextmenu']) {
+  document.addEventListener(ev, e => {
+    const a = !e.defaultPrevented && e.target.closest('[data-room-link]');
+    if (a) keepRoomLink(a.pathname, a.dataset.roomLink);
+  });
+}
 const gameIcon = game => ico(gameInfoOf(game).icon);
 
 function toast(msg, kind = '') {
@@ -433,7 +450,7 @@ if (/^[0-9a-f]{48}$/.test(resetToken)) authMode = 'reset';
 // someone new to the site plays with just a name; anyone who has logged in here before sees log-in
 const HAD_ACCOUNT_KEY = 'site.hadAccount';
 if (authMode === 'login' && !store.get(AUTH_KEY) && !store.get(HAD_ACCOUNT_KEY)) authMode = 'guest';
-const inviteCode = () => (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+const inviteCode = () => (new URLSearchParams(location.search).get('room') || Site.urlRoom() || '').toUpperCase();
 // "By … you accept the terms and the privacy policy": signing up, or playing as a guest
 function legalHtml(mode) {
   return `${esc(t(mode === 'guest' ? 'auth.legalGuest' : 'auth.legal'))} <a href="/terms/" target="_blank">${esc(t('auth.legalTerms'))}</a> ${esc(t('auth.legalAnd'))} <a href="/privacy/" target="_blank">${esc(t('auth.legalPrivacy'))}</a>.`;
@@ -516,7 +533,7 @@ async function renderInvite() {
   if (!box) { box = document.createElement('div'); box.id = 'inviteBanner'; box.className = 'invite-banner'; $('#authCard').prepend(box); }
   const names = room.players;
   const who = names.length ? t('invite.who', { names: names.slice(0, 3).join(', '), more: names.length > 3 ? t('invite.more', { n: names.length - 3 }) : '' }) : t('invite.empty');
-  box.innerHTML = `<span class="invite-game">${gameIcon(Site.game)} ${esc(gameTitle(Site.game))} · <span class="code">${esc(code)}</span></span>
+  box.innerHTML = `<span class="invite-game">${gameIcon(Site.game)} ${esc(gameTitle(Site.game))} · <span class="code">${esc(codeText(code))}</span></span>
     <b class="invite-title">${esc(t('invite.title', { game: gameTitle(Site.game) }))}</b><span class="muted small-text">${esc(who)}</span>`;
 }
 
@@ -661,10 +678,10 @@ async function renderActive() {
   const shown = activeRooms.filter(r => !myTables.some(tb => tb.current && tb.current.code === r.code));
   box.classList.toggle('hidden', !shown.length);
   box.innerHTML = shown.map(r => `
-    <a class="active-game g-${r.game}" href="${gameInfoOf(r.game).path}?room=${r.code}" data-active="${r.game}:${r.code}">
+    <a class="active-game g-${r.game}" ${roomLink(r.game, `room=${r.code}`)} data-active="${r.game}:${r.code}">
       <span class="ag-ico">${gameIcon(r.game)}</span>
       <span class="ag-text"><b>${esc(t('active.title', { game: gameTitle(r.game) }))}</b>
-        <span class="muted small-text">${esc(t('ui.room'))} <span class="code">${r.code}</span> · ${esc(t(r.phase === 'lobby' ? 'active.lobby' : 'active.playing'))} · ${r.players.map(p => esc(p.name)).join(', ')}</span></span>
+        <span class="muted small-text">${esc(t('ui.room'))} <span class="code">${codeText(r.code)}</span> · ${esc(t(r.phase === 'lobby' ? 'active.lobby' : 'active.playing'))} · ${r.players.map(p => esc(p.name)).join(', ')}</span></span>
       <span class="ag-go">${esc(t('active.back'))} →</span>
     </a>`).join('');
   for (const a of box.querySelectorAll('[data-active]')) {
@@ -1293,7 +1310,7 @@ async function renderAdminLive() {
     <section class="player-section"><h3>${esc(t('admin.rooms', { n: res.rooms.length }))}</h3>
       ${res.rooms.length ? res.rooms.map(r => `<div class="admin-room">
         <span class="ag-ico">${gameIcon(r.game)}</span>
-        <span class="admin-room-id"><b><span class="code">${r.code}</span> · ${esc(gameName(r.game))}</b>
+        <span class="admin-room-id"><b><span class="code">${codeText(r.code)}</span> · ${esc(gameName(r.game))}</b>
           <span class="muted small-text">${esc(t('admin.phase.' + (r.phase === 'lobby' ? 'lobby' : r.phase === 'ended' ? 'ended' : 'playing')))} · ${esc(ago(r.lastActivity))}${r.spectators ? ` · 👁 ${r.spectators}` : ''}</span>
           <span class="small-text">${r.players.map(p => `<span class="${p.connected ? '' : 'muted'}">${esc(p.name)}</span>`).join(', ') || '—'}</span></span>
         <button class="danger small" data-end="${r.game}:${r.code}">${esc(t('admin.endRoom'))}</button>
@@ -1462,7 +1479,7 @@ function renderTables() {
           ${tb.games ? `<button class="ghost small" data-tarchive="${tb.id}" title="${esc(t('archive.title'))}">${ico('book')} ${esc(t('archive.short'))}</button>` : ''}
           <button class="ghost small icon-only" data-tmenu="${tb.id}" aria-label="${esc(t('table.settings'))}" title="${esc(t('table.settings'))}">⋯</button></div>
         <div class="tc-members">${tb.members.map(m => `<span class="tc-member ${m.online ? 'on' : ''}" title="${esc(m.username)}">${avatar(m.username, m.avatar, m.equipped)}</span>`).join('')}</div>
-        ${cur ? `<a class="tc-now g-${cur.game}" href="${gameUrl(cur.game, cur.code)}" data-go="${cur.game}:${cur.code}"><span class="ag-ico">${gameIcon(cur.game)}</span>
+        ${cur ? `<a class="tc-now g-${cur.game}" ${roomLink(cur.game, `room=${cur.code}&join=1`)} data-go="${cur.game}:${cur.code}"><span class="ag-ico">${gameIcon(cur.game)}</span>
           <span class="tc-text"><b>${esc(t('table.now', { game: gameTitle(cur.game) }))}</b>
           <span class="muted small-text">${esc(t(cur.phase === 'lobby' ? 'active.lobby' : 'active.playing'))} · ${cur.players.map(p => esc(p.name)).join(', ') || esc(t('table.empty'))}</span></span>
           <span class="ag-go">${esc(t('table.join'))} →</span></a>` : ''}
@@ -1542,14 +1559,15 @@ function renderTables() {
 
 // Someone at one of my tables started the next game: follow them there (or offer to, mid-game).
 async function followTable(call, mine = false) {
-  const url = gameUrl(call.game, call.code);
+  const search = `room=${call.code}&join=1`;
+  const go = async () => { await Site.hooks.leave(); keepRoomLink(gameInfoOf(call.game).path, search); location.href = roomUrl(call.game, search); };
   if (!mine && Site.hooks.busy()) {
     const box = $('#tableCall');
     box.innerHTML = `<span>${gameIcon(call.game)} ${esc(t('table.call', { name: call.by, table: call.table, game: gameTitle(call.game) }))}</span>
-      <a class="primary small btn-link" href="${url}">${esc(t('table.go'))}</a><button class="ghost small" type="button" aria-label="×">×</button>`;
+      <a class="primary small btn-link" ${roomLink(call.game, search)}>${esc(t('table.go'))}</a><button class="ghost small" type="button" aria-label="×">×</button>`;
     box.classList.remove('hidden');
     box.querySelector('button').onclick = () => box.classList.add('hidden');
-    box.querySelector('a').onclick = async e => { e.preventDefault(); await Site.hooks.leave(); location.href = url; };
+    box.querySelector('a').onclick = e => { e.preventDefault(); go(); };
     if (alertsOn) chime();
     return;
   }
@@ -1558,8 +1576,7 @@ async function followTable(call, mine = false) {
     if (alertsOn) chime();
     await new Promise(r => setTimeout(r, 1200));
   }
-  await Site.hooks.leave();
-  location.href = url;
+  await go();
 }
 
 // ---------- Mafia rounds: the AI's live notes, and who votes together (from the votes) ----------
@@ -1830,7 +1847,7 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
     // following a table into its new room (?room=…&join=1)
     const code = (qs.get('room') || '').toUpperCase();
     if (qs.get('join') === '1' && code) send('join', { code });
-    if (table || qs.get('join')) history.replaceState(null, '', location.pathname + (code ? `?room=${code}` : ''));
+    if (table || qs.get('join')) history.replaceState(null, '', location.pathname + (code && !streamerOn() ? `?room=${code}` : ''));
   })();
 };
 const PENDING_TABLE_KEY = 'site.pendingTable';
@@ -1842,7 +1859,19 @@ async function joinPendingTable() {
   if (r.ok) { toast(t('table.joined', { name: r.table.name }), 'info'); loadTables(); }
   return table;
 }
+// what the page was opened with; in streamer mode the room comes from keepRoomLink(), and leaves the address
 const qs = new URLSearchParams(location.search);
+if (streamerOn()) {
+  const named = qs.has('room') || qs.has('table'); // an address with a room of its own, such as an invitation, wins
+  try {
+    const link = JSON.parse(store.get(ROOM_LINK_KEY));
+    if (link && link.path === location.pathname) {
+      setTimeout(() => store.set(ROOM_LINK_KEY, null), 5000); // not at once: in a new tab WebKit can start the page twice
+      if (!named && Date.now() - link.at < 20000) for (const [k, v] of new URLSearchParams(link.search)) qs.set(k, v); // an older one was never followed
+    }
+  } catch {}
+  if (named) history.replaceState(null, '', location.pathname);
+}
 // an invite link (?invite=…) opens the registration form with the code filled in
 if (qs.get('invite')) {
   authMode = 'register';
