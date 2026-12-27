@@ -128,7 +128,7 @@ test('encryption: switched on, backed up, lost with the server, restored with th
   // the watchdog's timer is on, and its job is waiting for a second look at the site
   s.stub('systemctl', `
     if [[ $1 == is-active ]]; then
-      case $2 in mafia-watchdog.timer) echo active ;; mafia-watchdog.service) echo activating; exit 3 ;; *) echo inactive; exit 3 ;; esac
+      case $2 in mafia-watchdog.timer) echo active ;; mafia-watchdog.service|"$(cat "$HOME/busy")") echo activating; exit 3 ;; *) echo inactive; exit 3 ;; esac
       exit 0
     fi
     echo "$*" >> "$HOME/services"
@@ -136,6 +136,8 @@ test('encryption: switched on, backed up, lost with the server, restored with th
     DATA_KEY_FILE="$(sed -n 's/^DATA_KEY_FILE=//p' "$HOME/env")" DATA_DIR="$HOME/mafia" node --no-warnings -e '
       const { UserStore } = require(process.argv[1]);
       new UserStore(process.env.DATA_DIR).store.db.close()' '${path.join(__dirname, '..', 'src', 'users.js')}'`);
+  const busy = unit => fs.writeFileSync(s.at('busy'), unit);
+  busy('nothing');
   s.stub('curl', 'exit 0');
   s.stub('apt-get', 'exit 1');
   const ok = r => { assert.equal(r.status, 0, r.log); return r; };
@@ -204,6 +206,15 @@ test('encryption: switched on, backed up, lost with the server, restored with th
   for (const wrong of [newKey().secret, '']) assert.notEqual(s.runWith(`${wrong}\n`, 'restore.sh', file).status, 0);
   assert.match(ok(s.runWith(`${key.secret}\n`, 'restore.sh', '--check', file)).log, /1 accounts.*1 pictures can be read[^]*This backup is good/);
   assert.equal(s.read('services'), '');
+
+  // a backup or an update that's under way ends first
+  for (const job of ['backup', 'update']) {
+    busy(`mafia-${job}.service`);
+    assert.match(s.runWith(`${key.secret}\n`, 'restore.sh', file).log, new RegExp(`site's ${job} is running right now`));
+    assert.equal(s.read('services'), 'stop mafia-watchdog.timer\nstart mafia-watchdog.timer\n');
+    fs.rmSync(s.at('services'));
+  }
+  busy('nothing');
 
   // a new server: only the backup file and the private key are left
   fs.rmSync(s.data, { recursive: true });

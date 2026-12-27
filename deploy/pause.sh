@@ -1,20 +1,24 @@
-# Sourced by encryption.sh and restore.sh: nothing else may start or replace the site while its data
-# is being changed. The watchdog would start it as soon as it doesn't answer, an update would too.
+# Sourced by encryption.sh and restore.sh: nothing else may start, replace or back up the site while
+# its data and key are being changed. The watchdog would start it as soon as it doesn't answer, an
+# update would too, and a backup could pack old data with a new key.
 # What was running before goes on again when the script ends, however it ends.
 paused=()
 resume() { if (( ${#paused[@]} )); then systemctl start "${paused[@]}"; paused=(); fi; }
+running() { [[ "$(systemctl is-active "$1" || true)" == "$2" ]]; }
 pause() {
   local unit
-  if [[ "$(systemctl is-active "$SERVICE-update.service" || true)" == activating ]]; then
-    echo "The site is being updated right now. Try again in a few minutes." >&2
-    exit 1
-  fi
-  for unit in "$SERVICE-update.timer" "$SERVICE-watchdog.timer" "$SERVICE-backup.timer"; do
-    if [[ "$(systemctl is-active "$unit" || true)" == active ]]; then
-      paused+=("$unit")
-      systemctl stop "$unit"
+  for unit in update watchdog backup; do
+    if running "$SERVICE-$unit.timer" active; then
+      paused+=("$SERVICE-$unit.timer")
+      systemctl stop "$SERVICE-$unit.timer"
     fi
   done
-  # one that is between its two looks at the site
-  if [[ "$(systemctl is-active "$SERVICE-watchdog.service" || true)" == activating ]]; then systemctl stop "$SERVICE-watchdog.service"; fi
+  # with the timers stopped nothing new begins; what began before has to end first
+  for unit in update backup; do
+    if running "$SERVICE-$unit.service" activating; then
+      echo "The site's $unit is running right now. Nothing was changed; try again in a few minutes." >&2
+      exit 1
+    fi
+  done
+  if running "$SERVICE-watchdog.service" activating; then systemctl stop "$SERVICE-watchdog.service"; fi
 }
