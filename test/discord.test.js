@@ -255,3 +255,16 @@ test('an Activity shares one room, also when two people pick at once', async t =
   rooms.clear();
   assert.strictEqual((await call(`room?instance=${instance}`, token)).room, null, 'a room that is gone is forgotten');
 });
+
+test('an Activity that was open before its id was hashed keeps its table', async t => {
+  const { rooms, kv, call } = await site(t);
+  const { token } = await call('login', null, { code: 'code-111111111111111111-Dana' });
+  const instance = 'i-1234-gc-5678-9012';
+  rooms.set('spy:OLD1', { phase: 'lobby', players: [] });
+  await kv.set(`discord:room:${instance}`, JSON.stringify({ game: 'spy', code: 'OLD1' }), 60);
+  assert.strictEqual((await call(`room?instance=${instance}`, token)).room.code, 'OLD1');
+  assert.strictEqual((await call('room', token, { instance, game: 'mafia' })).room.code, 'OLD1', 'no second table beside it');
+  const next = (await call('room', token, { instance, game: 'mafia', was: 'OLD1' })).room;
+  assert.strictEqual(next.game, 'mafia');
+  assert.strictEqual((await call(`room?instance=${instance}`, token)).room.code, next.code, 'the new one counts from then on');
+});
