@@ -961,11 +961,12 @@ class Room {
     this.touch();
   }
 
-  // whose voice is in the transcript without having played
-  watchersHeard() {
-    const heard = new Set(this.transcript.map(l => l.pid));
-    const watched = [...this.formerly, ...this.spectators].filter(p => p.userId && heard.has(p.id) && !this.player(p.id));
-    return [...new Map(watched.map(p => [p.userId, { userId: p.userId, name: p.name }])).values()];
+  // Who else the transcript names, speaking or spoken of: people who watched or left, and names the host
+  // has changed. The archive notes them, as deleting an account has to find them there too.
+  alsoNamed() {
+    const said = this.transcript.map(l => `${l.name}\n${l.text}`).join('\n').toLowerCase();
+    const others = [...this.spectators, ...this.formerly].filter(p => p.userId && said.includes(p.name.toLowerCase()));
+    return [...new Map(others.map(({ userId, name }) => [`${userId} ${name}`, { userId, name }])).values()];
   }
 
   // A finished game for the archive: who played what, and how the days went.
@@ -977,7 +978,7 @@ class Room {
       players: this.players.filter(p => p.role).map(p => ({
         userId: p.userId || null, name: p.name, role: p.role, team: ROLE_INFO[p.role].team, survived: p.alive, won: ROLE_INFO[p.role].team === winner,
       })),
-      watchers: this.watchersHeard(),
+      named: this.alsoNamed(),
       gameId: this.gameId,
       roundNotes: this.roundNotes,
       transcript: this.transcript.map(({ name, text, at, phase, day, channel }) => ({ name, text, at, phase, day, channel })),

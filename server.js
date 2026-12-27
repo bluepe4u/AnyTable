@@ -565,17 +565,17 @@ function noteRound(room, day) {
 async function finishMafiaGame(game, record) {
   const room = rooms.get(record.code);
   if (!room || !room.settings.transcripts) return;
-  const current = namesNow([...game.players, ...game.watchers]);
+  const current = namesNow([...game.players, ...game.named]);
   await drained(record.code);
   await roundJobs.get(record.code);
   if (room.gameId === record.gameId) {
     game.transcript = current(room.transcript.map(({ name, text, at, phase, day, channel }) => ({ name, text, at, phase, day, channel })).slice(-1500));
-    game.watchers = room.watchersHeard();
+    game.named = room.alsoNamed();
     game.roundNotes = room.roundNotes;
     archive.save();
   }
   if (!insights.enabled() || game.transcript.length < 3) return;
-  const written = namesNow([...game.players, ...game.watchers]);
+  const written = namesNow([...game.players, ...game.named]);
   const ins = written(await insights.analyzeMafia(game, AI_LANG));
   if (!ins) return;
   archive.setInsights(game.id, ins);

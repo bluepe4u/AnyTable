@@ -51,7 +51,7 @@ const namesOf = (user, theirs, others) => [...new Set([...theirs, user.username]
 function labelFor(user, games, rooms) {
   const taken = new Set();
   const note = people => { if (people.some(p => p.userId === user.id)) for (const p of people) taken.add(p.name); };
-  for (const g of games) note([...g.players, ...(g.watchers || [])]);
+  for (const g of games) note([...g.players, ...(g.named || [])]);
   for (const r of rooms) note([...r.players, ...(r.spectators || [])]);
   let label = DELETED;
   for (let n = 2; taken.has(label); n++) label = `${DELETED} ${n}`;
@@ -93,10 +93,10 @@ function forgetInUsers({ users = {}, sessions = {}, invites = {}, ratingLog }, {
 
 function forgetInGames(games, user, label) {
   for (const game of games) {
-    const people = [...game.players, ...(game.watchers || [])];
+    const people = [...game.players, ...(game.named || [])];
     const theirs = people.filter(p => p.userId === user.id).map(p => p.name);
     const others = people.filter(p => p.userId !== user.id).map(p => p.name);
-    // a transcript from before games noted who watched: a voice that isn't a player's. Two accounts
+    // a transcript from before games noted who else it names: a voice that isn't a player's. Two accounts
     // never have one name at a time, so in a game since this account exists it's this player
     const heard = !theirs.length && (game.startedAt || game.endedAt) >= user.createdAt && (game.transcript || []).some(l => l.name === user.username);
     if (!theirs.length && !heard) continue;

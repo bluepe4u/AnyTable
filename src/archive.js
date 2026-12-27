@@ -83,7 +83,7 @@ class Archive {
   // Forget accounts that no longer exist (their games stay, without the link to the account).
   prune(userIds) {
     const alive = new Set(userIds);
-    for (const g of this.games) for (const p of [...g.players, ...(g.watchers || [])]) if (p.userId && !alive.has(p.userId)) p.userId = null;
+    for (const g of this.games) for (const p of [...g.players, ...(g.named || [])]) if (p.userId && !alive.has(p.userId)) p.userId = null;
     this.save();
   }
 }
