@@ -335,7 +335,11 @@ test('an unpaid settlement keeps the name for the other player until it is settl
     { kind: 'lot', from: ann.id, to: bea.id, title: 'brought, not confirmed', status: 'sent' },
   ]);
   assert.strictEqual(s.preview(bea).unpaid, 3);
+  // the file from before the database knows nothing of what was paid since, and nobody reads it
+  const old = path.join(s.dir, 'pledges.json.migrated');
+  fs.writeFileSync(old, JSON.stringify({ pledges: [{ id: '1', from: ann.id, to: bea.id, status: 'owed' }, { id: '2', from: ann.id, to: 'x', status: 'owed' }] }));
   await s.forget(bea);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(old, 'utf8')).pledges.map(p => p.id), ['2']);
   const { pledges } = s.restart();
   assert.deepStrictEqual(pledges.list.map(({ id, at, doneAt, ...p }) => p), [
     { status: 'owed', kind: 'usdt', from: ann.id, to: null, cents: 500, address: 'EQbea', network: 'ton', toName: 'Bea' },

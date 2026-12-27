@@ -225,7 +225,7 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, k
       if (data.users) forgetInUsers(data, user);
       if (data.games) forgetInGames(data.games, user, label);
       if (data.tables) forgetInTables(data.tables, user, label);
-      if (data.pledges) forgetInPledges(data.pledges, user);
+      if (data.pledges) data.pledges = data.pledges.filter(p => p.from !== user.id && p.to !== user.id); // unpaid ones are kept where they're read
       fs.writeFileSync(`${full}.tmp`, JSON.stringify(data), { mode: 0o600 });
       fs.renameSync(`${full}.tmp`, full);
     }
