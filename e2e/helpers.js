@@ -111,7 +111,8 @@ async function guest(browser, server, name, size = 'desktop', options = {}) {
     await page.addLocatorHandler(page.locator('#saveSheet #saveClose'), button => button.click());
   }
   page.errors = [];
-  page.on('pageerror', e => page.errors.push(e.message));
+  // WebKit's note about a file it was still loading as the player went to the next page is no script error
+  page.on('pageerror', e => { if (!e.message.endsWith('due to access control checks.')) page.errors.push(e.message); });
   return page;
 }
 
