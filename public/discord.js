@@ -79,8 +79,8 @@
   // The words that differ in Discord, put into the site's dictionary as soon as it is there and
   // before the page's own scripts read it. No voice of ours in Discord: the talk button is for reactions.
   function words() {
-    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats." });
-    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.' });
+    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
+    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
   }
 
   // ---------- the page Discord opens ----------

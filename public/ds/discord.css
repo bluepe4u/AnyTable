@@ -97,11 +97,18 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 }
 @media (max-width: 639px), (max-width: 900px) and (orientation: portrait) {
   .ds #lobby .lobby-go { padding: 0; background: none; box-shadow: none; } /* only its buttons are left, and they stay at the bottom of the screen */
+  .ds #lobby #roleError:not(:empty) { margin: 0; padding: 10px 14px; border-radius: var(--r-2); background: var(--white); }
 }
 @media (max-width: 639px) {
   .ds .dc-games-btn { width: 44px; padding: 0; font-size: 0; } .ds .dc-games-btn::before { content: '←'; font-size: 1.15rem; }
   .ds[data-phase="lobby"] .topbar .brand { display: none; } /* the name of the game says where you are */
   .ds .dc-title { font-size: 1.4rem; margin-right: auto; } .ds[data-phase="lobby"] .topbar .spacer { display: none; }
+}
+/* competitive Mafia has ten seats: the buttons that fill them go above the list, or they'd be out of sight */
+.ds.club #lobby .lobby-players { display: flex; flex-direction: column; } .ds.club #lobby .lobby-players > * { flex: none; }
+.ds.club #lobby .lobby-players > .card-head { order: -2; } .ds.club #lobby .lobby-seats { order: -1; margin: 0 0 10px; }
+@media (min-width: 640px) and (orientation: landscape) {
+  .ds.club .lobby-left .table-stage { min-height: 120px; } .ds.club #lobby .lobby-players { max-height: 76%; }
 }
 /* the channel's house rules are back */
 .ds #lobby .card-head:has(> small) { flex-wrap: wrap; row-gap: 2px; } .ds #lobby .card-head > small { order: 9; flex: 0 0 100%; font: 600 var(--t-small)/1.2 var(--text-font); color: var(--ink-2); }
@@ -160,7 +167,7 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 
 /* ---------- 6. the little window ---------- */
 .dc-glance :is(.dc-top, .dc-head, .dc-foot, .dc-now) { display: none !important; }
-.ds.dc.dc-glance :is(.topbar, .toast, .overlay, .players-col, .side-more, .actions, .sp-right, .sp-acts, .sidebar, .pp-acts, .order, .lobby-right, .lobby-players) { display: none !important; }
+.ds.dc.dc-glance :is(.topbar, .toast, .overlay, .players-col, .side-more, .actions, .sp-right, .sp-acts, .sidebar, .pp-acts, .order, .lobby-right, .lobby-players, .club-below, .club-motion) { display: none !important; }
 .ds.dc.dc-glance :is(#lobby, #game) { height: 100dvh; padding-top: 12px; }
 .ds.dc.dc-glance .lobby-grid { grid-template-columns: minmax(0, 1fr); }
 .ds.dc.dc-glance :is(.turn-info, .sp-status, .phase-panel) { zoom: 1.7; }

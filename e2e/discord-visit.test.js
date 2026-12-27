@@ -155,6 +155,39 @@ test('the little window tells nobody a role in Mafia', { timeout: 60000 }, async
   await done(...pages);
 });
 
+test('competitive Mafia: its ten seats can be filled from the lobby, and the little window gives no Don away', { timeout: 90000 }, async () => {
+  const boxes = ['laptop', 'phone', 'sideways'];
+  const [ann, ...others] = await Promise.all(boxes.map(async box => {
+    const p = await visit('Ann', `i-club-${box}`, { box });
+    await pick(p, 'mafia');
+    await p.inGame(() => send('settings', { club: true }));
+    await p.game.locator('#fillBots').waitFor();
+    assert.equal(await p.inGame(inside, '#fillBots'), true, `${box}: the button that fills the seats is out of sight`);
+    return p;
+  }));
+  await done(...others);
+  assert.deepEqual(await ann.inGame(hidden), [0, 0]);
+  await ann.game.locator('#fillBots').click();
+  await until(ann, () => state.players.length === 10, 'the bots never came');
+  await begin(ann, 0);
+  // Ann is the Don, and the Mafia are meeting
+  await server.room(await ann.inGame(() => state.code), room => {
+    const me = room.players.find(p => !p.bot), don = room.players.find(p => p.role === 'don');
+    [me.role, don.role] = [don.role, me.role];
+    for (let i = 0; i < 20 && room.club.s.stage !== 'plan'; i++) room.club.next();
+    room.touch();
+  });
+  await until(ann, () => state.club.stage === 'plan' && state.me.role === 'don', 'the Mafia never met');
+  await quiet(ann);
+  const card = () => ann.inGame(() => ({ secret: document.querySelector('#phasePanel').textContent.includes(t('club.plan.title')), buttons: [...document.querySelectorAll('button')].filter(b => b.checkVisibility()).length }));
+  assert.equal((await card()).secret, true);
+  await ann.evaluate(() => setLayout(1));
+  await ann.setViewportSize(stand.BOXES.floating);
+  await ann.game.locator('.topbar').waitFor({ state: 'hidden' });
+  assert.deepEqual(await card(), { secret: false, buttons: 0 });
+  await done(ann);
+});
+
 test('the little window shows nothing of the player\'s own cards', { timeout: 90000 }, async () => {
   // the game's part of the page, drawn from two different secrets the server could have sent
   const drawn = changes => {
