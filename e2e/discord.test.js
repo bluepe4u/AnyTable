@@ -239,7 +239,7 @@ test('leaving goes back to the games, and the group follows to the next one', { 
   // Ben was still choosing: he is taken along
   await Promise.all([ann, ben].map(p => p.game.locator('#lobby').waitFor()));
   for (const p of [ann, ben]) await clearDialogs({ locator: s => p.game.locator(s), waitForTimeout: ms => p.waitForTimeout(ms) });
-  await ann.game.locator('#leaveBtn').click();
+  await ann.game.locator('#homeBtn').click();
   await ann.shell.locator('#joinNow').waitFor();
   assert.match(await ann.shell.locator('.dc-now').innerText(), /Ben/);
   await ann.shell.locator('[data-game="cit"]').click();

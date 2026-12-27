@@ -1,0 +1,191 @@
+'use strict';
+
+// A whole visit inside Discord, at the sizes of its windows: choosing a game, the lobby, the table, the
+// little window, someone late, someone leaving, someone reloading, the results and the next game.
+// Signing in and Discord's framing rules are in discord.test.js. tools/rehearsal plays longer visits
+// and takes pictures.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const stand = require('./discord-stand-in');
+
+stand.prepare();
+const { startServer, clearDialogs } = require('./helpers');
+
+let browser, server, discord;
+test.before(async () => {
+  server = await startServer();
+  discord = await stand.startDiscord(server);
+  browser = await chromium.launch();
+});
+test.after(async () => { await browser?.close(); discord?.stop(); await server?.stop(); });
+
+const visit = (name, instance, options) => stand.open(browser, discord, name, instance, options);
+const quiet = p => clearDialogs({ locator: s => p.game.locator(s), waitForTimeout: ms => p.waitForTimeout(ms) });
+const done = async (...pages) => { for (const p of pages) assert.deepEqual(p.errors, []); await Promise.all(pages.map(p => p.context().close())); };
+async function pick(p, game) {
+  await p.shell.locator(`[data-game="${game}"]`).click();
+  await p.game.locator('#lobby').waitFor();
+  await quiet(p);
+}
+async function begin(p, bots) {
+  for (let n = 0; n < bots; n++) assert.ok((await p.inGame(() => send('addBot', { lang: 'en' }))).ok);
+  await p.inGame(() => document.querySelector('#startBtn').click());
+  await p.game.locator('#game').waitFor();
+}
+const until = async (p, fn, what) => { for (let i = 0; !(await p.inGame(fn)); i++) { assert.ok(i < 100, what); await p.waitForTimeout(100); } };
+// how much of the page is out of sight, in pixels: [sideways, down]
+const hidden = () => { const e = document.scrollingElement; return [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight]; };
+const inside = sel => { const r = document.querySelector(sel).getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; };
+
+test('the choice of games fits every window of Discord', { timeout: 90000 }, async () => {
+  await Promise.all(Object.keys(stand.BOXES).filter(b => b !== 'floating').map(async box => {
+    const ann = await visit('Ann', `i-choice-${box}`, { box, context: { locale: box === 'phone' ? 'ru-RU' : 'en-US' } });
+    await ann.shell.locator('.dc-game').nth(3).waitFor();
+    await ann.evaluate(() => setPeople(['Ann', 'Ben', 'Cat']));
+    await ann.shell.locator('.dc-here li').nth(2).waitFor();
+    const found = await ann.inShell(async () => {
+      await Promise.all([...document.images].map(i => i.decode()));
+      const shell = document.getElementById('shell'), edge = shell.getBoundingClientRect();
+      return {
+        scrolls: [shell.scrollWidth - shell.clientWidth, shell.scrollHeight - shell.clientHeight],
+        out: [...shell.querySelectorAll('.dc-game, .dc-top button, .dc-foot a')].filter(e => { const r = e.getBoundingClientRect(); return r.width < 20 || r.left < edge.left - 1 || r.right > edge.right + 1 || r.top < edge.top - 1 || r.bottom > edge.bottom + 1; }).map(e => e.outerHTML.slice(0, 80)),
+        names: [...shell.querySelectorAll('.dc-game')].map(b => b.getAttribute('aria-label')).join('; '),
+      };
+    });
+    assert.deepEqual([found.scrolls, found.out], [[0, 0], []], box);
+    assert.equal(found.names, box === 'phone' ? 'Мафия, 4–12 игроков; Шпион, 3–12 игроков; Магнат, 2–8 игроков; Королевства, 3–8 игроков' : 'Mafia, 4–12 players; Find the spy, 3–12 players; Tycoon, 2–8 players; Kingdoms, 3–8 players');
+    await done(ann);
+  }));
+});
+
+test('inviting, the terms and reporting a problem go through Discord', { timeout: 60000 }, async () => {
+  const ann = await visit('Ann', 'i-links-1');
+  await ann.shell.locator('#inviteNow').click();
+  for (const link of await ann.shell.locator('.dc-foot a').all()) await link.click();
+  await ann.waitForFunction(() => asked.filter(a => a.cmd === 'OPEN_EXTERNAL_LINK').length === 3);
+  assert.equal((await ann.asked('OPEN_INVITE_DIALOG')).length, 1);
+  assert.deepEqual((await ann.asked('OPEN_EXTERNAL_LINK')).map(a => a.args.url), ['https://houseruled.com/terms/', 'https://houseruled.com/privacy/', 'mailto:hello@houseruled.com']);
+  assert.match(await ann.shell.locator('.dc-foot').innerText(), /hello@houseruled\.com/); // readable even if no mail program opens
+  await done(ann);
+});
+
+test('every game fits the box, from the lobby to the table', { timeout: 120000 }, async () => {
+  await Promise.all(['mafia', 'spy', 'mono', 'cit'].map(async game => {
+    const ann = await visit('Ann', `i-fits-${game}`);
+    await pick(ann, game);
+    assert.deepEqual(await ann.inGame(hidden), [0, 0], `${game}: the lobby`);
+    for (const sel of ['#startBtn', '#homeBtn', '#copyLink', '.lobby-players']) assert.equal(await ann.inGame(inside, sel), true, `${game}: ${sel}`);
+    // the website's ways: the room's code, the way out, the leaderboard
+    for (const sel of ['#topRoom', '#leaveBtn', '#boardBtn', '.invite']) assert.equal(await ann.game.locator(sel).first().isVisible(), false, `${game}: ${sel}`);
+    await begin(ann, 4);
+    if (game === 'mafia') { await ann.game.locator('#revealCard').click(); await ann.game.locator('#revealDone').click(); }
+    if (game === 'cit') await ann.inGame(() => { for (const o of document.querySelectorAll('.overlay')) o.classList.add('hidden'); });
+    assert.deepEqual(await ann.inGame(hidden), [0, 0], `${game}: the table`);
+    // the reactions stay in the bar, beside their button, off the players
+    await ann.game.locator('#talkBtn').click();
+    const [strip, button, bar] = await ann.inGame(() => ['.talk-pop', '#talkBtn', '.topbar'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom }; }));
+    assert.ok(strip.right <= button.left && strip.bottom <= bar.bottom + 4 && strip.left > 200, `${game}: the reactions at ${JSON.stringify([strip, button, bar])}`);
+    // a small box gets the layout of a phone held sideways instead of tiny letters
+    await ann.setViewportSize(stand.BOXES.small);
+    await until(ann, () => innerWidth < 760, `${game}: still laid out for a big box`);
+    assert.equal((await ann.inGame(hidden))[0], 0, `${game}: sideways in the small box`);
+    await done(ann);
+  }));
+});
+
+test('the little window shows the table, and the bar comes back with the big one', { timeout: 60000 }, async () => {
+  const ann = await visit('Ann', 'i-little-1');
+  await pick(ann, 'mono');
+  await begin(ann, 2);
+  await ann.evaluate(() => setLayout(1));
+  await ann.setViewportSize(stand.BOXES.floating);
+  await ann.game.locator('.topbar').waitFor({ state: 'hidden' });
+  assert.equal(await ann.inGame(inside, '.board-area'), true);
+  assert.equal(await ann.inGame(inside, '.turn-info'), true);
+  await ann.evaluate(() => setLayout(0));
+  await ann.setViewportSize(stand.BOXES.laptop);
+  await ann.game.locator('.topbar').waitFor();
+  await done(ann);
+});
+
+test('one comes late, one reloads, one leaves, and everybody goes on to the next game', { timeout: 120000 }, async () => {
+  const [ann, ben, cat] = await Promise.all(['Ann', 'Ben', 'Cat'].map(n => visit(n, 'i-evening-1')));
+  await pick(ann, 'spy');
+  await Promise.all([ben, cat].map(async p => { await p.game.locator('#lobby').waitFor(); await quiet(p); }));
+  await ann.inGame(() => send('settings', { rounds: 1 }));
+  await begin(ann, 1);
+  await Promise.all([ben, cat].map(p => p.game.locator('#game').waitFor()));
+  // Dan comes in the middle: he watches
+  const dan = await visit('Dan', 'i-evening-1', { box: 'phone' });
+  await dan.game.locator('#game').waitFor();
+  assert.equal(await dan.inGame(() => state.spectators.some(s => s.id === state.me.id)), true);
+  // Ben's page starts over: the same seat
+  const seat = await ben.inGame(() => state.me.id);
+  await ben.reload();
+  await ben.game.locator('#game').waitFor();
+  assert.equal(await ben.inGame(() => state.me.id), seat);
+  // Cat has to go. Asked once, and "no" changes nothing
+  await cat.game.locator('#homeBtn').click();
+  assert.equal(await cat.shell.locator('.dc-game:not([disabled])').count(), 0, 'nobody can take the table away');
+  await cat.shell.locator('#leaveNow').click();
+  await cat.shell.locator('[data-no]').click();
+  assert.equal(await cat.inGame(() => !!state.me), true);
+  await cat.shell.locator('#leaveNow').click();
+  await cat.shell.locator('[data-yes]').click();
+  await cat.shell.locator('#leaveNow').waitFor({ state: 'detached' });
+  assert.match(await cat.shell.locator('.dc-now').innerText(), /Ann.*Find the spy/s);
+  await until(ann, () => !state.players.some(p => p.name === 'Cat' && p.connected !== false && !p.left), 'Cat never left');
+  // the game is over
+  await finishSpy([ann, ben]);
+  await ann.game.locator('#resultsFoot [data-games]').click();
+  await pick(ann, 'cit');
+  await Promise.all([ben, dan].map(p => p.shell.locator('iframe[src^="/kingdoms/"]').waitFor()));
+  await until(ann, () => ['Ann', 'Ben', 'Dan'].every(n => state.players.some(p => p.name === n)), 'not everybody came along');
+  await done(ann, ben, cat, dan);
+});
+// ends the round of Spy: a spy among these players names a place, or they accuse Cat, who has left:
+// the vote waits a minute for everyone else
+async function finishSpy(pages) {
+  const [host] = pages;
+  for (let i = 0; i < 100; i++) {
+    const { phase, stage } = await host.inGame(() => ({ phase: state.phase, stage: state.game?.round?.stage }));
+    if (phase === 'ended') return;
+    if (stage === 'reveal') await host.game.locator('#nextBtn').click();
+    else {
+      for (const p of pages) {
+        await p.inGame(() => {
+          const g = state.game, me = state.me.id;
+          if (g.round.stage === 'talk' && g.card.spy) return send('spyGuess', { location: g.deck[0] });
+          if (g.round.stage === 'talk') return send('accuse', { target: state.players.find(p => p.name === 'Cat').id });
+          if (g.round.stage === 'accuse' && g.round.accusation.target !== me && g.round.accusation.votes[me] === undefined) return send('voteAccusation', { yes: true });
+          return null;
+        });
+      }
+    }
+    await host.waitForTimeout(100);
+  }
+  assert.fail(`the round of Spy never ended: ${JSON.stringify(await host.inGame(() => ({ r: state.game.round, players: state.players.map(p => [p.id, p.name, p.connected, p.left]) }))).slice(0, 700)}`);
+}
+
+test('alone with bots: another game is asked about, then the table changes', { timeout: 60000 }, async () => {
+  const ann = await visit('Ann', 'i-alone-1');
+  await pick(ann, 'mono');
+  await begin(ann, 2);
+  const code = await ann.inGame(() => state.code);
+  await ann.game.locator('#homeBtn').click();
+  await ann.shell.locator('[data-game="spy"]').click();
+  await ann.shell.locator('.dc-ask').waitFor();
+  await ann.keyboard.press('Escape');
+  await ann.shell.locator('.dc-ask').waitFor({ state: 'detached' });
+  await ann.shell.locator('#joinNow').click(); // back to the same game
+  await ann.game.locator('#game').waitFor();
+  assert.equal(await ann.inGame(() => state.code), code);
+  await ann.game.locator('#homeBtn').click();
+  await ann.shell.locator('[data-game="spy"]').click();
+  await ann.shell.locator('[data-yes]').click();
+  await ann.shell.locator('iframe[src^="/spy/"]').waitFor();
+  await ann.game.locator('#lobby').waitFor();
+  assert.notEqual(await ann.inGame(() => state.code), code);
+  await done(ann);
+});
