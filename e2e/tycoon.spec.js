@@ -173,6 +173,7 @@ test('Space keeps playing after a press on a switch or a closed window, and pres
   await page.click('#logClose');
   await page.keyboard.press('b');
   await visible(page, '#endBtn');
+  await page.click('#settingsBtn');
   await autoEnd.click();
   await autoEnd.click();
   assert.equal(await autoEnd.getAttribute('aria-pressed'), 'false');
@@ -333,7 +334,9 @@ test('lobby: the host picks a quick game and the build limit, and the others see
   await host.click('#gameLength [data-rounds="20"]');
   await visible(host, '#gameLength [data-rounds="20"].on');
   assert.equal(await host.inputValue('#roundLimit'), '20');
+  await host.click('#openRules');
   await host.locator('[data-rule="buildLimit"]').click();
+  await host.click('#houseClose');
   await visible(friend, '#setupSummary li:has-text("Quick game, 20 rounds")');
   await visible(friend, '#setupSummary li:has-text("One building per colour set per turn")');
   await host.click('#gameLength [data-rounds="0"]');
@@ -344,6 +347,7 @@ test('lobby: the host picks a quick game and the build limit, and the others see
 test('someone leaving doesn\'t take away the roll of whoever is to move', async ({ play }) => {
   const g = await play({ count: 3 });
   const page = await g.turn(), leaver = await g.other();
+  await leaver.click('#settingsBtn');
   await leaver.click('#resignBtn');
   await leaver.click('#askBox button.danger');
   await waitFor(page, () => Object.values(state.game.players).some(p => p.bankrupt));
@@ -357,6 +361,7 @@ test('the host leaves mid-game: whoever stays can go back to the lobby, and no w
   await host.click('#leaveBtn');
   await host.click('#askBox button.danger');
   await visible(host, '#home');
+  await third.click('#settingsBtn');
   await third.click('#resignBtn');
   await third.click('#askBox button.danger');
   await visible(second, '#results');
