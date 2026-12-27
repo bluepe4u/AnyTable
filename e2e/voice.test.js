@@ -219,6 +219,38 @@ test('spy: who watches a round is not heard at the table', { skip: !SOUND }, asy
   await close(pages);
 });
 
+test('a streamer connects through the relay or not at all', { skip: !SOUND }, async () => {
+  const { pages } = await lobby('mafia', 2);
+  const [a, b] = pages;
+  await joinVoice(a);
+  await b.evaluate(() => {
+    localStorage.setItem('mafia.streamer', 'on');
+    const Real = RTCPeerConnection;
+    window.policies = [];
+    window.RTCPeerConnection = function (config) { window.policies.push(config.iceTransportPolicy); return new Real(config); };
+  });
+  // this server has no relay
+  await b.locator('.voice-join').click();
+  await b.getByText('without showing your IP address').waitFor();
+  assert.deepEqual(await b.evaluate(() => [Voice.joined, window.policies]), [false, []]);
+
+  // the list of servers fails to load at first, then it names a relay
+  await b.reload();
+  await b.locator('#lobby').waitFor();
+  await b.evaluate(() => {
+    const Real = RTCPeerConnection;
+    window.policies = [];
+    window.RTCPeerConnection = function (config) { window.policies.push(config.iceTransportPolicy); return new Real(config); };
+  });
+  let asked = 0;
+  await b.route('**/api/voice/ice', route => (++asked === 1 ? route.abort() : route.fulfill({ json: { ok: true, iceServers: [{ urls: ['turn:127.0.0.1:9?transport=udp'], username: 'u', credential: 'c' }] } })));
+  await b.locator('.voice-join').click();
+  await b.waitForFunction(() => window.policies.length > 0);
+  assert.deepEqual(await b.evaluate(() => [Voice.joined, window.policies]), [true, ['relay']]);
+  assert.equal(asked, 2);
+  await close(pages);
+});
+
 test('on a phone the button stays in reach while a window is open, and bots alone need no voice chat', async () => {
   const phone = await guest(browser, server, 'VoicePhone', 'phone', { reducedMotion: 'reduce' });
   await phone.addInitScript(() => {

@@ -155,7 +155,7 @@ whole site in the admin panel (Функции / Features); each room's own setti
 
 Each phone simply doesn't send audio to anyone not allowed to hear it. At public tables, and for
 anyone in streamer mode, the sound goes through our relay only, so players don't learn each other's
-IP address. The installer sets up that TURN relay (coturn, ports 3478 and 49160–50359/udp), which
+IP address; without a relay the voice chat stays off there. The installer sets up that TURN relay (coturn, ports 3478 and 49160–50359/udp), which
 also carries the sound for networks that block direct connections;
 its secret lives in `/etc/mafia.env`.
 
