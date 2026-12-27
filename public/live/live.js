@@ -14,8 +14,8 @@ const stage = $('#stage');
 // the colours of the seats and the piece are the game's own (public/app.js); [1]: the number on it
 const SEATS = [['#f2402b', '#fff'], ['#0b9a5e', '#fff'], ['#ff7db3'], ['#ffb80f'], ['#45bdff'], ['#8b3df0', '#fff'], ['#ff8a1f'], ['#fff3dc'], ['#1b1530', '#fff'], ['#b4dc3c'], ['#9a5b33', '#fff'], ['#7d1535', '#fff']];
 const PIECE = '<svg viewBox="0 0 40 64"><ellipse cx="20" cy="56" rx="17" ry="7" fill="#1b1530" opacity=".25"/><path d="M13 27h14l1 11c1 7 9 9 9 15 0 5-34 5-34 0 0-6 8-8 9-15z"/><path d="M3 53c0 5 34 5 34 0 0-1-.3-2-1-3-3 4-29 4-32 0-.7 1-1 2-1 3z" fill="#1b1530" opacity=".22"/><rect x="10" y="23" width="20" height="6" rx="3"/><circle cx="20" cy="13" r="11"/><circle cx="16" cy="9" r="3.4" fill="#fff" opacity=".5"/></svg>';
-const rolePicture = role => `/ds/stills/role-${role}.webp`;
-const TEAM = role => (role === 'mafia' ? 'mafia' : 'town');
+const rolePicture = role => `/ds/stills/role-${{ don: 'mafia', sheriff: 'cop' }[role] || role}.webp`;
+const TEAM = role => (['mafia', 'don'].includes(role) ? 'mafia' : 'town');
 
 let view = null; // the picture as the server sent it
 let clockOff = 0; // the server's clock minus ours
@@ -30,6 +30,11 @@ const paint = (e, seat) => { const [c, on = '#1b1530'] = SEATS[seat % SEATS.leng
 const picture = src => { const img = el('img'); img.src = src; return img; };
 const chip = seat => paint(el('span', 'chip', seat + 1), seat);
 const nameOf = seat => view.players.find(p => p.seat === seat)?.name || '';
+// In the competitive game a name in a text comes with the seat's number (clubName() in i18n.js):
+// here that is the same round number as on the seat.
+const who = seat => clubName({ n: seat + 1, name: nameOf(seat) });
+const say = (e, text) => e.replaceChildren(...text.split(/\uE000(\d+)\uE001([^\uE002]*)\uE002/).map((part, i) => (i % 3 === 1 ? chip(part - 1) : i % 3 === 2 && part ? ` ${part}` : part)));
+const short = list => (list.length > 1 ? list.map(x => ({ n: x.n, name: '' })) : list); // several players at once: only their numbers
 // a longer text gets smaller letters, and only then an ellipsis
 function fit(e, room, least = .6) {
   e.style.fontSize = '';
@@ -39,6 +44,7 @@ function fit(e, room, least = .6) {
 
 // ---------- what is going on ----------
 function banner() {
+  if (view.club) return clubBanner(view.club);
   const { phase, players } = view, alive = players.filter(p => p.alive).length;
   if (phase === 'lobby') return view.until ? [t('live.starting'), t('live.players', { n: players.length })] : [t('live.lobby'), t('live.players', { n: players.length })];
   if (phase === 'night') return [t('night.sleeps'), `${t('phase.night', { n: view.day })} · ${t('live.guess')}`];
@@ -47,10 +53,25 @@ function banner() {
   return [t(`end.${view.winner}`), t('end.revealed')];
 }
 
+function clubBanner({ step, silent, again, called, news, leave }) {
+  const { day, speaker, next } = view, all = seats => clubNames(short(seats.map(s => ({ n: s + 1, name: nameOf(s) }))));
+  const now = t(`club.phase.${step === 'vote' && again ? 'defence' : step}`, { n: day }), then = Number.isInteger(next) ? ` · ${t('live.next', { name: who(next) })}` : '';
+  switch (step) {
+    case 'deal': return [now, t('club.deal.watch')];
+    case 'plan': return [now, t('club.plan.others')];
+    case 'shot': case 'checks': return [t('night.sleeps'), `${now} · ${t('live.guess')}`];
+    case 'vote': return [t('club.vote.call', { who: who(called) }), now];
+    case 'lift': return [t('club.lift.title', { who: all(leave) }), now];
+    case 'news': return [t(`club.news.${news.kind}${news.why ? `.${news.why}` : ''}`, { who: all(news.who) }), t(['killed', 'miss'].includes(news.kind) ? 'club.phase.shot' : 'club.phase.vote', { n: day })];
+    case 'speech': return [who(speaker), `${t('live.day', { n: day })} · ${t(silent ? 'club.silent.now' : 'speech.now')}${then}`];
+    default: return [who(speaker), `${now}${then}`]; // defence, last words, best move
+  }
+}
+
 function drawBanner() {
   const [title, sub] = banner();
-  $('#title').textContent = title;
-  $('#sub').textContent = sub;
+  say($('#title'), title);
+  say($('#sub'), sub);
   for (const id of ['#title', '#sub']) fit($(id), $('.banner > div:last-child').clientWidth, .5);
   tick();
 }
@@ -81,7 +102,7 @@ function drawSeats() {
       seats.set(p.seat, e);
     }
     const [piece, votes, count, plate, tags] = e.children;
-    e.className = ['seat', p.alive ? '' : 'out', view.phase === 'speech' && view.speaker === p.seat ? 'speaking' : '', view.winner && TEAM(p.role) === view.winner ? 'won' : ''].filter(Boolean).join(' ');
+    e.className = ['seat', p.alive ? '' : 'out', (view.club?.called ?? (view.phase === 'speech' ? view.speaker : null)) === p.seat ? 'speaking' : '', view.winner && TEAM(p.role) === view.winner ? 'won' : ''].filter(Boolean).join(' ');
 
     const look = p.role || 'pawn';
     if (piece.dataset.look !== look) {
@@ -101,6 +122,7 @@ function drawSeats() {
     if (p.streamer) marks.push(['on-air', t('live.streamer')]);
     if (p.role) marks.push([TEAM(p.role), t(`role.${p.role}`)]);
     else if (!p.alive) marks.push(['', t('tag.dead')]);
+    else if (view.club?.nominated.includes(p.seat) && view.phase !== 'night') marks.push(['', t('club.seat.nominated')]);
     if (p.alive && !p.online && view.phase !== 'ended') marks.push(['', t('tag.offline')]);
     tags.replaceChildren(...marks.map(([cls, text]) => el('span', `tag ${cls}`, text)));
   }
@@ -151,14 +173,19 @@ function place() {
 }
 
 // ---------- what happened so far ----------
-const happened = e => t({ 'log.morningKilled': 'live.killed', 'log.morningNobody': 'live.nobodyDied', 'log.votedOut': 'live.votedOut', 'log.noneVotedOut': 'live.nobodyOut' }[e.key], e.params);
-const whenOf = e => t(e.key.startsWith('log.morning') ? 'phase.night' : 'live.day', { n: e.day });
+const happened = e => t({ 'log.morningKilled': 'live.killed', 'log.morningNobody': 'live.nobodyDied', 'log.votedOut': 'live.votedOut', 'log.noneVotedOut': 'live.nobodyOut' }[e.key] || e.key, { ...e.params, who: short(e.params.who || []) });
+const NIGHT = ['log.morningKilled', 'log.morningNobody', 'club.log.killed', 'club.log.miss'];
+const whenOf = e => t(!e.day ? 'club.phase.plan' : NIGHT.includes(e.key) ? 'phase.night' : 'live.day', { n: e.day }); // day 0: before the first day of a competitive game
 function drawStory() {
   $('#story').replaceChildren(...view.story.map(e => {
     const li = el('li');
-    li.append(el('small', '', whenOf(e)), el('b', '', happened(e)));
+    li.append(el('small', '', whenOf(e)), el('b'));
+    say(li.lastChild, happened(e));
     return li;
   }));
+  // the oldest go when the list would reach the camera's corner
+  const list = $('#story'), floor = innerHeight - innerWidth / 4 * 9 / 16;
+  while (list.children.length > 1 && list.getBoundingClientRect().bottom > floor) list.firstChild.remove();
 }
 
 // ---------- moments: a night begins, somebody is out, somebody wins ----------
@@ -176,7 +203,7 @@ function next() {
   else if (card.player) paint(art, card.player.seat).innerHTML = PIECE;
   else art.replaceChildren();
   p.textContent = card.over;
-  h2.textContent = card.title;
+  say(h2, card.title);
   b.textContent = card.sub || '';
   box.classList.add('on');
   if (card.confetti) confetti(card.confetti);
@@ -202,12 +229,12 @@ function confetti(colors) {
 function moments(was) {
   if (view.phase === 'lobby' || view.story.length < was.story.length) return stopMoments();
   if (was.phase !== 'lobby' && view.story.length && JSON.stringify(view.story.at(-1)) !== JSON.stringify(was.story.at(-1))) {
-    const e = view.story.at(-1), { role } = e.params;
-    moment({ over: e.key.startsWith('log.morning') ? t('fx.morning', { n: e.day }) : t('live.day', { n: e.day }), title: happened(e), sub: role && t(`role.${role}`), picture: role && rolePicture(role), player: view.players.find(p => p.name === e.params.name), for: 4500 });
+    const e = view.story.at(-1), { role, name, n, who: list } = e.params, one = list?.length === 1 ? list[0] : { n, name };
+    moment({ over: e.key.startsWith('log.morning') ? t('fx.morning', { n: e.day }) : whenOf(e), title: happened(e), sub: role && t(`role.${role}`), picture: role && rolePicture(role), player: view.players.find(p => (e.key.startsWith('club.') ? p.seat === one.n - 1 : p.name === one.name)), for: 4500 });
   }
   if (view.phase === was.phase) return;
-  if (view.phase === 'night') moment({ over: t('phase.night', { n: view.day }), title: t('night.sleeps'), picture: '/ds/stills/cut-moon.webp', for: 3000 });
-  if (view.phase === 'ended') moment({ over: t('phase.ended'), title: t(`end.${view.winner}`), picture: rolePicture(view.winner === 'mafia' ? 'mafia' : 'citizen'), confetti: view.winner === 'mafia' ? ['#ff5a3c', '#1b1530', '#fff3dc'] : ['#ffc21a', '#0b9a5e', '#fff3dc', '#45bdff'], for: 6000 });
+  if (view.phase === 'night') moment({ over: t(view.club ? `club.phase.${view.club.step}` : 'phase.night', { n: view.day }), title: t('night.sleeps'), picture: '/ds/stills/cut-moon.webp', for: 3000 });
+  if (view.phase === 'ended') moment({ over: t('phase.ended'), title: t(`end.${view.winner}`), picture: view.winner === 'draw' ? '/ds/stills/cut-hat.webp' : rolePicture(view.winner === 'mafia' ? 'mafia' : 'citizen'), confetti: view.winner === 'draw' ? null : view.winner === 'mafia' ? ['#ff5a3c', '#1b1530', '#fff3dc'] : ['#ffc21a', '#0b9a5e', '#fff3dc', '#45bdff'], for: 6000 });
 }
 
 // ---------- all of it ----------
@@ -226,8 +253,8 @@ function draw(was) {
   drawStory();
   if (was) moments(was);
 }
-addEventListener('resize', () => { if (view) { place(); drawBanner(); } });
-document.fonts.ready.then(() => { if (view) { place(); drawBanner(); } });
+addEventListener('resize', () => { if (view) { place(); drawBanner(); drawStory(); } });
+document.fonts.ready.then(() => { if (view) { place(); drawBanner(); drawStory(); } });
 
 // ---------- the connection ----------
 const socket = io('/live', { auth: { key: location.hash.slice(1) }, transports: ['websocket', 'polling'] });

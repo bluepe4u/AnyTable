@@ -16,25 +16,28 @@ const MAX_PICTURES = 10; // open at once for one account
 const AWAY_MS = 30 * 1000; // a player whose page reloads or loses its connection keeps the picture
 
 // what happened, for viewers who came late
-const STORY = new Set(['log.morningKilled', 'log.morningNobody', 'log.votedOut', 'log.noneVotedOut']);
+const STORY = new Set(['log.morningKilled', 'log.morningNobody', 'log.votedOut', 'log.noneVotedOut',
+  ...['killed', 'miss', 'votedOut', 'lifted', 'stay', 'noVote.removed', 'noVote.nobody', 'noVote.one', 'removed.table', 'removed.left'].map(k => `club.log.${k}`)]);
 
 function mafiaView(room, userId) {
   const { phase, settings } = room;
   const seat = id => room.player(id)?.seat ?? null; // players are told apart by their seats
-  const roleShown = p => phase === PHASES.ENDED || (phase !== PHASES.LOBBY && !p.alive && settings.revealRoleOnDeath);
+  const roleShown = p => phase === PHASES.ENDED || (phase !== PHASES.LOBBY && !room.club && !p.alive && settings.revealRoleOnDeath);
   const view = {
-    game: 'mafia', phase, day: room.day, family: !!settings.family,
+    game: 'mafia', phase, day: room.day, family: !!settings.family && !settings.club,
     players: room.players.map(p => ({
       seat: p.seat, name: p.name, alive: p.alive, online: p.connected, streamer: p.userId === userId,
       avatar: p.bot ? `/bots/${p.bot}.svg` : room.profileOf(p.userId)?.avatar || null,
       role: roleShown(p) ? p.role : null,
     })),
-    story: room.log.filter(e => STORY.has(e.key)).slice(-8).map(({ day, key, params: { n, name, role, tally, skips } }) => ({ day, key, params: { n, name, role, tally, skips } })),
+    story: room.log.filter(e => STORY.has(e.key)).slice(-8)
+      .map(({ day, key, params: { n, name, role, tally, skips, who } }) => ({ day, key, params: { n, name, role, tally, skips, who: who?.map(x => ({ n: x.n, name: x.name })) } })),
     until: null, // when the clock runs out, and how many seconds it had
     seconds: null,
     winner: phase === PHASES.ENDED ? room.winner : null,
   };
   if (phase === PHASES.LOBBY) view.until = room.countdownEndsAt;
+  if (room.club) return clubView(room.club, view, seat);
   if (phase === PHASES.NIGHT) Object.assign(view, { until: room.nightEndsAt, seconds: settings.nightSeconds });
   if (phase === PHASES.SPEECH) {
     const { order, index, endsAt } = room.speech;
@@ -46,6 +49,26 @@ function mafiaView(room, userId) {
       votes: Object.entries(room.votes).map(([from, to]) => ({ from: seat(from), to: to === 'skip' ? 'skip' : seat(to) })),
     });
   }
+  return view;
+}
+
+// The competitive game (mafia-club.js): whose turn it is, who is nominated, and the votes for a name
+// once its call is over, as the table sees them. Until then a vote is known only to whoever cast it.
+function clubView(club, view, seat) {
+  const { s } = club, seats = ids => ids.map(seat), told = s.stage === 'news' ? s.news : null;
+  if (s.stage === 'over') return view;
+  Object.assign(view, { until: s.held ? null : s.endsAt, seconds: s.seconds });
+  view.club = {
+    step: s.stage, silent: s.silent, again: s.vote?.round > 1,
+    nominated: seats(s.nominated.map(x => x.target)),
+    called: s.stage === 'vote' ? seat(s.vote.candidates[s.vote.index]) : null,
+    news: told && { kind: told.kind, why: told.why, who: seats(told.ids || []) },
+    leave: s.stage === 'lift' ? seats(s.lift.candidates) : null,
+  };
+  if (s.turn) Object.assign(view, { speaker: seat(s.turn), next: seat(s.queue.find(id => s.stage === 'words' || club.player(id).alive)) });
+  // the last call ends the vote, so its result is shown with the news
+  const ballot = s.vote ? { ...s.vote, over: s.vote.index } : told?.kind === 'votedOut' ? { ...s.ballots.at(-1), over: Infinity } : null;
+  if (ballot) view.votes = Object.entries(ballot.votes).filter(([, to]) => ballot.candidates.indexOf(to) < ballot.over).map(([from, to]) => ({ from: seat(from), to: seat(to) }));
   return view;
 }
 

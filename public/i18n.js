@@ -3196,9 +3196,9 @@ function t(key, params = {}) {
   return v.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
 }
 
-// a player in the log of the competitive game: the number on the seat, then the name
 // A player inside a text of the competitive game. The marks around the seat number and the name are
-// turned into a round number badge by Club.rich(), and into "Clara (seat 1)" by Club.plain().
+// turned into a round number badge by Club.rich(), and into "Clara (seat 1)" by Club.plain();
+// the stream picture has its own say() (live/live.js).
 const clubName = p => `\uE000${p.n}\uE001${p.name}\uE002`;
 const clubNames = list => list.map(clubName).join(', ');
 

@@ -202,7 +202,8 @@ page again after a reload (`public/secret.js`).
 normal page, and the viewers get a page of their own, `/live/`, added once as a browser source
 (1920 x 1080). It shows the table, who speaks, the votes, what happened so far and, at the end, the
 roles; the bottom right corner is free for a camera. The link is private to the account, follows it from
-room to room, and can be replaced in the same window.
+room to room, and can be replaced in the same window. In a competitive game a vote is shown once its call
+is over, as at the table.
 - `src/live.js` lists what a picture may hold, and the link takes no moves: no room code, chat, role or
   night move ever reaches it. A new game needs a view of its own there and `picture: true` in its
   `Streamer.use()`.

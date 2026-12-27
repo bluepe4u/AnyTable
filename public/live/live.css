@@ -50,6 +50,7 @@ body { overflow: hidden; }
 .piece img { width: auto; height: 11.4rem; margin: 0 auto; position: relative; left: 50%; transform: translateX(-50%); }
 .plate { position: absolute; left: 0; top: .5rem; transform: translateX(-50%); height: 5.4rem; max-width: 26.4rem; display: flex; align-items: center; gap: .8rem; padding: 0 1.7rem 0 .8rem; border-radius: 3rem; background: #fff; box-shadow: 0 .5rem 0 rgba(27, 21, 48, .3); white-space: nowrap; }
 .chip { flex: none; display: grid; place-items: center; width: 3.7rem; height: 3.7rem; border-radius: 50%; background: var(--seat); color: var(--on, #fff); font-size: 2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+:is(#title, #sub, #story, h2) .chip { display: inline-grid; width: 1.5em; height: 1.5em; font: 800 .74em/1 'Golos Text', system-ui, sans-serif; vertical-align: .12em; } /* a seat's number in a text */
 .plate img[hidden] { display: none; }
 .plate img { flex: none; width: 4.2rem; height: 4.2rem; border-radius: 50%; object-fit: cover; }
 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 2.6rem; font-weight: 700; }

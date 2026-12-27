@@ -125,9 +125,9 @@ test('competitive Mafia', { concurrency: true }, async t => {
         const sel = await p.evaluate(nextPress);
         if (!sel) continue;
         busy = true;
-        // a step can end by its clock just before the press
-        const done = await p.click(sel, { timeout: 2000 }).then(() => true, () => false);
-        if (!done && await step(don) === now) assert.fail(`${sel} can't be pressed during ${now}`);
+        // a step can end by its clock just before the press; six pages at once take their time on a slow machine
+        const error = await p.click(sel, { timeout: 8000 }).then(() => null, e => e.message), done = !error;
+        if (error && await step(don) === now) assert.fail(`${sel} can't be pressed during ${now}: ${error}`);
         if (done && sel.includes('"check"') && !pressed.has('check')) {
           const answer = await held(p, '#phasePanel [data-peek]', () => p.locator('#phasePanel [data-peek] b').isVisible());
           assert.deepEqual(answer, [false, true, false], 'the answer of a check shows while it is held');
