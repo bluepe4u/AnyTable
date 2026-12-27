@@ -78,5 +78,5 @@
 
 @media (max-width: 1000px) { .ds .blog-games { display: none; } }
 @media (max-width: 760px) { .ds .blog-top { padding: 8px 14px; } .ds .blog-hero { padding-inline: 16px; } }
-@media (max-width: 480px) { .ds .blog-top { gap: 8px; } .ds .blog-lang a { padding: 8px 9px; } .ds .blog-play { padding-inline: 13px; } }
+@media (max-width: 480px) { .ds .blog-body :is(th, td) { padding-inline: 5px; } .ds .blog-top { gap: 8px; } .ds .blog-lang a { padding: 8px 9px; } .ds .blog-play { padding-inline: 13px; } }
 @media (max-width: 360px) { .ds .blog-top .wordmark { width: 108px; } .ds .blog-top .spacer { display: none; } .ds .blog-lang { margin-left: auto; } .ds .blog-lang a { padding: 8px 6px; } .ds .blog-play { padding-inline: 9px; font-size: .875rem; } }
