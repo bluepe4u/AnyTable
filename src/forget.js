@@ -137,6 +137,7 @@ function forgetInPledges(list, user) {
 // A room, live or as saved: the names in what's written there, and the seat. The rest of a room
 // tells its players apart by their ids in the room, which mean nothing outside it.
 function forgetInRoom(room, user, label) {
+  if (Array.isArray(room.standings)) room.standings = room.standings.filter(x => x.userId !== user.id); // competitive Mafia's points; other games mean something else by it
   const people = [...room.players, ...(room.spectators || [])];
   const me = people.find(p => p.userId === user.id);
   const others = people.filter(p => p !== me).map(p => p.name);

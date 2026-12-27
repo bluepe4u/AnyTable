@@ -287,6 +287,49 @@ test('a running game holds the account until its player leaves; the game goes on
   assert.strictEqual(now.mono.rooms.get('MONO').byToken(token), undefined, 'the seat is nobody’s');
 });
 
+test('competitive Mafia: the points, the log and the archive forget a player, during a game and after it', async () => {
+  const s = site();
+  const people = ['Ann', 'Belinda', 'Cid', 'Dot', 'Eve', 'Fay', 'Gus', 'Hal', 'Ida', 'Zorander'].map(n => member(s, n));
+  const [ann, bea] = people, zor = people.at(-1);
+  const group = s.tables.create(ann, 'Club night');
+  for (const u of people.slice(1)) s.tables.join(group.id, u);
+  const play = (code, tableId, ...leavers) => {
+    const room = s.mafia.add(code);
+    Object.assign(room, { tableId, onArchive: r => s.archive.add(r), onClubEnd: (r, results) => (tableId ? s.tables.addScores(tableId, results) : null) });
+    const host = s.join(room, ann);
+    for (const u of people.slice(1)) if (s.users.users[u.id]) s.join(room, u);
+    room.updateSettings(host.id, { club: true });
+    room.start(host.id);
+    const at = name => room.players.find(p => p.name === name);
+    const step = stage => { for (let i = 0; i < 80 && room.club.s.stage !== stage; i++) room.club.next(); };
+    step('speech');
+    // names in the log of one day: who nominated whom, the votes, and who leaves
+    room.clubMove(room.club.s.turn, 'nominate', at('Zorander').id);
+    room.club.next();
+    room.clubMove(room.club.s.turn, 'nominate', at('Belinda').id);
+    for (const name of leavers) room.leave(at(name).id);
+    return { room, end: () => { for (let i = 0; i < 400 && room.phase !== 'ended'; i++) room.club.next(); assert.strictEqual(room.phase, 'ended'); } };
+  };
+  play('FREE', null, 'Cid', 'Zorander').end(); // two on one day
+  play('GRUP', group.id).end();
+  const open = play('OPEN', group.id, 'Zorander');
+  s.save();
+  assert.deepStrictEqual(leftovers(s.dir, ['Zorander', zor.id]), ['Zorander', zor.id]);
+  await s.forget(zor);
+  open.end(); // the game went on without them
+  s.save();
+  const now = s.restart();
+  assert.deepStrictEqual(leftovers(s.dir, ['Zorander', zor.id]), []);
+  const names = list => list.map(x => x.name).sort();
+  const rest = people.slice(0, -1).map(u => u.username);
+  assert.deepStrictEqual(names(now.tables.get(group.id).standings), rest);
+  for (const code of ['FREE', 'GRUP', 'OPEN']) assert.deepStrictEqual(names(now.mafia.rooms.get(code).standings), rest, code);
+  assert.strictEqual(now.archive.games.length, 3);
+  assert.ok(now.archive.games.every(g => g.players.some(p => p.name === 'Deleted player')));
+  await now.forget(now.users.users[bea.id]);
+  assert.deepStrictEqual(leftovers(s.dir, ['Belinda', bea.id]), []);
+});
+
 test('every page they have open is signed out, and nobody else’s', async () => {
   const s = site();
   const [ann, bea] = ['Ann', 'Bea'].map(n => member(s, n));
