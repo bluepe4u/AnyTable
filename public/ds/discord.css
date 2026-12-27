@@ -72,7 +72,7 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .ds #lobby .lobby-col { display: flex; flex-direction: column; gap: 18px; min-height: 0; position: static; }
   .ds .lobby-left .table-stage { flex: 1 1 0; height: auto; min-height: 200px; margin: 26px 0 0; }
   .ds #lobby .lobby-players { flex: 0 1 auto; max-height: 54%; padding: 16px 20px 14px; overflow: auto; }
-  .ds #lobby .lobby-players .card-head { margin-bottom: 10px; }
+  .ds #lobby .lobby-players .card-head { margin-bottom: 10px; } .ds #lobby .lobby-setup > .card-head h2 { font-size: 1.35rem; }
   .ds #lobby .lobby-chat { display: none; } /* the channel has its own */
   .ds #lobby .lobby-setup { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 0 22px 20px; }
   .ds #lobby .lobby-setup > .card-head { position: sticky; top: 0; z-index: 1; margin: 0 -22px 14px; padding: 16px 22px 10px; background: var(--white); }
@@ -87,7 +87,7 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .ds #lobby { height: calc(100dvh - 60px); padding: 0 14px 10px; }
   .ds .lobby-grid { gap: 0 14px; }
   .ds #lobby .lobby-col { gap: 10px; }
-  .ds #lobby .lobby-left .table-stage { display: none; }
+  .ds #lobby .lobby-left .table-stage { display: none; } .ds #lobby .lobby-col .card-head h2 { font-size: 1.15rem; }
   .ds #lobby .lobby-players { flex: 0 1 auto; max-height: 100%; padding: 10px 14px; }
   .ds #lobby .list { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .ds #lobby .lobby-setup { padding: 0 16px 12px; } .ds #lobby .lobby-setup > .card-head { margin: 0 -16px 8px; padding: 10px 16px 8px; }
@@ -98,6 +98,7 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 }
 @media (max-width: 639px) {
   .ds .dc-games-btn { width: 44px; padding: 0; font-size: 0; } .ds .dc-games-btn::before { content: '←'; font-size: 1.15rem; }
+  .ds[data-phase="lobby"] .topbar .brand { display: none; } /* the name of the game says where you are */
   .ds .dc-title { font-size: 1.4rem; margin-right: auto; } .ds[data-phase="lobby"] .topbar .spacer { display: none; }
 }
 /* the channel's house rules are back */
