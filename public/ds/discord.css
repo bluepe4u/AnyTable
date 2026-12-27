@@ -147,7 +147,7 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .dc .sp-places .loc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
   .dc .sp-places .loc-grid button { min-height: 33px; padding: 2px 6px; font-size: var(--t-min); line-height: 1.15; }
   /* Kingdoms */
-  .dc .cit-layout { height: 100%; align-items: stretch; } .dc .cit-main > #cities { flex: 1 0 auto; } .dc :is(.cit-main, .cit-side) { max-height: 100%; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 6px 8px 16px; } .dc :is(.cit-main, .cit-side) > * { flex: none; }
+  .dc .cit-layout { height: 100%; align-items: stretch; } .dc .cit-main > #cities { flex: 1 1 0; } .dc :is(.cit-main, .cit-side) { max-height: 100%; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 6px 8px 16px; } .dc :is(.cit-main, .cit-side) > * { flex: none; }
   .dc .pick-sheet { width: auto; min-width: min(720px, 100%); max-width: min(1240px, 100%); } /* all the characters in one row */
   .dc .pick-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 200px); justify-content: center; gap: 12px; }
   .dc .result-city .dcard.sm { --w: 82px; }

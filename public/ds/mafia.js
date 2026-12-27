@@ -7,7 +7,7 @@ import { ROLE_PIECES, roleFigure } from './roles.js';
 
 const SEAT = 4.05, TOP = .5, TALL = 1.12; // as on the lobby's table
 const el = document.getElementById('table');
-const group = new T.Group(), props = new T.Group(), seats = new Map(), chips = new Map();
+const group = new T.Group(), props = new T.Group(), seats = new Map(), tokens = new Map();
 let built = false, shown = false, extras = false, first = true, mood = null, middle = null, tags = null;
 
 const DAY = { key: light.key, sky: light.sky, env: light.env, keyC: light.keyC.clone(), skyC: light.skyC.clone(), dir: light.dir.clone() };
@@ -90,21 +90,29 @@ function drawSeats(view) {
 const markMats = {};
 const markMat = c => markMats[c] ||= disc(.1, .1, c, { roughness: .6 }).material;
 
-// ---------- votes: a chip in the voter's colour in front of the one they vote for ----------
+// ---------- votes: a wooden token in the voter's colour in front of the one they vote for ----------
+// turned like a piece of draughts, not a poker chip: nobody bets here
+const TOKEN = [[0, 0], [.32, 0], [.355, .014], [.37, .04], [.37, .066], [.355, .092], [.325, .104], [.285, .104], [.262, .092], [.248, .066], [.225, .058], [.13, .058], [.1, .07], [.07, .092], [.035, .1], [0, .102]];
+let tokenShape = null;
+function token(c) {
+  tokenShape ||= new T.LatheGeometry(TOKEN.map(p => new T.Vector2(...p)), 56);
+  const m = new T.Mesh(tokenShape, markMat(c)); m.castShadow = m.receiveShadow = true;
+  return m;
+}
 function drawVotes(view) {
   const piles = {}, seen = new Set();
   if (extras) for (const [voter, target] of Object.entries(view.votes)) {
     const v = view.players.find(p => p.id === voter), to = view.players.find(p => p.id === target);
     if (!v) continue;
     seen.add(voter);
-    const n = piles[target] = (piles[target] ?? -1) + 1; let c = chips.get(voter);
-    if (!c) { const [x, z] = at(v.angle, 3.2); c = { obj: put(piece('chip', { red: v.paint }), x, TOP + 1.6, z, 0, .62) }; chips.set(voter, c); props.add(c.obj); }
+    const n = piles[target] = (piles[target] ?? -1) + 1; let c = tokens.get(voter);
+    if (!c) { const [x, z] = at(v.angle, 3.2); c = { obj: put(token(v.paint), x, TOP + 1.6, z) }; tokens.set(voter, c); props.add(c.obj); }
     const [x, z] = to ? at(to.angle, 2.62) : [0, 0], y = TOP + .04 + n * .103, key = `${target}:${n}`;
     if (c.key === key) continue;
     c.key = key; const from = c.obj.position.clone(), o = c.obj;
     go(480, t => { if (c.key === key) o.position.set(from.x + (x - from.x) * t, from.y + (y - from.y) * t + Math.sin(Math.PI * t) * .7, from.z + (z - from.z) * t); });
   }
-  for (const [id, c] of chips) if (!seen.has(id)) { props.remove(c.obj); chips.delete(id); }
+  for (const [id, c] of tokens) if (!seen.has(id)) { props.remove(c.obj); tokens.delete(id); }
 }
 
 // ---------- drawing what the page knows ----------
@@ -136,7 +144,7 @@ function point(id) {
   const [x, z] = at(w.angle), foot = project(v.set(x, TOP, z + .5 * TALL)), head = project(v.set(x, TOP + 2 * TALL, z)), h = (foot[1] - head[1]) / 2;
   return { x: foot[0] - OFF[0], y: (foot[1] + head[1]) / 2 - OFF[1], w: h * .62, h };
 }
-/** Above `n` chips in the middle of the table. */
+/** Above `n` tokens in the middle of the table. */
 function middleAt(n) { if (!shown) return null; const [x, y] = project(v.set(0, TOP + (n || 0) * .103 + .1, -.4)); return { x: x - OFF[0], y: y - OFF[1] }; }
 function placeTags() {
   if (!shown) return;
@@ -162,12 +170,12 @@ duringGame({
     build(); shown = true; first = true; el.prepend(canvas); el.append(tags); el.classList.add('has-3d'); scene.add(group);
     draw();
     // the same files for everyone, whatever their role
-    if (!extras) load([...ROLE_PIECES, 'chip']).then(() => { extras = true; draw(); }).catch(e => console.warn('Some pieces are missing:', e.message));
+    if (!extras) load(ROLE_PIECES).then(() => { extras = true; draw(); }).catch(e => console.warn('Some pieces are missing:', e.message));
   },
   hide() {
     end(); scene.remove(group);
     for (const w of seats.values()) { group.remove(w.obj, w.mark); w.tag.remove(); } seats.clear();
-    for (const c of chips.values()) props.remove(c.obj); chips.clear();
+    for (const c of tokens.values()) props.remove(c.obj); tokens.clear();
     if (middle?.obj) props.remove(middle.obj); middle = null;
     Object.assign(light, { key: DAY.key, sky: DAY.sky, env: DAY.env }); light.keyC.copy(DAY.keyC); light.skyC.copy(DAY.skyC); light.dir.copy(DAY.dir);
   },

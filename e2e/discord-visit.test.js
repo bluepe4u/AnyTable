@@ -99,6 +99,24 @@ test('every game fits the box, from the lobby to the table', { timeout: 120000 }
   }));
 });
 
+// The page itself didn't scroll, so nothing showed it: from seven cards on, the hand was below the window
+test('Kingdoms: a hand of any size stays in the window', { timeout: 90000 }, async () => {
+  await Promise.all([['laptop', 3], ['monitor', 6]].map(async ([box, bots]) => {
+    const ann = await visit('Ann', `i-hand-${box}`, { box });
+    await pick(ann, 'cit');
+    await begin(ann, bots);
+    await ann.inGame(() => { for (const o of document.querySelectorAll('.overlay')) o.classList.add('hidden'); });
+    const [code, id] = await ann.inGame(() => [state.code, state.me.id]);
+    for (const size of [4, 7, 10]) {
+      await server.room(code, (room, [id, n]) => { const hand = room.gp(id).hand; hand.push(...room.draw(n - hand.length)); room.onChange(room); }, [id, size]);
+      await until(ann, `document.querySelectorAll('#myBoard .hand .card-btn').length === ${size}`, `${box}: never got ${size} cards`);
+      const fits = () => { const low = document.querySelector('#myBoard').getBoundingClientRect().bottom; return low <= innerHeight + 1 && [...document.querySelectorAll('#cities .dcard, #myBoard .hand .card-btn')].every(c => c.getBoundingClientRect().bottom <= c.closest('.opp, .my-board').getBoundingClientRect().bottom + 1); };
+      await until(ann, fits, `${box}: ${size} cards don't fit with ${bots + 1} players`);
+    }
+    await done(ann);
+  }));
+});
+
 test("the 3D board doesn't make the page longer than Discord's window", { timeout: 60000 }, async () => {
   const ann = await visit('Ann', 'i-tall-1', { draw: true });
   await pick(ann, 'mono');
