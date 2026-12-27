@@ -284,30 +284,30 @@ test('another Discord account in the same browser does not get the seat of the o
 });
 
 test('an account is deleted from inside Discord, and only starting again makes a new one', { timeout: 60000 }, async () => {
-  const ann = await player('Ann', 'i-delete-1', { phone: true });
-  const ben = await player('Ben', 'i-delete-1');
-  await ann.shell.locator('[data-game="spy"]').click();
-  await Promise.all([ann, ben].map(p => p.game.locator('#lobby').waitFor()));
-  await clearDialogs({ locator: s => ann.game.locator(s), waitForTimeout: ms => ann.waitForTimeout(ms) });
-  const id = await ann.inGame(() => account.id);
-  await ann.game.locator('#profileBtn').click();
-  await ann.game.locator('[data-ptab="account"]').click();
-  await ann.game.locator('#deleteBtn').click();
+  const dora = await player('Dora', 'i-delete-1', { phone: true });
+  const kit = await player('Kit', 'i-delete-1');
+  await dora.shell.locator('[data-game="spy"]').click();
+  await Promise.all([dora, kit].map(p => p.game.locator('#lobby').waitFor()));
+  await clearDialogs({ locator: s => dora.game.locator(s), waitForTimeout: ms => dora.waitForTimeout(ms) });
+  const id = await dora.inGame(() => account.id);
+  await dora.game.locator('#profileBtn').click();
+  await dora.game.locator('[data-ptab="account"]').click();
+  await dora.game.locator('#deleteBtn').click();
   // there is no password to ask for: the name
-  await ann.game.locator('#deleteForm [name="name"]').fill('Ann');
-  assert.match(await ann.game.locator('#deleteForm').innerText(), /Discord ID/);
-  await ann.game.locator('#deleteForm .danger').click();
-  await ann.shell.locator('#again').waitFor();
-  assert.match(await ann.shell.locator('#shell').innerText(), /account is deleted/);
-  assert.deepEqual(await ben.inGame(() => state.players.map(p => p.name)), ['Ben']);
-  await ann.waitForTimeout(5000); // longer than it takes to look for the group's room again
-  assert.equal(await ann.shell.locator('#again').innerText(), 'Start again', 'still out');
-  await ann.shell.locator('#again').click();
-  await ann.game.locator('#lobby').waitFor();
-  assert.notEqual(await ann.inGame(() => account.id), id);
-  assert.equal(await ann.inGame(() => account.username), 'Ann', 'the name was free');
-  noErrors([ann, ben]);
-  await close([ann, ben]);
+  await dora.game.locator('#deleteForm [name="name"]').fill('Dora');
+  assert.match(await dora.game.locator('#deleteForm').innerText(), /Discord ID/);
+  await dora.game.locator('#deleteForm .danger').click();
+  await dora.shell.locator('#again').waitFor();
+  assert.match(await dora.shell.locator('#shell').innerText(), /account is deleted/);
+  assert.deepEqual(await kit.inGame(() => state.players.map(p => p.name)), ['Kit']);
+  await dora.waitForTimeout(5000); // longer than it takes to look for the group's room again
+  assert.equal(await dora.shell.locator('#again').innerText(), 'Start again', 'still out');
+  await dora.shell.locator('#again').click();
+  await dora.game.locator('#lobby').waitFor();
+  assert.notEqual(await dora.inGame(() => account.id), id);
+  assert.equal(await dora.inGame(() => account.username), 'Dora', 'the name was free');
+  noErrors([dora, kit]);
+  await close([dora, kit]);
 });
 
 test('saying no to Discord explains why, and trying again works', { timeout: 60000 }, async () => {
