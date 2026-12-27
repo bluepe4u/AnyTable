@@ -124,6 +124,13 @@ app.use(assets.sendPage);
 for (const dir of [PAGES_DIR, path.join(__dirname, 'public')]) {
   app.use(express.static(dir, { setHeaders: res => res.setHeader('Cache-Control', 'no-cache') }));
 }
+if (users.sealer) {
+  app.get('/avatars/:file', (req, res, next) => {
+    const picture = users.openAvatar(req.params.file);
+    if (!picture) return next();
+    res.type(path.extname(req.params.file)).set('Cache-Control', 'public, max-age=2592000, immutable').send(picture);
+  });
+}
 app.use('/avatars', express.static(users.avatarDir, { maxAge: '30d', immutable: true, index: false }));
 app.get('/health', (_req, res) => res.send('ok'));
 
@@ -607,7 +614,7 @@ app.post('/api/voice/clip', express.raw({ type: () => true, limit: '3mb' }), api
   stt.add({
     names: namesIn(room), // the text may come after one of them deleted their account
     code: room.code, gameId: room.gameId, pid: member.id, phase, day, audio: req.body, mime: req.get('content-type') || 'audio/webm',
-    lang: AI_LANG, prompt: `Игра «Мафия», игроки: ${names}. Мафия, мирный житель, комиссар, доктор, путана, голосую, пропускаю, ночь, день, подозреваю.`,
+    lang: AI_LANG, prompt: `Игра «Мафия», игроки: ${names}. Мафия, мирный житель, комиссар, доктор, ночная бабочка, голосую, пропускаю, ночь, день, подозреваю.`,
   });
   return {};
 }));

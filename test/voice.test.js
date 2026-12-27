@@ -156,7 +156,7 @@ test('ice servers: STUN always; TURN with time-limited credentials when configur
 test('insights: off without a key; with one, the reply is parsed and trimmed to real names', async () => {
   const record = {
     winner: 'town', timeline: [{ type: 'vote', day: 1, out: 'Ann' }],
-    players: [{ name: 'Ann', role: 'mafia', survived: false }, { name: 'Bob', role: 'cop', survived: true }],
+    players: [{ name: 'Ann', role: 'mafia', survived: false }, { name: 'Bob', role: 'cop', survived: true }, { name: 'Cat', role: 'hooker', survived: true }],
     transcript: [1, 2, 3].map(i => ({ name: 'Bob', text: `line ${i}`, phase: 'speech', day: 1, channel: 'town' })),
   };
   delete process.env.ANTHROPIC_API_KEY;
@@ -176,6 +176,11 @@ test('insights: off without a key; with one, the reply is parsed and trimmed to 
     assert.strictEqual(ins.mvp, 'Bob');
     assert.strictEqual(ins.bestBluff, null);
     assert.match(sentBody.messages[0].content, /Bob: line 2/);
+    // the role's name on the players' screens, never our internal one
+    assert.match(sentBody.messages[0].content, /Cat: singer/);
+    await insights.analyzeMafia(record, 'ru');
+    assert.match(sentBody.messages[0].content, /Cat: ночная бабочка/);
+    assert.doesNotMatch(sentBody.messages[0].content, /hooker/);
   } finally {
     global.fetch = realFetch;
     delete process.env.ANTHROPIC_API_KEY;
