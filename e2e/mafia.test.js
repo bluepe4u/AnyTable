@@ -58,7 +58,8 @@ test('whole games', async t => {
   const games = [['desktop', 'flat', 'en-US'], ['phone', 'flat', 'ru-RU'], ['desktop', '3d', 'en-US']];
   for (const [size, look, locale] of games) await t.test(`${size}, ${look}, ${locale}: played to the end, and nobody's role shows early`, { timeout: 240000 }, async () => {
     const pages = await open(size, look, locale), [host] = pages;
-    if (look === '3d') await host.locator('#table.has-3d').waitFor({ timeout: 60000 });
+    // has-3d means the canvas is attached. The first desktop frame hides the game tags.
+    if (look === '3d') await host.locator('#table.has-3d:has(.game-tags[hidden])').waitFor({ timeout: 60000 });
     else assert.equal(await host.locator('#table.has-3d').count(), 0);
 
     // each player looks at their own card
@@ -77,13 +78,16 @@ test('whole games', async t => {
     // a narrower window (or a turned tablet) moves the table above the player cards, and the pieces go with it
     if (look === '3d') {
       const { width, height } = host.viewportSize();
-      const fits = () => host.waitForFunction(() => {
-        const t = document.querySelector('#table'), room = seatsAround() ? t.clientHeight : parseFloat(getComputedStyle(t).paddingTop);
+      const fits = wide => host.waitForFunction(wide => {
+        const t = document.querySelector('#table'), canvas = t.querySelector('canvas');
+        // CSS resizes first. At this viewport's 1x scale the next frame sizes the buffer to match.
+        if (seatsAround() !== wide || !canvas || canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) return false;
+        const room = wide ? t.clientHeight : parseFloat(getComputedStyle(t).paddingTop);
         return state.players.every(p => { const at = MafiaTable.point(p.id); return at && at.x > 0 && at.x < t.clientWidth && at.y - at.h >= 0 && at.y + at.h <= room; });
-      }, null, { timeout: 15000 });
-      await fits();
-      await host.setViewportSize({ width: 800, height: 900 }); await fits();
-      await host.setViewportSize({ width, height }); await fits();
+      }, wide, { timeout: 15000 });
+      await fits(true);
+      await host.setViewportSize({ width: 800, height: 900 }); await fits(false);
+      await host.setViewportSize({ width, height }); await fits(true);
     }
     // the files a page asks for are the same whatever the role
     const pictures = pages.map(p => [...new Set(p.asked.filter(u => u.includes('/stills/role-')))].sort());
