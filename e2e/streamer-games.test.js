@@ -180,13 +180,16 @@ test('poker: my cards, their name and my early choices are only in the secret wi
   assert.equal(await diamonds(secret), await diamonds(page));
   await reload(page, secret);
 
-  // play on: check or call from the game window until an early choice can be made, then make it
-  for (let i = 0; i < 60 && !(await secret.locator('[data-pre]').count()); i++) {
+  // play on: check or call from the game window until an early choice can be made, then make it.
+  // It can be gone again before the press, when a bot was quick and it's my turn.
+  const early = secret.locator('[data-pre="callany"]');
+  let chosen = false;
+  for (let i = 0; i < 60 && !chosen; i++) {
     await page.evaluate(() => { if (myTurn()) doAct(H().options.canCheck ? 'check' : 'call'); });
-    await page.waitForTimeout(250);
+    if (await early.count()) chosen = await early.click({ timeout: 1000 }).then(() => secret.locator('[data-pre="callany"].on').waitFor({ timeout: 1000 })).then(() => true, () => false);
+    else await page.waitForTimeout(250);
   }
-  await secret.locator('[data-pre="callany"]').click();
-  await secret.locator('[data-pre="callany"].on').waitFor();
+  assert.ok(chosen, 'an early choice was made in the secret window');
   assert.equal(await page.locator('[data-pre]').count(), 0, 'the game window has no early choices');
   assert.equal(await hands(), 'the same');
 
@@ -341,7 +344,8 @@ test('competitive mafia: the game window is the same for the Don and for a citiz
   };
   // the page drawn from what the Don knows, and from what a citizen in the same seat would
   const alike = () => page.evaluate(() => {
-    const real = state;
+    const real = state, clock = Date.now, now = Date.now();
+    Date.now = () => now; // both at the same moment, or an animation could end in between
     const drawn = change => {
       state = structuredClone(real);
       change(state);
@@ -357,6 +361,7 @@ test('competitive mafia: the game window is the same for the Don and for a citiz
       x.chat.canPost.mafia = false;
     });
     state = real;
+    Date.now = clock;
     render();
     const at = [...don].findIndex((c, i) => c !== citizen[i]);
     return don === citizen ? 'the same' : `${don.slice(Math.max(0, at - 80), at + 80)} | ${citizen.slice(Math.max(0, at - 80), at + 80)}`;
