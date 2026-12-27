@@ -98,12 +98,13 @@ async function closePicker() {
   picker.classList.add('closing');
   const row = $('.mats'), [a, b] = row.querySelectorAll('.mat');
   row.scrollTo({ left: front * (b.offsetLeft - a.offsetLeft), behavior: 'instant' }); // a phone's page shows the game seen last
-  await (mats ? mats.hide() : new Promise(done => setTimeout(done, reducedMotion() ? 0 : 180)));
+  const broken = new Promise(done => document.addEventListener('site:flat', done, { once: true })); // the way back never ends then
+  await (mats ? Promise.race([mats.hide(), broken]) : new Promise(done => setTimeout(done, reducedMotion() ? 0 : 180)));
   picker.close();
 }
 picker.addEventListener('cancel', e => { e.preventDefault(); closePicker(); });
 picker.addEventListener('close', () => { document.body.classList.remove('picking'); mats?.leave(); mats = null; });
-document.addEventListener('site:flat', () => { mats = null; picker.classList.replace('live', 'flat'); if (picker.open) { measure(); turnTo(front, false); } });
+document.addEventListener('site:flat', () => { mats = null; picker.classList.remove('live'); picker.classList.add('flat'); if (picker.open) { measure(); turnTo(front, false); } });
 
 function startRoom() {
   if (leaving) return;

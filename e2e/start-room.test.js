@@ -144,12 +144,21 @@ test('with its animations on, a press at once still opens the right room', async
   await lobby(page, 'spy');
 });
 
-test('with the live 3D: the mats come into the choice and go back, and tiles take over if the 3D breaks', async t => {
-  const browser3d = browser.browserType().name() === 'chromium' ? await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }) : browser;
-  const page = await guest(browser3d, server, 'Danil', 'desktop', { viewport: { width: 640, height: 480 }, reducedMotion: 'reduce' });
-  t.after(() => browser3d === browser ? page.context().close() : browser3d.close());
+/** The home page with its live 3D, drawn without a graphics card. */
+async function home3d(t, options) {
+  const own = browser.browserType().name() === 'chromium'; // the others draw it as they are
+  const b = own ? await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }) : browser;
+  const page = await guest(b, server, 'Danil', 'desktop', { viewport: { width: 640, height: 480 }, reducedMotion: 'reduce', ...options });
+  t.after(() => own ? b.close() : page.context().close());
+  await adult(page);
   await page.goto(server.url + '/?3d');
   await page.waitForFunction(() => Site.mats, null, { timeout: 60000 });
+  return page;
+}
+const lose3d = () => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+
+test('with the live 3D: the mats come into the choice and go back', async t => {
+  const page = await home3d(t);
   await page.click('#createBtn');
   await page.locator('#newRoom.live > canvas').waitFor();
   await page.click('#newRoomNext');
@@ -165,14 +174,34 @@ test('with the live 3D: the mats come into the choice and go back, and tiles tak
   assert.equal(await page.locator('.home-hero canvas').count(), 1);
   await page.click('#createBtn');
   await page.locator('#newRoom.live > canvas').waitFor();
-  await page.evaluate(() => document.querySelector('#newRoom > canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
-  await page.locator('#newRoom.flat .front .nr-tile').waitFor();
-  assert.equal(await page.locator('#newRoom canvas').count(), 0);
-  await page.click('#newRoomNext');
-  const id = await front(page);
-  await page.click('#newRoomGo');
-  await lobby(page, id);
 });
+
+for (const when of ['opens', 'is open', 'closes']) {
+  test(`the 3D breaks while the choice ${when}: tiles take over, and nothing is stuck`, async t => {
+    const page = await home3d(t, { reducedMotion: 'no-preference' });
+    const broken = page.evaluate(() => new Promise(done => document.addEventListener('site:flat', () => done(), { once: true })));
+    if (when === 'opens') await page.evaluate(`document.querySelector('#createBtn').click(); (${lose3d})()`);
+    else {
+      await page.click('#createBtn');
+      await page.locator('#newRoom.live > canvas').waitFor();
+      if (when === 'is open') await page.evaluate(lose3d);
+      else {
+        await page.evaluate(`document.querySelector('#newRoomClose').click(); (${lose3d})()`);
+        await page.locator('#newRoom').waitFor({ state: 'hidden', timeout: 5000 });
+        await page.click('#createBtn');
+      }
+    }
+    await broken;
+    await page.waitForTimeout(1200); // whatever the opening still waited for is over
+    assert.equal(await page.locator('#newRoom canvas').count(), 0);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.front .nr-tile')).opacity), '1');
+    assert.equal(await page.evaluate(() => document.querySelector('#newRoom').className), 'new-room flat');
+    await page.click('#newRoomNext');
+    const id = await front(page);
+    await page.click('#newRoomGo');
+    await lobby(page, id);
+  });
+}
 
 test('the games below still lead to their pages, not to a room', async t => {
   const page = await home(t);

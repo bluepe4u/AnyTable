@@ -58,7 +58,7 @@ async function start() {
     mount(canvas);
     await Promise.all([load([...new Set(Object.values(PIECES).flat())]), fonts(words())]);
   } catch (e) { console.warn('No 3D here, the picture stays:', e.message); canvas.remove(); return; }
-  onFail(() => { gone = true; heroEl.classList.remove('has-3d'); canvas.remove(); Site.mats = null; document.dispatchEvent(new Event('site:flat')); });
+  onFail(() => { gone = true; heroEl.classList.remove('has-3d'); canvas.remove(); pick.leave(); Site.mats = null; document.dispatchEvent(new Event('site:flat')); });
   view = lay(words(), kind()); seenAs = shape(); await warm().catch(() => {}); // without it the first frame just takes longer
   look();
   for (const el of [strip, window]) el.addEventListener('scroll', () => hold(), { passive: true });
