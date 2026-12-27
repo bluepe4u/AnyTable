@@ -315,10 +315,10 @@ function lay(w, h, [a, b, c, d]) {
   const g = (sx * dy2 - dx2 * sy) / det, i = (dx1 * sy - sx * dy1) / det;
   return `matrix3d(${[(b[0] - a[0] + g * b[0]) / w, (b[1] - a[1] + g * b[1]) / w, 0, g / w, (d[0] - a[0] + i * d[0]) / h, (d[1] - a[1] + i * d[1]) / h, 0, i / h, 0, 0, 1, 0, a[0], a[1], 0, 1].map(v => +v.toFixed(9)).join()})`;
 }
-const P = new T.Vector3(); let laid = '';
+const P = new T.Vector3(); let laid = '', fades = [0, 0];
 function overlay() {
   if (!up || !world.visible) return;
-  const ox = canvas.offsetLeft, oy = canvas.offsetTop, w = boardEl.clientWidth, h = boardEl.clientHeight, on = (x, y, z) => { const p = project(P.set(x, y, z)); return [p[0] + ox, p[1] + oy]; };
+  const ox = canvas.offsetLeft, oy = canvas.offsetTop, right = ox + canvas.clientWidth, bottom = oy + canvas.clientHeight, w = boardEl.clientWidth, h = boardEl.clientHeight, on = (x, y, z) => { const p = project(P.set(x, y, z)); return [p[0] + ox, p[1] + oy]; };
   const m = lay(w, h, [on(-HALF, TOP, -HALF), on(HALF, TOP, -HALF), on(HALF, TOP, HALF), on(-HALF, TOP, HALF)]);
   if (m !== laid) { laid = m; squares.style.transform = m; }
   for (const [pid, { obj }] of pawns) {
@@ -326,6 +326,8 @@ function overlay() {
     const [x, y] = on(obj.position.x, TOP + obj.position.y + .98, obj.position.z), near = (on(obj.position.x + 1, TOP + obj.position.y + .98, obj.position.z)[0] - x) / w * 13.3; // 1 with the whole board in view
     const spot = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -62%) scale(${Math.max(1, near).toFixed(2)})`;
     if (el.spot !== spot || !el.style.transform) el.style.transform = el.spot = spot;
+    const seen = x - ox > fades[0] / 2 && right - x > fades[1] / 2 && y - oy > 12 && bottom - y > 12;
+    el.style.opacity = seen ? '' : '0'; // a piece outside the close view: no face floating beside the board
   }
   if (follow && halo.visible) halo.position.set(follow.obj.position.x, .07, follow.obj.position.z);
 }
@@ -339,7 +341,8 @@ function spread() {
   const at = boardEl.getBoundingClientRect(), room = [at.left, innerWidth - at.right];
   const [x, y] = boardEl.clientWidth > 560 || Math.min(...room) > 70 ? [60, 60] : [10, 24];
   Object.assign(canvas.style, { left: `${-x}px`, top: `${-y}px`, width: `calc(100% + ${2 * x}px)`, height: `calc(100% + ${2 * y}px)` });
-  room.forEach((r, i) => canvas.style.setProperty(i ? '--fade-right' : '--fade-left', r - x < 12 ? '0px' : x > 20 ? '40px' : '24px'));
+  fades = room.map(r => r - x < 12 ? 0 : x > 20 ? 40 : 24);
+  canvas.style.setProperty('--fade-left', `${fades[0]}px`); canvas.style.setProperty('--fade-right', `${fades[1]}px`);
 }
 function look(p, glide = 900) {
   spread();
@@ -373,7 +376,7 @@ async function on() {
 function off() {
   run++; up = false; world.visible = false; light.at = null; api.skip(); view3d = null; // eslint-disable-line no-global-assign
   body.classList.remove('board-3d', 'board-soon'); squares.style.transform = ''; canvas?.remove();
-  if (state && state.game && BOARD) { for (const el of document.querySelectorAll('#tokens .token')) el.style.transform = ''; renderTokens(); fitNames(); }
+  if (state && state.game && BOARD) { for (const el of document.querySelectorAll('#tokens .token')) el.style.transform = el.style.opacity = ''; renderTokens(); fitNames(); }
 }
 const wanted = () => store.get(FLAT_KEY) !== 'on';
 function button(there) { viewBtn.classList.toggle('hidden', !there); viewBtn.classList.toggle('on', wanted()); viewBtn.setAttribute('aria-pressed', String(wanted())); }

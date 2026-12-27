@@ -190,6 +190,13 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   await host.locator('#buyBtn').waitFor();
   await checkBoard(host, 6);
   assert.ok(Math.abs(await boardWidth(host) - whole) < 1, 'and shows the whole board again');
+  // a corner without pieces (`view3d.look` is what the zoom calls): their faces must not float beside the board
+  const faces = shown => host.waitForFunction(on => { const all = [...document.querySelectorAll('#tokens .token')]; return all.length > 1 && all.every(el => el.style.opacity === on); }, shown ? '' : '0');
+  await faces(true);
+  await host.evaluate(() => view3d.look({ x: 0, y: 0, size: 5 }, 0));
+  await faces(false);
+  await host.evaluate(() => view3d.look(null, 0));
+  await faces(true);
   await host.tap('#buyBtn');
   await host.locator('#rollBtn').waitFor();
 
