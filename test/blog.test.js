@@ -3,16 +3,15 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
+const { tempStore } = require('./temp-store');
 const { BlogStore, renderPost, renderIndex, rss, slugify } = require('../src/blog');
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'blog-'));
 const BASE = 'https://bluepeau.club';
 
-test('blog: slugs, drafts, publishing, translations', () => {
+test('blog: slugs, drafts, publishing, translations', t => {
   assert.strictEqual(slugify('Правила игры в Мафию: все роли!'), 'pravila-igry-v-mafiyu-vse-roli');
-  const blog = new BlogStore(tmp());
+  const blog = tempStore(t, 'blog-').open(BlogStore);
   const en = blog.upsert({ title: 'Poker hand rankings', lang: 'en', body: 'Intro text.\n\n## Hands', group: 'poker-hands', game: 'poker' }, 'u1');
   assert.strictEqual(en.slug, 'poker-hand-rankings');
   assert.strictEqual(en.status, 'draft');
@@ -44,8 +43,8 @@ test('blog: slugs, drafts, publishing, translations', () => {
   assert.throws(() => blog.upsert({ title: 'x', slug: 'ru' }), /err\.blog\.slug/);
 });
 
-test('blog: an article can\'t carry scripts', () => {
-  const blog = new BlogStore(tmp());
+test('blog: an article can\'t carry scripts', t => {
+  const blog = tempStore(t, 'blog-').open(BlogStore);
   const p = blog.upsert({ title: 'X', status: 'published', body: '<script>alert(1)</script>\n\n[click](javascript:alert(1)) [out](https://example.com) [in](/poker/)\n\n</script><img src=x onerror=alert(1)>' });
   const html = renderPost(blog, p, BASE);
   const body = html.slice(html.indexOf('blog-body'));
@@ -59,12 +58,12 @@ test('blog: an article can\'t carry scripts', () => {
   assert.ok(renderPost(blog, q, BASE).includes('&lt;b&gt;&quot;bold&quot;&lt;/b&gt;'));
 });
 
-test('blog: articles from content/blog are added once, and stay deleted', () => {
-  const dir = tmp();
+test('blog: articles from content/blog are added once, and stay deleted', t => {
+  const { dir, open } = tempStore(t, 'blog-');
   const content = path.join(dir, 'content');
   fs.mkdirSync(content);
   fs.writeFileSync(path.join(content, 'a.md'), '---\nslug: first-post\nlang: ru\ntitle: Первая\ngame: mafia\ntags: a, b\n---\nТекст статьи.\n');
-  const blog = new BlogStore(dir);
+  const blog = open(BlogStore);
   assert.strictEqual(blog.seedFrom(content), 1);
   const p = blog.bySlug('first-post');
   assert.strictEqual(p.status, 'published');
@@ -72,13 +71,13 @@ test('blog: articles from content/blog are added once, and stay deleted', () => 
   assert.strictEqual(blog.seedFrom(content), 0);
   blog.remove(p.id);
   blog.saveNow();
-  const again = new BlogStore(dir);
+  const again = open(BlogStore);
   assert.strictEqual(again.seedFrom(content), 0);
   assert.strictEqual(again.bySlug('first-post'), undefined);
 });
 
-test('blog: the real articles in content/blog parse and publish', () => {
-  const blog = new BlogStore(tmp());
+test('blog: the real articles in content/blog parse and publish', t => {
+  const blog = tempStore(t, 'blog-').open(BlogStore);
   const n = blog.seedFrom(path.join(__dirname, '..', 'content', 'blog'));
   assert.ok(n >= 4);
   for (const p of blog.published()) {
@@ -88,13 +87,13 @@ test('blog: the real articles in content/blog parse and publish', () => {
   }
 });
 
-test('blog: a shipped article follows its file until someone edits it', async () => {
-  const dir = tmp();
+test('blog: a shipped article follows its file until someone edits it', async t => {
+  const { dir, open } = tempStore(t, 'blog-');
   const content = path.join(dir, 'content');
   fs.mkdirSync(content);
   const file = path.join(content, 'a.md');
   fs.writeFileSync(file, '---\nslug: rules\ntitle: Rules\n---\nVersion one.\n');
-  const blog = new BlogStore(dir);
+  const blog = open(BlogStore);
   blog.seedFrom(content);
   fs.writeFileSync(file, '---\nslug: rules\ntitle: Rules\n---\nVersion two.\n');
   await new Promise(r => setTimeout(r, 5));
