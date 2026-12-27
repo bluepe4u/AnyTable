@@ -161,4 +161,4 @@
 /* ---------- 7. streamer mode ---------- */
 .ds.on-mafia.streamer-night #table .seat-head { filter: blur(6px); }
 .ds.on-mafia.streamer-night #table .seat { filter: none; }
-.ds.on-mafia.secret-window { background: var(--floor); --floor: #242060; } .ds.on-mafia.secret-window .secret-head { color: #fff; background: none; border: 0; padding: 4px 6px; } .secret-window .secret-head .muted { color: #dcd9ff; }
+.ds.on-mafia.secret-window { --floor: #242060; } .ds.on-mafia.secret-window .secret-head { color: #fff; }
