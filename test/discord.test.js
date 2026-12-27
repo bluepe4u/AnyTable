@@ -276,3 +276,16 @@ test("a channel gets its house rules back in its next Activity, another channel 
   assert.strictEqual((await pick('i-odd-instance', 'mono')).kept, false);
   assert.ok(![...kv.map].some(e => /gc-|"?5678-9012/.test(JSON.stringify(e))), "the channel's number is not kept");
 });
+
+test('an Activity that was open before its id was hashed keeps its table', async t => {
+  const { rooms, kv, call } = await site(t);
+  const { token } = await call('login', null, { code: 'code-111111111111111111-Dana' });
+  const instance = 'i-1234-gc-5678-9012';
+  rooms.set('spy:OLD1', { phase: 'lobby', players: [] });
+  await kv.set(`discord:room:${instance}`, JSON.stringify({ game: 'spy', code: 'OLD1' }), 60);
+  assert.strictEqual((await call(`room?instance=${instance}`, token)).room.code, 'OLD1');
+  assert.strictEqual((await call('room', token, { instance, game: 'mafia' })).room.code, 'OLD1', 'no second table beside it');
+  const next = (await call('room', token, { instance, game: 'mafia', was: 'OLD1' })).room;
+  assert.strictEqual(next.game, 'mafia');
+  assert.strictEqual((await call(`room?instance=${instance}`, token)).room.code, next.code, 'the new one counts from then on');
+});

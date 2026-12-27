@@ -264,14 +264,18 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
     const instanceOf = v => {
       if (typeof v !== 'string' || !/^[\w-]{4,128}$/.test(v)) throw new GameError('err.invalidTarget');
       // Discord's id names the server and the channel: we keep what can't be read back
-      return `discord:room:${crypto.createHash('sha256').update(v).digest('hex')}`;
+      return {
+        key: `discord:room:${crypto.createHash('sha256').update(v).digest('hex')}`,
+        // until 27 December 2026 the id itself was the key, for ROOM_TTL; can go in 2027
+        old: `discord:room:${v}`,
+      };
     };
     // `players`: the people there now (bots are always there). `join`: a room to go straight into;
     // a game everyone has left is one only for those who still have a seat in it. `wait`: whoever
     // picked this game isn't in yet, and the first one in is the host. `kept`: it began with the
     // channel's house rules
-    async function roomOf(key, user) {
-      const saved = JSON.parse((await kv().get(key)) || 'null');
+    async function roomOf(instance, user) {
+      const saved = JSON.parse((await kv().get(instance.key)) || (await kv().get(instance.old)) || 'null');
       const info = saved && GAMES[saved.game] && gameInfo(saved.game, saved.code);
       if (!info) return null;
       const { game, code, by, at, kept = false } = saved;
@@ -285,7 +289,7 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
     app.post('/api/discord/login', api(async req => {
       // Discord's servers share a few addresses, so this only stops a flood
       await throttle(`discord:${req.ip}`, 300, 60);
-      const key = req.body.instance ? instanceOf(req.body.instance) : null;
+      const instance = req.body.instance ? instanceOf(req.body.instance) : null;
       const { me, accessToken } = await identify(req.body.code);
       const user = accountFor(me);
       picture(user, me).then(isNew => isNew && refreshUser(user.id), e => console.error(`A Discord picture didn't load: ${e.message}`)); // nobody waits for it
@@ -293,7 +297,7 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
       const old = bearer(req);
       const token = users.byToken(old) === user ? old : users.newSession(user);
       // Discord's own token goes back to the same player's app, which asks for it; we don't keep it
-      return { token, user: users.selfProfile(user), accessToken, room: key && await roomOf(key, user) };
+      return { token, user: users.selfProfile(user), accessToken, room: instance && await roomOf(instance, user) };
     }));
 
     // How long the start took, step by step: a line in the log, with no word on who it was. Nobody
@@ -316,19 +320,19 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
     // that room instead of a second one
     app.post('/api/discord/room', api(async req => {
       const user = currentUser(req);
-      const key = instanceOf(req.body.instance);
+      const instance = instanceOf(req.body.instance);
       const game = String(req.body.game || '');
       if (!Object.hasOwn(GAMES, game)) throw new GameError('err.invalidTarget');
       await throttle(`discord:room:${user.id}`, 20, 600);
-      return locked(key, async () => {
-        const now = await roomOf(key, user);
+      return locked(instance.key, async () => {
+        const now = await roomOf(instance, user);
         if (now && now.code !== (req.body.was || null)) return { room: now };
         if (now && running(now)) throw new GameError('err.tableBusy');
         const channel = rulesKey(req.body.instance), rules = (await rulesAt(channel))[game];
         const code = createRoom(game, rules);
         if (channel) await kv().set(roomKey(game, code), channel, ROOM_TTL);
-        await kv().set(key, JSON.stringify({ game, code, by: user.id, at: Date.now(), kept: !!rules }), ROOM_TTL);
-        return { room: await roomOf(key, user) };
+        await kv().set(instance.key, JSON.stringify({ game, code, by: user.id, at: Date.now(), kept: !!rules }), ROOM_TTL);
+        return { room: await roomOf(instance, user) };
       });
     }));
   }
