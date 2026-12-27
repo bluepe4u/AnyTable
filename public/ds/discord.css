@@ -76,7 +76,6 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .ds #lobby .lobby-players { flex: 0 1 auto; min-height: 0; padding: 16px 20px 14px; }
   .ds #lobby .lobby-players .card-head { margin-bottom: 10px; } .ds #lobby .lobby-setup > .card-head h2 { font-size: 1.35rem; }
   .ds #lobby .lobby-right { justify-content: flex-end; } /* the start is always at the same place, in line with the players */
-  .ds #lobby .lobby-chat { display: none; } /* the channel has its own */
   .ds #lobby .lobby-setup { flex: 0 1 auto; min-height: 0; padding: 0 22px 20px; }
   .ds #lobby .lobby-setup > .card-head { margin: 0 0 14px; padding: 16px 0 0; }
   .ds #lobby .lobby-go { order: 5; flex: none; padding: 14px 16px; } /* under the setup, whatever ds.css does on narrow pages */
@@ -200,7 +199,7 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 
 /* the windows are as wide as Discord's, so what they say fits side by side */
 .dc .overlay { padding: 16px; } .dc .sheet { max-height: calc(100dvh - 32px); }
-.dc :is(#rules, #houseRules, #results:has(.res-more)) > .sheet { width: min(1240px, 100%); }
+.dc :is(#rules, #results:has(.res-more)) > .sheet { width: min(1240px, 100%); }
 @media (min-width: 901px) {
   .dc #rules > .sheet { height: calc(100dvh - 32px); } .dc #rules .sheet-body { display: flex; flex-direction: column; } .dc #rules .sheet-body > * { flex: none; }
   .dc #rules .rules-body { flex: 0 1 auto; height: calc(100% - 66px); columns: 3; column-gap: 34px; font-size: .97rem; } .dc #rules .rules-body.paged { height: calc(100% - 110px); }
@@ -236,34 +235,19 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 }
 .dc .res-more { overflow: hidden; } .dc #resultsTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } @media (max-height: 500px) { .dc #resultsTitle { -webkit-line-clamp: 1; } .dc.spyfall #game[data-stage="ended"] .sp-say :is(h1, h2) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
 
-/* the lobby: the rules in short, and a window with all of them */
-.ds.dc #lobby .lobby-setup .summary { display: flex; } .dc:has(#hostSettings.hidden) :is(#gameLength, #openRules) { display: none; }
-.dc[data-phase="lobby"]:has(#houseRules:not(.hidden)) .topbar { z-index: auto; } /* the window is part of the lobby, and has to cover the bar */
-.dc #lobby .react-slot { display: none; } /* the channel is right there, and the players need the room */
-.dc #gameLength { margin-bottom: 14px; } .dc #openRules { width: 100%; margin-top: 16px; min-height: 48px; }
-.dc .dc-cast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; } .dc .dc-cast .ccard { cursor: default; min-height: 0; height: 74px; }
-@media (min-width: 901px) {
-  .dc #houseRules #hostSettings .grid2:not(.settings-rest) { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-  .dc #houseRules .grid2.settings-rest { display: block; } .dc #houseRules .settings-rest > .checks:first-child { margin-bottom: 24px; }
-  .dc #houseRules :is(.checks.settings-rest, .settings-rest > .checks) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 28px; align-items: start; }
-  /* Kingdoms: its three groups of numbers stand side by side, the wonders have a page to themselves */
-  .dc #houseRules #settingsBox { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 2fr); column-gap: 28px; } .dc #houseRules #settingsBox > * { grid-column: 1 / -1; }
-  .dc #houseRules #settingsBox > :is(h3:nth-of-type(2), h3:nth-of-type(2) + .num-grid) { grid-column: 1; } .dc #houseRules #settingsBox > :is(h3:nth-of-type(3), h3:nth-of-type(3) + .num-grid) { grid-column: 2; } .dc #houseRules #settingsBox > :is(h3:nth-of-type(4), h3:nth-of-type(4) + .num-grid) { grid-column: 3; }
-  .dc #houseRules #settingsBox > h3:is(:nth-of-type(2), :nth-of-type(3), :nth-of-type(4)) { grid-row: 4; } .dc #houseRules #settingsBox > .num-grid { grid-row: 5; grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); }
-  .dc #houseRules .uniq-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .dc #houseRules .uniq { padding: 7px 9px; } .dc #houseRules .uniq-text { line-height: 1.2; } .dc #houseRules .rank-list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-}
+/* the lobby */
+.dc #lobby :is(.react-slot, .lobby-chat, .lobby-tabs) { display: none; } /* the channel is right there, and the players need the room */
+.dc #gameLength { margin-bottom: 14px; }
+.dc .cast { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .dc .cast .ccard { height: 74px; }
 
 /* the panels beside the tables */
 .dc.mono .player-menu { max-height: calc(100dvh - 24px); }
 .ds.on-mafia.dc .sidebar { overflow: visible; margin: 0; padding: 0; height: 100%; min-height: 0; display: flex; flex-direction: column; } .ds.on-mafia.dc .sidebar > * { flex: none; }
 .ds.on-mafia.dc .sidebar > .grow { flex: 1 1 0; min-height: 180px; } .ds.on-mafia.dc #privateBox { flex: 0 1 auto; min-height: 92px; display: flex; flex-direction: column; } .dc #privateLog { max-height: 118px; }
 .ds.on-mafia.dc .host-panel { padding: 10px 14px; } .ds.on-mafia.dc .host-panel :is(h3, p) { display: none; } .ds.on-mafia.dc #hostButtons { gap: 8px; flex-wrap: nowrap; } .ds.on-mafia.dc #hostButtons button { flex: 1 1 0; min-width: 0; padding: 6px 10px; line-height: 1.2; }
-.dc.spyfall #game[data-stage="ended"] .sp-tabs { display: none; } .dc.spyfall #game[data-stage="ended"] .sp-right .sp-panel:has(#spyPlayers) { display: block; }
-.dc #settingsMenu .tools { padding: 10px; margin: 0; background: none; box-shadow: none; border-top: 2px solid var(--border); border-radius: 0; }
-.dc .sp-tabbed { display: flex; flex-direction: column; min-height: 0; } .dc .sp-tabs { flex: none; margin-bottom: 12px; } .dc .sp-panel { flex: 1 1 0; min-height: 0; padding: 0; }
-.dc .sp-panel :is(h2, .small-text) { display: none; } .dc .sp-panel .card-head { position: absolute; clip-path: inset(50%); }
-.dc .sp-right:not([data-show="0"]) .sp-places, .dc .sp-right:not([data-show="1"]) .sp-panel:has(#spyPlayers), .dc .sp-right:not([data-show="2"]) #historyBox { display: none; }
-.dc .sp-tabbed:has(#historyBox.hidden) .sp-tabs button:last-child { display: none; }
+.dc.spyfall #game[data-stage="ended"] .sp-tabs { display: none; }
+.dc .sp-tabbed { display: flex; flex-direction: column; min-height: 0; } .dc .sp-tabs { flex: none; } .dc .sp-panel { flex: 1 1 0; min-height: 0; }
+.dc .sp-places .small-text { display: none; }
 
 /* ---------- 8. phones ----------
    One screen, too: a table's parts are tabs (tabs() in discord.js), at the bottom of an upright phone and
@@ -287,8 +271,6 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .dc .overlay { padding: 10px; } .dc .sheet { max-height: calc(100dvh - 20px); } .dc .sheet-head { padding: 10px 14px; gap: 8px; } .ds.dc .sheet-head h2 { flex: 1 1 0; min-width: 0; font-size: 1.15rem; } .ds.dc .sheet-head > button { min-height: 38px; padding: 5px 11px; font-size: var(--t-small); } .dc .sheet-body { padding: 14px; }
   .dc :is(.res-list, .res-more).dc-fit { overflow: visible; } .dc .res-more { margin-top: 12px; } .dc #resultsBody .results { gap: 6px; } .dc #resultsBody .results li { padding-block: 5px; } .dc .res-foot { padding-block: 10px; }
   .dc #rules > .sheet { height: calc(100dvh - 20px); } .dc #rules .sheet-body { display: flex; flex-direction: column; } .dc #rules .sheet-body > .tabs { flex: none; margin-bottom: 10px; } .dc #rules .tabs button { padding: 6px 8px; min-height: 40px; font-size: var(--t-small); } .dc #rules .rules-body { flex: 1 1 0; font-size: .9375rem; line-height: 1.45; } .dc .rules-body > :first-child { margin-top: 0; }
-  .dc #houseRules .field-hint, .dc #houseRules .uniq-text { display: none; } .dc #houseRules .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; } .dc #houseRules input:is([type="number"], [type="text"]) { min-height: 42px; }
-  .dc #houseRules .uniq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dc #houseRules .uniq { grid-template-rows: auto; align-items: center; padding: 6px 8px; min-height: 40px; font-size: var(--t-small); }
   .ds.dc .profile-tabs { flex-wrap: wrap; overflow: visible; } .ds.dc .profile-tabs button { padding-inline: 8px; font-size: var(--t-small); }
   .dc .chooser-body .ccard.full { width: min(460px, 100%); padding: 10px 12px 12px 118px; min-height: 132px; } .dc .chooser-body .ccard.full .cc-art { position: absolute; left: 8px; top: 8px; width: 98px; height: 116px; border-radius: 12px; } .dc .chooser-body .ccard.full :is(.cc-name, .cc-text, .cc-income) { margin-inline: 0; }
 
@@ -363,7 +345,6 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .ds.dc:not([data-phase="lobby"], [data-phase="home"]) .dc-games-btn { width: 44px; padding: 0; font-size: 0; } .ds.dc:not([data-phase="lobby"], [data-phase="home"]) .dc-games-btn::before { content: '←'; font-size: 1.15rem; }
   .ds.dc #settingsMenu:not(.hidden):has(.tools) { display: grid; grid-template-columns: 1fr 1fr; width: 500px; align-items: start; } .dc #settingsMenu:has(.tools) > * { grid-column: 1; } .dc #settingsMenu .tools { grid-column: 2; grid-row: 1 / span 8; border: 0; }
   .dc #rules .rules-body { columns: 2; column-gap: 26px; flex: none; height: calc(100% - 50px); } .dc #rules .rules-body.paged { height: calc(100% - 94px); } .dc .rules-body :is(li, p) { break-inside: avoid; } .dc .rules-body h3 { break-after: avoid; } .dc .sheet-head { padding-block: 6px; }
-  .dc #houseRules .grid2 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .dc #houseRules .uniq-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .dc #houseRules .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
   .dc .sq-card { display: grid; grid-template-columns: 1fr 1fr; align-content: start; width: min(640px, 100%); max-height: calc(100dvh - 20px); padding-bottom: 12px; } .dc .sq-card > * { grid-column: 2; } .dc .sq-card > .sq-head { grid-column: 1 / -1; padding: 10px; } .dc .sq-card > .rent-table { grid-column: 1; grid-row: 2 / span 9; align-self: start; font-size: .8125rem; } .dc .sq-card .rent-table td { padding: 2px 0; } .dc .sq-card:not(:has(.rent-table)) > * { grid-column: 1 / -1; }
   .dc .sq-card #sqClose { justify-self: center; } .dc #resultsBody .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 8px; } .dc #resultsBody .results li { min-width: 0; padding: 3px 10px; } .dc .sheet-body#resultsBody { padding-block: 8px; } .dc .res-foot { padding-block: 7px; }
   .dc #resultsBody .results:has(> :nth-child(9)) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 7px; } .dc #resultsBody .results:has(> :nth-child(9)) li { min-height: 0; padding: 1px 8px; gap: 6px; } .dc #resultsBody .results:has(> :nth-child(9)) :is(.avatar, .res-place) { width: 24px; height: 24px; } .dc #resultsBody .results:has(> :nth-child(9)) b { font-size: var(--t-small); }
@@ -400,7 +381,7 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .ds.dc #lobby .swatch { flex: 0 1 26px; min-width: 0; padding: 0; border-width: 2px; } .ds.dc #lobby #gameLength button { font-size: var(--t-min); padding-inline: 4px; white-space: nowrap; }
   .dc #lobby .piece-box { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .dc #lobby .piece-box h3 { margin: 0; font-size: var(--t-small); white-space: nowrap; } .dc #lobby .pieces { flex: 1 1 0; min-width: 0; gap: 5px; flex-wrap: nowrap; } .dc.mono #lobby .lobby-left:has(li:nth-child(7)) ~ .lobby-right .summary { max-height: 24px; } .dc.mono #lobby .list:has(> :nth-child(7)) li { min-height: 38px; padding-block: 1px; } .dc #lobby .swatch { width: 22px; height: 26px; min-height: 26px; min-width: 0; } .dc #lobby .lobby-right { flex: none; }
   .dc #lobby .table-stage { flex: 1 1 0; height: auto; min-height: 0; margin: 0; container-type: size; } @container (max-height: 96px) { .dc #lobby .table-stage > * { display: none; } }
-  .dc #lobby .lobby-players { flex: 0 1 auto; min-height: 0; padding: 12px 14px; } .dc #lobby .lobby-chat { display: none; }
+  .dc #lobby .lobby-players { flex: 0 1 auto; min-height: 0; padding: 12px 14px; }
   .dc #lobby .lobby-setup { padding: 12px 14px; } .dc #lobby .lobby-setup .card-head { margin: 0 0 8px; padding: 0; } .dc #lobby .lobby-setup .muted { display: none; }
   .dc #lobby .lobby-go { order: 5; flex: none; } .dc #lobby .lobby-acts { position: static; margin: 0; padding: 0; background: none; box-shadow: none; }
 }
@@ -413,11 +394,11 @@ body:has(#shell .dc-mats) { background: #f7604f; }
   .dc #lobby .lobby-seats { gap: 8px; } .dc #lobby .lobby-seats button { min-height: 36px; }
   .dc #lobby .list .tag.host { font-size: 0; padding: 2px 5px; } .dc #lobby .list .tag.host::before { content: '★'; font-size: .75rem; }
   .dc #lobby .summary { gap: 5px; max-height: 83px; overflow: hidden; } .dc #lobby .summary li { max-width: 100%; height: 24px; padding: 3px 9px; font-size: var(--t-min); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dc #lobby .seg button { min-height: 38px; } .dc #lobby #openRules { margin-top: 10px; min-height: 42px; }
-  .dc #lobby .dc-cast { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 8px; } .dc #lobby .dc-cast .ccard { height: 44px; min-height: 0; padding: 3px 2px; } .dc #lobby .dc-cast .cc-name { display: none; } .dc #lobby .dc-cast .cc-art { inset: 0; border-radius: 10px; }
+  .dc #lobby .cast { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 8px; } .dc #lobby .cast .ccard { height: 44px; min-height: 0; padding: 3px 2px; } .dc #lobby .cast .cc-name { display: none; } .dc #lobby .cast .cc-art { inset: 0; border-radius: 10px; }
 }
 @media (max-height: 500px) {
   .dc #lobby .lobby-setup { padding: 0 14px 12px; } .dc #lobby .lobby-setup .muted { display: none; } .dc #lobby .summary { max-height: 54px; } .dc #lobby .list li { min-height: 38px; }
-  .dc #lobby .seg button { min-height: 34px; } .dc #lobby #gameLength { margin-bottom: 8px; } .dc #lobby .lobby-setup > .card-head { margin-bottom: 6px; } .dc #lobby #openRules { margin-top: 7px; min-height: 36px; padding-block: 4px; } .dc #lobby .dc-cast .ccard { height: 36px; } .dc.mono #lobby .summary { max-height: 24px; } .dc.mono #lobby .list li { min-height: 32px; padding-block: 1px; } .dc.mono #lobby .list { gap: 4px 6px; } .dc.mono #lobby .lobby-players { padding-block: 7px; } .dc.mono #lobby .lobby-players .card-head { margin-bottom: 4px; } .dc.mono #lobby .list li button { width: 30px; min-width: 30px; min-height: 30px; height: 30px; } .dc.mono #lobby .list li .avatar { width: 24px; height: 24px; } .dc.mono #lobby .piece-box { margin-top: 6px; } .dc.mono #lobby .piece-box h3 { display: none; } .dc.mono #lobby .lobby-seats button { min-height: 32px; } .dc.mono #lobby .swatch { width: 24px; height: 24px; min-height: 24px; }
+  .dc #lobby .seg button { min-height: 34px; } .dc #lobby #gameLength { margin-bottom: 8px; } .dc #lobby .lobby-setup > .card-head { margin-bottom: 6px; } .dc #lobby #openRules { margin-top: 7px; min-height: 36px; padding-block: 4px; } .dc #lobby .cast .ccard { height: 36px; } .dc.mono #lobby .summary { max-height: 24px; } .dc.mono #lobby .list li { min-height: 32px; padding-block: 1px; } .dc.mono #lobby .list { gap: 4px 6px; } .dc.mono #lobby .lobby-players { padding-block: 7px; } .dc.mono #lobby .lobby-players .card-head { margin-bottom: 4px; } .dc.mono #lobby .list li button { width: 30px; min-width: 30px; min-height: 30px; height: 30px; } .dc.mono #lobby .list li .avatar { width: 24px; height: 24px; } .dc.mono #lobby .piece-box { margin-top: 6px; } .dc.mono #lobby .piece-box h3 { display: none; } .dc.mono #lobby .lobby-seats button { min-height: 32px; } .dc.mono #lobby .swatch { width: 24px; height: 24px; min-height: 24px; }
   .dc #lobby .lobby-players:has(li:nth-child(9)) { padding-block: 7px; } .dc #lobby .lobby-players:has(li:nth-child(9)) .card-head { margin-bottom: 4px; } .dc #lobby .list:has(> :nth-child(9)) { gap: 4px 6px; margin-bottom: 5px; } .dc #lobby .list:has(> :nth-child(9)) li { min-height: 32px; } .dc #lobby .list:has(> :nth-child(9)) li .avatar { width: 24px; height: 24px; } .dc #lobby .list:has(> :nth-child(9)) li button { width: 30px; min-width: 30px; min-height: 30px; height: 30px; } .dc #lobby .lobby-players:has(li:nth-child(9)) .lobby-seats button { min-height: 30px; padding-block: 2px; }
 }
 /* a full table on an upright phone: the votes stand under the name, beside the picture, so the Vote button keeps its place */

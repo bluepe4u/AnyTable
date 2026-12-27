@@ -58,8 +58,14 @@ const game = {
   </Fragment>
 
     <!-- lobby -->
-    <Lobby id="kingdoms" t={{ players: 'cit.players', setup: 'cit.setup', start: 'cit.start' }}>
-      <button id="resetRules" class="ghost small hidden" data-i18n="cit.set.reset" slot="setup-head"></button>
+    <Lobby id="kingdoms" t={{ players: 'cit.players', start: 'cit.start' }}>
+      <button id="resetRules" class="ghost small hidden" data-i18n="cit.set.reset" slot="rules-head"></button>
+      <div id="cast" class="cast" slot="setup"></div>
+      <div class="tabs rule-tabs" role="tablist">
+        <button type="button" role="tab" class="active" aria-selected="true" data-part="chars" data-i18n="cit.set.group.chars"></button>
+        <button type="button" role="tab" aria-selected="false" data-part="nums" data-i18n="cit.set.group.game"></button>
+        <button type="button" role="tab" aria-selected="false" data-part="uniq" data-i18n="cit.set.group.uniques"></button>
+      </div>
       <div id="settingsBox" class="settings-box"></div>
     </Lobby>
 

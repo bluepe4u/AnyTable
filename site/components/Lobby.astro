@@ -1,12 +1,16 @@
 ---
 // The lobby every game shares: a table where friends sit down (public/ds/table.js draws it), the
 // invite with the Ready and Start buttons, the list of players, and the game's settings.
-// `t` holds the translation keys that differ between games: players, setup, start.
-// Slots: pieces (under the players), chat, setup-head (next to the settings' title), the default
-// one (the settings). `share`: the game's script drives a Share button too.
+// `t` holds the translation keys that differ between games: players, start.
+// The lobby shows the rules in short, so that it fits a screen and the players stay in reach; all of
+// them open in a window of their own (common.js).
+// Slots: pieces (under the players), chat (a second tab of the players' card), setup (what is chosen
+// in the lobby itself: how long, which kind), rules-head (next to the window's title), the default
+// one (all the rules). `share`: the game's script drives a Share button too.
 import { GAMES } from '../games.js';
 const { id, t, listClass, share = false } = Astro.props;
 const game = GAMES.find(g => g.id === id);
+const chat = Astro.slots.has('chat');
 ---
 <section id="lobby" class="screen hidden">
   <div class="lobby-head">
@@ -17,7 +21,10 @@ const game = GAMES.find(g => g.id === id);
     <div class="lobby-col lobby-left">
       <div class="table-stage" data-stage="lobby" aria-hidden="true"><img src={`/ds/stills/table-${id}-lobby.webp`} alt="" loading="lazy"></div>
       <div class="card lobby-players">
-        <div class="card-head"><h2 data-i18n={t.players}></h2><span id="lobbyCount" class="count-pill"></span></div>
+        <div class="card-head"><h2 data-i18n={t.players}></h2>{chat && <div class="tabs lobby-tabs" role="tablist">
+          <button type="button" role="tab" class="active" aria-selected="true" data-lobby="players" data-i18n={t.players}></button>
+          <button type="button" role="tab" aria-selected="false" data-lobby="chat"><span data-i18n="tab.chat"></span> <span id="lobbyChatBadge" class="badge hidden"></span></button>
+        </div>}<span id="lobbyCount" class="count-pill"></span></div>
         <ul id="lobbyPlayers" class:list={['list', listClass]}></ul>
         <div class="row lobby-seats">
           <button id="addBot" class="ghost small hidden" type="button" data-i18n="bots.add"></button>
@@ -29,8 +36,8 @@ const game = GAMES.find(g => g.id === id);
           <h3 data-i18n="ui.spectators"></h3>
           <div id="spectatorList" class="spectator-list"></div>
         </div>
+        {chat && <div class="lobby-chat"><slot name="chat" /></div>}
       </div>
-      <slot name="chat" />
     </div>
     <div class="lobby-col lobby-right">
       <div class="card lobby-go">
@@ -54,9 +61,17 @@ const game = GAMES.find(g => g.id === id);
         <div id="voiceSlot"></div>
       </div>
       <div class="card lobby-setup">
-        <div class="card-head"><h2 data-i18n={t.setup}></h2><slot name="setup-head" /></div>
-        <slot />
+        <div class="card-head"><h2 data-i18n="ui.gameSetup"></h2></div>
+        <slot name="setup" />
+        <ul id="setupSummary" class="summary"></ul>
+        <button id="openRules" type="button" data-i18n="ui.houseRules.change"></button>
       </div>
+    </div>
+  </div>
+  <div id="houseRules" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="houseTitle">
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="houseTitle" data-i18n="ui.houseRules"></h2><slot name="rules-head" /><button id="houseClose" class="ghost small" type="button" data-i18n="ui.close"></button></div>
+      <div class="sheet-body"><slot /></div>
     </div>
   </div>
 </section>

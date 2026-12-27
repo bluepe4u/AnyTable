@@ -215,6 +215,12 @@ test('the start is written to the log as times only', async t => {
   assert.strictEqual(lines[1], 'Discord start (desktop, ms): script 120, ready 300; ended at picker');
   assert.strictEqual((await call('timing', null, { end: 'x\ny', marks: null })).ok, false);
   assert.strictEqual(lines.length, 2);
+  // and whether Discord takes the status for the player's profile
+  await call('timing', null, { status: 'refused', code: 5000, device: 'mobile' });
+  await call('timing', null, { status: 'on', code: 'x\ny' });
+  assert.deepStrictEqual(lines.slice(2), ['Discord status (mobile): refused 5000', 'Discord status (desktop): on']);
+  assert.strictEqual((await call('timing', null, { status: 'x\ny' })).ok, false);
+  assert.strictEqual(lines.length, 4);
 });
 
 test('names: ours are letters and digits, up to 20 with a number added', () => {
@@ -245,6 +251,17 @@ test('an Activity shares one room, also when two people pick at once', async t =
   assert.strictEqual((await call('login', null, { code: 'code-222222222222222222-Eve', instance })).room.code, a.room.code, 'the sign-in already tells');
   assert.deepStrictEqual(await Promise.all([token, eve].map(async who => (await call(`room?instance=${instance}`, who)).room.wait)), [false, true], 'whoever picked the game sits down first and is the host');
   assert.strictEqual((await call('room?instance=i-another', eve)).room, null);
+
+  // the status on a player's Discord profile is made from this answer, so it holds what the whole table
+  // sees, the same for both: anything new here must not be a secret
+  rooms.set(`${a.room.game}:${a.room.code}`, {
+    phase: 'night', round: 2, startedAt: 1767225600000, max: 12, secret: 'x',
+    players: [{ name: 'Dana', connected: true, role: 'mafia' }, { name: 'Eve', connected: false }, { name: 'Bot Anna', connected: true, bot: true }, { name: 'Gone', connected: false, left: true }],
+  });
+  const answers = await Promise.all([token, eve].map(async who => { const { join, wait, ...shared } = (await call(`room?instance=${instance}`, who)).room; return shared; }));
+  assert.deepStrictEqual(answers[0], { game: a.room.game, code: a.room.code, path: a.room.path, phase: 'night', players: ['Dana'], kept: false, seats: 2, taken: 3, max: 12, round: 2, startedAt: 1767225600000 });
+  assert.deepStrictEqual(answers[1], answers[0]);
+  rooms.set(`${a.room.game}:${a.room.code}`, { phase: 'lobby', players: [] });
 
   // a game that's on can't be taken from under its players; one they all left can
   const live = rooms.get(`${a.room.game}:${a.room.code}`);

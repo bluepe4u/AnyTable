@@ -163,6 +163,11 @@ Without both, `/discord/` doesn't exist. How it works is at the top of `src/disc
 long each start took, step by step and without names: `journalctl -u mafia | grep Discord`. Discord puts
 its own security header in place of ours, so test any idea that needs one of our headers there.
 
+A player's Discord profile shows which game is on. That needs five square pictures in the portal, under Rich
+Presence, Art Assets, named `houseruled`, `mafia`, `spy`, `tycoon` and `kingdoms`, and the player's yes when
+Discord asks. If Discord refuses our app the permission, players get in without it; the log says so
+(`Discord status`).
+
 Discord shows the games in a small wide box, so their pages look different there: `public/ds/discord.css`
 holds everything that differs, and `public/discord.js` draws the choice of games. On a computer a page is
 always laid out about 1320 by 740 and scaled to the box; a small box gets the layout of a phone held
@@ -445,6 +450,9 @@ the score sheet. Who may be heard goes through `Room.floor()` and is kept by the
   that game has moved too (`ds-game` on its body, as Tycoon and Kingdoms have). A running game borrows the page's 3D
   through `duringGame()` in `table.js`, or in `switch3d.js` with a 3D switch in the settings menu. `/design/` shows every part. The pieces are made with
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
+- On a computer every lobby and every running game is one screen, on a laptop's 1366 × 660 too: the lobby
+  names the rules in short, and `#houseRules` in `components/Lobby.astro` is the window with all of them.
+  A new setting goes into that window, a new panel into a tab; `e2e/one-screen.test.js` measures it
 - `public/` — the games' scripts, styles and pictures (vanilla JS, no build step); `public/common.js`
   holds what all the games share: login, avatars and cosmetics, turn alerts, the profile
   window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, gifts, renames,

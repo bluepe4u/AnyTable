@@ -75,87 +75,15 @@
     another.dataset.games = '';
     // the page fills the foot again and again
     new MutationObserver(() => { if (another.parentNode !== foot) foot.prepend(another); }).observe(foot, { childList: true });
-    houseRules($, say);
     panels($, say);
     tabs($, say);
     for (const box of document.querySelectorAll('.sheet-body, .rules-body, #sqCard, .lobby-players, .side-more, .tab-panel, .chat-list, .sp-panel, #privateLog, .action-panel, .cit-side .log')) Pages.add(box);
   }
 
-  // The lobby shows the rules in short. All of them open in a window of their own, as wide as Discord's,
-  // so that they are in sight together.
-  function houseRules($, say) {
-    const card = document.querySelector('.lobby-setup'), fields = $('hostSettings') || $('settingsBox');
-    const make = (tag, props) => Object.assign(document.createElement(tag), props);
-    const box = make('div', { id: 'houseRules', className: 'overlay hidden', innerHTML: '<div class="sheet"><div class="sheet-head"><h2 id="houseTitle"></h2></div><div class="sheet-body"></div></div>' });
-    box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-labelledby', 'houseTitle');
-    const head = box.querySelector('.sheet-head'), close = say(make('button', { className: 'ghost small', type: 'button' }), 'ui.close');
-    const open = say(make('button', { id: 'openRules', type: 'button' }), 'dc.rules.open');
-    say(head.firstChild, 'dc.rules');
-    if ($('resetRules')) head.append($('resetRules'));
-    head.append(close);
-    // how long a game of Tycoon is, and which Mafia: these stay in the lobby
-    if ($('gameLength')) card.append($('gameLength'));
-    if ($('setupSummary')) card.append($('setupSummary'));
-    if ($('settingsBox')) { say(card.querySelector('h2'), 'ui.gameSetup'); kingdoms(card, fields); }
-    box.querySelector('.sheet-body').append(fields);
-    card.append(open);
-    $('lobby').append(box); // still in the lobby: its styles and hints are for what's in there
-    const shut = () => { if (!box.classList.contains('hidden')) { box.classList.add('hidden'); if (open.offsetParent) open.focus(); } };
-    open.onclick = () => { box.classList.remove('hidden'); close.focus(); };
-    close.onclick = shut;
-    box.addEventListener('pointerdown', e => { if (e.target === box) shut(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
-    new MutationObserver(() => { if (document.body.dataset.phase !== 'lobby') box.classList.add('hidden'); }).observe(document.body, { attributes: true, attributeFilter: ['data-phase'] });
-  }
-  // Kingdoms has no summary of its own: the characters of this game, and what matters most in words
-  function kingdoms(card, fields) {
-    const cast = document.createElement('div'), sum = document.createElement('ul');
-    cast.className = 'dc-cast';
-    sum.className = 'summary';
-    card.append(cast, sum);
-    const draw = () => {
-      if (typeof CARDS === 'undefined' || !CARDS || !state || !state.settings) return;
-      const s = state.settings;
-      const chars = Object.entries(CARDS.rankChoices).map(([rank, all]) => (all.length > 1 ? s.chars[rank] : all[0])).filter(c => c !== 'none');
-      cast.innerHTML = chars.map(c => charHtml(c, { size: 'tile', attrs: `title="${esc(cName(c))}"`, extra: '' })).join('');
-      sum.innerHTML = [
-        `${t('cit.set.districtsToEnd')}: ${s.districtsToEnd}`, `${t('cit.set.startGold')}: ${s.startGold}`, `${t('cit.set.startCards')}: ${s.startCards}`,
-        `${t('cit.set.group.uniques')}: ${s.uniqueCount}`, `${t('cit.set.turnSeconds')}: ${s.turnSeconds ? t('mono.seconds', { n: s.turnSeconds }) : '∞'}`,
-      ].map(x => `<li>${esc(x)}</li>`).join('');
-    };
-    new MutationObserver(draw).observe(fields, { childList: true });
-    draw();
-  }
-
   // The panels beside the tables. What doesn't belong to the turn goes where it isn't in the way.
   function panels($, say) {
-    // Tycoon: the 3D switch, ending turns by itself and giving up are in the settings menu
-    const tools = document.querySelector('.panel.tools');
-    if (tools) $('settingsMenu').append(tools);
-    // Spy: the places, the points and the rounds before are three tabs of one card
-    const right = document.querySelector('.sp-right');
-    if (right) {
-      const places = right.querySelector('.sp-places'), table = $('spyPlayers').closest('.card'), past = $('historyBox');
-      const tabs = document.createElement('div');
-      tabs.className = 'tabs sp-tabs';
-      tabs.setAttribute('role', 'tablist');
-      const show = i => { right.dataset.show = i; [...tabs.children].forEach((b, n) => { b.classList.toggle('active', n === i); b.setAttribute('aria-selected', n === i); }); };
-      ['spy.locations', 'dc.points', 'spy.history'].forEach((key, i) => {
-        const b = say(document.createElement('button'), key);
-        b.type = 'button';
-        b.setAttribute('role', 'tab');
-        b.onclick = () => show(i);
-        tabs.append(b);
-      });
-      const card = document.createElement('div');
-      card.className = 'card sp-tabbed';
-      places.before(card);
-      card.append(tabs, places, table, past);
-      for (const x of [places, table, past]) x.classList.replace('card', 'sp-panel');
-      show(0);
-    }
+    // Tycoon: the bank stands with the 3D switch, ending turns by itself and giving up in the settings menu
+    if ($('bankInfo')) document.querySelector('.tools').prepend($('bankInfo'));
     // the results: who won on the left, what happened on the right
     const body = $('resultsBody'), [who, more] = ['res-list', 'res-more'].map(name => { const e = document.createElement('div'); e.className = name; Pages.add(e); return e; });
     new MutationObserver(() => {
@@ -251,8 +179,8 @@
   // The words that differ in Discord, put into the site's dictionary as soon as it is there and
   // before the page's own scripts read it. No voice of ours in Discord: the talk button is for reactions.
   function words() {
-    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'dc.rules': 'House rules', 'dc.rules.open': 'All house rules', 'dc.points': 'Points', 'dc.table': 'Table', 'dc.board': 'Board', 'dc.cities': 'Cities', 'dc.notes': 'Log', 'dc.news': 'News', 'dc.host': 'Host', 'dc.pageBack': 'Previous page', 'dc.pageNext': 'Next page', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
-    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'dc.rules': 'Правила стола', 'dc.rules.open': 'Все правила стола', 'dc.points': 'Очки', 'dc.table': 'Стол', 'dc.board': 'Поле', 'dc.cities': 'Города', 'dc.notes': 'Записи', 'dc.news': 'Новости', 'dc.host': 'Ведущий', 'dc.pageBack': 'Предыдущая страница', 'dc.pageNext': 'Следующая страница', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
+    Object.assign(DICT.en, { 'dc.games': '← All games', 'dc.invite': 'Invite friends', 'dc.another': 'Another game', 'dc.kept': 'House rules from last time', 'dc.table': 'Table', 'dc.board': 'Board', 'dc.cities': 'Cities', 'dc.notes': 'Log', 'dc.news': 'News', 'dc.host': 'Host', 'dc.pageBack': 'Previous page', 'dc.pageNext': 'Next page', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'React', 'talk.title': 'Reactions', 'bots.note': "Games with bots don't count for your stats.", 'club.sum.noVoice': 'Talk in your voice channel, the site keeps the turns' });
+    Object.assign(DICT.ru, { 'dc.games': '← Все игры', 'dc.invite': 'Позвать друзей', 'dc.another': 'Другая игра', 'dc.kept': 'Правила как в прошлый раз', 'dc.table': 'Стол', 'dc.board': 'Поле', 'dc.cities': 'Города', 'dc.notes': 'Записи', 'dc.news': 'Новости', 'dc.host': 'Ведущий', 'dc.pageBack': 'Предыдущая страница', 'dc.pageNext': 'Следующая страница', 'ui.lobbyCount': '{count}/{max}', 'sum.voiceOff': '', 'sum.voiceOn': '', 'talk.button': 'Реакции', 'talk.title': 'Реакции', 'bots.note': 'Игры с ботами не идут в вашу статистику.', 'club.sum.noVoice': 'Говорите в своём голосовом канале, а очередь ведёт сайт' });
   }
 
   // ---------- the page Discord opens ----------
@@ -277,7 +205,9 @@
         askSwitch: ({ game, next }) => `Leave ${game} and set the table for ${next}?`, askLeave: ({ game }) => `Give up your seat in ${game}?`, yes: 'Yes, leave', no: 'Keep playing',
         playing: ({ game, names }) => (names ? `${names}: at the ${game} table` : `The ${game} table is set`), join: 'Join', back: 'Back to the game', busy: 'You can change the game when this one is over.',
         retry: 'Try again', outside: 'Open Houseruled from Discord to play here.',
-        denied: 'Houseruled needs your Discord name and picture to give you a seat. Nothing else is read, and there is no form to fill in.',
+        denied: 'Houseruled needs your Discord name and picture to give you a seat. Try again, and it leaves your status alone.',
+        choosing: 'Choosing a game', waiting: 'Waiting for players', between: 'Between games', table: n => `${n} at the table`, bots: 'With bots',
+        night: ({ game, n }) => `${game}: night ${n}`, day: ({ game, n }) => `${game}: day ${n}`, round: ({ game, n }) => `${game}: round ${n}`, lap: ({ game, n }) => `${game}: round ${n}`,
         signin: "Discord didn't confirm who you are. Try again.", down: "Discord isn't answering right now. Try again in a moment.", server: "Houseruled can't be reached. Try again in a moment.",
         many: 'Too many tries. Wait a minute.', noInvite: "Discord couldn't open the invite here. Friends can join from the channel.",
         deleted: 'Your account is deleted. You can close Houseruled now, or start again with a new account.', afresh: 'Start again', out: 'You have been signed out.',
@@ -292,7 +222,9 @@
         askSwitch: ({ game, next }) => `Выйти из игры «${game}» и накрыть стол «${next}»?`, askLeave: ({ game }) => `Отдать своё место в игре «${game}»?`, yes: 'Да, выйти', no: 'Играть дальше',
         playing: ({ game, names }) => (names ? `${names}: за столом «${game}»` : `Стол «${game}» накрыт`), join: 'Присоединиться', back: 'Вернуться в игру', busy: 'Сменить игру можно, когда закончится эта.',
         retry: 'Попробовать снова', outside: 'Чтобы играть здесь, откройте Houseruled в Discord.',
-        denied: 'Houseruled нужны ваше имя и картинка в Discord, чтобы посадить вас за стол. Больше ничего мы не читаем, и форм заполнять не придётся.',
+        denied: 'Houseruled нужны ваше имя и картинка в Discord, чтобы посадить вас за стол. Попробуйте снова: статус мы не тронем.',
+        choosing: 'Выбирает игру', waiting: 'Ждём игроков', between: 'Между играми', table: n => `${n} за столом`, bots: 'С ботами',
+        night: ({ game, n }) => `${game}: ночь ${n}`, day: ({ game, n }) => `${game}: день ${n}`, round: ({ game, n }) => `${game}: раунд ${n}`, lap: ({ game, n }) => `${game}: круг ${n}`,
         signin: 'Discord не подтвердил, кто вы. Попробуйте снова.', down: 'Discord сейчас не отвечает. Попробуйте чуть позже.', server: 'Houseruled не отвечает. Попробуйте чуть позже.',
         many: 'Слишком много попыток. Подождите минуту.', noInvite: 'Discord не смог открыть приглашение. Друзья могут зайти из канала.',
         deleted: 'Ваш аккаунт удалён. Можно закрыть Houseruled или начать заново с новым аккаунтом.', afresh: 'Начать заново', out: 'Вы вышли из аккаунта.',
@@ -413,10 +345,7 @@
         await within(sdk.isUp, 30000);
         mark('ready');
         step('code');
-        let code;
-        try {
-          ({ code } = await sdk.commands.authorize({ client_id: clientId, response_type: 'code', state: '', prompt: 'none', scope: ['identify'] }));
-        } catch { throw new Refused('denied'); }
+        const { code, withStatus } = await authorize();
         mark('code');
         step('login');
         try { token = localStorage.getItem(AUTH_KEY); } catch {}
@@ -429,8 +358,8 @@
           // the same account keeps its login; anyone else must not get the seats the games' pages remember
           if (token !== before) for (const game of ['mafia', 'spy', 'mono', 'cit']) localStorage.removeItem(`${game}.session`);
         } catch {}
-        // some of Discord's own windows (inviting) want this; the game works without it
-        sdk.commands.authenticate({ access_token: me.accessToken }).catch(() => {});
+        // some of Discord's own windows (inviting) and the status want this; the game works without it
+        sdk.commands.authenticate({ access_token: me.accessToken }).catch(() => {}).then(() => { status.on = withStatus; tellStatus(); });
         room = me.room;
         if (room && room.join && !room.wait) enter();
         else {
@@ -441,7 +370,7 @@
         }
         if (!watchPeople.on) { watchPeople.on = true; watchPeople(); watchLayout(); }
         clearInterval(signIn.timer);
-        signIn.timer = setInterval(() => { if (!document.hidden) look().catch(e => { if (e.message === 'signin') signedOut('out', 'retry'); }); }, 4000);
+        signIn.timer = setInterval(() => { if (!document.hidden) look().then(tellStatus).catch(e => { if (e.message === 'signin') signedOut('out', 'retry'); }); }, 4000);
       } catch (e) {
         const reason = e instanceof Refused ? e.message : 'server';
         report(`${stage}${reason}`);
@@ -449,11 +378,75 @@
       }
     }
 
+    // Discord asks the player for both at once: their name, and to set a status on their profile. It may
+    // refuse our app the status, and the player may not want it. Neither keeps anyone from playing:
+    // then we ask for the name alone, and Discord shows its own plain status.
+    const NAME = ['identify'], STATUS = 'rpc.activities.write', STATUS_KEY = 'mafia.discordStatus';
+    // 'no': the player said no, so never again. 'asking': a visit that ended before there was an answer
+    let wish = null;
+    try { wish = localStorage.getItem(STATUS_KEY); } catch {}
+    function wishIs(v) { wish = v; try { if (v) localStorage.setItem(STATUS_KEY, v); else localStorage.removeItem(STATUS_KEY); } catch {} }
+    async function authorize() {
+      const ask = async scope => (await sdk.commands.authorize({ client_id: clientId, response_type: 'code', state: '', prompt: 'none', scope })).code;
+      if (!wish) {
+        wishIs('asking');
+        try {
+          const code = await ask([...NAME, STATUS]);
+          wishIs(null);
+          return { code, withStatus: true };
+        } catch (e) {
+          if (/denied/i.test(e?.message)) { wishIs('no'); throw new Refused('denied'); }
+          logStatus('refused', e?.code);
+        }
+      }
+      if (wish === 'asking') wishIs(null);
+      try { return { code: await ask(NAME), withStatus: false }; } catch { throw new Refused('denied'); }
+    }
+
+    // ---------- the status on the player's Discord profile ----------
+    // Anyone can read it, players at the table too. So it is made only from what the whole table sees,
+    // and is the same for everyone there: never a role, who is out, whose turn it is, a place or a
+    // name. Nor the room's code: whoever has it can come in through the website.
+    // The pictures are uploaded in Discord's portal (Rich Presence, Art Assets) under these names.
+    const status = { on: false, last: 'null', at: 0, timer: 0 };
+    const STATUS_GAP = 15000; // ms between two statuses, or Discord may drop some
+    function statusNow() {
+      if (!token) return null;
+      const icon = { small_image: 'houseruled', small_text: 'Houseruled' };
+      if (!room || seat !== room.code || (chosen && phase() === 'home')) return { type: 0, details: text('choosing'), assets: { large_image: 'houseruled', large_text: 'Houseruled' } };
+      const { game, phase: now, round: n, seats, taken, max, startedAt } = room, [, players, picture] = GAMES.find(g => g[0] === game);
+      const base = { type: 0, details: text(game), assets: { large_image: picture, large_text: text('seats', players), ...icon } };
+      if (now === 'lobby' || now === 'ended') return { ...base, state: text(now === 'lobby' ? 'waiting' : 'between'), ...(taken && max ? { party: { size: [taken, max] } } : {}) };
+      const unit = game !== 'mafia' ? (game === 'mono' ? 'lap' : 'round') : now === 'night' ? 'night' : 'day';
+      return {
+        ...base, ...(n ? { details: text(unit, { game: text(game), n }) } : {}),
+        state: seats < 2 && taken > seats ? text('bots') : text('table', seats),
+        ...(startedAt ? { timestamps: { start: startedAt } } : {}),
+      };
+    }
+    function tellStatus() {
+      if (!status.on || status.timer) return;
+      const activity = statusNow(), next = JSON.stringify(activity);
+      if (next === status.last) return;
+      const wait = status.at + STATUS_GAP - Date.now();
+      if (wait > 0) { status.timer = setTimeout(() => { status.timer = 0; tellStatus(); }, wait); return; }
+      status.at = Date.now();
+      status.last = next;
+      sdk.commands.setActivity({ activity }).then(() => logStatus('on'), e => logStatus('failed', e?.code));
+    }
+    // once a visit, for our own log: only a real visit shows whether Discord takes it
+    function logStatus(word, code) {
+      if (logStatus.last === word) return;
+      logStatus.last = word;
+      fetch('/api/discord/timing', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: word, code, device: params.get('platform') }) }).catch(() => {});
+    }
+
     // the account is gone, or its login is. Not signing in again by itself: for a deleted player that
     // would make a new account at once
     function signedOut(why, button) {
       if (!token) return;
       token = room = seat = null;
+      tellStatus();
       clearInterval(signIn.timer);
       $('game').replaceChildren();
       $('shell').replaceChildren();

@@ -25,6 +25,7 @@ const ICONS = {
   unique: drawIcon('<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/>'),
   coin: drawIcon('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>'),
   cards: drawIcon('<rect x="4" y="6" width="11" height="15" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v13"/>'),
+  flag: drawIcon('<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>'),
   crown: drawIcon('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>'),
   book: drawIcon('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>'),
   clock: drawIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
@@ -290,6 +291,8 @@ function renderLobby() {
   $('#startBtn').textContent = n < state.minPlayers ? t('cit.needPlayers', { n: state.minPlayers }) : `${t('cit.start')} · ${t('ui.readyCount', { n: readyN, total: n })}`;
 }
 
+// There are too many settings for one window, so they stand on three tabs.
+for (const b of $$('.rule-tabs button')) b.onclick = () => { for (const o of $$('.rule-tabs button')) { o.classList.toggle('active', o === b); o.setAttribute('aria-selected', o === b); } };
 // The settings panel is rebuilt only when something in it changed, so typing isn't interrupted.
 let settingsKey = '';
 const NUM_GROUPS = [
@@ -320,30 +323,39 @@ function renderSettings() {
     </div>`;
   }).join('');
   const nums = NUM_GROUPS.map(([title, keys]) => `
-    <h3>${esc(t(title))}</h3>
-    <div class="num-grid">${keys.map(k => `<label class="field ${changed(k) ? 'changed' : ''}"><span>${esc(t('cit.set.' + k))}</span>
+    <h3 class="p-nums">${esc(t(title))}</h3>
+    <div class="num-grid p-nums">${keys.map(k => `<label class="field ${changed(k) ? 'changed' : ''}"><span>${esc(t('cit.set.' + k))}</span>
       ${host ? `<input type="number" data-num="${k}" value="${s[k]}" min="0" max="600">` : `<b class="num-ro">${k.endsWith('Seconds') && !s[k] ? '∞' : s[k]}</b>`}</label>`).join('')}</div>`).join('');
   const uniqueKinds = Object.keys(CARDS.districts).filter(k => CARDS.districts[k].color === 'unique');
   const uniques = `
-    <h3>${esc(t('cit.set.group.uniques'))}</h3>
-    <div class="row uniq-head">
+    <h3 class="p-uniq">${esc(t('cit.set.group.uniques'))}</h3>
+    <div class="row uniq-head p-uniq">
       <label class="field inline ${changed('uniqueCount') ? 'changed' : ''}"><span>${esc(t('cit.set.uniqueCount'))}</span>
         ${host ? `<input type="number" data-num="uniqueCount" value="${s.uniqueCount}" min="0" max="${uniqueKinds.length}">` : `<b class="num-ro">${s.uniqueCount}</b>`}</label>
       <span class="muted small-text">${esc(t('cit.set.uniquePool', { n: s.uniques.length, max: uniqueKinds.length }))}</span>
       ${host ? `<button class="ghost small" data-uniq-all="1">${esc(t('cit.set.all'))}</button><button class="ghost small" data-uniq-all="0">${esc(t('cit.set.none'))}</button>` : ''}
     </div>
-    <div class="uniq-grid">${uniqueKinds.map(k => `<button class="uniq ${s.uniques.includes(k) ? 'on' : ''}" data-uniq="${k}" ${host ? '' : 'disabled'} title="${esc(t('d.' + k + '.text'))}">
+    <div class="uniq-grid p-uniq">${uniqueKinds.map(k => `<button class="uniq ${s.uniques.includes(k) ? 'on' : ''}" data-uniq="${k}" ${host ? '' : 'disabled'} title="${esc(t('d.' + k + '.text'))}">
       <span class="uniq-cost">${CARDS.districts[k].cost || '✕'}</span><span class="uniq-name">${esc(t('d.' + k))}</span><span class="uniq-text">${esc(t('d.' + k + '.text'))}</span></button>`).join('')}</div>`;
   const voiceOk = !!(state.features && state.features.voice);
   const toggles = `
-    <div class="checks settings-rest">
+    <div class="checks settings-rest p-nums">
       <label class="check ${changed('kingFaceUp') ? 'changed' : ''}"><input type="checkbox" class="switch" data-bool="kingFaceUp" ${s.kingFaceUp ? 'checked' : ''} ${host ? '' : 'disabled'}> <span>${esc(t('cit.set.kingFaceUp'))}</span></label>
       ${voiceOk ? `<label class="check"><input type="checkbox" class="switch" data-bool="voice" ${s.voice !== false ? 'checked' : ''} ${host ? '' : 'disabled'}> <span>${esc(t('ui.voice'))}</span></label>` : ''}
     </div>`;
+  // the lobby itself: who is in this game, and what matters most in words
+  $('#cast').innerHTML = Object.entries(CARDS.rankChoices).map(([rank, all]) => (all.length > 1 ? s.chars[rank] : all[0])).filter(c => c !== 'none').map(c => charHtml(c, { size: 'tile', attrs: `title="${esc(cName(c))}"` })).join('');
+  $('#setupSummary').innerHTML = [
+    `${t('cit.set.districtsToEnd')}: ${s.districtsToEnd}`, `${t('cit.set.startGold')}: ${s.startGold}`, `${t('cit.set.startCards')}: ${s.startCards}`,
+    `${t('cit.set.group.uniques')}: ${s.uniqueCount}`, `${t('cit.set.turnSeconds')}: ${s.turnSeconds ? t('mono.seconds', { n: s.turnSeconds }) : '∞'}`,
+    voiceOk && s.voice === false ? t('sum.voiceOff') : '',
+  ].filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('');
+  $('#openRules').dataset.i18n = host ? 'ui.houseRules.change' : 'ui.houseRules.all';
+  $('#openRules').textContent = t($('#openRules').dataset.i18n);
   $('#settingsBox').innerHTML = `
-    <h3>${esc(t('cit.set.group.chars'))}</h3>
-    <div class="rank-list">${ranks}</div>
-    <p class="muted small-text set-hint">${esc(t('cit.set.charsHint'))}</p>
+    <h3 class="p-chars">${esc(t('cit.set.group.chars'))}</h3>
+    <div class="rank-list p-chars">${ranks}</div>
+    <p class="muted small-text set-hint p-chars">${esc(t('cit.set.charsHint'))}</p>
     ${nums}${toggles}${uniques}`;
   if (!host) return;
   for (const b of $$('#settingsBox [data-char]')) b.onclick = () => { const [rank, c] = b.dataset.char.split(':'); send('settings', { chars: { [rank]: c } }); };
@@ -470,6 +482,9 @@ function cityCardsHtml(pid) {
     || `<span class="muted small-text empty-city">${esc(t('cit.emptyCity'))}</span>`;
 }
 
+// a finished city: a flag, with the words where the mat has room for them
+const cityTag = (cls, key) => `<span class="tag ${cls}" title="${esc(t(key))}">${ICONS.flag}<span>${esc(t(key))}</span></span>`;
+
 // name, crown, tags and this round's revealed characters
 function seatIdHtml(pid) {
   const g = G(), p = gp(pid), m = member(pid) || { name: '?' };
@@ -481,7 +496,7 @@ function seatIdHtml(pid) {
       <span class="city-name"><b class="${nameCls(m.cos)}">${esc(m.name)}</b>${titleTag(m.title)}
         ${g.crown === pid ? `<span class="crown" title="${esc(t('cit.crown'))}">${ICONS.crown}</span>` : ''}
         ${m.left ? `<span class="tag out" title="${esc(t('cit.tag.leftHint'))}">${esc(t('cit.tag.left'))}</span>` : !m.connected ? `<span class="tag out">${esc(t('cit.tag.offline'))}</span>` : ''}
-        ${g.firstComplete === pid ? `<span class="tag first">${esc(t('cit.tag.first'))}</span>` : p.complete ? `<span class="tag done">${esc(t('cit.tag.complete'))}</span>` : ''}
+        ${g.firstComplete === pid ? cityTag('first', 'cit.tag.first') : p.complete ? cityTag('done', 'cit.tag.complete') : ''}
       </span>
       <span class="city-chars">${charTags}${acting ? `<span class="tag now">${esc(t('cit.tag.turn'))}</span>` : ''}${picking ? `<span class="tag now">${esc(t('cit.tag.picking'))}</span>` : ''}</span>
     </span>`;

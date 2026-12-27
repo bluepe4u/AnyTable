@@ -716,6 +716,7 @@ const allSockets = () => [...io.sockets.sockets.values(), ...mono.sockets(), ...
 const roomSummary = room => ({
   game: 'mafia', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
   players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot, left: !!p.left })), spectators: room.spectators.length,
+  round: room.day, startedAt: room.startedAt, max: room.seats,
 });
 
 function newCode() {
@@ -983,6 +984,13 @@ io.on('connection', socket => {
   on('forceEndVote', () => { const { room, pid } = ctx(); room.forceEndVote(pid); });
 
   socket.on('disconnect', leaveSeat);
+});
+
+// an address that leads nowhere: a page with a way back (site/pages/404.astro)
+app.use((req, res, next) => {
+  if (/^\/(api|socket\.io)\//.test(req.path) || !req.accepts('html')) return next();
+  req.url = '/404.html';
+  return assets.sendPage(req, res.status(404), next);
 });
 
 setInterval(() => {

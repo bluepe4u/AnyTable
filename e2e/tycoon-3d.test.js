@@ -157,7 +157,8 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
     room.settings.turnSeconds = 0;
   });
 
-  const view = host.locator('#viewBtn');
+  const view = host.locator('#viewBtn'); // in the settings menu
+  const switchView = async () => { await host.tap('#settingsBtn'); await view.tap(); await host.tap('#settingsBtn'); };
   const canvas = host.locator('body.board-3d:not(.board-soon) #board canvas');
   const board3d = async () => {
     await canvas.waitFor();
@@ -165,7 +166,7 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
     await checkWidth(host);
   };
   const flat = async ({ lostContext = false } = {}) => {
-    await view.waitFor({ state: lostContext ? 'hidden' : 'visible' });
+    await host.locator(lostContext ? '#viewBtn.hidden' : '#viewBtn:not(.hidden)').waitFor({ state: 'attached' });
     if (!lostContext) assert.equal(await view.getAttribute('aria-pressed'), 'false');
     assert.equal(await host.locator('body.board-3d, #board canvas').count(), 0);
     await checkWidth(host);
@@ -200,7 +201,7 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   await host.tap('#buyBtn');
   await host.locator('#rollBtn').waitFor();
 
-  await view.tap();
+  await switchView();
   await flat();
   // A software-rendered reload can outlast the 30 s disconnect grace period.
   // Keep the host's seat in a flat tab so the server won't roll or transfer hosting.
@@ -214,13 +215,14 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   await flat();
   await playTurn(host, rival, 9);
 
-  await view.tap();
+  await switchView();
   await board3d();
   await reload();
   await board3d();
   await seat.close();
   await checkBoard(host, 9);
 
+  await rival.tap('#settingsBtn');
   await rival.tap('#resignBtn');
   await dismiss(rival, '#askBox button.danger', '#askBox');
   // The account offer can cover the results. Only the top dialog can receive a tap.
@@ -245,7 +247,7 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   await flat({ lostContext: true });
   await playTurn(rival, host, 5);
   await playTurn(host, rival, 6);
-  assert.equal(await view.isVisible(), false);
+  assert.equal(await host.locator('#viewBtn.hidden').count(), 1);
 
   assert.deepEqual([...host.errors, ...rival.errors], [], 'script errors on the page');
 });
@@ -349,7 +351,7 @@ test('Tycoon falls back only while a later frame stays stuck on screen', { timeo
 
   await drawFor(4000);
   assert.equal(await page.locator('body.board-3d, #board canvas').count(), 0);
-  assert.equal(await page.locator('#viewBtn').isVisible(), false);
+  assert.equal(await page.locator('#viewBtn.hidden').count(), 1);
   await server.dice(game.code, [1, 2]);
   await playTurn(page, rival, 3);
   await game.close();

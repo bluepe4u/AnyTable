@@ -206,6 +206,7 @@ function attachSpyfall({ io, app, users, api, currentUser, dataDir, codeTaken, s
   const summary = room => ({
     game: 'spy', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
     players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot, left: !!p.left })), spectators: room.spectators.length,
+    round: room.g?.roundN, startedAt: room.g?.startedAt, max: MAX_PLAYERS,
   });
 
   return {
