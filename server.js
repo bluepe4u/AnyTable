@@ -19,7 +19,6 @@ const { limitSocket } = require('./src/ratelimit');
 const { createLive, mafiaView, spyView, pokerView } = require('./src/live');
 const { TableStore } = require('./src/tables');
 const { Archive } = require('./src/archive');
-const { Pledges } = require('./src/pledges');
 const { createVoiceHub, iceServers } = require('./src/voice');
 const { Stats } = require('./src/stats');
 const { roomStore } = require('./src/db');
@@ -27,7 +26,7 @@ const { createKv, MemoryKv, limit } = require('./src/kv');
 const { createMailer } = require('./src/mail');
 const { createAssets } = require('./src/assets');
 const { createDiscord } = require('./src/discord');
-const { createForget, forgetSpeech } = require('./src/forget');
+const { createForget, forgetSpeech, forgetDebts } = require('./src/forget');
 const blogLib = require('./src/blog');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -47,7 +46,7 @@ const tables = new TableStore(DATA_DIR);
 tables.prune(Object.keys(users.users));
 const archive = new Archive(DATA_DIR);
 archive.prune(Object.keys(users.users));
-const pledges = new Pledges(DATA_DIR);
+try { forgetDebts({ dataDir: DATA_DIR, users }); } catch (e) { console.error('Removing old poker debts failed:', e.message); } // before poker opens its rooms
 const stats = new Stats(DATA_DIR);
 const blog = new blogLib.BlogStore(DATA_DIR);
 blog.seedFrom(path.join(__dirname, 'content', 'blog'));
@@ -549,17 +548,6 @@ app.post('/api/tables/start', api(req => {
 // ---------- voice: STUN/TURN servers for the browser-to-browser audio ----------
 app.get('/api/voice/ice', api(req => ({ iceServers: iceServers(currentUser(req).id) })));
 
-// ---------- unpaid settlements from before USDT tables went: each only to its two players ----------
-const pledgeView = p => ({ ...p, kind: p.kind || 'lot', address: p.address || users.users[p.to]?.usdt?.address || null, network: p.network || users.users[p.to]?.usdt?.network || null, fromName: users.users[p.from]?.username || p.fromName || '?', toName: users.users[p.to]?.username || p.toName || '?' });
-app.get('/api/pledges', api(req => {
-  const user = currentUser(req);
-  return { pledges: pledges.open(user.id).map(pledgeView) };
-}));
-app.post('/api/pledges/mark', api(req => {
-  const user = currentUser(req);
-  return { pledge: pledgeView(pledges.mark(String(req.body.id || ''), user.id, String(req.body.status || ''), req.body.tx)) };
-}));
-
 // ---------- site chips: the wallet, achievements ----------
 app.get('/api/wallet', api(req => ({ wallet: users.walletView(currentUser(req)) })));
 // ---------- the game night archive ----------
@@ -714,11 +702,6 @@ const cit = attachCitadels({
 const poker = attachPoker({
   io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || spy.has(code) || cit.has(code),
   onArchive: record => archive.add(record),
-  // a USDT session cut off by the update that removed those tables: who pays whom, and where
-  onSettle: ({ code, transfers, buyIn }) => pledges.add(transfers.map(x => ({
-    kind: 'usdt', from: x.from, to: x.to, cents: x.cents, buyIn, game: 'poker', code,
-    network: users.users[x.to]?.usdt?.network || null, address: users.users[x.to]?.usdt?.address || null,
-  }))),
   wallet: {
     balance: uid => (users.users[uid] ? users.wallet(users.users[uid]).chips : 0),
     take: (uid, n, reason, extra) => { const u = users.users[uid]; const ok = !!u && users.takeChips(u, n, reason, extra); if (ok) setImmediate(() => refreshUser(uid)); return ok; },
@@ -833,7 +816,7 @@ function dropRoom(room) {
 
 // ---------- deleting an account for good: by its player, or by an admin for someone who writes in ----------
 const { preview, forget } = createForget({
-  dataDir: DATA_DIR, users, tables, archive, pledges, blog, live, kv: () => kv,
+  dataDir: DATA_DIR, users, tables, archive, blog, live, kv: () => kv,
   games: [
     { game: 'mafia', rooms, voice: voiceHub, sockets: () => [...io.sockets.sockets.values()], saveRooms: () => savedRooms.save([...rooms.values()]) },
     { game: 'mono', ...mono }, { game: 'spy', ...spy }, { game: 'cit', ...cit }, { game: 'poker', ...poker },
@@ -1050,7 +1033,6 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
     users.saveNow();
     tables.saveNow();
     archive.saveNow();
-    pledges.saveNow();
     stats.saveNow();
     blog.saveNow();
     kv.close();

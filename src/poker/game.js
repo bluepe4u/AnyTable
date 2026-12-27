@@ -46,11 +46,10 @@ const emptySeatStats = () => ({ hands: 0, vpip: 0, pfr: 0, won: 0, showdowns: 0,
 class PokerRoom {
   constructor({
     code, rng = Math.random, onChange = () => {}, setTimer = setTimeout, clearTimer = clearTimeout,
-    profileOf = () => null, onGameEnd = () => {}, onStart = () => {}, onArchive = () => {}, onSettle = () => {}, tableId = null,
+    profileOf = () => null, onGameEnd = () => {}, onStart = () => {}, onArchive = () => {}, tableId = null,
     wallet = OPEN_WALLET, fair = null,
     features = () => ({ family: true, voice: true }),
   } = {}) {
-    this.onSettle = onSettle; // who owes whom after a USDT session from before those tables went (see restore)
     this.fair = fair; // provably fair decks (src/poker/fair.js); without it the deck comes from rng
     this.wallet = wallet; // site chips: { balance(userId), take(userId, n, reason, extra) -> bool, give(userId, n, reason, extra) }
     this.code = code;
@@ -106,15 +105,15 @@ class PokerRoom {
     const room = new PokerRoom({ ...opts, code: data.code });
     const defaults = room.settings;
     for (const k of SAVED_FIELDS) if (data[k] !== undefined) room[k] = data[k];
-    const { bank, usdtBuyIn = 10, ...settings } = room.settings;
+    const { bank, usdtBuyIn, ...settings } = room.settings;
     room.settings = { ...defaults, ...settings };
     for (const p of [...room.players, ...room.spectators]) p.connected = !!p.bot;
     room.armFair();
-    // USDT tables are gone. One saved from before: a session being played is settled as it stands (its
-    // buy-ins never came from the wallets, so it can't go on for site chips); a lobby is for site chips
-    // now, and "ready" there meant agreeing to a USDT buy-in.
+    // USDT tables are gone. One saved from before: a session being played ends as it stands, and nobody
+    // owes anything (its buy-ins never came from the wallets, so it can't go on for site chips); a lobby
+    // is for site chips now, and "ready" there meant agreeing to a USDT buy-in.
     if (bank === 'usdt') {
-      if (room.phase === 'playing') room.abandon(usdtBuyIn);
+      if (room.phase === 'playing') room.abandon(true);
       else if (room.phase === 'lobby') for (const p of room.players) p.ready = false;
     }
     // a fresh clock for whatever was running when the server went down
@@ -278,29 +277,6 @@ class PokerRoom {
     if (this.withBots()) return;
     const uid = this.member(pid)?.userId;
     this.assert(uid && this.wallet.take(uid, this.settings.startStack, reason, { code: this.code }), 'err.pk.noChipsMe', { n: this.settings.startStack });
-  }
-
-  // an old USDT session: each player's result in cents, then the fewest transfers that settle it
-  settlement(st, usdtBuyIn) {
-    const rate = Math.round(usdtBuyIn * 100) / this.settings.startStack; // cents per chip
-    const rows = st.map(x => ({ pid: x.pid, c: Math.round(x.net * rate) }));
-    // rounding: the biggest winner takes up the odd cents so it adds up to zero
-    const drift = rows.reduce((a, x) => a + x.c, 0);
-    if (drift && rows.length) rows.slice().sort((a, b) => b.c - a.c)[0].c -= drift;
-    const credit = rows.filter(x => x.c > 0).map(x => ({ ...x })).sort((a, b) => b.c - a.c);
-    const debit = rows.filter(x => x.c < 0).map(x => ({ pid: x.pid, c: -x.c })).sort((a, b) => b.c - a.c);
-    const out = [];
-    for (const d of debit) {
-      while (d.c > 0 && credit.length) {
-        const cr = credit[0];
-        const n = Math.min(d.c, cr.c);
-        out.push({ from: d.pid, to: cr.pid, cents: n });
-        d.c -= n;
-        cr.c -= n;
-        if (!cr.c) credit.shift();
-      }
-    }
-    return { rows, transfers: out };
   }
 
   // ---------- the session ----------
@@ -892,8 +868,8 @@ class PokerRoom {
       .sort((a, b) => b.net - a.net || (b.bustedAt ?? Infinity) - (a.bustedAt ?? Infinity));
   }
 
-  // usdtBuyIn: only for an old USDT session (see restore), which never touched the wallets
-  endGame(usdtBuyIn = null) {
+  // offWallet: only for an old USDT session (see restore), which never touched the wallets
+  endGame(offWallet = false) {
     const g = this.g;
     this.phase = 'ended';
     this.dispose();
@@ -903,20 +879,9 @@ class PokerRoom {
     g.winners = st.filter(x => x.net === st[0].net && x.net > 0).map(x => x.pid);
     if (!g.winners.length) g.winners = [st[0].pid];
     const uid = pid => this.uidOf(pid);
-    if (usdtBuyIn === null) {
-      // the stacks go back to the wallets (with bots at the table they never came from there)
-      for (const x of st) if (!this.withBots() && uid(x.pid) && x.stack > 0) this.wallet.give(uid(x.pid), x.stack, 'pk.cashout', { code: this.code });
-    } else {
-      const s2 = this.settlement(st, usdtBuyIn);
-      g.settlement = s2.transfers;
-      g.usdt = Object.fromEntries(s2.rows.map(x => [x.pid, x.c]));
-      if (s2.transfers.length) {
-        this.onSettle({
-          code: this.code, tableId: this.tableId, buyIn: usdtBuyIn,
-          transfers: s2.transfers.filter(x => uid(x.from) && uid(x.to)).map(x => ({ from: uid(x.from), to: uid(x.to), cents: x.cents })),
-        });
-      }
-    }
+    if (offWallet) g.offWallet = true;
+    // the stacks go back to the wallets (with bots at the table they never came from there)
+    else for (const x of st) if (!this.withBots() && uid(x.pid) && x.stack > 0) this.wallet.give(uid(x.pid), x.stack, 'pk.cashout', { code: this.code });
     if (!this.withBots()) {
       this.onGameEnd(this.gameResults());
       this.onArchive(this.archiveRecord());
@@ -926,14 +891,14 @@ class PokerRoom {
 
   // the room is closed while playing (the admin, everyone gone): the hand being played is called
   // off (everyone gets back what they put in) and the session is settled as it stands
-  abandon(usdtBuyIn = null) {
+  abandon(offWallet = false) {
     if (this.phase !== 'playing') return;
     const h = this.g.hand;
     if (h && h.stage !== 'done') {
       for (const p of h.seats) this.g.seats[p].stack += h.total[p];
       this.g.hand = null;
     }
-    this.endGame(usdtBuyIn);
+    this.endGame(offWallet);
   }
 
   restart(pid) {
@@ -1055,7 +1020,7 @@ class PokerRoom {
       nextLevelIn: s.levelHands && g.level < LEVELS.length - 1 ? s.levelHands - ((g.handN - 1) % s.levelHands) - 1 : null,
       paused: g.paused, ending: g.ending, biggest: g.biggest,
       winners: g.winners || null, final: g.final || null,
-      siteChips: !g.settlement && !this.withBots(), // false: the stacks didn't go back to the wallets (bots, or an old USDT session)
+      siteChips: !g.offWallet && !this.withBots(), // false: the stacks didn't go back to the wallets (bots, or an old USDT session)
       history: g.history.map(({ rabbitCards, ...x }) => ({ ...x, hole: holeFor(x, false), canRabbit: !!rabbitCards && !x.rabbit })),
       hand: h && {
         n: h.n, button: h.button, sbPid: h.sbPid, bbPid: h.bbPid, seats: h.seats, board: h.board, blinds: h.blinds,

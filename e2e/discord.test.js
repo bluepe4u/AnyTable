@@ -262,6 +262,8 @@ test('an account is deleted from inside Discord, and only starting again makes a
   await dora.game.locator('#deleteForm .danger').click();
   await dora.shell.locator('#reload', { hasText: 'Start again' }).waitFor();
   assert.match(await dora.shell.locator('#splash').innerText(), /account is deleted/);
+  // Kit's page hears of it by itself, maybe a moment after Dora's
+  for (let i = 0; (await kit.inGame(() => state.players.length)) > 1; i++) { assert.ok(i < 100, 'Kit still sees Dora'); await kit.waitForTimeout(50); }
   assert.deepEqual(await kit.inGame(() => state.players.map(p => p.name)), ['Kit']);
   await dora.waitForTimeout(5000); // longer than it takes to look for the group's room again
   assert.equal(await dora.shell.locator('#reload').innerText(), 'Start again', 'still out');
