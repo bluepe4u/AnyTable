@@ -389,7 +389,7 @@ body.ds {
   .ds .lobby-acts { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; margin: 0; padding: 12px 14px max(8px, env(safe-area-inset-bottom)); background: var(--white); border-radius: var(--r-3) var(--r-3) 0 0; box-shadow: 0 -4px 0 var(--edge-ink); }
   /* while you talk, the button stays within reach */
   .ds #voiceSlot .voice-dock:not(:has(.voice-join)) { position: fixed; right: 14px; bottom: 150px; width: 244px; padding: 8px; display: grid; grid-template-columns: 1fr auto; }
-  #voiceSlot .voice-row { display: contents; } .ds #voiceSlot .voice-leave { order: 1; min-width: 44px; } #voiceSlot .voice-modes, #voiceSlot .voice-rec { order: 2; grid-column: 1 / -1; } .ds #voiceSlot .voice-talk { padding: 10px; } #voiceSlot .voice-modes button { white-space: nowrap; font-size: .8125rem; }
+  #voiceSlot .voice-row { display: contents; } .ds #voiceSlot .voice-leave { order: 1; min-width: 44px; } #voiceSlot .voice-modes { order: 2; grid-column: 1 / -1; } .ds #voiceSlot .voice-talk { padding: 10px; } #voiceSlot .voice-modes button { white-space: nowrap; font-size: .8125rem; }
   #voiceSlot :is(.voice-people, .voice-ch) { display: none; } /* the players are on the page; in a game the button's window lists them */
   .ds[data-phase="lobby"] .toast { bottom: 112px; }
   .ds .lobby-acts .wait { font-size: var(--t-small); }

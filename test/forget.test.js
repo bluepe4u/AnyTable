@@ -20,7 +20,7 @@ const { Pledges } = require('../src/pledges');
 const { BlogStore } = require('../src/blog');
 const { MemoryKv } = require('../src/kv');
 const { roomStore, dbFor } = require('../src/db');
-const { createForget, namesNow } = require('../src/forget');
+const { createForget, forgetSpeech } = require('../src/forget');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8)]);
 const copy = x => JSON.parse(JSON.stringify(x));
@@ -66,7 +66,6 @@ function leftovers(dir, words) {
   return words.filter(w => all.includes(String(w).toLowerCase()));
 }
 
-const line = (name, text, more = {}) => ({ name, text, at: 1, phase: 'speech', day: 1, channel: 'town', ...more });
 const seat = (user, name = user.username) => ({ userId: user?.id || null, name, won: false });
 
 // a player who has been everywhere: `user` with two friends, before anything is deleted
@@ -96,15 +95,12 @@ function busy(s, user, { was } = {}) {
   const joined = s.tables.create(bea, 'Fridays');
   s.tables.join(joined.id, user);
   const alone = s.tables.create(user, 'Alone');
-  // games: under an earlier name, with everything Mafia writes down; and one of each other shape
+  // games: under an earlier name, one of each shape
   const name = was || user.username;
   s.archive.add({
-    game: 'mafia', tableId: owned.id, startedAt: Date.now(), endedAt: Date.now(), days: 1, winner: 'town', named: [seat(bea)],
+    game: 'mafia', tableId: owned.id, startedAt: Date.now(), endedAt: Date.now(), days: 1, winner: 'town',
     players: [seat(user, name), seat(ann), seat(null, 'Dot')],
-    transcript: [line(name, 'I am the cop'), line('Ann', `${name}, you lie! ${name.toUpperCase()}!`), line('Bea', `poor ${name}`, { channel: 'dead' })],
     timeline: [{ type: 'night', day: 1, killed: name, saved: false }, { type: 'vote', day: 1, out: 'Dot' }],
-    roundNotes: [{ day: 1, note: { summary: `${name} pushed Ann.`, accusations: [{ from: name, to: 'Ann', strength: 2, why: `${name} was sure` }], defenses: [{ from: 'Ann', to: name }], alliances: [{ players: ['Ann', name], why: 'x' }], suspects: [{ name, by: ['Ann'] }], quotes: [{ name, text: 'I am the cop' }] } }],
-    insights: { summary: `${name} led the town.`, moments: [`${name} spoke first`], players: [{ name, line: `${name} shone`, accused: ['Ann'] }, { name: 'Ann', line: 'calm', accused: [name] }], rounds: [{ day: 1, note: `${name} was right` }], pairs: [{ players: [name, 'Ann'], note: 'x' }], mvp: name, bestBluff: null },
   });
   s.archive.add({ game: 'mono', endedAt: 2, winner: name, players: [seat(ann), seat(user, name)], worth: [{ r: 1, w: { Ann: 10, [name]: 20 } }], highlights: { rent: { from: 'Ann', to: name, amount: 5 }, deal: { from: name, to: 'Ann' } } });
   s.archive.add({ game: 'spy', endedAt: 3, winner: `Ann, ${name}`, players: [seat(user, name), seat(ann)], rounds: [{ spy: name, accused: 'Ann', winner: 'town' }] });
@@ -210,52 +206,27 @@ test('only the names of the player who left change, however alike the others are
   const player = member(s, 'Player');
   const stranger = member(s, 'Eve');
   const say = 'Max and Max 2 are Maximum fun, max! Макс? _Max_ (Max)';
-  s.archive.add({ game: 'mafia', startedAt: 1, endedAt: 2, winner: 'mafia', players: [seat(stranger), seat(null, 'Max')], transcript: [line('Max', 'I am another Max')], timeline: [] });
-  s.archive.add({ game: 'mafia', startedAt: Date.now(), endedAt: Date.now(), winner: 'town', players: [seat(max), seat(max2), seat(player)], transcript: [line('Max 2', say)], timeline: [{ type: 'vote', day: 1, out: 'Max 2' }] });
+  s.archive.add({ game: 'mafia', startedAt: 1, endedAt: 2, winner: 'mafia', players: [seat(stranger), seat(null, 'Max')], timeline: [{ type: 'vote', day: 1, out: 'Max' }] });
+  s.archive.add({ game: 'mafia', startedAt: Date.now(), endedAt: Date.now(), winner: 'town', players: [seat(max), seat(max2), seat(player)], timeline: [{ type: 'vote', day: 1, out: 'Max 2' }] });
   s.archive.add({ game: 'poker', endedAt: 3, winner: 'Max 2, Max', players: [seat(max), seat(max2)] });
   const [old, game, poker] = s.archive.games;
+  const room = s.mafia.add('CHAT');
+  const [, two] = [max, max2, player].map(u => s.join(room, u));
+  room.sendChat(two.id, 'town', say);
+  const [message] = room.chat.town;
   const asItWas = copy(old);
   await s.forget(max);
   assert.deepStrictEqual(old, asItWas, 'another Max, in a game from before');
-  assert.strictEqual(game.transcript[0].text, 'Deleted player and Max 2 are Maximum fun, Deleted player! Макс? _Max_ (Deleted player)');
-  assert.deepStrictEqual([game.transcript[0].name, game.timeline[0].out], ['Max 2', 'Max 2']);
+  assert.strictEqual(message.text, 'Deleted player and Max 2 are Maximum fun, Deleted player! Макс? _Max_ (Deleted player)');
+  assert.deepStrictEqual([message.name, game.timeline[0].out], ['Max 2', 'Max 2']);
   assert.strictEqual(poker.winner, 'Max 2, Deleted player');
   // two deleted players in one game stay two, and "Player" isn't taken for a part of the label
   await s.forget(player);
   assert.deepStrictEqual(game.players.map(p => p.name), ['Deleted player', 'Max 2', 'Deleted player 2']);
-  assert.match(game.transcript[0].text, /^Deleted player and Max 2 /);
+  assert.match(message.text, /^Deleted player and Max 2 /);
   await s.forget(max2);
   assert.deepStrictEqual(game.players.map(p => p.name), ['Deleted player', 'Deleted player 3', 'Deleted player 2']);
   assert.strictEqual(poker.winner, 'Deleted player 3, Deleted player');
-});
-
-test('someone who only watched is taken out of the transcript, whether they talked or were talked about', async t => {
-  const s = site(t);
-  const [ann, wil, zoe] = ['Ann', 'Wil', 'Zoe'].map(n => member(s, n));
-  const room = s.mafia.add('TALK');
-  Object.assign(room.settings, { transcripts: true });
-  const a = s.join(room, ann);
-  const w = s.join(room, wil, { spectate: true });
-  const z = s.join(room, zoe);
-  s.join(room, member(s, 'Hush'), { spectate: true });
-  room.rename(a.id, z.id, 'Zuzu');
-  room.leave(z.id);
-  room.phase = 'speech';
-  room.addTranscript(w.id, 'boo');
-  room.addTranscript(a.id, 'Zuzu and Wil, Zoe is gone');
-  room.leave(w.id);
-  assert.deepStrictEqual(room.alsoNamed().map(p => p.name).sort(), ['Wil', 'Zoe', 'Zuzu'], 'and nobody it does not name');
-  a.role = 'citizen';
-  s.archive.add(room.archiveRecord('town'));
-  const old = { game: 'mafia', winner: 'town', players: [seat(ann)], timeline: [] }; // before games noted it
-  s.archive.add({ ...old, startedAt: Date.now(), endedAt: Date.now(), transcript: [line('Wil', 'boo')] });
-  s.archive.add({ ...old, startedAt: 1, endedAt: 1, transcript: [line('Wil', 'an earlier Wil')] });
-  await s.forget(wil);
-  await s.forget(zoe);
-  const [game, ...older] = s.archive.games;
-  assert.deepStrictEqual(older.map(g => g.transcript[0].name), ['Deleted player', 'Wil']);
-  for (const lines of [room.transcript, game.transcript]) assert.deepStrictEqual(lines.map(l => [l.name, l.text]), [['Deleted player', 'boo'], ['Ann', 'Deleted player 2 and Deleted player, Deleted player 2 is gone']]);
-  assert.deepStrictEqual([room.formerly, room.alsoNamed(), game.named.filter(p => p.userId)], [[], [], []]);
 });
 
 test('a running game holds the account until its player leaves; the game goes on without them', async t => {
@@ -429,28 +400,6 @@ test('the password, or the name for an account without one; wrong ones run out',
   assert.throws(() => users.login('Big Max', 'secret1'), /tooManyLogins/, 'one count for both');
 });
 
-test('what the AI is still writing, or transcribing, comes back without the name', async t => {
-  const s = site(t);
-  const max = member(s, 'Max');
-  const wil = member(s, 'Wil');
-  const room = s.mafia.add('LATE');
-  Object.assign(room.settings, { transcripts: true });
-  const seats = [s.join(room, max), s.join(room, member(s, 'Max 2'))];
-  const watcher = s.join(room, wil, { spectate: true });
-  const now = namesNow([...room.players, ...room.spectators]);
-  const notes = () => ({ summary: 'Max fooled Max 2, says Wil.', mvp: 'Max', players: [{ name: 'Max', line: 'max shone', accused: ['Max 2'] }] });
-  assert.deepStrictEqual(now(notes()), notes());
-  room.phase = 'ended';
-  await s.forget(max);
-  // a clip somebody sent before that: its text reaches the room, and is saved with it
-  room.addTranscript(seats[0].id, now({ text: 'Max here' }).text);
-  assert.deepStrictEqual([room.transcript[0].name, room.transcript[0].text], ['Deleted player', 'Deleted player here']);
-  room.leave(watcher.id); // the room knows nothing of them any more when they delete their account
-  await s.forget(wil);
-  assert.deepStrictEqual(now(notes()), { summary: 'Deleted player fooled Max 2, says Deleted player.', mvp: 'Deleted player', players: [{ name: 'Deleted player', line: 'Deleted player shone', accused: ['Max 2'] }] });
-  assert.strictEqual(now(null), null);
-});
-
 test('a lobby forgets who was there and left, whatever the host called them', async t => {
   for (const saved of ['now', 'before rooms noted who left']) {
     const s = site(t);
@@ -479,4 +428,34 @@ test('a lobby forgets who was there and left, whatever the host called them', as
     if (saved === 'now') assert.deepStrictEqual(room.formerly.map(p => p.name), ['Zorander 2']);
     assert.ok(!('formerly' in room.viewFor(owner.id)), 'nobody is told');
   }
+});
+
+test('speech transcripts and AI notes from before are erased at the start; games and rooms keep the rest', t => {
+  const { dir, open } = tempStore(t, 'speech-');
+  const line = { name: 'Ann', text: 'zebra words', at: 1, phase: 'speech', day: 1, channel: 'town' };
+  const speech = { transcript: [line], named: [{ userId: 'u9', name: 'Zebra' }], roundNotes: [{ day: 1, note: { summary: 'zebra note' } }], insights: { summary: 'zebra insight' } };
+  const game = { game: 'mafia', gameId: 'g', endedAt: 1, winner: 'town', players: [{ userId: 'u1', name: 'Ann', role: 'cop', won: true }], timeline: [{ type: 'vote', day: 1, out: 'Bob' }] };
+  const poker = { game: 'poker', endedAt: 2, winner: 'Ann', players: [{ userId: 'u1', name: 'Ann' }] };
+  const archive = open(Archive);
+  for (const g of [{ ...game, ...speech }, { ...game, transcript: [], named: [], roundNotes: [] }, poker]) archive.add(g);
+  const room = new Room({ code: 'TALK', ...options });
+  const ann = room.join('Ann');
+  room.sendChat(ann.id, 'town', 'hello');
+  const { named: _, ...inRoom } = speech;
+  const rooms = roomStore(dir, 'mafia', 'rooms.json');
+  rooms.save([{ ...copy(room), ...inRoom }]);
+  fs.writeFileSync(path.join(dir, 'archive.json.migrated'), JSON.stringify({ games: archive.games }));
+  fs.writeFileSync(path.join(dir, 'rooms.json.migrated'), JSON.stringify([{ ...copy(room), ...inRoom }]));
+  archive.write();
+  assert.deepStrictEqual(leftovers(dir, ['zebra']), ['zebra'], 'the search finds it while it is there');
+
+  forgetSpeech({ dataDir: dir, archive, rooms });
+  assert.deepStrictEqual(leftovers(dir, ['zebra', 'transcript"', 'roundNotes', 'insights', '"named"']), []);
+  const rest = open(Archive).games.map(({ id, ...g }) => g);
+  assert.deepStrictEqual(rest, [game, game, poker]);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'archive.json.migrated'), 'utf8')).games.map(({ id, ...g }) => g), rest);
+  const [saved] = rooms.load();
+  assert.deepStrictEqual(saved, copy(room));
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'rooms.json.migrated'), 'utf8')), [saved]);
+  assert.strictEqual(Room.restore(saved, options).chat.town[0].text, 'hello');
 });

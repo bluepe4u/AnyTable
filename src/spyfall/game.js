@@ -29,7 +29,7 @@ class SpyRoom {
   constructor({
     code, rng = Math.random, onChange = () => {}, setTimer = setTimeout, clearTimer = clearTimeout,
     profileOf = () => null, onGameEnd = () => {}, onStart = () => {}, onArchive = () => {}, tableId = null,
-    features = () => ({ family: true, voice: true, transcripts: true }),
+    features = () => ({ family: true, voice: true }),
   } = {}) {
     this.code = code;
     this.rng = rng;

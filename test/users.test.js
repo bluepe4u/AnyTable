@@ -224,10 +224,10 @@ test('personal touches: admin titles and badges, your own birthday (birthday hat
 test('site features: defaults (family off), changed by the admin, saved', t => {
   const { open } = tmp(t);
   const store = open(UserStore);
-  assert.deepStrictEqual(store.features, { family: false, voice: true, transcripts: true, signup: true });
+  assert.deepStrictEqual(store.features, { family: false, voice: true, signup: true });
   store.setFeatures({ family: true, voice: false, bogus: true });
   store.saveNow();
-  assert.deepStrictEqual(open(UserStore).features, { family: true, voice: false, transcripts: true, signup: true });
+  assert.deepStrictEqual(open(UserStore).features, { family: true, voice: false, signup: true });
 });
 
 test('site chips: the welcome gift, the daily bonus with its streak, achievements paid once', t => {
