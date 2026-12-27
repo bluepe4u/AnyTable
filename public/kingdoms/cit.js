@@ -25,6 +25,7 @@ const ICONS = {
   unique: drawIcon('<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/>'),
   coin: drawIcon('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>'),
   cards: drawIcon('<rect x="4" y="6" width="11" height="15" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v13"/>'),
+  flag: drawIcon('<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>'),
   crown: drawIcon('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>'),
   book: drawIcon('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>'),
   clock: drawIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
@@ -481,6 +482,9 @@ function cityCardsHtml(pid) {
     || `<span class="muted small-text empty-city">${esc(t('cit.emptyCity'))}</span>`;
 }
 
+// a finished city: a flag, with the words where the mat has room for them
+const cityTag = (cls, key) => `<span class="tag ${cls}" title="${esc(t(key))}">${ICONS.flag}<span>${esc(t(key))}</span></span>`;
+
 // name, crown, tags and this round's revealed characters
 function seatIdHtml(pid) {
   const g = G(), p = gp(pid), m = member(pid) || { name: '?' };
@@ -492,7 +496,7 @@ function seatIdHtml(pid) {
       <span class="city-name"><b class="${nameCls(m.cos)}">${esc(m.name)}</b>${titleTag(m.title)}
         ${g.crown === pid ? `<span class="crown" title="${esc(t('cit.crown'))}">${ICONS.crown}</span>` : ''}
         ${m.left ? `<span class="tag out" title="${esc(t('cit.tag.leftHint'))}">${esc(t('cit.tag.left'))}</span>` : !m.connected ? `<span class="tag out">${esc(t('cit.tag.offline'))}</span>` : ''}
-        ${g.firstComplete === pid ? `<span class="tag first">${esc(t('cit.tag.first'))}</span>` : p.complete ? `<span class="tag done">${esc(t('cit.tag.complete'))}</span>` : ''}
+        ${g.firstComplete === pid ? cityTag('first', 'cit.tag.first') : p.complete ? cityTag('done', 'cit.tag.complete') : ''}
       </span>
       <span class="city-chars">${charTags}${acting ? `<span class="tag now">${esc(t('cit.tag.turn'))}</span>` : ''}${picking ? `<span class="tag now">${esc(t('cit.tag.picking'))}</span>` : ''}</span>
     </span>`;
