@@ -28,13 +28,16 @@ function iceServers(userId) {
 // One per namespace: presence per room code. Joining gives each browser a new number (`conn`), so
 // what was meant for a connection that is gone never reaches the one that replaced it.
 // strangers(room): people who don't know each other can meet there. Their browsers then connect
-// through our relay only, and nobody learns another player's internet address.
+// through our relay only, and nobody learns another player's internet address. Every list of people
+// says so, because a table can be opened to strangers while its players are talking.
 function createVoiceHub(nsp, { strangers = () => false } = {}) {
-  const rooms = new Map(); // code -> Map(pid -> { sid, conn, mic })
+  const rooms = new Map(); // code -> Map(pid -> { sid, conn, mic }), with the room and whether it needs the relay
   let conns = 0;
 
   const peersOf = code => [...(rooms.get(code) || [])].map(([id, m]) => ({ id, conn: m.conn, mic: m.mic }));
-  const announce = code => nsp.to(code).emit('voice:peers', { peers: peersOf(code) });
+  // once strangers could come in, it stays so until everyone has left the voice chat
+  const relayOf = code => { const m = rooms.get(code); return !!m && (m.relay ||= strangers(m.room)); };
+  const announce = code => nsp.to(code).emit('voice:peers', { peers: peersOf(code), relay: relayOf(code) });
   const forget = socket => { socket.data.voiceRoom = socket.data.voicePid = null; };
 
   function leave(socket) {
@@ -57,7 +60,7 @@ function createVoiceHub(nsp, { strangers = () => false } = {}) {
         const { room, pid } = ctx();
         if (!allowed(room)) throw new Error('voice off');
         if (socket.data.voiceRoom && socket.data.voiceRoom !== room.code) leave(socket);
-        if (!rooms.has(room.code)) rooms.set(room.code, new Map());
+        if (!rooms.has(room.code)) rooms.set(room.code, Object.assign(new Map(), { room, relay: false }));
         const members = rooms.get(room.code);
         // the same player on another device: the voice chat moves here
         const before = members.get(pid);
@@ -68,7 +71,7 @@ function createVoiceHub(nsp, { strangers = () => false } = {}) {
         socket.data.voiceRoom = room.code;
         socket.data.voicePid = pid;
         announce(room.code);
-        if (typeof ack === 'function') ack({ ok: true, conn, relay: strangers(room), peers: peersOf(room.code) });
+        if (typeof ack === 'function') ack({ ok: true, conn, relay: relayOf(room.code), peers: peersOf(room.code) });
       } catch {
         if (typeof ack === 'function') ack({ ok: false, error: { key: 'err.voiceOff', params: {} } });
       }

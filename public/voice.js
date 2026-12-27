@@ -345,8 +345,9 @@ const Voice = (() => {
     });
   }
 
-  function onPeers({ peers: list }) {
+  function onPeers({ peers: list, relay: strangers = relay }) {
     present = list || [];
+    relay = strangers; // before connecting to anyone new: the table may have been opened to strangers
     if (joined && conn) {
       for (const p of present) if (p.id !== me() && peers.get(p.id)?.conn !== p.conn) connect(p);
       for (const pid of [...peers.keys()]) if (!present.some(p => p.id === pid)) dropPeer(pid);
