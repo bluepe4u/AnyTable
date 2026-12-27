@@ -51,6 +51,9 @@ fi
 if $check; then echo "This backup is good."; exit 0; fi
 
 echo "Restoring it"
+source "$APP/deploy/pause.sh"
+trap 'rm -rf "$stage"; resume' EXIT
+pause
 systemctl stop "$SERVICE"
 now="$(date +%F-%H%M%S)"
 aside="$DATA_DIR.before-restore-$now"

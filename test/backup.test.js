@@ -25,7 +25,7 @@ function setup(t) {
   for (const dir of [data, app, at('bin')]) fs.mkdirSync(dir);
   const stub = (name, body) => fs.writeFileSync(at('bin', name), `#!/bin/bash\nset -eu\n${body}\n`, { mode: 0o755 });
   stub('id', '[[ $1 == -u ]]; echo 0');
-  stub('systemctl', 'echo "$*" >> "$HOME/services"');
+  stub('systemctl', '[[ $1 != is-active ]] || exit 3; echo "$*" >> "$HOME/services"');
   stub('runuser', 'shift 3; exec "$@"');
   stub('chown', 'exit 0');
   stub('rclone', '[[ $1 == listremotes ]]');
@@ -125,9 +125,14 @@ const newKey = () => {
 test('encryption: switched on, backed up, lost with the server, restored with the private key alone', { skip: !age && 'age is not installed' }, t => {
   const s = setup(t);
   // "restarting the site" opens the data the way the site does, with the key its settings name
+  // the watchdog's timer is on, and its job is waiting for a second look at the site
   s.stub('systemctl', `
-    echo "$1" >> "$HOME/services"
-    if [[ $1 == stop ]]; then exit 0; fi
+    if [[ $1 == is-active ]]; then
+      case $2 in mafia-watchdog.timer) echo active ;; mafia-watchdog.service) echo activating; exit 3 ;; *) echo inactive; exit 3 ;; esac
+      exit 0
+    fi
+    echo "$*" >> "$HOME/services"
+    if [[ $1 == stop || $2 != mafia ]]; then exit 0; fi
     DATA_KEY_FILE="$(sed -n 's/^DATA_KEY_FILE=//p' "$HOME/env")" DATA_DIR="$HOME/mafia" node --no-warnings -e '
       const { UserStore } = require(process.argv[1]);
       new UserStore(process.env.DATA_DIR).store.db.close()' '${path.join(__dirname, '..', 'src', 'users.js')}'`);
@@ -158,11 +163,31 @@ test('encryption: switched on, backed up, lost with the server, restored with th
   fs.utimesSync(old, new Date(), new Date(Date.now() - 5 * 86400e3));
   ok(s.run('encryption.sh', 'backups', key.shared));
   assert.match(newest(), /\.tar\.gz\.age$/);
-  s.stub('rclone', 'echo "$*" >> "$HOME/drive"; echo gdrive:');
+  // a folder stands in for Google Drive; one backup is only there
+  fs.mkdirSync(s.at('drive'));
+  fs.cpSync(old, s.at('drive/mafia-2025-12-31-0400.tar.gz'), { preserveTimestamps: true });
+  fs.cpSync(old, path.join(s.at('drive'), path.basename(old)), { preserveTimestamps: true });
+  s.stub('rclone', `
+    from="\${2-}" to="\${3-}"
+    from="\${from/#gdrive:bluepeau-backups/$HOME/drive}" to="\${to/#gdrive:bluepeau-backups/$HOME/drive}"
+    case $1 in
+      listremotes) echo gdrive: ;;
+      copy) [[ $4 == --include ]]; for f in "$from"/$5; do if [[ -f $f ]]; then cp -p "$f" "$to/"; fi; done ;;
+      check) [[ ! -e "$HOME/drive-broken" ]] ;;
+      lsf) cd "$from"; for f in $4; do if [[ -f $f ]]; then echo "$f"; fi; done ;;
+      deletefile) rm "$from" ;;
+      *) exit 1 ;;
+    esac`);
+  const names = ['mafia-2025-12-31-0400.tar.gz', 'mafia-2026-01-01-0400.tar.gz'];
+  fs.writeFileSync(s.at('drive-broken'), '');
+  assert.notEqual(s.run('encryption.sh', 'old-backups').status, 0);
+  assert.ok(names.every(n => fs.existsSync(s.at('drive', n)))); // not checked: nothing readable is removed there
+  fs.rmSync(s.at('drive-broken'));
   ok(s.run('encryption.sh', 'old-backups'));
-  assert.ok(!fs.existsSync(old));
+  assert.deepEqual(fs.readdirSync(s.at('drive')).filter(n => names.some(k => n.startsWith(k))), names.map(n => `${n}.age`));
+  for (const n of names) assert.ok(!fs.existsSync(path.join(s.backups, n)) && fs.existsSync(path.join(s.backups, `${n}.age`)));
   assert.ok(Date.now() - fs.statSync(`${old}.age`).mtimeMs > 4 * 86400e3);
-  assert.match(s.read('drive'), /\ncopy .*\.tar\.gz\.age\ndelete .*--include mafia-\*\.tar\.gz /);
+  s.stub('rclone', '[[ $1 == listremotes ]]');
   assert.match(ok(s.runWith(`${key.secret}\n`, 'restore.sh', '--check', path.basename(old) + '.age')).log, /This backup is good/);
   clear();
   ok(s.run('encryption.sh', 'data', 'on'));
@@ -184,12 +209,15 @@ test('encryption: switched on, backed up, lost with the server, restored with th
   fs.writeFileSync(s.at('env'), '');
   const restored = ok(s.runWith(`${key.secret}\n`, 'restore.sh', file));
   assert.ok(!restored.log.includes(key.secret));
-  assert.equal(s.read('services'), 'stop\nstart\n');
+  const quietly = 'stop mafia-watchdog.timer\nstop mafia-watchdog.service\nstop mafia\nstart mafia\nstart mafia-watchdog.timer\n';
+  assert.equal(s.read('services'), quietly);
   assert.deepEqual(readable(s.data), []);
   assert.deepEqual(fs.readdirSync(s.root).filter(n => n.includes('restoring')), []);
 
   // and off again: plain rows and pictures, readable without any key
+  fs.rmSync(s.at('services'));
   ok(s.run('encryption.sh', 'data', 'off'));
+  assert.equal(s.read('services'), quietly);
   assert.equal(s.read('env'), '');
   const plain = new UserStore(s.data);
   const account = plain.login('Marguerite', 'password').user;

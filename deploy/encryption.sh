@@ -29,6 +29,8 @@ export DATA_DIR BACKUP_DIR RECIPIENTS DATA_KEY
 
 die() { echo "$*" >&2; exit 1; }
 [[ "$(id -u)" == 0 ]] || die "run as root"
+source "$APP/deploy/pause.sh"
+trap resume EXIT
 data_on() { grep -q '^DATA_KEY_FILE=' "$ENV_FILE" 2>/dev/null; }
 healthy() {
   local _
@@ -40,8 +42,11 @@ healthy() {
 }
 make_plain() {
   systemctl stop "$SERVICE"
-  runuser -u "$SERVICE" -- env DATA_DIR="$DATA_DIR" APP_DIR="$APP" DATA_KEY_FILE="$DATA_KEY" \
-    node --no-warnings "$APP/deploy/update-tools.js" plain || return 1
+  if ! runuser -u "$SERVICE" -- env DATA_DIR="$DATA_DIR" APP_DIR="$APP" DATA_KEY_FILE="$DATA_KEY" \
+      node --no-warnings "$APP/deploy/update-tools.js" plain; then
+    systemctl start "$SERVICE" # the records are as they were, and the key is still set
+    return 1
+  fi
   sed -i '/^DATA_KEY_FILE=/d' "$ENV_FILE"
   systemctl start "$SERVICE"
 }
@@ -66,17 +71,29 @@ case "${1:-} ${2:-}" in
     ;;
   "old-backups ")
     [[ -s $RECIPIENTS ]] || die "encrypt the new backups first"
+    remotes="$(rclone listremotes)" || die "rclone can't list its remotes; nothing was changed"
+    drive=false
+    if grep -Fxq -- "${REMOTE%%:*}:" <<< "$remotes"; then drive=true; fi
+    # some may be on Drive only
+    if $drive; then rclone copy "$REMOTE" "$BACKUP_DIR" --include 'mafia-*.tar.gz'; fi
     for file in "$BACKUP_DIR"/mafia-*.tar.gz; do
       [[ -f $file ]] || continue
       ( umask 077; age -R "$RECIPIENTS" -o "$file.age" "$file" )
       touch -r "$file" "$file.age" # it still leaves with its 14 days
       rm "$file"
     done
-    if remotes="$(rclone listremotes)" && grep -Fxq -- "${REMOTE%%:*}:" <<< "$remotes"; then
+    if $drive; then
       rclone copy "$BACKUP_DIR" "$REMOTE" --include 'mafia-*.tar.gz.age'
-      rclone delete "$REMOTE" --include 'mafia-*.tar.gz' --drive-use-trash=false
+      rclone check "$BACKUP_DIR" "$REMOTE" --one-way --include 'mafia-*.tar.gz.age'
+      # a readable one goes only when its encrypted copy has arrived
+      names="$(rclone lsf "$REMOTE" --include 'mafia-*.tar.gz')"
+      while IFS= read -r name; do
+        if [[ -n $name && -f "$BACKUP_DIR/$name.age" ]]; then rclone deletefile "$REMOTE/$name" --drive-use-trash=false; fi
+      done <<< "$names"
+      echo "The earlier backups are encrypted, here and on Google Drive."
+    else
+      echo "The earlier backups are encrypted. Google Drive is not connected."
     fi
-    echo "No readable backup is left here or on Google Drive."
     ;;
   "data on")
     data_on && die "it is on already"
@@ -85,6 +102,7 @@ case "${1:-} ${2:-}" in
     chown "root:$SERVICE" "$DATA_KEY"
     chmod 640 "$DATA_KEY"
     "$APP/deploy/backup.sh" # the way back, and the key's first copy
+    pause
     echo "DATA_KEY_FILE=$DATA_KEY" >> "$ENV_FILE"
     systemctl restart "$SERVICE"
     if ! healthy; then
@@ -96,7 +114,8 @@ case "${1:-} ${2:-}" in
     ;;
   "data off")
     data_on || die "it is off already"
-    make_plain || die "The data could not be decrypted and is unchanged; the site is stopped: systemctl start $SERVICE"
+    pause
+    make_plain || die "The data could not be decrypted: it stays encrypted, and the site was started again."
     healthy || die "The site does not answer: journalctl -u $SERVICE -n 50"
     echo "The database and the pictures are plain again. $DATA_KEY stays: older backups need it."
     ;;
