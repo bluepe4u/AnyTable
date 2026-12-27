@@ -216,7 +216,7 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
     const base = cleanName(me.global_name, me.username);
     let username = base;
     for (let n = 2; users.byName(username); n++) username = `${base} ${n}`;
-    const user = { id: crypto.randomBytes(8).toString('hex'), username, discordId: me.id, avatar: null, likes: 0, dislikes: 0, createdAt: Date.now() };
+    const user = { id: crypto.randomBytes(8).toString('hex'), username, discordId: me.id, avatar: null, createdAt: Date.now() };
     users.users[user.id] = user;
     users.claimDaily(user); // the welcome chips, as for everyone new
     users.saveNow();

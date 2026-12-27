@@ -241,8 +241,8 @@ test('leaving goes back to the games, and the group follows to the next one', { 
   await Promise.all([ann, ben].map(p => p.game.locator('#lobby').waitFor()));
   for (const p of [ann, ben]) await clearDialogs({ locator: s => p.game.locator(s), waitForTimeout: ms => p.waitForTimeout(ms) });
   await ann.game.locator('#homeBtn').click();
-  await ann.shell.locator('#joinNow').waitFor();
-  assert.match(await ann.shell.locator('.dc-now').innerText(), /Ben/);
+  // drawn at once from what Ann knew when she picked the game, then with who sits there now
+  await ann.shell.locator('.dc-now', { hasText: 'Ben' }).waitFor();
   await ann.shell.locator('[data-game="cit"]').click();
   await ann.game.locator('#lobby').waitFor();
   await ben.shell.locator('iframe[src^="/kingdoms/"]').waitFor();

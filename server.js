@@ -311,7 +311,7 @@ app.get('/api/active', api(req => {
   return { rooms: mine.filter(r => r.phase !== 'ended') };
 }));
 
-// ---------- admin: decency and gifts ----------
+// ---------- admin: players and gifts ----------
 const adminUser = req => {
   const user = currentUser(req);
   if (!user.admin) throw new GameError('err.adminOnly');
@@ -329,13 +329,6 @@ app.get('/api/admin/stats', api(req => {
 app.get('/api/admin/users', api(req => {
   adminUser(req);
   return { users: Object.values(users.users).map(u => users.adminView(u)).sort((a, b) => a.username.localeCompare(b.username)) };
-}));
-app.post('/api/admin/karma', api(req => {
-  adminUser(req);
-  const u = targetUser(req);
-  users.setKarma(u, req.body);
-  refreshUser(u.id);
-  return { user: users.adminView(u) };
 }));
 app.post('/api/admin/gift', api(req => {
   adminUser(req);
@@ -797,7 +790,7 @@ function newCode() {
   return code;
 }
 
-// rooms show each player's avatar and decency status: re-send them when a profile changes
+// rooms show each player's avatar and title: re-send them when a profile changes
 function refreshUser(userId) {
   for (const room of rooms.values()) if (room.byUser(userId)) broadcast(room);
   mono.refreshUser(userId);
@@ -817,10 +810,6 @@ const roomOptions = () => ({
   onRound: (room, day) => noteRound(room, day),
   onStart: room => { stats.game('mafia', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mafia', room.settings); discord.started('mafia', room); },
   features: () => users.features,
-  onRate: (targetUserId, oldValue, newValue, fromUserId) => {
-    users.applyRating(targetUserId, oldValue, newValue, fromUserId);
-    refreshUser(targetUserId);
-  },
 });
 
 function broadcast(room) {
@@ -995,12 +984,6 @@ io.on('connection', socket => {
   on('cancelCountdown', () => { const { room, pid } = ctx(); room.cancelCountdown(pid); });
   on('react', ({ emoji }) => { const { room, pid } = ctx(); io.to(room.code).emit('reaction', room.react(pid, emoji)); });
   on('revealRole', () => { const { room, pid } = ctx(); room.revealRole(pid); });
-  on('rate', ({ targetId, value }) => {
-    const { room, pid } = ctx();
-    // ratings are between registered players only
-    if ([pid, targetId].some(id => users.users[room.player(id)?.userId]?.guest)) throw new GameError('err.rateAccounts');
-    room.rate(pid, targetId, Number(value));
-  });
   on('skipToVote', () => { const { room, pid } = ctx(); room.skipToVote(pid); });
   on('vote', ({ targetId }) => { const { room, pid } = ctx(); room.vote(pid, targetId); });
   on('forceEndVote', () => { const { room, pid } = ctx(); room.forceEndVote(pid); });
