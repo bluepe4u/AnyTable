@@ -471,20 +471,16 @@ const anyGuestName = () => {
   const [a, n] = ['guest.adjectives', 'guest.animals'].map(k => Math.floor(Math.random() * DICT.en[k].split(' ').length));
   return { a, n };
 };
-// which ready-made name this is, in any language; null for a name of the player's own
-function readyMade(name) {
-  for (const l of Object.keys(DICT)) {
-    const n = DICT[l]['guest.animals'].split(' ').findIndex(w => name.endsWith(` ${w}`));
-    const a = n < 0 ? -1 : DICT[l]['guest.adjectives'].split(' ').findIndex((_, i) => guestName({ a: i, n }, l) === name);
-    if (a >= 0) return { a, n };
-  }
-  return null;
+// The ready-made name in the field, as long as the player hasn't typed there. It's in the page's
+// language; logging in and signing up start without one.
+let readyName = null;
+function offerName(name) {
+  readyName = name;
+  $('#authUser').value = name ? guestName(name) : '';
 }
-// Guests find one in the field, in the page's language; logging in and signing up start without.
 function suggestName() {
-  const field = $('#authUser'), ready = readyMade(field.value);
-  if (field.value && !ready) return; // the player's own
-  field.value = authMode === 'guest' ? guestName(ready || anyGuestName()) : '';
+  if ($('#authUser').value && !readyName) return; // the player's own
+  offerName(authMode === 'guest' ? readyName || anyGuestName() : null);
 }
 function renderAuthMode() {
   const m = authMode;
@@ -531,11 +527,12 @@ $('#authSubmit').insertAdjacentHTML('afterend', '<button type="button" id="forgo
 $('.auth-tabs').insertAdjacentHTML('afterbegin', '<button type="button" data-auth-mode="guest" data-i18n="auth.play"></button>');
 $('#guestNameBtn').onclick = () => {
   const field = $('#authUser'), old = field.value;
-  while (field.value === old) field.value = guestName(anyGuestName());
+  while (field.value === old) offerName(anyGuestName());
 };
+$('#authUser').addEventListener('input', () => { readyName = null; });
 // the first press on a ready-made name selects all of it, so typing replaces it; the next one puts the cursor
 let selectName = false;
-$('#authUser').addEventListener('focus', e => { selectName = !!readyMade(e.target.value); if (selectName) e.target.select(); });
+$('#authUser').addEventListener('focus', e => { selectName = !!readyName; if (selectName) e.target.select(); });
 $('#authUser').addEventListener('click', e => { if (selectName && e.target.selectionStart === e.target.selectionEnd) e.target.select(); selectName = false; });
 $('#forgotBtn').onclick = () => { authMode = authMode === 'login' ? 'forgot' : 'login'; renderAuthMode(); };
 $('#codeBtn').onclick = () => { authMode = 'recover'; renderAuthMode(); };

@@ -66,6 +66,17 @@ test('a press on the field selects the whole name, and a typed one stays', async
   assert.equal(await name(page), 'Nina');
 });
 
+test('a typed name stays, also when it is one of the ready-made ones', async t => {
+  const page = await newcomer(t);
+  for (const m of ['guest', 'login', 'register']) {
+    await mode(page, m);
+    await page.fill('#authUser', 'Sleepy Fox'); // a guest who kept it as an account logs in with it
+    await language(page, 'ru');
+    assert.equal(await name(page), 'Sleepy Fox', m);
+    await language(page, 'en');
+  }
+});
+
 test('logging in and signing up start with an empty field', async t => {
   const page = await newcomer(t);
   for (const m of ['register', 'login']) {
