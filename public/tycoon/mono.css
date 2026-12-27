@@ -242,7 +242,7 @@
 .mono.board-3d .sq:hover { box-shadow: inset 0 0 0 4px var(--red); } .mono.board-3d.picking .sq:hover { background: rgba(255, 90, 60, .35); }
 @media (hover: none) { .mono.board-3d .sq:hover { box-shadow: none; } }
 .board-3d :is(.center-brand, .dice) { display: none; }
-.board-3d .token { width: clamp(20px, 3.7cqmin, 32px); height: clamp(20px, 3.7cqmin, 32px); border-width: 2px; box-shadow: 0 0 0 1.5px #fff, 0 2px 0 1.5px rgba(27, 21, 48, .4); transition: none; } .board-3d .token.active { width: clamp(24px, 5cqmin, 42px); height: clamp(24px, 5cqmin, 42px); box-shadow: 0 0 0 2px #fff, 0 3px 0 2px rgba(27, 21, 48, .5); } .board-3d .token .avatar { font-size: .55rem; }
+.board-3d .token { width: clamp(20px, 3.7cqmin, 32px); height: clamp(20px, 3.7cqmin, 32px); border-width: 2px; box-shadow: 0 0 0 1.5px #fff, 0 2px 0 1.5px rgba(27, 21, 48, .4); transition: opacity .15s; } .board-3d .token.active { width: clamp(24px, 5cqmin, 42px); height: clamp(24px, 5cqmin, 42px); box-shadow: 0 0 0 2px #fff, 0 3px 0 2px rgba(27, 21, 48, .5); } .board-3d .token .avatar { font-size: .55rem; }
 
 /* ---------- closer to what happens (zoom.js) ---------- */
 .mono:not([data-phase="playing"]) .zoom-row { display: none; } @media (prefers-reduced-motion: reduce) { .zoom-row { display: none; } }

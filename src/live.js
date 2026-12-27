@@ -14,6 +14,7 @@ const { PHASES } = require('./game');
 const { ACCUSE_MS, FINAL_MS } = require('./spyfall/game');
 const { byId } = require('./spyfall/locations');
 const { best: bestHand } = require('./poker/hand');
+const { CHARACTERS, info } = require('./citadels/cards');
 
 const MAX_PICTURES = 10; // open at once for one account
 const AWAY_MS = 30 * 1000; // a player whose page reloads or loses its connection keeps the picture
@@ -183,6 +184,60 @@ function pokerHand(h, id, settings) {
   };
 }
 
+// Kingdoms: the cities, the gold and whoever has been called. Before a character is called nobody knows who
+// took it, so that is nowhere here, nor is any card in a hand, just drawn or lying face down.
+const DEEDS = new Set(['kill', 'bewitch', 'rob', 'robbed', 'skipKilled', 'crown', 'heir', 'swapHands', 'tithe', 'exchange', 'destroy', 'armory', 'build', 'complete', 'left'].map(k => `cit.log.${k}`));
+function kingdomsView(room, userId) {
+  const { g, settings } = room, ended = room.phase === 'ended';
+  const seat = id => { const i = room.players.findIndex(p => p.id === id); return i < 0 ? null : i; };
+  const around = g ? g.order.map(id => room.player(id)).filter(Boolean) : room.players; // as they sit
+  const view = {
+    game: 'kingdoms', phase: room.phase === 'playing' ? g.stage : room.phase, // 'select': they choose characters; 'turns'
+    players: around.map(p => ({
+      seat: seat(p.id), name: p.name, online: p.connected, streamer: p.userId === userId,
+      avatar: p.bot ? `/bots/${p.bot}.svg` : room.profileOf(p.userId)?.avatar || null,
+      ...(g && kingdom(room, p.id, ended)),
+    })),
+    until: null, // when the clock runs out, and how many seconds it had
+    seconds: null,
+  };
+  if (!g) return view;
+  const { sel, turn, revealed } = g;
+  let round = null;
+  Object.assign(view, {
+    round: g.round, last: g.lastRound && !ended, each: g.perPlayer, // characters for each player
+    heroes: g.chars.map(char => ({
+      char, rank: CHARACTERS[char].rank, who: revealed.includes(char) ? seat(g.who[char]) : null,
+      is: sel.faceUp.includes(char) ? 'out' : turn?.char === char ? 'now' : g.stage !== 'select' && CHARACTERS[char].rank <= g.called ? 'called' : null,
+      marks: ['killed', 'bewitched', 'robbed'].filter(mark => g[mark] === char),
+    })),
+    story: g.log.flatMap(({ key, params }) => {
+      if (key === 'cit.log.round') round = params.n;
+      if (!DEEDS.has(key)) return [];
+      const { name, other, from, thief, king, char, card, mine, theirs, gold, cards, n, framework, necropolis } = params;
+      return [{ round, key, params: { name, other, from, thief, king, char, card, mine, theirs, gold, cards, n, framework, necropolis } }];
+    }).slice(-10),
+    winners: ended ? [seat(g.winner)] : null,
+  });
+  if (g.stage === 'select') Object.assign(view, { until: sel.endsAt, seconds: settings.pickSeconds, picker: seat(sel.seq[sel.step]) });
+  if (turn) Object.assign(view, { until: turn.endsAt, seconds: settings.turnSeconds, turn: { seat: seat(turn.pid), char: turn.char, step: turn.stage, witch: turn.witch, only: turn.bewitchedOnly } });
+  return view;
+}
+// one player's city, and what lies beside it
+function kingdom(room, id, ended) {
+  const { g, settings } = room, { gold, hand, city } = room.gp(id), final = ended && g.scores.find(s => s.pid === id);
+  const score = final || room.scoreOf(id, true); // until the end the cards in the hand don't count: they would tell
+  return {
+    gold, hand: hand.length, crown: g.crown === id, left: room.isLeft(id),
+    city: city.map(card => ({ card, color: info(card).color, cost: info(card).cost })),
+    free: Math.max(0, settings.districtsToEnd - room.citySize(id)), // plots to build on until the city is complete
+    first: g.firstComplete === id, complete: room.isComplete(id),
+    heroes: g.revealed.filter(char => g.who[char] === id), // theirs, of those who have been called
+    chosen: g.sel.seq.slice(0, g.sel.step).filter(x => x === id).length, // how many cards they have taken
+    points: score.total, ...(final && { place: final.place, score: { districts: final.districts, colors: final.colors, complete: final.complete, extras: final.extras } }),
+  };
+}
+
 /**
  * `games`: { rooms, view } for each game that has a picture: its rooms by code, and what may be shown
  * of one. `tell(userId, open)` is called when an account's picture is opened somewhere, and when the
@@ -252,4 +307,4 @@ function createLive({ io, users, games, tell }) {
   };
 }
 
-module.exports = { createLive, mafiaView, spyView, pokerView };
+module.exports = { createLive, mafiaView, spyView, pokerView, kingdomsView };

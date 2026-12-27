@@ -8,6 +8,8 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const { startServer, clearDialogs, guest } = require('./helpers');
 const { LOCATIONS } = require('../src/spyfall/locations');
+const { DISTRICTS } = require('../src/citadels/cards');
+const { seeded, table, wholeGame } = require('../test/play-kingdoms');
 
 let browser, server;
 before(async () => { [browser, server] = await Promise.all([chromium.launch(), startServer()]); });
@@ -329,6 +331,97 @@ test('Poker: closed cards stay closed, the last card turns over before the winne
   await Promise.all([live.context().close(), page.context().close()]);
 });
 
+// a Kingdoms room of the streamer's, with players who only do what the test says, and no clock
+async function kingdomsRoom(page, names) {
+  await page.click('#createBtn');
+  await page.locator('#lobby').waitFor();
+  await clearDialogs(page);
+  const code = await page.evaluate(() => state.code);
+  await server.room(code, (room, others) => {
+    for (const name of others) room.join(name);
+    room.updateSettings(room.hostId, { turnSeconds: 0, pickSeconds: 0, districtsToEnd: 5, startGold: 9 });
+  }, names);
+  await page.waitForFunction(n => state.players.length === n && state.settings.turnSeconds === 0, names.length + 1);
+  return code;
+}
+// Everybody has chosen, and this is what: `who` is { character: name }, `hands` { name: cards }.
+const deal = (code, who, hands = {}) => server.room(code, (room, [chars, cards]) => {
+  const { g } = room, id = name => room.players.find(p => p.name === name).id;
+  while (g.stage === 'select') room.pick(room.actor(), room.pickOptions()[0]);
+  Object.assign(g, { called: 0, turn: null, revealed: [], who: Object.fromEntries(Object.entries(chars).map(([char, name]) => [char, id(name)])) });
+  for (const [name, hand] of Object.entries(cards)) g.players[id(name)].hand = hand;
+  g.sel.faceUp = [];
+  room.callNext();
+}, [who, hands]);
+
+test('Kingdoms: the cities grow, nobody\u2019s hand or character is there before its time, and the best city wins', async () => {
+  const me = 'Streamer king';
+  const { page, link } = await streamer(me, 'kingdoms');
+  const live = await obs(link);
+  await page.locator('body.on-air').waitFor();
+  await page.click('#liveClose');
+  const code = await kingdomsRoom(page, ['Ann', 'Ben', 'Cid']);
+  await live.waitForFunction(() => document.querySelectorAll('.seat .piece svg').length === 4);
+  await picture(live, 'live-kingdoms-1-lobby');
+  await page.click('#startBtn');
+  await live.locator('#stage[data-phase="select"]').waitFor();
+  const text = sel => live.locator(sel).innerText(), mat = name => live.locator('.land', { has: live.locator('.name', { hasText: name }) });
+  const move = (fn, args) => server.room(code, fn, args);
+  assert.match(await text('#title'), /^.+ is choosing a character$/);
+  assert.match(await text('#sub'), /^Round 1 · Face up, out of this round: .+, .+$/);
+  assert.equal(await live.locator('.hero.none').count(), 4);
+  await move(room => { room.pick(room.actor(), room.pickOptions()[0]); });
+  await live.locator('.hero.back').waitFor();
+  // nothing in the picture or on the page tells it: a card in a hand, or who has a character that wasn't called
+  const closed = async known => {
+    const { heroes, players } = await live.evaluate(() => view), html = await live.evaluate(() => document.documentElement.outerHTML + JSON.stringify(view));
+    assert.deepEqual([heroes.filter(h => h.who !== null).map(h => h.char), players.flatMap(p => p.heroes).sort()], [known, known.slice().sort()]);
+    for (const secret of [code, 'secretVault', 'palace', 'library']) assert.equal(html.includes(secret), false, `${secret} is not there`);
+  };
+  await deal(code, { witch: 'Ann', king: me, merchant: 'Ben', architect: 'Cid' }, { [me]: ['castle.1', 'secretVault.0', 'palace.0'], Ann: ['library.0'], Ben: ['tavern.1', 'library.0'], Cid: ['harbor.0', 'docks.0', 'palace.1'] });
+  await live.waitForFunction(() => $('#title').textContent === 'Ann is the Potion-maker');
+  await closed(['witch']);
+  await move(room => { const { pid } = room.g.turn; room.gather(pid, 'gold'); room.ability(pid, { target: 'merchant' }); });
+  await live.waitForFunction(name => $('#title').textContent === `${name} is the King`, me);
+  await closed(['witch', 'king']);
+  assert.equal(await text('#heroes .mark'), 'bewitched');
+  assert.equal(await mat(me).locator('.crown').count(), 1);
+  await page.waitForFunction(() => state.game.turn?.pid === state.me.id && state.game.turn.stage === 'gather');
+  await page.evaluate(() => send('gather', { choice: 'gold' }));
+  await page.evaluate(() => send('build', { card: 'castle.1' }));
+  await mat(me).locator('.place').waitFor();
+  assert.deepEqual([await mat(me).locator('.place').innerText(), await mat(me).locator('.plot').count(), await mat(me).locator('.count').innerText()], ['4\nPrince’s Castle', 4, '4 pts']);
+  assert.match(await text('#story li:last-child'), /Streamer king builds the Prince’s Castle for 4 gold$/);
+  await closed(['witch', 'king']);
+  await picture(live, 'live-kingdoms-2-turn');
+  await page.evaluate(() => send('endTurn'));
+  await live.waitForFunction(() => $('#title').textContent === 'Ben is the Guildmaster');
+  assert.match(await text('#sub'), /bewitched/);
+  await move(room => { const { pid } = room.g.turn; room.gather(pid, 'gold'); });
+  await live.waitForFunction(() => $('#title').textContent === 'Ann plays the turn of the Guildmaster');
+  await move(room => { room.endTurn(room.g.turn.pid); });
+  await live.waitForFunction(() => $('#title').textContent === 'Cid is the Master Builder');
+  assert.equal(await live.locator('.hero.back').count(), 0, 'everybody has been called');
+  await picture(live, 'live-kingdoms-3-called');
+
+  await move(room => { const { g } = room, cid = g.turn.pid; g.players[cid].city = ['manor.0', 'temple.0', 'tavern.0', 'prison.0']; room.gather(cid, 'gold'); room.build(cid, { card: 'docks.0' }); });
+  await mat('Cid').locator('.tag.gold').waitFor();
+  assert.equal(await mat('Cid').locator('.plot').count(), 0);
+  assert.match(await text('#sub'), /^Round 1 · last round · /);
+  await move(room => { room.endTurn(room.g.turn.pid); });
+  await live.locator('#stage[data-phase="ended"]').waitFor();
+  assert.equal(await text('#title'), 'Cid wins!');
+  assert.equal(await mat('Cid').locator('.count').innerText(), '14 pts');
+  assert.deepEqual((await live.locator('#heroes li').allInnerTexts()).slice(0, 2).map(x => x.replace(/\s+/g, ' ')), ['1 Cid 14 pts districts 10 · first complete +4', '2 Streamer king 7 pts districts 4 · Hidden Door +3']);
+  await picture(live, 'live-kingdoms-4-end');
+  assert.doesNotMatch(await live.evaluate(() => stage.innerText + stage.innerHTML), /undefined|NaN|(cit|char|live)\.\w/, 'every text was drawn');
+  await move(room => room.restart(room.hostId));
+  await live.locator('#stage[data-phase="lobby"]').waitFor();
+  assert.deepEqual([await live.locator('.land').count(), await live.locator('.seat .piece svg').count(), await live.locator('#heroes li').count()], [0, await live.evaluate(() => view.players.length), 0], 'back at the table');
+  assert.deepEqual([...page.errors, ...live.errors], []);
+  await Promise.all([live.context().close(), page.context().close()]);
+});
+
 // Every game leaves its things on the table, so a picture that came from another game must look like
 // one that was opened a moment ago. A new game goes into `games`, and the way below passes every pair.
 test('from one game to another in the middle of a round: nothing of the old one is left', async () => {
@@ -355,6 +448,14 @@ test('from one game to another in the middle of a round: nothing of the old one 
     async spy() {
       await server.room(await open('spy'), room => { for (const name of ['Ann', 'Ben', 'Cid']) room.join(name); room.start(room.hostId); const { order } = room.g; room.round.asker = order[0]; room.accuse(order[0], order[1]); room.voteAccusation(order[2], false); });
     },
+    async kingdoms() {
+      await page.goto(`${server.url}/kingdoms/`);
+      const code = await kingdomsRoom(page, ['Ann', 'Ben', 'Cid']);
+      await page.click('#startBtn');
+      await page.waitForFunction(() => state.game);
+      await deal(code, { assassin: 'Ann', thief: 'Ben', king: 'Cid', merchant: 'Streamer moves' });
+      await server.room(code, room => { const { pid } = room.g.turn; room.g.players[pid].city = ['manor.0', 'temple.0']; room.gather(pid, 'gold'); });
+    },
   };
   // every thing that can be seen, and where
   const things = p => p.evaluate(() => [...stage.querySelectorAll('*')].filter(e => !e.closest('.clock, #moment') && e.getClientRects().length && getComputedStyle(e).opacity !== '0').map(e => {
@@ -363,7 +464,7 @@ test('from one game to another in the middle of a round: nothing of the old one 
   }).sort());
   const been = new Set();
   let from = null;
-  for (const game of ['poker', 'mafia', 'spy', 'poker', 'spy', 'mafia', 'poker']) {
+  for (const game of ['poker', 'mafia', 'spy', 'poker', 'spy', 'mafia', 'poker', 'kingdoms', 'poker', 'spy', 'kingdoms', 'mafia', 'kingdoms', 'spy']) {
     const back = been.has(game);
     if (back) await page.goto(`${server.url}/${game}/`); // into the running game
     else await games[game]();
@@ -388,7 +489,7 @@ test('from one game to another in the middle of a round: nothing of the old one 
 
 for (const game of ['mafia', 'spy', 'poker', 'tycoon', 'kingdoms']) {
   test(`Home and a new room in ${game}: what happens in the old one reaches neither the page nor the picture`, async () => {
-    const pictured = ['mafia', 'spy', 'poker'].includes(game), options = { reducedMotion: 'reduce' };
+    const pictured = game !== 'tycoon', options = { reducedMotion: 'reduce' };
     const [first, friend] = await Promise.all([pictured ? streamer(`Streamer ${game}`, game) : guest(browser, server, `Player ${game}`, 'desktop', options), guest(browser, server, `Friend ${game}`, 'desktop', options)]);
     const page = pictured ? first.page : first, live = pictured && await obs(first.link);
     if (pictured) await page.click('#liveClose');
@@ -421,6 +522,27 @@ for (const game of ['mafia', 'spy', 'poker', 'tycoon', 'kingdoms']) {
 // the longest names, a full table and every vote on one player, in the sizes OBS is used with
 const LONG = ['Александра Великая', 'WWWWWWWWWWWWWWWWWWWW', 'Mo', 'Maximilian the Third', 'Bo', 'Константин Невский', 'Eva', 'Christopher Robinson', 'Ян', 'Wilhelmina Winterbottom'.slice(0, 20), 'Li', 'Аполлинария Иванова'];
 const face = seat => `/bots/${seat % 11 + 1}.svg`;
+// the other tests make up what happened; here every event is as the game itself writes it
+for (const lang of ['en', 'ru']) {
+  test(`Kingdoms: every picture of whole games can be drawn, ${lang}`, async () => {
+    const page = await obs(`${server.url}/live/?lang=${lang}#wrong`), told = new Set();
+    await page.locator('#stage[data-phase="gone"]').waitFor();
+    for (const [n, chars] of [[3], [8], [4, { 1: 'assassin', 5: 'bishop', 8: 'warlord' }], [7, { 1: 'assassin', 5: 'bishop', 8: 'warlord' }]]) {
+      const { room, seen } = table(n, { uniqueCount: 29, startGold: 6, ...(chars && { chars }) });
+      wholeGame(room, seen, seeded(n * 31));
+      for (const { story } of seen) for (const e of story || []) told.add(e.key.split('.')[2]);
+      const wrong = await page.evaluate(pictures => pictures.flatMap((now, i) => {
+        try { take(now); } catch (e) { return [`${now.phase} ${i}: ${e.message}`]; }
+        return /[{}]|undefined|NaN|\[object|(cit|char|live)\.\w/.test(stage.innerText) ? [`${now.phase} ${i}: ${stage.innerText}`] : [];
+      }).slice(0, 3), JSON.parse(JSON.stringify(seen)));
+      assert.deepEqual(wrong, [], `${n} players`);
+    }
+    for (const key of ['kill', 'skipKilled', 'heir', 'bewitch', 'rob', 'robbed', 'crown', 'swapHands', 'tithe', 'exchange', 'destroy', 'armory', 'build', 'complete']) assert.ok(told.has(key), `${key} was played`);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+}
+
 async function measure(page, next) { // draws this picture and says where things are
   return page.evaluate(async now => {
     view = { until: Date.now() + 200000, ...now };
@@ -544,6 +666,79 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [800, 600]]) {
         }
       }
       assert.deepEqual(wrong, []);
+      assert.deepEqual(page.errors, []);
+      await page.context().close();
+    });
+    test(`Kingdoms: 3 to 8 cities are readable at ${width}x${height}, ${lang}`, async () => {
+      const page = await open();
+      const wrong = [], kinds = Object.keys(DISTRICTS).filter(kind => !DISTRICTS[kind].unbuildable), chars = ['witch', 'thief', 'magician', 'king', 'abbot', 'merchant', 'architect', 'diplomat', 'queen'];
+      const long = { name: LONG[1], other: LONG[3], thief: LONG[3], from: LONG[3], king: LONG[3], char: 'merchant', card: 'observatory', mine: 'laboratory', theirs: 'observatory', gold: 12, cards: 2, n: 7 };
+      const story = ['exchange', 'robbed', 'swapHands', 'armory', 'skipKilled', 'build', 'complete', 'destroy'].map(key => ({ round: 12, key: `cit.log.${key}`, params: long }));
+      for (let n = 3; n <= 8; n++) {
+        const each = n === 3 ? 2 : 1;
+        // `built` districts of `plots`, other ones at every table, so that all of them are looked at
+        const on = (phase, built, plots, change = {}, more = () => ({})) => ({
+          game: 'kingdoms', phase, round: 12, last: phase !== 'ended', each, until: phase === 'ended' ? null : true, seconds: 120, winners: null, story,
+          heroes: chars.map((char, i) => ({ char, rank: i + 1, who: i < n * each ? i % n : null, is: ['called', 'called', 'now', 'out'][i] || null, marks: [['killed'], ['bewitched'], ['robbed']][i - 5] || [] })), ...change,
+          players: LONG.slice(0, n).map((name, seat) => ({
+            seat, name, online: seat !== 2, left: seat === 4, streamer: seat === 0, avatar: seat % 3 ? face(seat) : null, gold: 28, hand: 14, crown: seat === 3, points: 58, first: seat === 1, complete: seat < 3,
+            city: Array.from({ length: built }, (_, i) => kinds[(n * 11 + seat * built + i) % kinds.length]).map((kind, i) => ({ card: `${kind}.${i}`, color: DISTRICTS[kind].color, cost: DISTRICTS[kind].cost })), free: plots - built,
+            chosen: each, heroes: chars.filter((_, i) => i < n * each && i % n === seat), ...more(seat),
+          })),
+        });
+        const score = seat => ({ place: seat + 1, score: { districts: 38, colors: 3, complete: 4, extras: seat < 4 ? { imperialTreasury: 12, wishingWell: 5 } : {} } });
+        for (const next of [
+          on('select', 3, 7, { picker: 1 }, seat => ({ heroes: [], chosen: seat ? 1 : 0 })),
+          on('turns', 5, 7, { turn: { seat: 1, char: 'merchant', step: 'draw', witch: true, only: false } }),
+          on('turns', 8, 8, { turn: { seat: 2, char: 'architect', step: 'gather', witch: false, only: true } }),
+          on('turns', 5, 5, { turn: { seat: 0, char: 'king', step: 'main', witch: false, only: false } }),
+          on('ended', 14, 14, { winners: [1] }, score),
+        ]) {
+          if (next.until) next.until = Date.now() + 100000;
+          const { banner, beside, texts } = await measure(page, next), what = `${n} players, ${next.phase} ${next.players[0].city.length}`;
+          await picture(page, `live-kingdoms-full-${n}-${next.phase}-${next.players[0].city.length}-${width}-${lang}`);
+          for (const text of texts) assert.ok(text.r <= banner.r && text.b <= banner.b && text.over <= 1, `${what}: ${text.text} fits`);
+          for (const list of beside) assert.ok(list.b <= height - width / 4 * 9 / 16, `${what}: the corner for the camera is free`);
+          assert.doesNotMatch(await page.evaluate(() => stage.innerText), /[{}]|undefined|NaN|(cit|char|live)\.\w/, `${what}: every text is whole`);
+          wrong.push(...await page.evaluate(([what, top]) => {
+            const seen = s => [...document.querySelectorAll(s)].filter(e => e.offsetHeight), box = e => e.getBoundingClientRect(), found = [], rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+            const deep = (a, b) => Math.min(a.right - b.left, b.right - a.left, a.bottom - b.top, b.bottom - a.top) / rem, inside = (a, b) => Math.min(a.left - b.left, b.right - a.right, a.top - b.top, b.bottom - a.bottom) / rem > -.15;
+            const name = e => `${what}: ${e.className || e.tagName} "${e.innerText.slice(0, 30)}"`;
+            const apart = (all, about) => { all.forEach((a, i) => { for (const b of all.slice(i + 1)) if (deep(box(a), box(b)) > .15) found.push(`${name(a)} and ${name(b)} cover each other ${about}`); }); };
+            const mats = seen('.land');
+            if (mats.length !== view.players.length) found.push(`${what}: ${mats.length} mats`);
+            apart(mats, '');
+            for (const m of mats) {
+              if (!inside(box(m), { left: 0, right: innerWidth, top, bottom: innerHeight })) found.push(`${name(m)} is not on the picture`);
+              const all = s => [...m.querySelectorAll(s)].filter(e => e.offsetHeight), parts = [...all('.plate > :not(.crown)'), ...all('.count'), ...all('.hero'), ...all('.place, .plot')];
+              apart(parts, `on the mat of ${m.querySelector('.name').textContent}`);
+              for (const e of parts) if (!inside(box(e), box(m))) found.push(`${name(e)} sticks out of its mat`);
+              // the tags and the crown lie on the edge of the mat, and on nothing that can be read
+              apart([...all('.tag'), ...all('.crown')], '');
+              for (const tag of all('.tag, .crown')) for (const e of seen('.name, .face, .stat, .count, .place, .rank, .banner')) if (deep(box(tag), box(e)) > .15) found.push(`${name(tag)} covers ${name(e)}`);
+              for (const e of all('.hero > b, .place b, .mark')) {
+                const own = e.closest('.hero, .place'), size = parseFloat(getComputedStyle(e).fontSize) / rem;
+                if (e.scrollWidth > e.clientWidth + 1 || !inside(box(e), box(own))) found.push(`${name(e)} is cut off`);
+                if (size < 1.6) found.push(`${name(e)} is only ${size.toFixed(2)}rem`);
+              }
+              // only a name without a space may end in dots, and there has to be room for some of it
+              const who = m.querySelector('.name'), text = document.createRange();
+              text.selectNodeContents(who);
+              if (/\s/.test(who.textContent) ? text.getBoundingClientRect().right > box(who).right + .1 || who.scrollHeight > who.clientHeight + 1 : who.clientWidth < 10 * rem && who.scrollWidth > who.clientWidth) found.push(`${name(who)} is cut off at ${(who.clientWidth / rem).toFixed(1)}rem`);
+              for (const img of all('.place > img')) if (box(img).height < box(img.parentNode).height * .4) found.push(`${name(img.parentNode)} has hardly a picture`);
+            }
+            const panel = seen('#heroes')[0];
+            if (panel) for (const e of panel.querySelectorAll('*')) if (!inside(box(e), box(panel)) || (e.tagName === 'LI' && e.scrollWidth > e.clientWidth + 1)) found.push(`${name(e)} sticks out of the list`);
+            return found;
+          }, [what, banner.b]));
+        }
+      }
+      assert.deepEqual([...new Set(wrong)], []);
+      // the longest news still fits its card
+      await page.evaluate(e => { view.story = []; const was = { ...view, phase: 'turns' }; view.phase = 'turns'; view.story = [e]; KingdomsPicture.moments(was); }, story[0]);
+      const card = await page.locator('.moment-card').boundingBox();
+      assert.ok(card.y > 0 && card.y + card.height < height && card.x + card.width < width, 'the news fits');
+      await picture(page, `live-kingdoms-news-${width}-${lang}`);
       assert.deepEqual(page.errors, []);
       await page.context().close();
     });

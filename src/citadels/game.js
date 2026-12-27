@@ -97,6 +97,7 @@ class CitRoom {
     this.timer = null;
     this.timerSeq = 0;
     this.lastActivity = Date.now();
+    this.cameAt = new Map(); // userId -> when a page of theirs last came here: the stream picture shows the latest of their rooms (src/live.js)
   }
 
   toJSON() {
@@ -187,6 +188,7 @@ class CitRoom {
     const p = this.member(pid);
     if (!p) return;
     p.connected = connected;
+    if (connected && p.userId) this.cameAt.set(p.userId, Date.now());
     if (!connected && this.phase === 'lobby' && this.hostId === pid) {
       const next = [...this.players, ...this.spectators].find(x => x.connected && !x.bot);
       if (next) this.hostId = next.id;
@@ -947,10 +949,12 @@ class CitRoom {
   }
 
   // ---------- scoring ----------
-  scoreOf(pid) {
+  // `open`: as anybody at the table can count it, with the cards in the hand only as so many backs
+  scoreOf(pid, open = false) {
     const g = this.g;
     const s = this.settings;
     const gp = this.gp(pid);
+    const hand = open ? gp.hand.map(() => 'back') : gp.hand;
     const kinds = gp.city.map(kindOf);
     const districts = gp.city.reduce((sum, c) => sum + info(c).cost, 0);
     // all five types; the Haunted Quarter stands in for any one
@@ -964,14 +968,14 @@ class CitRoom {
     const add = (k, v) => { if (v) extras[k] = v; };
     if (kinds.includes('dragonGate')) add('dragonGate', 2);
     if (kinds.includes('imperialTreasury')) add('imperialTreasury', gp.gold);
-    if (kinds.includes('mapRoom')) add('mapRoom', gp.hand.length);
+    if (kinds.includes('mapRoom')) add('mapRoom', hand.length);
     if (kinds.includes('statue') && g.crown === pid) add('statue', 5);
     if (kinds.includes('wishingWell')) add('wishingWell', uniques);
     if (kinds.includes('capitol') && Object.values(byColor).some(n => n >= 3)) add('capitol', 3);
     if (kinds.includes('basilica')) add('basilica', gp.city.filter(c => info(c).cost % 2 === 1).length);
     if (kinds.includes('ivoryTower') && uniques === 1) add('ivoryTower', 5);
     if (kinds.includes('museum')) add('museum', gp.museum.length);
-    add('secretVault', gp.hand.filter(c => kindOf(c) === 'secretVault').length * 3);
+    add('secretVault', hand.filter(c => kindOf(c) === 'secretVault').length * 3);
     const total = districts + colors + complete + Object.values(extras).reduce((a, b) => a + b, 0);
     return { districts, colors, complete, extras, total };
   }

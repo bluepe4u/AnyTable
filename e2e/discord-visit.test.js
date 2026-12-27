@@ -100,18 +100,233 @@ test('every game fits the box, from the lobby to the table', { timeout: 120000 }
   }));
 });
 
+// Every screen with a full table: nothing scrolls, and what is too long has arrows under it that lead to
+// all of it. On a phone, too, where the parts of a table are tabs.
+const scrolling = () => {
+  const out = [], name = e => (e.id ? `#${e.id}` : `${e.tagName.toLowerCase()}.${[...e.classList].join('.')}`);
+  for (const e of [document.scrollingElement, ...document.querySelectorAll('body *')]) {
+    if (e !== document.scrollingElement && (!e.checkVisibility() || !e.clientHeight)) continue;
+    const s = getComputedStyle(e), y = e.scrollHeight - e.clientHeight, x = e.scrollWidth - e.clientWidth;
+    if (e === document.scrollingElement ? y > 1 : (/auto|scroll/.test(s.overflowY) && y > 2) || (/auto|scroll/.test(s.overflowX) && x > 2)) out.push(`${name(e)} scrolls, ${y} px down, ${x} aside`);
+    if (e.matches('.dc-fit') && !e.querySelector(':scope > .dc-fit') && (y > 2 || x > 2) && !e.parentElement.querySelector(':scope > .dc-pages')) out.push(`${name(e)} is cut and has no arrows`);
+  }
+  return out;
+};
+// what is played with, and lies outside the window or under the tabs
+const outside = () => {
+  const tabs = document.querySelector('.dc-tabs'), bar = tabs && tabs.checkVisibility() && getComputedStyle(tabs).position === 'fixed' ? tabs.offsetHeight : 0;
+  return [...document.querySelectorAll(`#${document.body.dataset.phase === 'lobby' ? 'lobby' : 'game'} :is(button, li, .seat, .dcard, .pcard)`)]
+    .filter(e => e.checkVisibility() && !e.closest('.overlay, .dc-fit.paged, .feed, .summary, .dc-pages'))
+    .filter(e => { const r = e.getBoundingClientRect(); return r.height && (r.bottom > innerHeight - bar + 2 || r.right > innerWidth + 2 || r.left < -2 || r.top < -2); })
+    .map(e => `${e.id || e.className || e.tagName} is outside`)
+    // nothing hangs over the edge of its own place, under the panel next to it
+    .concat([['.seat > button', '.seat'], ['.seat > .meta', '.seat'], ['#myBoard .card-btn', '#myBoard'], ['.mboard', '.board-area']].flatMap(([what, where]) => [...document.querySelectorAll(what)]
+      .filter(e => e.checkVisibility() && e.offsetHeight && e.getBoundingClientRect().bottom > e.closest(where).getBoundingClientRect().bottom + 1).map(() => `${what} is lower than its ${where}`)));
+};
+const check = async (p, what) => { let out; for (let i = 0; i < 20; i++) { out = [...await p.inGame(scrolling), ...await p.inGame(outside)]; if (!out.length) return; await p.waitForTimeout(100); } assert.deepEqual(out, [], what); };
+const fits = async (p, what, boxes = []) => {
+  if (!boxes.length) return check(p, what);
+  for (const box of boxes) {
+    const { width, height } = stand.BOXES[box];
+    await p.turn(box);
+    await until(p, `innerWidth < innerHeight === ${width < height}`, `${what}: never turned`);
+    await p.waitForTimeout(150);
+    await check(p, `${what}, ${box}`);
+  }
+};
+for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['sideways', 'small-phone', 'phone']]]) test(`nothing scrolls ${where}: the lobby, all house rules, the rules, a full table, the results`, { timeout: 240000 }, async () => {
+  await Promise.all([['mafia', 11], ['spy', 11], ['mono', 7], ['cit', 7]].map(async ([game, bots]) => {
+    const ann = await visit('Ann', `i-noscroll-${game}-${boxes.length}`, { box: boxes.at(-1) || 'laptop', context: { locale: game === 'cit' ? 'ru-RU' : 'en-US' } });
+    const fitsNow = (p, what) => fits(p, what, boxes);
+    await pick(ann, game);
+    await fitsNow(ann, `${game}: the lobby`);
+    for (let n = 0; n < bots; n++) assert.ok((await ann.inGame(() => send('addBot', { lang: 'en' }))).ok);
+    await until(ann, `document.querySelectorAll('#lobbyPlayers > :not(.empty)').length === ${bots + 1}`, `${game}: not everybody came`);
+    await fitsNow(ann, `${game}: the lobby with everybody`);
+    assert.equal(await ann.inGame(inside, '#startBtn'), true, `${game}: the start`);
+    // the rules of the table: every one of them can be reached
+    await ann.game.locator('#openRules').click();
+    await fitsNow(ann, `${game}: all house rules`);
+    const last = ann.game.locator('#houseRules .sheet-body').locator('input:not([type=hidden]), select, button').filter({ visible: true }).last();
+    for (const next = ann.game.locator('#houseRules .dc-pages button').last(); await next.count() && await next.isEnabled();) await next.click();
+    const [box, sheet] = [await last.boundingBox(), await ann.game.locator('#houseRules .sheet').boundingBox()];
+    assert.ok(box.y > sheet.y && box.y + box.height <= sheet.y + sheet.height, `${game}: the last rule is out of sight`);
+    await ann.keyboard.press('Escape');
+    await ann.game.locator('#houseRules').waitFor({ state: 'hidden' });
+    await ann.inGame(() => openRules());
+    await fitsNow(ann, `${game}: the rules`);
+    await ann.keyboard.press('Escape');
+    await ann.inGame(() => document.querySelector('#startBtn').click());
+    await ann.game.locator('#game').waitFor();
+    if (game === 'mafia') { await ann.game.locator('#revealCard').click(); await ann.game.locator('#revealDone').click(); }
+    await fitsNow(ann, `${game}: the table`);
+    // pressed through the page: at any time Kingdoms may open the choice of a character over the tabs,
+    // and a question to Ann brings the table back
+    if (boxes.length) for (const at of (await ann.inGame(() => [...document.querySelectorAll('.dc-tabs button')].map((b, i) => b.checkVisibility() ? i : -1).filter(i => i >= 0))).reverse()) {
+      await ann.inGame(i => document.querySelectorAll('.dc-tabs button')[i].click(), at);
+      await fitsNow(ann, `${game}: tab ${at} of the table`);
+    }
+    // a panel that grows takes its room from the board or from the city, and they shrink
+    const panel = { mono: '#turnPanel', cit: '.cit-side' }[game];
+    if (panel && boxes.length) {
+      const grown = px => ann.inGame(([s, h]) => { document.querySelector(s).style.minHeight = h; }, [panel, px]);
+      await grown('min(280px, 45vh)');
+      await fitsNow(ann, `${game}: a high panel`);
+      await grown('');
+    }
+    // the longest card of Tycoon, over the small board
+    if (game === 'mono') for (const box of boxes) {
+      await ann.turn(box);
+      await ann.waitForTimeout(200);
+      const [top, right, bottom, left] = await ann.inGame(() => {
+        const cards = Object.keys(DICT.en).filter(k => k.startsWith('mono.card.') && k !== 'mono.card.close').sort((a, b) => DICT.en[b].length - DICT.en[a].length);
+        showCard({ deck: 'chest', card: cards[0].slice('mono.card.'.length) });
+        const bar = document.querySelector('.dc-tabs'), r = document.querySelector('#cardShow').getBoundingClientRect();
+        const low = getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().top : innerHeight;
+        hideCard();
+        return [r.top, innerWidth - r.right, low - r.bottom, r.left].map(Math.round);
+      });
+      assert.ok(Math.min(top, right, bottom, left) >= 0, `mono: a long card on a ${box} is ${JSON.stringify({ top, right, bottom, left })} from the edges`);
+    }
+    if (game === 'mafia' && boxes.length) await ann.inGame(() => document.querySelectorAll('.dc-tabs button')[2].click());
+    if (game === 'mafia') for (const tab of (await ann.inGame(() => [...document.querySelectorAll('[data-tab]')].map(b => b.dataset.tab))).reverse()) { await ann.inGame(name => document.querySelector(`[data-tab="${name}"]`).click(), tab); await fitsNow(ann, `mafia: ${tab}`); }
+    if (game === 'spy' && boxes.length) await ann.inGame(() => document.querySelectorAll('.dc-tabs button')[1].click());
+    if (game === 'spy') for (const tab of [1, 0]) { await ann.inGame(at => document.querySelectorAll('.sp-tabs button')[at].click(), tab); await fitsNow(ann, `spy: tab ${tab}`); }
+    // Kingdoms opens the choice of a character by itself when it's Ann's turn, over the button
+    await ann.inGame(() => document.querySelector('#settingsBtn').click());
+    await fitsNow(ann, `${game}: the settings menu`);
+    if (game === 'mono') assert.equal(await ann.game.locator('#settingsMenu #resignBtn').isVisible(), true, 'giving up is in the menu');
+    await ann.keyboard.press('Escape');
+    // the game is over: everybody's result and the way on
+    await server.room(await ann.inGame(() => state.code), room => {
+      if (room.finishByRounds) room.finishByRounds();
+      else if (room.g?.round) { room.g.roundN = room.settings.rounds; room.endGame(); }
+      else if (room.g) room.endGame();
+      else { room.players.forEach(p => { if (p.role === 'mafia') p.alive = false; }); room.checkWin(); }
+      (room.touch || room.onChange).call(room, room);
+    });
+    await ann.game.locator('#results').waitFor();
+    await fitsNow(ann, `${game}: the results`);
+    await done(ann);
+  }));
+});
+test('a page of a long list never ends in the middle of a line', { timeout: 60000 }, async () => {
+  const ann = await visit('Ann', 'i-pages-1');
+  await pick(ann, 'mafia');
+  // what a long evening leaves: twelve players and a recap of six nights
+  await ann.inGame(() => {
+    const step = n => `<section class="recap-step night"><h4>Night ${n}</h4><ul>${`<li>What somebody did, in night ${n}</li>`.repeat(3 + n % 3)}</ul></section>`;
+    document.querySelector('#resultsBody').innerHTML = `<ol class="results">${'<li><span class="res-who"><b>Bot</b></span></li>'.repeat(12)}</ol><h3>Recap</h3><div class="recap-steps">${[1, 2, 3, 4, 5, 6].map(step).join('')}</div>`;
+    // no game is over here, so the next message from the server would close the window
+    Results.sync = () => {};
+    document.querySelector('#results').classList.remove('hidden');
+  });
+  const nav = ann.game.locator('#results .dc-pages');
+  await nav.waitFor();
+  await fits(ann, 'the results');
+  // the arrows are drawn once, not again and again
+  const drawn = await ann.inGame(() => new Promise(done => {
+    let n = 0;
+    const seen = new MutationObserver(() => { n++; });
+    seen.observe(document.querySelector('.res-more'), { attributes: true });
+    setTimeout(() => { seen.disconnect(); done(n); }, 600);
+  }));
+  assert.ok(drawn < 5, `the pages were laid out ${drawn} times while nothing happened`);
+  const shown = () => {
+    const box = document.querySelector('.res-more'), r = box.getBoundingClientRect(), low = r.bottom - parseFloat(box.style.clipPath.split(' ')[2]);
+    const steps = [...box.querySelectorAll('.recap-step')].map(e => e.getBoundingClientRect());
+    return { whole: steps.map((s, i) => (s.top >= r.top - 7 && s.bottom <= low + 7 ? i : -1)).filter(i => i >= 0), cut: steps.filter(s => s.top < low - 1 && s.bottom > low + 7).length };
+  };
+  const seen = new Set();
+  for (let turns = 0; ; turns++) {
+    assert.ok(turns < 10, 'the pages never end');
+    const page = await ann.inGame(shown);
+    assert.equal(page.cut, 0, `page ${turns + 1} ends in the middle of a night`);
+    page.whole.forEach(i => seen.add(i));
+    if (await nav.locator('button').last().isDisabled()) break;
+    if (turns % 2) await ann.game.locator('.res-more').hover().then(() => ann.mouse.wheel(0, 120)); else await nav.locator('button').last().click();
+    await ann.waitForTimeout(350);
+  }
+  assert.deepEqual([...seen].sort(), [0, 1, 2, 3, 4, 5], 'every night was on some page');
+  // a text higher than a page is turned line by line: every word can be read, and none is cut
+  await ann.turn('small-phone');
+  await ann.inGame(() => { document.querySelector('#resultsBody').innerHTML = `<p>Before</p><p id="long">${Array.from({ length: 420 }, (_, i) => `word${i}`).join(' ')}</p><p>After</p>`; });
+  await until(ann, () => innerWidth < innerHeight && document.querySelector('#results .dc-pages'), 'a long text got no pages');
+  await ann.waitForTimeout(300);
+  const words = () => {
+    const box = document.querySelector('#resultsBody'), r = box.getBoundingClientRect(), low = r.bottom - parseFloat(box.style.clipPath.split(' ')[2]);
+    const text = document.querySelector('#long').firstChild, out = [];
+    for (const word of text.data.matchAll(/word(\d+)/g)) {
+      const range = document.createRange();
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      const w = range.getBoundingClientRect(), middle = (w.top + w.bottom) / 2;
+      if (w.top >= r.top - 3 && w.bottom <= low + 3) out.push(+word[1]); else if (middle > r.top && middle < low) return `${word[0]} is cut`;
+    }
+    return out;
+  };
+  const read = new Set();
+  for (let turns = 0; ; turns++) {
+    assert.ok(turns < 20, 'the pages of a long text never end');
+    const page = await ann.inGame(words);
+    assert.ok(Array.isArray(page), `page ${turns + 1} of a long text: ${page}`);
+    page.forEach(n => read.add(n));
+    if (await nav.locator('button').last().isDisabled()) break;
+    await nav.locator('button').last().click();
+    await ann.waitForTimeout(250);
+  }
+  assert.equal(read.size, 420, 'every word was on some page');
+  await done(ann);
+});
+
+// On a phone the chat is behind a tab, so a message is read only once that tab is open
+test('Mafia on a phone: a message behind another tab leaves a dot, and the chat opens at the newest one', { timeout: 60000 }, async () => {
+  const ann = await visit('Ann', 'i-unread-1', { box: 'small-phone' });
+  await pick(ann, 'mafia');
+  await begin(ann, 5);
+  await ann.game.locator('#revealCard').click();
+  await ann.game.locator('#revealDone').click();
+  await ann.inGame(() => { tab = 'chat'; renderTabs(); });
+  const code = await ann.inGame(() => state.code);
+  const write = (from, to) => server.room(code, (room, [first, last]) => {
+    const bot = room.players.at(-1);
+    for (let n = first; n <= last; n++) room.chat.town.push({ id: `m${n}`, from: bot.id, name: bot.name, text: `Message ${n}, long enough for a line of its own`, at: Date.now(), day: room.day, phase: room.phase });
+    room.onChange(room);
+  }, [from, to]);
+  const dot = () => document.querySelectorAll('.dc-tabs button')[2].classList.contains('new');
+  assert.equal(await ann.inGame(dot), false, 'nothing is new yet');
+  await write(1, 30);
+  await until(ann, dot, 'no dot for thirty messages');
+  assert.equal(await ann.inGame(() => chatSeen.town), 0, 'messages out of sight counted as read');
+  // (a question to Ann may bring the table back in between, and a new phase another channel)
+  const newest = n => {
+    if (document.querySelector('#game').dataset.at !== '2') document.querySelectorAll('.dc-tabs button')[2].click();
+    if (chatChannel !== 'town') document.querySelector('[data-channel="town"]').click();
+    const last = [...document.querySelectorAll('#chatList .bubble')].at(-1), box = document.querySelector('#chatList').getBoundingClientRect(), r = last?.getBoundingClientRect();
+    return chatSeen.town === n && last.textContent.startsWith(`Message ${n},`) && r.top >= box.top && r.bottom <= box.bottom + 1 && !document.querySelectorAll('.dc-tabs button')[2].classList.contains('new');
+  };
+  const reads = async n => { for (let i = 0; i < 50; i++) { if (await ann.inGame(newest, n)) return true; await ann.waitForTimeout(100); } return false; };
+  assert.ok(await reads(30), 'the chat opened at old messages, or left them unread');
+  await write(31, 33);
+  assert.ok(await reads(33), 'the open chat stayed behind');
+  await done(ann);
+});
+
 // The page itself didn't scroll, so nothing showed it: from seven cards on, the hand was below the window
 test('Kingdoms: a hand of any size stays in the window', { timeout: 90000 }, async () => {
-  await Promise.all([['laptop', 3], ['monitor', 6]].map(async ([box, bots]) => {
+  await Promise.all([['laptop', 3], ['monitor', 6], ['phone', 6], ['small-phone', 6], ['sideways', 6]].map(async ([box, bots]) => {
     const ann = await visit('Ann', `i-hand-${box}`, { box });
     await pick(ann, 'cit');
     await begin(ann, bots);
     await ann.inGame(() => { for (const o of document.querySelectorAll('.overlay')) o.classList.add('hidden'); });
     const [code, id] = await ann.inGame(() => [state.code, state.me.id]);
     for (const size of [4, 7, 10]) {
-      await server.room(code, (room, [id, n]) => { const hand = room.gp(id).hand; hand.push(...room.draw(n - hand.length)); room.onChange(room); }, [id, size]);
+      // on a phone the cards come while she reads the log
+      await ann.inGame(() => { const last = [...document.querySelectorAll('.dc-tabs button')].at(-1); if (last?.checkVisibility()) last.click(); });
+      await server.room(code, (room, [id, n]) => { const { hand, city } = room.gp(id); hand.push(...room.draw(n - hand.length)); if (n > 4) city.push(...room.draw(2)); room.onChange(room); }, [id, size]);
       await until(ann, `document.querySelectorAll('#myBoard .hand .card-btn').length === ${size}`, `${box}: never got ${size} cards`);
-      const fits = () => { const low = document.querySelector('#myBoard').getBoundingClientRect().bottom; return low <= innerHeight + 1 && [...document.querySelectorAll('#cities .dcard, #myBoard .hand .card-btn')].every(c => c.getBoundingClientRect().bottom <= c.closest('.opp, .my-board').getBoundingClientRect().bottom + 1); };
+      await ann.inGame(() => document.querySelector('.dc-tabs button')?.click());
+      const fits = () => { const low = document.querySelector('#myBoard').getBoundingClientRect().bottom; return low <= innerHeight + 1 && [...document.querySelectorAll('#cities .dcard, #myBoard .hand .card-btn')].every(c => !c.checkVisibility() || c.getBoundingClientRect().right <= innerWidth && c.getBoundingClientRect().bottom <= c.closest('.opp, .my-board').getBoundingClientRect().bottom + 1); };
       await until(ann, fits, `${box}: ${size} cards don't fit with ${bots + 1} players`);
     }
     await done(ann);
