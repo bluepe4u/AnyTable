@@ -87,6 +87,7 @@ function seen(s) {
   return { ...s, game: { ...s.game, hand: cover(s.game.hand), history: s.game.history.map(cover) } };
 }
 Streamer.use({
+  picture: true,
   room: () => state && state.me && state.code,
   render: () => {
     if (state) state = seen(full);

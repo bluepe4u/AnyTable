@@ -90,7 +90,7 @@ const Streamer = (() => {
   });
   $('#liveRenew').onclick = async () => { if (await ask(true)) toast(t('live.renewed'), 'info'); };
   $('#liveOff button').onclick = () => { $('#streamerBtn').click(); paintPicture(); };
-  function listen() {
+  function listen() { // once the game's script has run: Site.init(), which says what the socket is, can be further down in it
     Site.socket.on('connect', () => { picture.open = false; paintPicture(); }); // if it's open, the server says so next
     Site.socket.on('live', ({ open }) => { picture.open = open; paintPicture(); });
   }
@@ -211,7 +211,7 @@ const Streamer = (() => {
   window.addEventListener('pagehide', () => { if (isOpen()) win.document.body.classList.add('lost'); });
 
   return {
-    use(options) { cfg = options; paint(); if (cfg.picture) listen(); },
+    use(options) { cfg = options; paint(); if (cfg.picture) queueMicrotask(listen); },
     update() {
       paint();
       paintPicture();

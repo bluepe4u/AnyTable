@@ -9,12 +9,6 @@ const SpyPicture = (() => {
   const roundOf = () => t('spy.roundOf', { n: view.round, of: view.rounds });
   const small = text => text[0].toLowerCase() + text.slice(1);
 
-  function winners() {
-    const names = view.winners.map(nameOf), all = names.join(', ');
-    if (names.length === 1) return t('end.winner', { name: all });
-    return all.length > 34 ? t('live.spy.tie', { n: names.length }) : t('end.winners', { name: all });
-  }
-
   function banner() {
     const { phase, asker, before, away, accused, by, end, players } = view, round = roundOf();
     switch (phase) {
@@ -27,7 +21,7 @@ const SpyPicture = (() => {
       case 'accuse': return [t('live.spy.is', { name: nameOf(accused) }), [t('live.spy.by', { name: nameOf(by) }), t('spy.votedOf', { n: view.answers.length, of: players.length - 1 }), small(t(`spy.verdictNeed.${view.all ? 'unanimous' : 'majority'}`))].join(' · ')];
       case 'final': return [t('spy.finalTitle'), `${round} · ${t('live.voted', { n: view.voted.length, total: players.length })}`];
       case 'reveal': return [t(end.winner === 'spy' ? 'spy.spyWins' : 'spy.townWins'), `${round} · ${end.reason === 'spyMissed' ? t('spy.spyGuessed', { place: placeOf(end.guess) }) : small(t(`spy.reason.${end.reason}`))}`];
-      default: return [winners(), `${t('end.over')} · ${t('spy.points', { n: Math.max(...players.map(p => p.score)) })}`];
+      default: return [winnersText(), `${t('end.over')} · ${t('spy.points', { n: Math.max(...players.map(p => p.score)) })}`];
     }
   }
 
@@ -95,7 +89,7 @@ const SpyPicture = (() => {
     else if (phase === 'accuse') card = { over: t('live.spy.by', { name: nameOf(view.by) }), title: t('live.spy.is', { name: nameOf(view.accused) }), player: { seat: view.accused }, for: 2600 };
     else if (phase === 'final') card = { over: roundOf(), title: t('spy.finalTitle'), picture: GLASS, for: 3000 };
     else if (phase === 'reveal') card = { over: t(`spy.reason.${end.reason}`), title: t(end.winner === 'spy' ? 'spy.spyWins' : 'spy.townWins'), sub: t('live.spy.was', { name: nameOf(end.spy), place: placeOf(end) }), player: { seat: end.spy }, for: 5500 };
-    else if (phase === 'ended') card = { over: t('end.over'), title: winners(), ...(view.winners.length === 1 ? { player: { seat: view.winners[0] } } : { picture: GLASS }), confetti: ['#ff5a3c', '#ffc21a', '#fff3dc', '#8b3df0'], for: 6000 };
+    else if (phase === 'ended') card = { over: t('end.over'), title: winnersText(), ...(view.winners.length === 1 ? { player: { seat: view.winners[0] } } : { picture: GLASS }), confetti: ['#ff5a3c', '#ffc21a', '#fff3dc', '#8b3df0'], for: 6000 };
     else if (was.phase === 'accuse' && view.letGo) card = { over: t('live.spy.saidYes', view.letGo), title: t('live.spy.letGo', { name: nameOf(view.letGo.target) }), player: { seat: view.letGo.target }, for: 3000 };
     if (!card) return;
     stopMoments(); // only the latest: a game is quick

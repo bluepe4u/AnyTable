@@ -2,13 +2,17 @@
 
 // Draws the stream picture. The server sends it whole after every change (src/live.js: what is in it
 // and what never is), and this page answers nothing. What only one game has is in a file of its own
-// (mafia.js, spy.js):
-//   banner() -> [title, line below]; seat(p) -> { cls, piece, votes, count, score, tags } of a player;
+// (mafia.js, spy.js, poker.js):
+//   banner() -> [title, line below]; seat(p) -> { cls, piece, votes, count, score, tags } of a player,
+//   with { look, make } for something else than a piece: make() draws it again when `look` changes;
 //   plate(p, seat) -> what stands before and after the name; chip(seat): a voter; middle(): what else
 //   changes on the table; story() -> [[when, what], ...]; aside(): what else is beside the table;
 //   moments(was): what to announce, compared with the picture before; token: the game's own thing;
-//   colours: of the seats, if not the ones here.
-const GAMES = { mafia: MafiaPicture, spy: SpyPicture };
+//   colours: of the seats, if not the ones here; scale(n), space, rim(f, rx, ry): how big n players
+//   are, the room a player needs over and under their place, and where they sit, if not on an ellipse;
+//   placed(spots, k): everybody has got their place;
+//   before(was, now) -> { wait, view }: another picture to show for `wait` ms first.
+const GAMES = { mafia: MafiaPicture, spy: SpyPicture, poker: PokerPicture };
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -36,6 +40,11 @@ const paint = (e, seat) => { const all = game().colours || SEATS, [c, on = '#1b1
 const picture = src => { const img = el('img'); img.src = src; return img; };
 const chip = seat => paint(el('span', 'chip', seat + 1), seat);
 const nameOf = seat => view.players.find(p => p.seat === seat)?.name || '';
+function winnersText() {
+  const names = view.winners.map(nameOf), all = names.join(', ');
+  if (names.length === 1) return t('end.winner', { name: all });
+  return all.length > 34 ? t('live.tie', { n: names.length }) : t('end.winners', { name: all });
+}
 const say = (e, text) => e.replaceChildren(...text.split(/\uE000(\d+)\uE001([^\uE002]*)\uE002/).map((part, i) => (i % 3 === 1 ? chip(part - 1) : i % 3 === 2 && part ? ` ${part}` : part)));
 // A longer text gets smaller letters, and only then an ellipsis. Letters don't shrink evenly on every
 // machine (hinting rounds their widths), so it's measured again after each step.
@@ -85,10 +94,11 @@ function drawSeats() {
     const [piece, votes, count, plate, tags] = e.children, now = game().seat(p);
     e.className = ['seat', ...now.cls].filter(Boolean).join(' ');
 
-    const look = now.piece || 'pawn';
+    const look = now.look || now.piece || 'pawn';
     if (piece.dataset.look !== look) {
       piece.dataset.look = look;
-      if (now.piece) piece.replaceChildren(picture(now.piece)); else piece.innerHTML = PIECE;
+      if (now.look) piece.replaceChildren(...now.make());
+      else if (now.piece) piece.replaceChildren(picture(now.piece)); else piece.innerHTML = PIECE;
     }
 
     pile(votes, now.votes || []);
@@ -117,35 +127,40 @@ function pile(box, votes, keep = 0) {
 }
 
 // The streamer's seat is the nearest one, the others follow clockwise, as in the game.
-function angle(seat) {
+function part(seat) { // of the way round
   const at = f => Math.max(0, view.players.findIndex(f)), n = view.players.length;
-  return Math.PI / 2 + ((at(p => p.seat === seat) - at(p => p.streamer) + n) % n) / n * Math.PI * 2;
+  return ((at(p => p.seat === seat) - at(p => p.streamer) + n) % n) / n;
 }
+const angle = seat => Math.PI / 2 + part(seat) * Math.PI * 2;
+const ellipse = (f, rx, ry) => { const a = Math.PI / 2 + f * Math.PI * 2; return [Math.cos(a) * rx, Math.sin(a) * ry]; };
 function place() {
   const table = $('#table'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const W = table.clientWidth / rem, H = table.clientHeight / rem, n = view.players.length;
-  const k = n <= 6 ? 1.4 : n <= 8 ? 1.25 : n <= 10 ? 1.1 : 1; // with fewer players everyone is bigger
-  const rx = W / 2 - 13.5 * k - 1, ry = (H - 20 * k) / 2, cy = 11.4 * k + ry;
+  const { scale, space: [over, under] = [11.4, 8.6], rim = ellipse, placed } = game();
+  const k = scale ? scale(n) : n <= 6 ? 1.4 : n <= 8 ? 1.25 : n <= 10 ? 1.1 : 1; // with fewer players everyone is bigger
+  const rx = W / 2 - 13.5 * k - 1, ry = (H - (over + under) * k) / 2, cy = over * k + ry;
   table.style.setProperty('--k', k);
   const at = (e, x, y) => { e.style.left = `${x}rem`; e.style.top = `${y}rem`; };
-  for (const p of view.players) {
-    const a = angle(p.seat), e = seats.get(p.seat), y = cy + Math.sin(a) * ry;
-    at(e, W / 2 + Math.cos(a) * rx, y);
-    e.style.zIndex = Math.round(y);
-    e.classList.toggle('right', Math.cos(a) > .3);
+  const spots = view.players.map(p => rim(part(p.seat), rx, ry));
+  view.players.forEach((p, i) => {
+    const [x, y] = spots[i], e = seats.get(p.seat);
+    at(e, W / 2 + x, cy + y);
+    e.style.zIndex = Math.round(cy + y);
+    e.classList.toggle('right', x > .3 * rx);
     // a long name matters more than the picture beside it
     const name = e.querySelector('.name'), face = e.querySelector('.plate > img');
-    const room = 23.9 - [...e.querySelectorAll('.plate > :not(img, .name)')].reduce((sum, x) => sum + x.offsetWidth / rem + .8, 0); // a number or a score, with its gap
+    const room = 23.9 - [...e.querySelectorAll('.plate > :not(img, .name, .under)')].reduce((sum, x) => sum + x.offsetWidth / rem + .8, 0); // a number or a score, with its gap
     name.style.fontSize = '';
     if (face) face.hidden = name.scrollWidth > (room - 5) * rem;
     fit(name, (face && !face.hidden ? room - 5 : room) * rem, .7);
-  }
+  });
   const mat = $('.mat'), wide = (rx + 8 * k) * 2, high = (ry + 5 * k) * 2;
   at(mat, W / 2, cy);
   mat.style.width = `${wide}rem`;
   mat.style.height = `${high}rem`;
   mat.style.setProperty('--flat', high / wide); // how flat a round thing on the table looks
   for (const e of document.querySelectorAll('.centre')) at(e, W / 2, cy);
+  placed?.(spots, k);
 }
 
 // ---------- beside the table: what happened so far ----------
@@ -217,6 +232,7 @@ function draw(was) {
     for (const e of seats.values()) e.remove(); // other colours, other plates
     seats.clear();
     $('#skips').replaceChildren(); // Mafia's: who voted for nobody
+    $('#felt').replaceChildren(); // Poker's: the board, the pot, the bets
     $('#wait img').src = game().token;
     stopMoments();
     was = null;
@@ -234,13 +250,18 @@ document.fonts.addEventListener('loadingdone', refit);
 
 // ---------- the connection ----------
 const socket = io('/live', { auth: { key: location.hash.slice(1) }, transports: ['websocket', 'polling'] });
-let first = true, lostTimer = null;
-socket.on('picture', (now, serverNow) => {
-  const was = view;
-  view = now;
-  if (view) for (const p of view.players) p.name = nameInLang(p.name);
-  clockOff = serverNow - Date.now();
+let first = true, lostTimer = null, waiting = null;
+function take(now) {
+  clearTimeout(waiting);
+  const was = view, early = now && was?.game === now.game && game().before?.(was, now);
+  if (early) waiting = setTimeout(take, early.wait, now);
+  view = early ? early.view : now;
   draw(was);
+}
+socket.on('picture', (now, serverNow) => {
+  if (now) for (const p of now.players) p.name = nameInLang(p.name);
+  clockOff = serverNow - Date.now();
+  take(now);
 });
 socket.on('connect', () => {
   clearTimeout(lostTimer);

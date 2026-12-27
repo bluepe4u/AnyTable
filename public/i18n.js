@@ -858,7 +858,7 @@ Spy: 2 if the clock runs out, 4 for naming the location or getting an innocent p
     'live.st3': 'Stream this picture instead of the game window. The bottom right corner is free for your camera.',
     'live.modeOn': 'Streamer mode is on, so your secrets are in the secret window. With the stream picture you don’t need that.',
     'live.modeOff': 'Switch streamer mode off',
-    'live.private': 'You set this up once: the link is the same for Mafia and Find the spy, and for every game. If somebody else has it, make a new one.',
+    'live.private': 'You set this up once: the link is the same for Mafia, Find the spy and Poker, and for every game. If somebody else has it, make a new one.',
     'live.renew': 'Make a new link',
     'live.renewed': 'The old link no longer works. Copy the new one.',
     'live.streamer': 'Live',
@@ -892,7 +892,14 @@ Spy: 2 if the clock runs out, 4 for naming the location or getting an innocent p
     'live.spy.places': 'Where are they?',
     'live.spy.caught': '{place}: {name} was caught',
     'live.spy.won': '{place}: the spy {name} won',
-    'live.spy.tie': '{n} players win',
+    'live.tie': '{n} players win',
+    'live.poker.begins': 'Shuffle up and deal',
+    'live.poker.move': '{name} to act',
+    'live.poker.show': 'Cards up',
+    'live.poker.folded': 'everyone else folded',
+    'live.poker.split': '{n} players split {amount}',
+    'live.poker.sides': 'side pots {n}',
+    'live.poker.break': 'A short break',
     'voice.ch.streamerNight': 'Night',
     'site.hub': 'Home',
     'hub.eyebrow': 'Free game nights in the browser',
@@ -2457,7 +2464,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'live.st3': 'Показывайте на стриме эту картинку вместо окна игры. Правый нижний угол свободен для камеры.',
     'live.modeOn': 'Режим стримера включён, поэтому ваши секреты — в секретном окне. С картинкой для стрима он не нужен.',
     'live.modeOff': 'Выключить режим стримера',
-    'live.private': 'Это настраивается один раз: ссылка одна и та же для «Мафии» и «Шпиона», для всех партий. Если она попала к кому-то ещё, создайте новую.',
+    'live.private': 'Это настраивается один раз: ссылка одна и та же для «Мафии», «Шпиона» и покера, для всех партий. Если она попала к кому-то ещё, создайте новую.',
     'live.renew': 'Создать новую ссылку',
     'live.renewed': 'Старая ссылка больше не работает. Скопируйте новую.',
     'live.streamer': 'Стример',
@@ -2491,7 +2498,14 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'live.spy.places': 'Где они?',
     'live.spy.caught': '{place}: шпион {name} пойман',
     'live.spy.won': '{place}: шпион {name} победил',
-    'live.spy.tie': 'Победителей: {n}',
+    'live.tie': 'Победителей: {n}',
+    'live.poker.begins': 'Раздаём карты',
+    'live.poker.move': 'Ходит {name}',
+    'live.poker.show': 'Вскрываем карты',
+    'live.poker.folded': 'остальные сбросили карты',
+    'live.poker.split': p => `${p.n} ${p.n < 5 ? 'игрока' : 'игроков'} делят ${p.amount}`,
+    'live.poker.sides': 'побочные {n}',
+    'live.poker.break': 'Небольшой перерыв',
     'voice.ch.streamerNight': 'Ночь',
     'site.hub': 'Главная',
     'hub.eyebrow': 'Бесплатные игровые вечера в браузере',
@@ -3240,6 +3254,17 @@ function t(key, params = {}) {
   const v = alt ?? DICT[lang][key] ?? DICT.en[key];
   if (v === undefined) return key;
   return nameInLang(typeof v === 'function' ? v(params) : v.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m)));
+}
+
+// a hand's name: ranks as words in the current language ("K" -> "Kings" / "короли")
+function pkNameParams(p = {}) {
+  const out = {};
+  for (const [k, v] of Object.entries(p)) {
+    out[k] = t('pk.r.' + v);
+    out[k + 's'] = t('pk.rs.' + v);
+    out[k + 'g'] = t('pk.rg.' + v);
+  }
+  return out;
 }
 
 // A player inside a text of the competitive game. The marks around the seat number and the name are
