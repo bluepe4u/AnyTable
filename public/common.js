@@ -22,7 +22,6 @@ function reportError(msg, src, line) {
 }
 window.addEventListener('error', e => reportError(e.message, e.filename, e.lineno));
 window.addEventListener('unhandledrejection', e => reportError(e.reason && (e.reason.stack || e.reason.message || e.reason), '', 0));
-const ALERTS_KEY = 'mafia.alerts';
 const $ = sel => document.querySelector(sel);
 const $$ = sel => document.querySelectorAll(sel);
 const esc = s => nameInLang(String(s)).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,8 +30,8 @@ const pctOf = (a, b) => (b ? Math.round((100 * a) / b) : 0);
 const money = n => (lang === 'ru' ? `${Math.round(n).toLocaleString('ru-RU')} ₽` : `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`);
 const svgIcon = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 const COMMON_ICONS = {
-  bell: svgIcon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
-  bellOff: svgIcon('<path d="M8.7 3A6 6 0 0 1 18 8c0 2.9.5 5 1.2 6.5M17 17H3s3-2 3-9c0-.8.1-1.5.4-2.2"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0M3 3l18 18"/>'),
+  sound: svgIcon('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'),
+  soundOff: svgIcon('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
   trophy: svgIcon('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'),
   hat: svgIcon('<path d="M4 17h16l-1.8-7.2c-.3-1-1.3-1.4-2.2-1l-1.9 1a3 3 0 0 1-2.2 0l-1.9-1c-.9-.4-1.9 0-2.2 1z"/><path d="M2 17.5h20"/>'),
   dice: svgIcon('<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/>'),
@@ -160,69 +159,29 @@ function avatar(name, url, cos) {
 const titleTag = title => (title ? `<span class="ptitle">${esc(title)}</span>` : '');
 const THEMES = ['ocean', 'violet', 'sunset', 'forest', 'rose', 'mono'];
 
-// ---------- sound and turn alerts ----------
-let alertsOn = store.get(ALERTS_KEY) !== 'off';
-let audioCtx = null;
-// browsers only allow sound after the user has interacted with the page
-document.addEventListener('pointerdown', () => {
-  if (!audioCtx && window.AudioContext) audioCtx = new AudioContext();
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-}, { capture: true });
-
-// one synthesized note (no sound files to load)
-function tone({ f, f2, at = 0, dur = 0.5, type = 'sine', vol = 0.12, attack = 0.02, vib = 0, lowpass }) {
-  if (!audioCtx) return;
-  const now = audioCtx.currentTime + at;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(f, now);
-  if (f2) osc.frequency.exponentialRampToValueAtTime(f2, now + dur);
-  if (vib) {
-    const lfo = audioCtx.createOscillator();
-    const depth = audioCtx.createGain();
-    lfo.frequency.value = 5.5;
-    depth.gain.value = vib;
-    lfo.connect(depth).connect(osc.frequency);
-    lfo.start(now);
-    lfo.stop(now + dur + 0.1);
-  }
-  gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(vol, now + attack);
-  gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-  let out = osc.connect(gain);
-  if (lowpass) {
-    const lp = audioCtx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = lowpass;
-    out = out.connect(lp);
-  }
-  out.connect(audioCtx.destination);
-  osc.start(now);
-  osc.stop(now + dur + 0.05);
-}
-const chime = () => [[660, 0], [990, 0.13]].forEach(([f, at]) => tone({ f, at, dur: 0.45, vol: 0.18 }));
-
+// ---------- sound and turn alerts (the sounds themselves: sounds.js) ----------
+// the switch for sounds and buzzing, and the volume beside it, in the settings menu
 function renderAlertsBtn() {
-  const b = $('#alertsBtn');
-  b.innerHTML = alertsOn ? COMMON_ICONS.bell : COMMON_ICONS.bellOff;
-  b.setAttribute('aria-pressed', String(alertsOn));
+  const b = $('#alertsBtn'), range = $('#volume');
+  b.innerHTML = Sounds.on && Sounds.volume ? COMMON_ICONS.sound : COMMON_ICONS.soundOff;
+  b.setAttribute('aria-pressed', String(Sounds.on));
   b.title = t('ui.alerts');
   b.setAttribute('aria-label', t('ui.alerts'));
+  range.value = Sounds.on ? Sounds.volume : 0;
+  range.setAttribute('aria-label', t('settings.volume'));
 }
 $('#alertsBtn').onclick = () => {
-  alertsOn = !alertsOn;
-  store.set(ALERTS_KEY, alertsOn ? null : 'off');
+  Sounds.setOn(!Sounds.on || !Sounds.volume);
   renderAlertsBtn();
-  if (alertsOn) chime();
+  Sounds.play('turn');
 };
 
-// The game is waiting on this player: chime and buzz once per new request, and blink the
+// The game is waiting on this player: a sound and a buzz once per new request, and blink the
 // tab title until it's handled. need = { key, text } or null.
 const turnAlert = { key: null, blink: null };
 function updateTurnAlert(need) {
-  if (need && need.key !== turnAlert.key && alertsOn) {
-    chime();
+  if (need && need.key !== turnAlert.key && Sounds.on) {
+    Sounds.play('turn');
     if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
   }
   turnAlert.key = need ? need.key : null;
@@ -360,12 +319,14 @@ function showRecoveryCode(code, key) {
   langEl.insertAdjacentHTML('beforebegin', `<div class="settings-wrap"><button id="settingsBtn" class="icon-btn" type="button" aria-haspopup="true"></button>
     <div id="settingsMenu" class="settings-menu hidden" role="menu">
       <label class="set-row"><span data-i18n="settings.language"></span></label>
-      <div class="set-row"><span data-i18n="settings.sound"></span></div>
+      <div class="set-row set-sound"><span data-i18n="settings.sound"></span><input id="volume" type="range" min="0" max="100"></div>
       <button class="set-row set-link" id="rulesBtn" type="button"><span data-i18n="rules.title"></span>${ico('book')}</button>
     </div></div>`);
   const menu = $('#settingsMenu');
   menu.children[0].append(langEl);
-  menu.children[1].append($('#alertsBtn'));
+  menu.children[1].insertBefore($('#alertsBtn'), $('#volume'));
+  $('#volume').oninput = e => { if (!Sounds.on) Sounds.setOn(true); Sounds.setVolume(Number(e.target.value)); renderAlertsBtn(); };
+  $('#volume').onchange = () => Sounds.play('turn'); // how loud that is
   const spooky = $('#spookyBtn');
   if (spooky) {
     menu.children[1].insertAdjacentHTML('afterend', '<div class="set-row"><span data-i18n="settings.halloween"></span></div>');
@@ -1222,7 +1183,7 @@ function showGift(itemId) {
   $('#giftDone').classList.add('hidden');
   $('#giftName').textContent = t('gift.tap');
   $('#giftBox').classList.remove('hidden');
-  if (alertsOn) [523, 659, 784].forEach((f, i) => tone({ f, at: i * 0.09, dur: 0.4, vol: 0.06, type: 'triangle' }));
+  Sounds.play('gift');
 }
 $('#giftPresent').onclick = () => {
   const id = giftShowing;
@@ -1236,7 +1197,7 @@ $('#giftPresent').onclick = () => {
     $('#giftName').textContent = t('item.' + id);
     $('#giftDone').classList.remove('hidden');
     if (!reducedMotion()) Site.hooks.celebrate();
-    if (alertsOn) [784, 988, 1175, 1568].forEach((f, i) => tone({ f, at: i * 0.07, dur: 0.5, vol: 0.06, type: 'triangle' }));
+    Sounds.play('gift.open');
   }, 650);
 };
 $('#giftDone').onclick = async () => {
@@ -1643,12 +1604,12 @@ async function followTable(call, mine = false) {
     box.classList.remove('hidden');
     box.querySelector('button').onclick = () => box.classList.add('hidden');
     box.querySelector('a').onclick = e => { e.preventDefault(); go(); };
-    if (alertsOn) chime();
+    Sounds.play('turn');
     return;
   }
   if (!mine) {
     toast(t('table.moving', { name: call.by, game: gameTitle(call.game) }), 'info');
-    if (alertsOn) chime();
+    Sounds.play('turn');
     await new Promise(r => setTimeout(r, 1200));
   }
   await go();

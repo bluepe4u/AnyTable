@@ -65,8 +65,10 @@ test('players hear each other only while someone talks, also after a lost connec
   await joinVoice(b);
   await Promise.all([connected(a, 1), connected(b, 1)]);
   assert.equal(await hears(b, a), false, 'nothing is sent while nobody talks');
+  await b.evaluate(() => { const { duck } = Sounds; window.ducked = false; Sounds.duck = on => { ducked = on; duck(on); }; });
   await talk(a, true);
   assert.equal(await hears(b, a), true);
+  await b.waitForFunction(() => ducked); // the game's sounds make room
   await b.waitForFunction(id => [...document.querySelectorAll('style')].some(s => s.textContent.includes(`[data-pid="${id}"] .avatar`)), await idOf(a));
   await talk(a, false);
   await a.waitForTimeout(300);

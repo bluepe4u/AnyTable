@@ -159,7 +159,7 @@ function render() {
   renderGame();
 }
 
-// what the game is waiting on this player for: the turn alert (chime, buzz, blinking title)
+// what the game is waiting on this player for: the turn alert (sound, buzz, blinking title)
 function spyNeed() {
   if (!state || !state.me || state.phase !== 'playing' || !isPlayer()) return null;
   const r = state.game.round;
@@ -533,9 +533,9 @@ setInterval(tick, 250);
 
 // ---------- sounds on changes ----------
 function fxOnState(prev, s) {
-  if (!prev || !prev.game || !s.game || !s.game.round || !alertsOn) return;
+  if (!prev || !prev.game || !s.game || !s.game.round) return;
   const a = prev.game.round, b = s.game.round;
-  if (a && b.stage !== a.stage && b.stage === 'reveal') [523, 659, 784].forEach((f, i) => tone({ f, at: i * 0.1, dur: 0.4, vol: 0.07, type: 'triangle' }));
+  if (a && b.stage !== a.stage && b.stage === 'reveal') Sounds.play('spy.reveal');
   if (a && b.n !== a.n) cardShown = false;
 }
 

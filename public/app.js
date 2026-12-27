@@ -1,6 +1,6 @@
 'use strict';
 
-// Mafia client. The login, profile, admin panel, sounds and other shared parts are in common.js.
+// Mafia client. The login, profile, admin panel and other shared parts are in common.js.
 
 // the login token travels with every (re)connection; after logging in or out we reconnect
 const socket = io({ auth: cb => cb({ token: store.get(AUTH_KEY) }) });
@@ -302,7 +302,7 @@ function renderCountdown() {
     num.classList.remove('tick');
     void num.offsetWidth;
     num.classList.add('tick');
-    if (alertsOn && audioCtx) tone({ f: left === 1 ? 880 : 587, dur: 0.18, vol: 0.08, type: 'triangle' });
+    Sounds.play('mafia.count');
   }
 }
 setInterval(renderCountdown, 200);
@@ -1271,7 +1271,39 @@ $('#spookyBtn').onclick = () => {
   if (spooky) sfx('night');
 };
 
-// --- sounds, synthesized on the fly (tone() is in common.js) ---
+// --- Halloween's sounds, synthesized on the fly; the usual ones are in sounds.js ---
+// one synthesized note
+function tone({ f, f2, at = 0, dur = 0.5, type = 'sine', vol = 0.12, attack = 0.02, vib = 0, lowpass }) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime + at;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(f, now);
+  if (f2) osc.frequency.exponentialRampToValueAtTime(f2, now + dur);
+  if (vib) {
+    const lfo = audioCtx.createOscillator();
+    const depth = audioCtx.createGain();
+    lfo.frequency.value = 5.5;
+    depth.gain.value = vib;
+    lfo.connect(depth).connect(osc.frequency);
+    lfo.start(now);
+    lfo.stop(now + dur + 0.1);
+  }
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(vol, now + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+  let out = osc.connect(gain);
+  if (lowpass) {
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = lowpass;
+    out = out.connect(lp);
+  }
+  out.connect(Sounds.out());
+  osc.start(now);
+  osc.stop(now + dur + 0.05);
+}
 function noise({ at = 0, dur = 1, vol = 0.05, freq = 800 }) {
   const now = audioCtx.currentTime + at;
   const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
@@ -1286,41 +1318,32 @@ function noise({ at = 0, dur = 1, vol = 0.05, freq = 800 }) {
   gain.gain.setValueAtTime(0, now);
   gain.gain.linearRampToValueAtTime(vol, now + dur * 0.4);
   gain.gain.linearRampToValueAtTime(0, now + dur);
-  src.connect(bp).connect(gain).connect(audioCtx.destination);
+  src.connect(bp).connect(gain).connect(Sounds.out());
   src.start(now);
 }
 
-const SOUNDS = {
-  normal: {
-    night: () => { tone({ f: 220, f2: 196, dur: 1.4, vol: 0.08 }); tone({ f: 330, f2: 294, dur: 1.4, vol: 0.05 }); },
-    morning: () => [523, 659, 784].forEach((f, i) => tone({ f, at: i * 0.12, dur: 0.6, vol: 0.07 })),
-    vote: () => [0, 0.16].forEach(at => tone({ f: 880, at, dur: 0.12, vol: 0.06, type: 'triangle' })),
-    death: () => { tone({ f: 130, f2: 55, dur: 0.9, vol: 0.18 }); noise({ dur: 0.5, vol: 0.04, freq: 300 }); },
-    win: () => [523, 659, 784, 1046].forEach((f, i) => tone({ f, at: i * 0.1, dur: 0.7, vol: 0.07, type: 'triangle' })),
+const SPOOKY_SOUNDS = {
+  // a wolf howl over the wind
+  night: () => {
+    noise({ dur: 2.6, vol: 0.05, freq: 500 });
+    tone({ f: 330, f2: 700, dur: 0.9, vol: 0.09, vib: 8, lowpass: 1800 });
+    tone({ f: 700, f2: 420, at: 0.85, dur: 1.4, vol: 0.09, vib: 10, lowpass: 1800 });
   },
-  spooky: {
-    // a wolf howl over the wind
-    night: () => {
-      noise({ dur: 2.6, vol: 0.05, freq: 500 });
-      tone({ f: 330, f2: 700, dur: 0.9, vol: 0.09, vib: 8, lowpass: 1800 });
-      tone({ f: 700, f2: 420, at: 0.85, dur: 1.4, vol: 0.09, vib: 10, lowpass: 1800 });
-    },
-    // a low church bell
-    morning: () => [[196, 0.16], [392 * 1.19, 0.06], [588, 0.05], [98, 0.1]].forEach(([f, vol]) => tone({ f, dur: 3, vol, attack: 0.005 })),
-    // heartbeat
-    vote: () => [0, 0.22, 0.9, 1.12].forEach((at, i) => tone({ f: i % 2 ? 50 : 62, f2: 40, at, dur: 0.2, vol: 0.35, attack: 0.005 })),
-    // a creepy organ stinger
-    death: () => {
-      [220, 261.6, 311.1, 370].forEach(f => tone({ f, dur: 1.8, vol: 0.035, type: 'square', lowpass: 1400 }));
-      tone({ f: 1400, f2: 500, at: 0.05, dur: 0.8, vol: 0.04, vib: 30 });
-    },
-    // a descending theremin
-    win: () => tone({ f: 950, f2: 260, dur: 2.4, vol: 0.09, vib: 14, lowpass: 2500 }),
+  // a low church bell
+  morning: () => [[196, 0.16], [392 * 1.19, 0.06], [588, 0.05], [98, 0.1]].forEach(([f, vol]) => tone({ f, dur: 3, vol, attack: 0.005 })),
+  // heartbeat
+  vote: () => [0, 0.22, 0.9, 1.12].forEach((at, i) => tone({ f: i % 2 ? 50 : 62, f2: 40, at, dur: 0.2, vol: 0.35, attack: 0.005 })),
+  // a creepy organ stinger
+  death: () => {
+    [220, 261.6, 311.1, 370].forEach(f => tone({ f, dur: 1.8, vol: 0.035, type: 'square', lowpass: 1400 }));
+    tone({ f: 1400, f2: 500, at: 0.05, dur: 0.8, vol: 0.04, vib: 30 });
   },
+  // a descending theremin
+  win: () => tone({ f: 950, f2: 260, dur: 2.4, vol: 0.09, vib: 14, lowpass: 2500 }),
 };
 function sfx(name) {
-  if (!alertsOn || !audioCtx) return;
-  try { SOUNDS[spooky ? 'spooky' : 'normal'][name](); } catch {}
+  if (!spooky) return Sounds.play(`mafia.${name}`);
+  if (Sounds.on && audioCtx) try { SPOOKY_SOUNDS[name](); } catch {}
 }
 
 // --- what changed since the last state: phase changes and deaths ---

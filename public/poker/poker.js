@@ -19,19 +19,6 @@ let prefs = { fourColor: true, inBB: false, tab: null, flat: false };
 try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch {}
 const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} };
 
-// ---------- sounds (muted with the bell, like the alerts) ----------
-const beep = (f, at = 0, dur = 0.12, type = 'triangle', vol = 0.05) => alertsOn && tone({ f, at, dur, type, vol, attack: 0.005 });
-const SFX = {
-  chips: () => { beep(2400, 0, 0.04, 'square', 0.02); beep(2900, 0.03, 0.05, 'square', 0.018); beep(2600, 0.07, 0.06, 'square', 0.015); },
-  check: () => { beep(180, 0, 0.06, 'sine', 0.09); beep(170, 0.09, 0.06, 'sine', 0.08); },
-  fold: () => beep(420, 0, 0.12, 'sine', 0.03),
-  card: () => beep(1400, 0, 0.03, 'triangle', 0.03),
-  deal: () => { for (let i = 0; i < 4; i++) beep(1500 + i * 60, i * 0.07, 0.03, 'triangle', 0.025); },
-  tick: () => beep(1800, 0, 0.03, 'square', 0.02),
-  win: () => [523, 659, 784, 1046].forEach((f, i) => beep(f, i * 0.09, 0.4, 'triangle', 0.05)),
-  drama: () => { beep(110, 0, 1.2, 'sine', 0.05); beep(165, 0.2, 1.0, 'sine', 0.03); },
-};
-
 // ---------- cards ----------
 const SUIT = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const rankText = r => (r === 'T' ? '10' : r);
@@ -853,7 +840,7 @@ function payOut(h) {
     if (a) a.onfinish = () => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = () => el.remove();
     else el.remove();
   }
-  if (wins.includes(myId())) SFX.win(); else SFX.chips();
+  if (wins.includes(myId())) Sounds.play('poker.win'); else Sounds.play('poker.chips', { quiet: true });
 }
 
 function buildCenter() {
@@ -896,13 +883,13 @@ function renderCenter(hl, held) {
           if (el.animate && !reducedMotion()) el.animate([{ transform: `translateX(${-slotW * i}px)` }, { transform: 'none' }], { duration: 320, delay: 380, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards' });
           flyFrom(el, L.at(L.note), L.at(L.board), { ms: 320, scale: 0.8, fade: true });
           later(() => flipUp(el), 760 + i * 140);
-          SFX.card();
+          Sounds.play('poker.card');
         } else {
           const slow = slots[i].dataset.wait === '1';
           x.slow = slow;
           if (!slow) flyFrom(el, L.at(L.note), L.at(L.board), { ms: 300, scale: 0.85, fade: true });
           later(() => flipUp(el, slow), slow ? 60 : 320);
-          if (slow) SFX.drama(); else SFX.card();
+          Sounds.play(slow ? 'poker.drama' : 'poker.card');
         }
       }
       if (!c && x) { x.el.remove(); T.board[i] = undefined; }
@@ -1497,7 +1484,7 @@ function tick() {
   const c = $('#pkClock');
   if (c && h.actEndsAt) {
     const s = Math.max(0, Math.ceil((h.actEndsAt - now()) / 1000));
-    if (c.textContent !== String(s)) { c.textContent = s; if (s <= 5 && s > 0 && myTurn()) SFX.tick(); }
+    if (c.textContent !== String(s)) { c.textContent = s; if (s <= 5 && s > 0 && myTurn()) Sounds.play('poker.tick'); }
     c.classList.toggle('low', s <= 7);
   }
   const next = $('#pkCenter .pk-next');
@@ -1505,16 +1492,17 @@ function tick() {
 }
 setInterval(tick, 200);
 
-// ---------- sounds on changes (the movement is in renderTable) ----------
+// ---------- sounds on changes (public/sounds.js; the movement is in renderTable) ----------
 function fxOnState(prev, s) {
   const a = prev && prev.game && prev.game.hand;
   const b = s.game && s.game.hand;
   if (!b) return;
-  if (!a || a.n !== b.n) { SFX.deal(); pre = null; return; }
+  if (!a || a.n !== b.n) { Sounds.play('poker.deal'); pre = null; return; }
+  // my own moves; of the others' only a bet or a raise, quietly
   for (const x of b.actions.slice(a.actions.length)) {
-    if (x.a === 'check') SFX.check();
-    else if (x.a === 'fold') SFX.fold();
-    else if (['call', 'bet', 'raise', 'allin'].includes(x.a)) SFX.chips();
+    const own = x.pid === myId();
+    if (x.a === 'check' || x.a === 'fold') { if (own) Sounds.play(`poker.${x.a}`); }
+    else if (['bet', 'raise', 'allin'].includes(x.a) || (own && x.a === 'call')) Sounds.play('poker.chips', { quiet: !own });
   }
 }
 
@@ -1532,7 +1520,6 @@ socket.on('reaction', r => {
   el.className = 'pk-sticker-say';
   el.innerHTML = `${PK_STICKERS.svg(r.sticker)}<span>${esc(t('pk.st.' + r.sticker))}</span>`;
   seat.append(el);
-  if (alertsOn) beep(880, 0, 0.08, 'sine', 0.04);
   setTimeout(() => el.classList.add('out'), 2600);
   setTimeout(() => el.remove(), 3000);
 });
