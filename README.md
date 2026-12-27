@@ -205,6 +205,17 @@ The switch, the codes and the window are in `public/streamer.js`. A game page ke
 in `full` and draws `state = seen(full)`, a copy without the player's secrets. The window finds the game
 page again after a reload (`public/secret.js`).
 
+**Stream picture (Mafia, gear menu):** for streamers with OBS or a similar program. They play in the
+normal page, and the viewers get a page of their own, `/live/`, added once as a browser source
+(1920 x 1080). It shows the table, who speaks, the votes, what happened so far and, at the end, the
+roles; the bottom right corner is free for a camera. The link is private to the account, follows it from
+room to room, and can be replaced in the same window.
+- `src/live.js` lists what a picture may hold, and the link takes no moves: no room code, chat, role or
+  night move ever reaches it. A new game needs a view of its own there and `picture: true` in its
+  `Streamer.use()`.
+- `public/live/` draws it. OBS 30 has Chromium 103, so newer CSS and JavaScript don't work there, and OBS
+  makes the page's `body` see-through.
+
 ## Магнат (Tycoon)
 
 The site also hosts Tycoon, a property-trading board game, at `/tycoon/` (switch games from the menu on the logo). It shares
