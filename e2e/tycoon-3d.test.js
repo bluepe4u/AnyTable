@@ -165,13 +165,8 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   // The page rewrites the URL. Always allow software WebGL, even when expecting flat.
   const reload = () => openPage(host, url + '?room=' + code + '&3d');
 
-  const start = async () => {
-    // The game borrows the lobby's canvas. Wait for it on the first start as well as the restart.
-    await host.locator('.table-stage.has-3d[data-stage="lobby"] canvas').waitFor();
-    await host.tap('#startBtn');
-    await board3d();
-  };
-  await start();
+  await host.tap('#startBtn');
+  await board3d();
   const tap = await checkBoard(host, 0);
   await host.touchscreen.tap(...tap);
   await checkCard(host, 20);
@@ -213,7 +208,9 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   ]));
   await host.tap('#restartBtn');
   await host.locator('#lobby').waitFor();
-  await start();
+  await host.locator('.table-stage.has-3d[data-stage="lobby"] canvas').waitFor();
+  await host.tap('#startBtn');
+  await board3d();
   await server.dice(code, [1, 2], [2, 3], [1, 2]);
   await playTurn(host, rival, 3);
   await checkBoard(host, 3);
