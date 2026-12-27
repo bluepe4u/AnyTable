@@ -4,7 +4,8 @@
 import { scene, slab, decal, T } from './stage.js';
 import { COLORS, hero } from './games.js';
 
-const PITCH = 3.95, INK = '#1b1530', BACK = -3.05, NAMES = 2.94; // a mat's back edge, and where its name ends
+export const PITCH = 3.95, BACK = -3.05; // from one mat to the next, and a mat's back edge
+const INK = '#1b1530', NAMES = 2.94; // where a mat's name ends
 const SQUASH = .74, LINE = 1.3; // how flat the camera sees what lies on a mat
 // How large the descriptions are, in scene units, and how far the camera stands. The widths are also in
 // ds.css, which picks the picture. On a phone the camera is far away, so no mat is seen from the side.
@@ -33,7 +34,7 @@ function wrap(text, width) { // even lines, `width` in letter heights
 }
 const drop = (m, o) => { if (o) { m.remove(o); o.geometry.dispose(); o.material.map.dispose(); o.material.dispose(); } };
 
-export const mats = []; // { m, h, y }: the slab, its pieces and how high they stand
+export const mats = []; // { id, m, h, y }: the game, its slab, its pieces and how high they stand
 /** Puts the mats in the scene, or prints new words on them. Returns what frame() needs to show them. */
 export function lay(all, size) {
   const { text, dist } = KINDS[size], lines = all.map(w => wrap(w.text, 3.24 / text));
@@ -42,7 +43,7 @@ export function lay(all, size) {
     let mat = mats[i]; const base = slab(3.72, front - BACK, .36, .62, COLORS[w.id]); base.geometry.translate(0, 0, (front + BACK) / 2);
     if (!mat) {
       const h = hero(w.id); h.position.set(w.id === 'spy' ? -.1 : 0, w.id === 'spy' ? .3 : .36, w.id === 'poker' ? -.75 : -.42); h.scale.setScalar(1.1);
-      base.position.x = (i - (all.length - 1) / 2) * PITCH; base.add(h); scene.add(base); mat = mats[i] = { m: base, h, y: h.position.y };
+      base.position.x = (i - (all.length - 1) / 2) * PITCH; base.add(h); scene.add(base); mat = mats[i] = { id: w.id, m: base, h, y: h.position.y };
     } else { mat.m.geometry.dispose(); mat.m.geometry = base.geometry; }
     drop(mat.m, mat.name); drop(mat.m, mat.text);
     mat.name = decal(3.5, 1.2, 190, (c, W, H) => lettering(c, W, H, w)); mat.name.position.set(0, .366, 2.2);

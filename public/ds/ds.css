@@ -214,21 +214,29 @@ body.ds {
   .ds .band { padding-top: 52px; }
 }
 @media (prefers-reduced-motion: reduce) { .ds *, .ds *::before { transition: none !important; } }
-/* "Start a room": the window that asks which game */
-.new-room { margin: auto; padding: 0 0 10px; width: min(840px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 24px); border: 0; background: none; color: inherit; overflow: visible; } .new-room::backdrop { background: rgba(27, 21, 48, .62); }
-.new-room .sheet { width: 100%; max-height: calc(100dvh - 34px); } .new-room p { margin: 0 0 var(--s-4); font-weight: 600; }
-.nr-games { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3); }
-.nr-game.g-mafia { --g: #5a56ec; } .nr-game.g-poker { --g: #2db471; } .nr-game.g-spy { --g: #f994b8; } .nr-game.g-tycoon { --g: #f9be4b; } .nr-game.g-kingdoms { --g: #6fc9f6; } /* as in their pictures */
-.ds .nr-game, .ds .nr-game:hover:not(:disabled), .ds .nr-game[aria-busy] { background: var(--g); color: var(--ink); } .ds .nr-game.g-mafia { color: #fff; }
-.ds .nr-game { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 0 0 12px; border-radius: var(--r-2); overflow: hidden; margin-bottom: var(--edge); box-shadow: 0 var(--edge) 0 var(--edge-ink); }
-.ds .nr-game:active:not(:disabled), .ds .nr-game[aria-busy] { transform: translateY(4px); box-shadow: 0 2px 0 var(--edge-ink); } .nr-game:disabled:not([aria-busy]) img { opacity: .4; }
-.nr-game img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; } .nr-game b { font: 400 1.0625rem/1.15 var(--title); } .nr-game span { font-size: var(--t-small); white-space: nowrap; }
-@media (max-width: 860px), (max-height: 440px) { .new-room .sheet-head { padding: 12px 16px; } .new-room .sheet-body { padding: 12px 16px 14px; } .new-room p { margin-bottom: var(--s-3); } .nr-games { gap: var(--s-2); } .nr-game b { font-size: .9375rem; } .nr-game img { aspect-ratio: 4 / 3; } }
-@media (max-width: 640px) {
-  .nr-games { grid-template-columns: 1fr; } .nr-game b { font-size: 1.0625rem; } .nr-game img { width: 60px; aspect-ratio: 1; }
-  .ds .nr-game { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; justify-items: start; gap: var(--s-3); padding: 0 14px 0 0; text-align: left; --edge: 4px; }
-}
-@media (max-width: 360px) { .ds .new-room h2 { font-size: 1.125rem; } .ds .nr-game { grid-template-columns: 60px minmax(0, 1fr); gap: 3px var(--s-3); align-content: center; } .nr-game img { grid-row: 1 / 3; } .nr-game b { align-self: end; } .nr-game span { align-self: start; } }
+/* "Start a room": the whole window stands on the page's floor, one game is close and the others beside it (hub.js, pick.js).
+   .live: the 3D mats, .flat: tiles with pictures. The page fades first, so that only the mats stay. */
+.at-home .topbar, .home-copy, .home-play, .band, .hub .site-footer { transition: opacity .18s; } .hub { transition: background-color .18s; }
+.ds.picking { background: var(--floor); } .picking :is(.topbar, .home-copy, .home-play, .band, .site-footer) { opacity: 0; }
+.new-room { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); border: 0; background: none; color: var(--ink); overflow: hidden; }
+.new-room[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; } .new-room::backdrop { background: none; }
+.new-room.live > .stage3d { visibility: visible; } .new-room.flat { background: var(--floor); animation: fade .18s; } .new-room.flat.closing { opacity: 0; transition: opacity .18s; }
+.new-room > :not(.stage3d) { position: relative; min-width: 0; } .nr-view { grid-row: 2; container-type: size; } .nr-foot { grid-row: 3; } .nr-head, .nr-foot { animation: fade .3s .15s backwards; transition: opacity .2s; z-index: 1; } .closing > :is(.nr-head, .nr-foot), .leaving > :is(.nr-head, .nr-foot) { opacity: 0; }
+.nr-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); padding: var(--s-3) clamp(16px, 2.4vw, 36px); } .ds .nr-head h2 { font-size: clamp(1.5rem, 3vw, 2.25rem); }
+.nr-foot { display: grid; justify-items: center; gap: var(--s-3); padding: var(--s-2) 16px clamp(14px, 3vh, 32px); }
+.nr-bar { display: flex; align-items: center; justify-content: center; gap: var(--s-3); width: 100%; } .ds .nr-bar .primary { flex: 0 1 300px; min-height: 58px; font-size: 1.1875rem; } .ds .nr-bar .icon-btn { flex: none; width: 58px; height: 58px; margin-bottom: var(--edge); border-radius: var(--r-2); box-shadow: 0 var(--edge) 0 var(--edge-ink); }
+.ds .nr-bar .icon-btn svg { width: 26px; height: 26px; } .ds .nr-bar .icon-btn:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 var(--edge-ink); } .ds .nr-bar .icon-btn:disabled { opacity: .35; background: var(--white); color: var(--ink); }
+.nr-dots { display: flex; gap: 8px; } .nr-dots i { width: 9px; height: 9px; border-radius: 9px; background: var(--ink); opacity: .3; transition: width .2s, opacity .2s; } .nr-dots .on { width: 28px; opacity: 1; }
+.nr-strip { --w: max(210px, min(74cqw, 380px, 70cqh)); position: absolute; inset: 0; display: flex; overflow: auto hidden; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; padding-inline: calc(50% - var(--w) / 2); outline: 0; } .nr-strip::-webkit-scrollbar { display: none; }
+.ds .nr-game, .ds .nr-game:hover:not(:disabled) { flex: 0 0 var(--w); min-width: 0; padding: 0; background: none; filter: none; border-radius: 0; scroll-snap-align: center; scroll-snap-stop: always; display: grid; align-items: center; } .new-room:not(.flat) .nr-tile { opacity: 0; } .nr-strip.dragged { scroll-snap-type: none; } .dragged .nr-game { cursor: grabbing; }
+.nr-tile { --g: #5a56ec; display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 9px; padding-bottom: var(--s-5); overflow: hidden; background: var(--g); border-radius: var(--r-3); box-shadow: 0 9px 0 var(--edge-ink); transform: scale(.86); transition: transform .3s cubic-bezier(.2, 1.3, .4, 1); color: var(--ink); } .front > .nr-tile { transform: none; }
+.nr-poker { --g: #2db471; } .nr-spy { --g: #f994b8; } .nr-tycoon { --g: #f9be4b; } .nr-kingdoms { --g: #6fc9f6; } .nr-mafia { color: #fff; } /* the grounds of their pictures */
+.nr-tile img { width: 100%; height: min(var(--w) - 18px, 100cqh - 172px); object-fit: cover; } .nr-tile b { font: 400 1.6rem/1.1 var(--title); } .nr-text { padding: 4px 18px 0; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.new-room::after { content: ''; position: absolute; inset: 0; background: var(--next); opacity: 0; pointer-events: none; z-index: 2; } .leaving.new-room::after { opacity: 1; transition: opacity .24s .4s; } .flat.leaving::after { transition-delay: 0s; }
+.opening-room #home { visibility: hidden; } /* the game's page, until the lobby is there */
+@media (max-height: 480px) { .nr-head { position: absolute !important; right: 0; top: 0; } .ds .nr-head h2, .nr-dots { display: none; } .nr-foot { padding-bottom: 6px; } .nr-tile img { height: calc(100cqh - 142px); } .nr-tile { padding-bottom: var(--s-2); } .nr-tile b { font-size: 1.2rem; } .nr-text { font-size: var(--t-small); } .nr-strip { --w: 250px; } }
+@media (max-width: 480px) { .nr-bar { gap: var(--s-2); } .ds .nr-bar .primary { font-size: 1.0625rem; padding-inline: 6px; white-space: nowrap; } }
+@media (max-width: 370px) { .ds .nr-bar .primary { font-size: .9375rem; } .ds .nr-bar .icon-btn { width: 50px; } .nr-foot { padding-inline: 10px; } }
 @media (max-width: 900px) and (max-height: 760px) { .home-copy .lead { display: none; } }
 
 /* ---------- 10. a game's page: the welcome screen and the lobby ---------- */
