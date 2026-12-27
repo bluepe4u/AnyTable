@@ -279,7 +279,7 @@ app.get('/api/me', api(req => {
   // coming to the site: the daily bonus in site chips (and the welcome gift on the first visit)
   const daily = users.claimDaily(user);
   users.seen(user);
-  return { user: users.selfProfile(user), daily, mail: mailer.enabled };
+  return { user: users.selfProfile(user), daily: req.discord ? null : daily, mail: mailer.enabled }; // chips are for poker, which isn't in Discord
 }));
 app.post('/api/password', api(req => {
   const token = users.changePassword(currentUser(req), req.body.oldPassword, req.body.newPassword);

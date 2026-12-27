@@ -32,11 +32,12 @@ const SHELL = clientId => `<!doctype html>
   <title>Houseruled</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/ds/ds.css">
+  <link rel="stylesheet" href="/ds/discord.css">
   <style>
     html, body { height: 100%; margin: 0; }
     body { overflow: hidden; }
     /* Discord's phone apps say how much their own buttons cover */
-    #shell, #game { position: fixed; inset: var(--discord-safe-area-inset-top, env(safe-area-inset-top, 0px)) var(--discord-safe-area-inset-right, env(safe-area-inset-right, 0px)) var(--discord-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) var(--discord-safe-area-inset-left, env(safe-area-inset-left, 0px)); }
+    #shell, #game { width: auto; position: fixed; inset: var(--discord-safe-area-inset-top, env(safe-area-inset-top, 0px)) var(--discord-safe-area-inset-right, env(safe-area-inset-right, 0px)) var(--discord-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) var(--discord-safe-area-inset-left, env(safe-area-inset-left, 0px)); }
     #game { border: 0; background: var(--ivory); }
     #game iframe { display: block; width: 100%; height: 100%; border: 0; }
     #shell { overflow: auto; display: flex; flex-direction: column; padding: clamp(16px, 4vw, 40px); }
@@ -45,18 +46,6 @@ const SHELL = clientId => `<!doctype html>
     #shell .wordmark { width: min(260px, 60vw); height: auto; display: block; margin-bottom: 20px; } #shell .wordmark .line { color: var(--red); }
     #shell h1 { font-size: var(--t-1); margin-top: 0; margin-bottom: 8px; }
     #shell .lead { margin-top: 0; margin-bottom: 20px; }
-    .dc-now { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 18px 20px; margin-bottom: 24px; }
-    .dc-now p { flex: 1 1 200px; margin: 0; font-weight: 700; }
-    .dc-games { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 14px; }
-    .ds .dc-game { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 0 14px; overflow: hidden; border-radius: var(--r-3); background: var(--mat); box-shadow: 0 var(--edge) 0 var(--edge-ink); text-align: left; }
-    .ds .dc-game:hover:not(:disabled) { background: var(--mat); }
-    .ds .dc-game:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 var(--edge-ink); }
-    .ds .dc-game:disabled { background: var(--mat); color: var(--ink); opacity: .55; }
-    .dc-game img { width: 100%; height: clamp(84px, 21vh, 180px); object-fit: cover; object-position: 50% 60%; }
-    .dc-game :is(b, span) { padding-inline: 16px; }
-    .dc-game b { font: 400 clamp(1.05rem, 3vw, 1.5rem)/1.15 var(--title); }
-    .dc-game span { font-size: var(--t-small); font-weight: 600; }
-    @media (min-width: 720px) and (max-height: 620px) { .dc-games { grid-template-columns: repeat(4, 1fr); } }
   </style>
 </head>
 <body class="ds">
@@ -76,7 +65,7 @@ const PAGE_HEAD = `<style>
 .game-nav, .brand-switch, #siteFooter, #voiceSlot, #gameVoiceSlot, #inviteQr, #shareLink,
 a[href^="/poker/"], [data-rules="poker"], [data-ptab="poker"], #emailForm, #passwordForm,
 .player-section:has(> #recoveryBtn), #logoutBtn { display: none !important; }
-</style><script src="/discord.js"></script>`;
+</style><link rel="stylesheet" href="/ds/discord.css"><script src="/discord.js"></script>`;
 
 // Discord names can hold anything; ours are letters, digits, spaces and _ . -
 function cleanName(...names) {

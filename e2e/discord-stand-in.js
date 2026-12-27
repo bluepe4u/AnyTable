@@ -34,7 +34,7 @@ function prepare() {
 }
 
 // Discord's side of the SDK's messages: [opcode, payload]
-const PAGE = `<!doctype html><title>Discord</title><style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%;display:block}</style>
+const PAGE = `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Discord</title><style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%;display:block}</style>
 <iframe id="activity" allow="autoplay; fullscreen; clipboard-write"></iframe><script>
 const q = new URLSearchParams(location.search);
 const frame = document.getElementById('activity');
@@ -44,8 +44,10 @@ const on = new Set(); // the events the Activity listens to
 let source, people = [], layout = Number(q.get('layout') || 0);
 const hex = s => Array.from(new TextEncoder().encode(s), b => b.toString(16).padStart(2, '0')).join(''); // codes are plain ASCII
 const tell = (evt, data) => { if (on.has(evt)) source.postMessage([1, { cmd: 'DISPATCH', evt, nonce: null, data }], app); };
-// what a test does as Discord: the list of people in the Activity, the way it is shown
-window.setPeople = list => { people = list; tell('ACTIVITY_INSTANCE_PARTICIPANTS_UPDATE', { participants: people }); };
+// what a test does as Discord: the names of the people in the Activity, the way it is shown
+window.setPeople = names => {
+  people = names.map((global_name, i) => ({ id: String(200000000000000000n + BigInt(i)), username: 'someone' + i, discriminator: '0', global_name, avatar: null, avatar_decoration_data: null, bot: false, flags: 0, premium_type: 0 })); tell('ACTIVITY_INSTANCE_PARTICIPANTS_UPDATE', { participants: people });
+};
 window.setLayout = n => { layout = n; tell('ACTIVITY_LAYOUT_MODE_UPDATE', { layout_mode: n }); };
 let n = 0;
 addEventListener('message', e => {
