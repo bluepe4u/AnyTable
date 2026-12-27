@@ -71,7 +71,10 @@ async function lobby(t, game, mode = 'normal', code = '') {
 }
 
 // a press that does nothing in the game
-const press = page => page.touchscreen.tap(195, 3);
+const press = async page => {
+  await page.touchscreen.tap(195, 3);
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve))); // it's over before anything else happens
+};
 
 async function check(page, phase, count, held) {
   await page.waitForFunction(p => document.body.dataset.phase === p, phase);

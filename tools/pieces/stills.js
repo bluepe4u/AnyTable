@@ -28,6 +28,7 @@ const PICTURES = {
   'cut-glass': [760, 360], // Find the spy's
   'cut-chips': [560, 520], // Poker's
   'cut-crown': [460, 420], // Kingdoms'
+  'cut-town': [560, 460], // Tycoon's
 };
 
 async function draw([name, w, h, ground]) { // runs in the page
@@ -49,6 +50,7 @@ async function draw([name, w, h, ground]) { // runs in the page
     scene.children.find(o => o.geometry?.type === 'PlaneGeometry').visible = false;
     floorC.set(ground); light.ext = 4;
     if (kind === 'role') { dir = [.12, .34, 1]; box = what === 'cop' ? [[-1, -.4, -.6], [1.8, 2.05, .8]] : [[-1, 0, -.6], [1, 2.05, .8]]; scene.add(r.roleFigure(what, r.ROLE_PAINT[what])); }
+    else if (what === 'town') { box = [[-1.75, 0, -1.4], [1.75, 1.9, 1.4]]; scene.add(g.hero('tycoon')); }
     else if (what === 'chips') { box = [[-1.9, 0, -1.6], [1.9, 2.3, 2.3]]; scene.add(g.hero('poker')); }
     else scene.add(what === 'moon' ? put(piece('moon'), 0, .9, 0, .2, 1.3) : g.hero(what === 'crown' ? 'kingdoms' : 'mafia'));
   } else if (g.COLORS[name]) { floorC.set(g.COLORS[name]); scene.add(g.hero(name)); }

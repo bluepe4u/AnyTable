@@ -164,6 +164,11 @@ Without both, `/discord/` doesn't exist. How it works is at the top of `src/disc
 long each start took, step by step and without names: `journalctl -u mafia | grep Discord`. Discord puts
 its own security header in place of ours, so test any idea that needs one of our headers there.
 
+A player's Discord profile shows which game is on. That needs five square pictures in the portal, under Rich
+Presence, Art Assets, named `houseruled`, `mafia`, `spy`, `tycoon` and `kingdoms`, and the player's yes when
+Discord asks. If Discord refuses our app the permission, players get in without it; the log says so
+(`Discord status`).
+
 Discord shows the games in a small wide box, so their pages look different there: `public/ds/discord.css`
 holds everything that differs, and `public/discord.js` draws the choice of games. On a computer a page is
 always laid out about 1320 by 740 and scaled to the box; a small box gets the layout of a phone held
@@ -221,8 +226,7 @@ The switch, the codes and the window are in `public/streamer.js`. A game page ke
 in `full` and draws `state = seen(full)`, a copy without the player's secrets. The window finds the game
 page again after a reload (`public/secret.js`).
 
-**Stream picture (Mafia, Find the spy, Poker and Kingdoms, gear menu):** for streamers with OBS or a similar
-program. They play in the normal page, and the viewers get a page of their own, `/live/`, added once as a
+**Stream picture (all five games, gear menu):** for streamers with OBS or a similar program. They play in the normal page, and the viewers get a page of their own, `/live/`, added once as a
 browser source (1920 x 1080). The bottom right corner is free for a camera. The link is private to the account, follows
 it from room to room and from game to game, and can be replaced in the same window.
 - Mafia: the table, who speaks, the votes, what happened so far and, at the end, the roles. In a
@@ -237,11 +241,15 @@ it from room to room and from game to game, and can be replaced in the same wind
   called, who was killed, robbed or bewitched, what happened last and, at the end, the scores. A hand is
   only a number, and a character is face down until it is called. The points leave out what a hand
   would add, so they can't give a Hidden Door away.
+- Tycoon: the whole board with the pieces, everyone's money and streets beside it, and in the middle what
+  it's about right now: a street, an auction, a deal, a debt, a card. A piece walks its way first, and
+  what came of the roll (money, the street on offer) shows only once it has arrived. At the end the net
+  worth round by round. Nothing is secret at this table but the order of the decks, which isn't sent.
 - `src/live.js` lists what a picture may hold, and the link takes no moves: no room code, chat, role,
   card or secret move ever reaches it. A new game needs a view of its own there, its rooms in
   `createLive()` (server.js), a file in `public/live/` and `picture: true` in its `Streamer.use()`.
-- `public/live/` draws it: `live.js` what is the same for every game, `mafia.js`, `spy.js`, `poker.js`
-  and `kingdoms.js` the rest. OBS 30 has Chromium 103, so newer CSS and JavaScript don't work there, and OBS makes the page's `body`
+- `public/live/` draws it: `live.js` what is the same for every game, `mafia.js`, `spy.js`, `poker.js`,
+  `kingdoms.js` and `tycoon.js` the rest. OBS 30 has Chromium 103, so newer CSS and JavaScript don't work there, and OBS makes the page's `body`
   see-through.
 
 ## Магнат (Tycoon)
@@ -264,7 +272,7 @@ accounts and photos with Mafia, and keeps its own stats and leaderboard.
 - `src/monopoly/` holds the board, the rules engine (no I/O, tested in `test/monopoly.test.js`,
   including a random-play test) and its Socket.IO namespace; rooms are saved in the database.
 - The page: `public/tycoon/mono.js` runs the game and draws the flat board, `mono.css` styles both boards,
-  and `board3d.js` draws the 3D one. The 3D board only shows what `mono.js` tells it; the page's own
+  and `board3d.js` draws the 3D one. `art.js` has the drawings on the squares, also for the stream picture. The 3D board only shows what `mono.js` tells it; the page's own
   squares lie over it, so clicks and highlights work the same on both. Without 3D, or with the
   "3D board" switch off, the flat board is played. Add `?3d` to the address to see it on a computer
   without a graphics card. `zoom.js` brings either board closer during a move or while a building goes up.
@@ -443,6 +451,9 @@ the score sheet. Who may be heard goes through `Room.floor()` and is kept by the
   that game has moved too (`ds-game` on its body, as Tycoon and Kingdoms have). A running game borrows the page's 3D
   through `duringGame()` in `table.js`, or in `switch3d.js` with a 3D switch in the settings menu. `/design/` shows every part. The pieces are made with
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
+- On a computer every lobby and every running game is one screen, on a laptop's 1366 × 660 too: the lobby
+  names the rules in short, and `#houseRules` in `components/Lobby.astro` is the window with all of them.
+  A new setting goes into that window, a new panel into a tab; `e2e/one-screen.test.js` measures it
 - `public/` — the games' scripts, styles and pictures (vanilla JS, no build step); `public/common.js`
   holds what all the games share: login, avatars and cosmetics, turn alerts, the profile
   window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, gifts, renames,

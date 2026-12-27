@@ -211,7 +211,7 @@ function renderLobby() {
     t('spy.sumRounds', { n: s.rounds, m: s.roundMinutes }),
     t('spy.verdict.' + s.verdict),
     t('spy.sumLocations', { packs: s.packs.map(p => t('spy.pack.' + p)).join(', '), n: Math.min(s.locations, s.packs.reduce((n, p) => n + packSize(p), 0) || s.locations) }),
-    state.features && state.features.voice ? t(s.voice !== false ? 'sum.voiceOn' : 'sum.voiceOff') : '',
+    state.features && state.features.voice && s.voice === false ? t('sum.voiceOff') : '', // on: the button is right there
   ].filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('');
   $('#hostSettings').classList.toggle('hidden', !isHost());
   $('#startBtn').classList.toggle('hidden', !isHost());
@@ -296,6 +296,20 @@ function fill(el, html) { if (el.filled !== html) { el.filled = html; el.innerHT
 
 let accusing = false; // you pressed Accuse and are picking whom
 
+// The locations, the points and the rounds before share one card. When a round is over the points come
+// up by themselves, and the locations are back for the next one.
+let tabsAt = null;
+function showTab(name) {
+  $('.sp-tabbed').dataset.show = name;
+  for (const b of document.querySelectorAll('.sp-tabs button')) { const on = b.dataset.tab === name; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); }
+}
+function followTabs(stage) {
+  const at = ['reveal', 'ended'].includes(stage) ? stage : 'play'; // at the end the locations are gone
+  if (at !== tabsAt) showTab(at === 'play' ? 'places' : 'points');
+  tabsAt = at;
+}
+document.querySelector('.sp-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
+
 function renderGame() {
   const g = state.game;
   const r = g.round;
@@ -309,8 +323,8 @@ function renderGame() {
   renderActs(stage);
   renderSeats(stage);
   renderPlayers();
+  followTabs(stage);
   $('#nameBtn').classList.toggle('hidden', !g.card || !!g.card.hidden || !['talk', 'final'].includes(stage));
-  $('#roundInfo').textContent = t('spy.roundOf', { n: g.roundN, of: g.rounds });
   $('#locCount').textContent = t('spy.inPlay', { n: g.deck.length });
   $('#historyBox').classList.toggle('hidden', !g.history.length);
   fill($('#historyList'), g.history.slice().reverse().map(h => `<li><b>${esc(t('spy.round', { n: h.n }))}: ${esc(locName(h.location))}</b>

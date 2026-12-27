@@ -1,0 +1,31 @@
+---
+// The answer to an address that leads nowhere (server.js sends it): a way back and the five games.
+// No scripts, so the language is the browser's.
+import { GAMES, FONTS } from '../games.js';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7604f">
+  <meta name="robots" content="noindex">
+  <title>Houseruled</title>
+  <link rel="icon" href="/icon.svg">
+  {FONTS.map(href => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin data-lang={href.includes('cyrillic') ? 'ru' : undefined}>)}
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/ds/ds.css">
+</head>
+<body class="ds hub">
+  <main class="lost">
+    <a class="brand site-brand" href="/" aria-label="Houseruled"><svg class="wordmark" viewBox="-3 20 681 108" aria-hidden="true"><use class="line" href="/logo.svg#line"/><use href="/logo.svg#name"/></svg></a>
+    <div class="card">
+      <h1 data-i18n="lost.title">Nobody is at this table</h1>
+      <p data-i18n="lost.text">There is no page at this address. If a friend sent you the link, ask them to copy it again.</p>
+      <a class="btn primary" href="/" data-i18n="lost.home">To the home page</a>
+      <p class="lost-or" data-i18n="lost.games">Or straight to a game:</p>
+      <nav>{GAMES.map(g => <a class="btn yellow" href={`/${g.id}/`} data-i18n={`site.${g.key}`}>{g.name}</a>)}</nav>
+    </div>
+  </main>
+</body>
+</html>

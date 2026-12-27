@@ -41,6 +41,8 @@ const frame = document.getElementById('activity');
 const app = 'https://${ID}.discordsays.com';
 window.asked = [];
 const on = new Set(); // the events the Activity listens to
+const STATUS = 'rpc.activities.write';
+let scopes = [], known = false; // what the player agreed to, and whether the Activity has shown its token
 let source, people = [], layout = Number(q.get('layout') || 0);
 const hex = s => Array.from(new TextEncoder().encode(s), b => b.toString(16).padStart(2, '0')).join(''); // codes are plain ASCII
 const tell = (evt, data) => { if (on.has(evt)) source.postMessage([1, { cmd: 'DISPATCH', evt, nonce: null, data }], app); };
@@ -59,7 +61,15 @@ addEventListener('message', e => {
   if (op !== 1) return;
   asked.push({ cmd: m.cmd, evt: m.evt, args: m.args });
   const no = message => reply({ cmd: m.cmd, evt: 'ERROR', nonce: m.nonce, data: { code: 4006, message } });
-  if (m.cmd === 'AUTHORIZE' && q.get('deny') && n++ === 0) return no('denied');
+  if (m.cmd === 'AUTHORIZE') {
+    if (q.get('deny') && n++ === 0) return no('denied');
+    // an app that may not set a status, or a window for the permission that nobody answers
+    if (m.args.scope.includes(STATUS) && q.get('status') === 'refused') return no('invalid_scope');
+    if (m.args.scope.includes(STATUS) && q.get('status') === 'silent') return;
+    scopes = m.args.scope;
+  }
+  if (m.cmd === 'SET_ACTIVITY' && !(known && scopes.includes(STATUS))) return no('not allowed');
+  if (m.cmd === 'AUTHENTICATE') known = true;
   if (m.cmd === 'SUBSCRIBE') {
     on.add(m.evt);
     reply({ cmd: m.cmd, evt: null, nonce: m.nonce, data: { evt: m.evt } });
@@ -69,6 +79,8 @@ addEventListener('message', e => {
   const data = {
     AUTHORIZE: { code: 'code-' + q.get('user') + '-' + hex(q.get('name')) + '-' + crypto.randomUUID() }, OPEN_EXTERNAL_LINK: { opened: true }, OPEN_INVITE_DIALOG: null,
     GET_ACTIVITY_INSTANCE_CONNECTED_PARTICIPANTS: { participants: people },
+    AUTHENTICATE: { access_token: m.args?.access_token, user: { username: 'someone', discriminator: '0', id: q.get('user'), public_flags: 0 }, scopes, expires: '2030-01-01T00:00:00Z', application: { id: '${ID}', name: 'Houseruled', description: '' } },
+    SET_ACTIVITY: m.args?.activity && { name: 'Houseruled', ...m.args.activity },
   }[m.cmd];
   data === undefined ? no('not here') : reply({ cmd: m.cmd, evt: null, nonce: m.nonce, data });
 });

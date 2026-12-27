@@ -106,17 +106,6 @@ const KingdomsPicture = (() => {
     }
     return best;
   }
-  // Is some of the text outside of its element? scrollWidth is rounded, and half a pixel is enough for dots.
-  function cut(e) {
-    const text = document.createRange(), box = e.getBoundingClientRect();
-    text.selectNodeContents(e);
-    return text.getBoundingClientRect().right > box.right + .05 || e.scrollHeight > e.clientHeight + 1;
-  }
-  function shrink(e, least = .89) { // 1.8rem become 1.6: 16 pixels of a 1080p picture
-    e.style.fontSize = '';
-    const size = parseFloat(getComputedStyle(e).fontSize);
-    for (let k = .98; k >= least && cut(e); k -= .02) e.style.fontSize = `${k * size}px`;
-  }
   // A long name gets smaller letters, then two lines, then the room of the picture beside it, and only then dots.
   function fitName(name, face) {
     name.classList.remove('two');

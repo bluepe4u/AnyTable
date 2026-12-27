@@ -15,6 +15,8 @@ const { ACCUSE_MS, FINAL_MS } = require('./spyfall/game');
 const { byId } = require('./spyfall/locations');
 const { best: bestHand } = require('./poker/hand');
 const { CHARACTERS, info } = require('./citadels/cards');
+const { SQUARES, RAILWAY_RENT, UTILITY_RENT } = require('./monopoly/board');
+const { AUCTION_MS, OFFER_MS } = require('./monopoly/game');
 
 const MAX_PICTURES = 10; // open at once for one account
 const AWAY_MS = 30 * 1000; // a player whose page reloads or loses its connection keeps the picture
@@ -238,6 +240,81 @@ function kingdom(room, id, ended) {
   };
 }
 
+// Tycoon: nothing on its table is secret. Only the order of the two decks is, and it isn't here.
+const NEWS = new Set(['jailDoubles', 'bailForced', 'threeDoubles', 'jailed', 'noRentJail', 'rent', 'tax', 'pot', 'debt', 'debtPaid', 'bail', 'jailCard', 'bought', 'declined', 'auctionWon', 'auctionNone', 'card',
+  'house', 'hotel', 'sold', 'mortgaged', 'unmortgaged', 'mortgageExpired', 'resigned', 'removed', 'bankrupt', 'tradeDone', 'tradeDeclined', 'tradeTimedOut', 'triples', 'mrMonopoly', 'roundLimit'].map(k => `mono.log.${k}`));
+const TOWN = SQUARES.map(({ type, group = null, en, name: ru, shortEn, short: shortRu, price = null, amount = null, rent }) => ({
+  type, group, en, ru, shortEn, shortRu, price, amount,
+  base: rent ? rent[0] : { railway: RAILWAY_RENT[0], utility: UTILITY_RENT[0] }[type] ?? null, // the rent of the first one somebody has; for a utility how many times the dice
+}));
+function tycoonView(room, userId) {
+  const { g, settings } = room, ended = room.phase === 'ended', turn = room.phase === 'playing' && g.turn;
+  const seat = id => { const i = room.players.findIndex(p => p.id === id); return i < 0 ? null : i; };
+  const around = g ? g.order.map(id => room.player(id)).filter(Boolean) : room.players; // in the order of their turns
+  const view = {
+    game: 'tycoon', phase: room.phase,
+    players: around.map(p => ({
+      seat: seat(p.id), name: p.name, online: p.connected, streamer: p.userId === userId, color: p.piece,
+      avatar: p.bot ? `/bots/${p.bot}.svg` : room.profileOf(p.userId)?.avatar || null,
+      ...(g && tycoon(room, p, ended)),
+    })),
+    until: null, // when the clock runs out, and how many seconds it had
+    seconds: null,
+  };
+  if (!g) return view;
+  const { lastDice, lastMove, lastCard, auction, debts: [debt], highlights } = g;
+  Object.assign(view, {
+    round: g.round, rounds: settings.roundLimit,
+    board: TOWN.map((sq, i) => ({ ...sq, ...deed(room, i, seat) })),
+    bank: { houses: g.housesLeft, towers: g.hotelsLeft, pot: settings.freeParking ? g.pot : null },
+    dice: lastDice && { dice: lastDice.dice, speed: lastDice.speed ?? null, seat: seat(lastDice.pid), at: lastDice.at },
+    // the way a piece went; public/live/tycoon.js walks it
+    move: lastMove && { n: lastMove.seq, seat: seat(lastMove.pid), way: lastMove.segs.map(({ kind, from, to, deck, card }) => ({ kind, from, to, deck, card })) },
+    card: lastCard && { deck: lastCard.deck, card: lastCard.id, seat: seat(lastCard.pid) },
+    story: g.log.filter(e => NEWS.has(e.key)).slice(-10)
+      .map(({ key, params: { name, owner, from, to, amount, square, deck, card, n } }) => ({ key, params: { name, owner, from, to, amount, square, deck, card, n } })),
+    winners: ended ? [seat(g.winner)].filter(x => x !== null) : null,
+  });
+  if (ended) {
+    const { rent, deal } = highlights;
+    view.end = {
+      worth: g.worth.map(({ round, w }) => ({ round, w: g.order.map(id => w[id] || 0) })), // in the order of `players`
+      rent: rent && { from: seat(rent.from), to: seat(rent.to), amount: rent.amount, square: rent.square },
+      deal: deal && { from: seat(deal.from), to: seat(deal.to), value: deal.value },
+    };
+  }
+  if (!turn) return view;
+  const { stage, offer, rolled } = turn, offers = g.trades, side = ({ props, cash, cards }) => ({ props, cash, cards });
+  view.turn = { seat: seat(turn.pid), offer: stage === 'buy' ? offer : null, again: stage === 'roll' && rolled };
+  const clock = (phase, until, seconds) => Object.assign(view, { phase, until: until || null, seconds });
+  if (auction) {
+    clock('auction', auction.endsAt, AUCTION_MS / 1000);
+    view.auction = { square: auction.square, bid: auction.bid, bidder: seat(auction.bidder) };
+  } else if (debt) {
+    clock('debt', debt.endsAt, settings.turnSeconds);
+    view.debt = { seat: seat(debt.pid), to: seat(debt.to), amount: debt.amount };
+  } else if (offers.length) {
+    clock('deal', offers.at(-1).endsAt, OFFER_MS / 1000);
+    view.deals = offers.map(({ from, to, give, take }) => ({ from: seat(from), to: seat(to), give: side(give), take: side(take) }));
+  } else clock(stage, turn.endsAt, settings.turnSeconds);
+  return view;
+}
+// a player's money and where their piece stands
+function tycoon(room, { id, left }, ended) {
+  const { cash, pos, inJail, jailTurns, bankrupt, bankruptAt, finalPlace } = room.gp(id);
+  return {
+    cash, at: pos, queue: inJail ? jailTurns + 1 : null, out: bankrupt, left: !!left,
+    ...(ended && { worth: bankrupt ? 0 : room.netWorth(id), place: id === room.g.winner ? 1 : finalPlace || (bankruptAt ? bankruptAt + 1 : 2) }),
+  };
+}
+// a square that somebody owns: what stands on it and what it earns, for a utility how many times the dice
+function deed(room, i, seat) {
+  const own = room.prop(i), { type } = SQUARES[i];
+  if (!own) return null;
+  const rent = type === 'utility' ? UTILITY_RENT[room.owned(own.owner).filter(sq => SQUARES[sq].type === type).length - 1] : room.rentFor(i);
+  return { owner: seat(own.owner), houses: own.houses, mortgaged: own.mortgaged, rent };
+}
+
 /**
  * `games`: { rooms, view } for each game that has a picture: its rooms by code, and what may be shown
  * of one. `tell(userId, open)` is called when an account's picture is opened somewhere, and when the
@@ -271,7 +348,9 @@ function createLive({ io, users, games, tell }) {
     data.room = room;
     if (text === data.sent) return;
     data.sent = text;
-    socket.emit('picture', view, Date.now());
+    // the last one says that this is another room than in the picture before: nothing moved from there to here
+    socket.emit('picture', view, Date.now(), room !== data.shown);
+    data.shown = room;
   }
 
   live.use((socket, next) => {
@@ -307,4 +386,4 @@ function createLive({ io, users, games, tell }) {
   };
 }
 
-module.exports = { createLive, mafiaView, spyView, pokerView, kingdomsView };
+module.exports = { createLive, mafiaView, spyView, pokerView, kingdomsView, tycoonView };
