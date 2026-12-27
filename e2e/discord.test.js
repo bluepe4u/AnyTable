@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 const stand = require('./discord-stand-in');
 
 stand.prepare();
-const { startServer, clearDialogs } = require('./helpers');
+const { startServer, clearDialogs, SIZES } = require('./helpers');
 
 let browser, server, discord;
 test.before(async () => {
@@ -17,28 +17,12 @@ test.before(async () => {
 });
 test.after(async () => { await browser?.close(); discord?.stop(); await server?.stop(); });
 
-let ids = 0;
-async function visitor({ phone = false, ...options } = {}) {
-  const context = await browser.newContext({
-    ignoreHTTPSErrors: true, proxy: discord.proxy, locale: 'en-US', reducedMotion: 'reduce',
-    viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: phone, ...options,
+function player(name, instance, { phone, locale = 'en-US', ...options } = {}) {
+  return stand.open(browser, discord, name, instance, {
+    box: phone ? 'phone' : 'laptop',
+    context: { viewport: phone ? SIZES.phone : SIZES.desktop, locale },
+    ...options,
   });
-  return { context, page: await context.newPage() };
-}
-async function player(name, instance, { query = '', slow, ...options } = {}) {
-  const { page } = await visitor(options);
-  // slow: { address, ms }, a request that takes its time
-  if (slow) await page.route(slow.address, async route => { await new Promise(r => setTimeout(r, slow.ms)); await route.continue().catch(() => {}); });
-  page.errors = [];
-  page.on('pageerror', e => page.errors.push(e.message));
-  page.opens = who => page.goto(`https://discord.com/channels/1/2?user=${stand.ID.slice(0, 14)}${1000 + ++ids}&name=${encodeURIComponent(who)}&instance=${instance}${options.phone ? '&platform=mobile' : ''}${query}`);
-  await page.opens(name);
-  page.shell = page.frameLocator('#activity');
-  page.game = page.shell.frameLocator('#game iframe');
-  page.asked = cmd => page.evaluate(c => asked.filter(a => a.cmd === c), cmd);
-  // a function run on the game's own page
-  page.inGame = async (fn, arg) => page.frames().find(f => f.parentFrame()?.parentFrame() && !f.isDetached()).evaluate(fn, arg);
-  return page;
 }
 const close = pages => Promise.all(pages.map(p => p.context().close()));
 const noErrors = pages => { for (const p of pages) assert.deepEqual(p.errors, []); };
@@ -125,7 +109,12 @@ test('a slow connection does not throw a player who got a seat back to the games
     ['i-slow-page', { address: '**/ds/*.js', ms: 5000 }], // seated before the page has finished loading
     ['i-slow-seat', { address: '**/api/me', ms: 12000 }], // seated after the page stopped waiting
   ].map(async ([instance, slow]) => {
-    const ann = await player('Ann', instance, { slow });
+    const ann = await player('Ann', instance, {
+      before: page => page.route(slow.address, async route => {
+        await new Promise(r => setTimeout(r, slow.ms));
+        await route.continue().catch(() => {});
+      }),
+    });
     await ann.shell.locator('[data-game="mafia"]').click();
     await ann.game.locator('#lobby').waitFor({ timeout: 40000 });
     await ann.inGame(() => new Promise(r => { if (document.readyState === 'complete') r(); else addEventListener('load', r); }));
@@ -144,14 +133,17 @@ test('something of ours shows at once, says what it waits for, and offers anothe
     ['i-stuck-login', '**/api/discord/login', 'Signing you in'],
     ['i-stuck-game', '**/api/me', 'Opening Tycoon'],
   ].map(async ([instance, address, words]) => {
-    const { page } = await visitor();
-    let stuck = true;
+    let stuck = true, began;
     const waiting = [];
-    await page.route(address, route => (stuck ? waiting.push(route) : route.continue()));
-    await page.route('**/*.css*', async route => { await new Promise(r => setTimeout(r, 3000)); await route.continue().catch(() => {}); });
-    const began = Date.now();
-    const loaded = page.goto(`https://discord.com/channels/1/2?user=${stand.ID.slice(0, 14)}${1000 + ++ids}&name=Kim&instance=${instance}`);
-    const shell = page.frameLocator('#activity');
+    const page = await player('Kim', instance, {
+      waitUntil: 'domcontentloaded',
+      async before(page) {
+        await page.route(address, route => (stuck ? waiting.push(route) : route.continue()));
+        await page.route('**/*.css*', async route => { await new Promise(r => setTimeout(r, 3000)); await route.continue().catch(() => {}); });
+        began = Date.now();
+      },
+    });
+    const { shell } = page;
     if (address.includes('/api/me')) await shell.locator('[data-game="mono"]').click();
     await shell.locator('#step', { hasText: words }).waitFor();
     if (instance !== 'i-stuck-game') assert.ok(Date.now() - began < 2900, 'it did not wait for the styles');
@@ -159,9 +151,9 @@ test('something of ours shows at once, says what it waits for, and offers anothe
     await shell.locator('#reload').waitFor({ timeout: 15000 });
     stuck = false;
     for (const route of waiting) route.abort().catch(() => {}); // or the browser keeps the next one in line behind it
-    await loaded.catch(() => {});
+    await page.waitForLoadState();
     await shell.locator('#reload').click();
-    await (address.includes('/api/me') ? shell.frameLocator('#game iframe').locator('#lobby') : shell.locator('.dc-game').first()).waitFor().catch(async e => { throw new Error(`${instance}: ${e.message}\n${await shell.locator('body').innerText()}\n${page.frames().map(f => f.url())}`); });
+    await (address.includes('/api/me') ? page.game.locator('#lobby') : shell.locator('.dc-game').first()).waitFor().catch(async e => { throw new Error(`${instance}: ${e.message}\n${await shell.locator('body').innerText()}\n${page.frames().map(f => f.url())}`); });
     await shell.locator('#splash').waitFor({ state: 'hidden' });
     await page.context().close();
   }));
@@ -297,12 +289,12 @@ test('nobody but Discord can frame it, and the website sends its visitors home',
   assert.equal(new URL(web.url()).pathname, '/');
   await web.context().close();
 
-  const { page, context } = await visitor();
+  const page = await browser.newPage({ proxy: discord.proxy, ignoreHTTPSErrors: true });
   // a refused page never gets to ask for its script (the frame's address can't tell: Firefox keeps it)
   const asked = [];
   page.on('request', r => asked.push(new URL(r.url())));
   await page.goto('https://stranger.example/');
   await page.waitForTimeout(1500);
   assert.deepEqual(asked.filter(u => u.host.endsWith('.discordsays.com')).map(u => u.pathname), ['/mafia/'], 'the browser refuses the frame');
-  await context.close();
+  await page.close();
 });
