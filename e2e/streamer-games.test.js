@@ -206,17 +206,18 @@ test('poker: my cards, their name and my early choices are only in the secret wi
 test('kingdoms: the character, the hand and the drawn cards are only in the secret window', async () => {
   const { page, code } = await stream('kingdoms', 4, { settings: { turnSeconds: 0, pickSeconds: 0 } });
   await page.waitForFunction(() => full.game.sel && full.game.sel.options, null, { timeout: 60000 });
+  // characters whose turn has come are known to everyone, so I can't be one of those in secret
   const compare = (how = 'same') => page.evaluate(f => window[f](s => {
-    const g = s.game;
+    const g = s.game, secret = g.chars.filter(c => !g.revealed.includes(c));
     g.me.hand = g.me.hand.map((_, i) => `manor.${i}`);
     if (g.sel.options) g.sel.options = g.chars.slice(0, 3);
-    if (!g.revealed.some(c => g.me.chars.includes(c))) g.me.chars = g.players[s.me.id].chars = [g.chars[0]];
+    if (!g.revealed.some(c => g.me.chars.includes(c))) g.me.chars = g.players[s.me.id].chars = secret.slice(0, 1);
     if (g.turn && g.turn.drawn) g.turn.drawn = ['manor.8', 'manor.9'];
   }, s => {
-    const g = s.game;
+    const g = s.game, secret = g.chars.filter(c => !g.revealed.includes(c));
     g.me.hand = g.me.hand.map((_, i) => `temple.${i}`);
     if (g.sel.options) g.sel.options = g.chars.slice(-2);
-    if (!g.revealed.some(c => g.me.chars.includes(c))) g.me.chars = g.players[s.me.id].chars = [g.chars.at(-1)];
+    if (!g.revealed.some(c => g.me.chars.includes(c))) g.me.chars = g.players[s.me.id].chars = secret.slice(-1);
     if (g.turn && g.turn.drawn) g.turn.drawn = ['temple.8', 'temple.9'];
   }), how);
   assert.equal(await page.locator('#pickModal:not(.hidden)').count(), 0);
