@@ -109,9 +109,10 @@ function createLive({ io, users, rooms, tell }) {
     // a new link: whoever has the old one sees nothing more
     renew(user) {
       const key = users.liveKey(user, true);
-      for (const s of open(user.id)) s.disconnect(true);
+      this.close(user.id);
       return key;
     },
+    close(userId) { for (const s of open(userId)) s.disconnect(true); },
   };
 }
 

@@ -103,8 +103,8 @@ async function analyzeRound(input, lang = 'ru') {
 
 async function analyzeMafia(record, lang = 'ru') {
   if (!enabled() || !record.transcript || record.transcript.length < 3) return null;
+  const names = new Set(record.players.map(p => p.name)); // now: a deleted account changes them (src/forget.js)
   const json = await ask(prompt(record, lang), 2000);
-  const names = new Set(record.players.map(p => p.name));
   // keep only the expected shape, and only real player names
   return {
     summary: String(json.summary || '').slice(0, 800),

@@ -3,7 +3,8 @@
 // Settlements from before USDT tables and stakes ("a pizza", "a round of drinks") went from the site.
 // Nothing new is played for them. The unpaid ones stay visible to their two players: the one who owes
 // marks it sent, the one owed confirms it arrived (or lets it go). The site only keeps the record, and
-// deletes none of them. Saved to pledges.json.
+// deletes none of them, unless an account is deleted: its settled ones go, and an unpaid one keeps the
+// player's name (and where to pay) for the other, until they mark it.
 
 const crypto = require('crypto');
 const { GameError } = require('./game');
@@ -13,17 +14,23 @@ class Pledges {
   constructor(dir) {
     this.store = new Saved(dir, 'pledges', { pledges: 'list' }, 'pledges.json');
     // { id, kind: lot | usdt, from, to, title | cents + network + address, game, code, at,
-    //   status: owed | sent | received | forgiven, tx (the payer's transaction hash), doneAt }
+    //   status: owed | sent | received | forgiven, tx (the payer's transaction hash), doneAt,
+    //   fromName | toName: a deleted player, whose id is null then }
     this.list = [];
     this.saveTimer = null;
     this.list = this.store.load().pledges || [];
   }
 
-  saveNow() {
+  // saves at once, and throws if it can't
+  write() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
+    this.store.save({ pledges: this.list });
+  }
+
+  saveNow() {
     try {
-      this.store.save({ pledges: this.list });
+      this.write();
     } catch (e) {
       console.error('Saving the pledges failed:', e.message);
     }
@@ -64,6 +71,8 @@ class Pledges {
     }
     p.status = status;
     if (status !== 'sent') p.doneAt = Date.now();
+    // the other account is gone: nobody else needs this any more
+    if (!p.from || !p.to) this.list.splice(this.list.indexOf(p), 1);
     this.save();
     return p;
   }

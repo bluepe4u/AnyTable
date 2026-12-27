@@ -29,6 +29,7 @@ const { createKv, MemoryKv, limit } = require('./src/kv');
 const { createMailer } = require('./src/mail');
 const { createAssets } = require('./src/assets');
 const { createDiscord } = require('./src/discord');
+const { createForget, namesNow } = require('./src/forget');
 const blogLib = require('./src/blog');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -143,7 +144,7 @@ const langOf = req => (req.body?.lang === 'ru' ? 'ru' : 'en');
 const throttle = async (key, max, windowSec) => { if (!(await limit(kv, key, max, windowSec))) throw new GameError('err.slowDown'); };
 // a confirmation link for the user's current email
 async function sendVerify(req, user) {
-  if (!user.email) return;
+  if (!user.email || !users.users[user.id]) return; // the account may have been deleted since the request
   const token = crypto.randomBytes(24).toString('hex');
   await kv.set(`verify:${token}`, JSON.stringify({ id: user.id, email: user.email }), VERIFY_TTL);
   await mailer.send('verify', user.email, langOf(req), { name: user.username, link: `${siteUrl(req)}/verify?token=${token}` })
@@ -196,8 +197,9 @@ app.post('/api/guest', api(async req => {
   return { token, user: users.selfProfile(user) };
 }));
 app.post('/api/guest/save', api(async req => {
-  const user = currentUser(req);
+  currentUser(req);
   await throttle(`register:${req.ip}`, 5, 3600);
+  const user = currentUser(req); // again: deleted while this waited?
   const { recoveryCode } = users.saveGuest(user, { username: req.body.username, email: req.body.email, password: req.body.password });
   users.saveNow();
   refreshUser(user.id);
@@ -545,13 +547,15 @@ const stt = new SttQueue({
   onText: (job, text) => {
     const room = rooms.get(job.code);
     if (!room || room.gameId !== job.gameId) return;
-    try { room.addTranscript(job.pid, text, { phase: job.phase, day: job.day }); } catch {}
+    try { room.addTranscript(job.pid, job.names({ text }).text, { phase: job.phase, day: job.day }); } catch {}
   },
 });
 // wait until a room's clips (for one day, or all) are transcribed, at most two minutes
 async function drained(code, day) {
   for (let i = 0; i < 60 && stt.pending(code, day); i++) await new Promise(r => setTimeout(r, 2000));
 }
+// everyone a clip or a note may name, for when one of them deletes the account before it's back
+const namesIn = room => namesNow([...room.players, ...room.spectators, ...room.formerly]);
 const roundJobs = new Map(); // room code -> the latest round note in progress
 function noteRound(room, day) {
   if (!room.settings.transcripts || !insights.enabled()) return;
@@ -561,8 +565,9 @@ function noteRound(room, day) {
     if (room.gameId !== gameId) return;
     const input = room.roundInput(day);
     if (!input.lines.length) return; // nothing was said (or transcribed) that day
+    const names = namesIn(room);
     const note = await insights.analyzeRound(input, AI_LANG);
-    if (note) room.addRoundNote(gameId, day, note);
+    if (note) room.addRoundNote(gameId, day, names(note));
   }).catch(e => console.error('Round note failed:', e.message));
   roundJobs.set(code, job);
 }
@@ -574,11 +579,13 @@ async function finishMafiaGame(game, record) {
   await roundJobs.get(record.code);
   if (room.gameId === record.gameId) {
     game.transcript = room.transcript.map(({ name, text, at, phase, day, channel }) => ({ name, text, at, phase, day, channel })).slice(-1500);
+    game.named = room.alsoNamed();
     game.roundNotes = room.roundNotes;
     archive.save();
   }
   if (!insights.enabled() || game.transcript.length < 3) return;
-  const ins = await insights.analyzeMafia(game, AI_LANG);
+  const names = namesNow([...game.players, ...game.named]);
+  const ins = names(await insights.analyzeMafia(game, AI_LANG));
   if (!ins) return;
   archive.setInsights(game.id, ins);
   rooms.get(record.code)?.setInsights(record.gameId, ins);
@@ -597,6 +604,7 @@ app.post('/api/voice/clip', express.raw({ type: () => true, limit: '3mb' }), api
   if (!Buffer.isBuffer(req.body) || req.body.length < 1500) return {}; // a click, not speech
   const names = [...room.players, ...room.spectators].map(p => p.name).join(', ');
   stt.add({
+    names: namesIn(room), // the text may come after one of them deleted their account
     code: room.code, gameId: room.gameId, pid: member.id, phase, day, audio: req.body, mime: req.get('content-type') || 'audio/webm',
     lang: AI_LANG, prompt: `Игра «Мафия», игроки: ${names}. Мафия, мирный житель, комиссар, доктор, путана, голосую, пропускаю, ночь, день, подозреваю.`,
   });
@@ -607,7 +615,7 @@ app.post('/api/voice/clip', express.raw({ type: () => true, limit: '3mb' }), api
 app.get('/api/voice/ice', api(req => ({ iceServers: iceServers(currentUser(req).id), insights: insights.enabled(), stt: stt.enabled() })));
 
 // ---------- unpaid settlements from before USDT tables went: each only to its two players ----------
-const pledgeView = p => ({ ...p, kind: p.kind || 'lot', address: p.address || users.users[p.to]?.usdt?.address || null, network: p.network || users.users[p.to]?.usdt?.network || null, fromName: users.users[p.from]?.username || '?', toName: users.users[p.to]?.username || '?' });
+const pledgeView = p => ({ ...p, kind: p.kind || 'lot', address: p.address || users.users[p.to]?.usdt?.address || null, network: p.network || users.users[p.to]?.usdt?.network || null, fromName: users.users[p.from]?.username || p.fromName || '?', toName: users.users[p.to]?.username || p.toName || '?' });
 app.get('/api/pledges', api(req => {
   const user = currentUser(req);
   return { pledges: pledges.open(user.id).map(pledgeView) };
@@ -887,6 +895,37 @@ function dropRoom(room) {
   live.update();
   scheduleSave();
 }
+
+// ---------- deleting an account for good: by its player, or by an admin for someone who writes in ----------
+const { preview, forget } = createForget({
+  dataDir: DATA_DIR, users, tables, archive, pledges, blog, live, kv: () => kv,
+  games: [
+    { game: 'mafia', rooms, voice: voiceHub, sockets: () => [...io.sockets.sockets.values()], saveRooms: () => savedRooms.save([...rooms.values()]) },
+    { game: 'mono', ...mono }, { game: 'spy', ...spy }, { game: 'cit', ...cit }, { game: 'poker', ...poker },
+  ],
+});
+// what the confirmation says before anything happens
+app.get('/api/account/delete', api(req => preview(currentUser(req))));
+app.post('/api/account/delete', api(async req => {
+  const user = currentUser(req);
+  users.confirm(user, { password: req.body.password, name: req.body.name });
+  await forget(user);
+  return {};
+}));
+app.get('/api/admin/delete/:id', api(req => {
+  adminUser(req);
+  const u = users.users[req.params.id];
+  if (!u) throw new GameError('err.invalidTarget');
+  return { ...preview(u), discordId: u.discordId || null };
+}));
+app.post('/api/admin/delete', api(async req => {
+  const admin = adminUser(req);
+  const u = targetUser(req);
+  if (u === admin) throw new GameError('err.invalidTarget'); // their own: on their own page
+  if (!users.sameName(u, req.body.name)) throw new GameError('err.delete.name');
+  await forget(u);
+  return {};
+}));
 
 // the client sends its login token when connecting; it reconnects after logging in or out
 io.use((socket, next) => {

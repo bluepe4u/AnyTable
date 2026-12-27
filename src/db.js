@@ -66,6 +66,11 @@ class Db {
     }
   }
 
+  // Writes the file anew without what was deleted or replaced: SQLite only marks that space as free.
+  compact() {
+    this.sql.exec('VACUUM; PRAGMA wal_checkpoint(TRUNCATE);');
+  }
+
   close() {
     this.sql.close();
     open.delete(this.file);
