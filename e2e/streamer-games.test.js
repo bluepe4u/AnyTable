@@ -302,9 +302,11 @@ test('mafia: the secret window works after the page was loaded again, and forget
   await page.locator('#game').waitFor();
   await secret.locator('#sRole').getByText(role, { exact: true }).first().waitFor();
   assert.equal(await page.evaluate(c => shows(c), code), '', 'no room code in the game');
+  const home = page.waitForResponse(r => r.url().endsWith('/api/active')); // WebKit calls it a script error if the next page cuts it off
   await page.evaluate(() => { send('leave').then(leftRoom); });
   await secret.locator('#secretRoot.idle').waitFor();
   assert.equal((await secret.locator('body').innerText()).includes(role), false);
+  await (await home).finished();
   await page.goto(`${server.url}/terms/`);
   await secret.locator('body.lost').waitFor();
   await done(page, secret);
