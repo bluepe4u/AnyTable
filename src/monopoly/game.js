@@ -56,7 +56,7 @@ function shuffle(arr, rng) {
 }
 
 class MonoRoom {
-  // profileOf(userId) -> { avatar, score, equipped } for display; onGameEnd(results) for stats
+  // profileOf(userId) -> { avatar, equipped, title } for display; onGameEnd(results) for stats
   constructor({
     code, rng = Math.random, onChange = () => {}, setTimer = setTimeout, clearTimer = clearTimeout,
     profileOf = () => null, onGameEnd = () => {}, onStart = () => {}, onArchive = () => {}, tableId = null,
@@ -1443,7 +1443,7 @@ class MonoRoom {
       const profile = p.userId ? this.profileOf(p.userId) : null;
       return {
         id: p.id, userId: p.userId, name: p.name, connected: p.connected, ready: !!p.ready, piece: p.piece,
-        avatar: p.bot ? `/bots/${p.bot}.svg` : profile?.avatar || null, bot: !!p.bot, score: profile ? profile.score : null, cos: profile?.equipped || {}, title: profile?.title || null,
+        avatar: p.bot ? `/bots/${p.bot}.svg` : profile?.avatar || null, bot: !!p.bot, cos: profile?.equipped || {}, title: profile?.title || null,
       };
     };
     const view = {

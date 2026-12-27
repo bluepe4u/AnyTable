@@ -45,7 +45,7 @@ const REACT_MIN_GAP_MS = 600;
 const SAVED_FIELDS = [
   'code', 'players', 'spectators', 'hostId', 'settings', 'phase', 'day', 'gameId', 'nightActions', 'lastDoctorTarget',
   'doctorSelfHealUsed', 'speech', 'lastStarterSeat', 'votes', 'voteEndsAt', 'nightEndsAt', 'log', 'privateLog', 'history', 'chat',
-  'revealedRoles', 'ratings', 'winner', 'lastActivity', 'tableId', 'startedAt', 'transcript', 'insights', 'roundNotes',
+  'revealedRoles', 'winner', 'lastActivity', 'tableId', 'startedAt', 'transcript', 'insights', 'roundNotes',
 ];
 const TRANSCRIPT_KEEP = 3000; // lines per game
 const TRANSCRIPT_MAX_CHARS = 600; // per line
@@ -108,10 +108,10 @@ class GameError extends Error {
 }
 
 class Room {
-  // profileOf(userId) -> { avatar, score } for display; onRate(targetUserId, oldValue, newValue) records ratings
+  // profileOf(userId) -> { avatar, equipped, title } for display
   constructor({
     code, rng = Math.random, onChange = () => {}, setTimer = setTimeout, clearTimer = clearTimeout,
-    profileOf = () => null, onRate = () => {}, onGameEnd = () => {}, onStart = () => {}, onArchive = () => {}, tableId = null,
+    profileOf = () => null, onGameEnd = () => {}, onStart = () => {}, onArchive = () => {}, tableId = null,
     features = () => ({ family: true, voice: true, transcripts: true }),
     onRound = () => {},
   } = {}) {
@@ -122,7 +122,6 @@ class Room {
     this.onStart = onStart; // (room) when a game starts: the table remembers its settings
     this.onArchive = onArchive; // (record) a finished game, for the game night archive
     this.profileOf = profileOf;
-    this.onRate = onRate;
     this.onGameEnd = onGameEnd; // ([{ userId, role, team, won, survived }]) for profile stats
     this.rng = rng;
     this.onChange = onChange;
@@ -135,7 +134,7 @@ class Room {
     // voteSeconds / nightSeconds: 0 means no time limit
     this.settings = {
       speechSeconds: 60, voteSeconds: 360, nightSeconds: 240, revealRoleOnDeath: true, firstNightKill: true, roleCounts: null,
-      family: false, // gentler words, no likes/dislikes
+      family: false, // gentler words
       transcripts: false, // speech-to-text of the voice chat (everyone is told), shown after the game
       voice: true, // voice chat in this room (when the admin has it on for the site)
     };
@@ -160,7 +159,6 @@ class Room {
     this.chat = { town: [], mafia: [], dead: [] };
     this.lastChatAt = {};
     this.revealedRoles = {}; // playerId -> true once they've shown their role in the graveyard chat
-    this.ratings = {}; // raterPlayerId -> { targetPlayerId: 1 | -1 }, after the game
     this.log = []; // public events { day, phase, text }
     this.privateLog = {}; // playerId -> [{ day, text }]
     // what happened each night and vote: [{ type: 'night', day, actions, killed, saved } | { type: 'vote', day, votes, out }]
@@ -799,23 +797,6 @@ class Room {
     this.touch();
   }
 
-  // ---------- decency ratings, after the game ----------
-  rate(pid, targetId, value) {
-    this.assert(this.phase === PHASES.ENDED, 'err.rateAfterGame');
-    this.assert(!this.settings.family, 'err.familyNoRatings');
-    const p = this.player(pid);
-    const target = this.player(targetId);
-    this.assert(p && target && pid !== targetId && p.role && target.role, 'err.invalidTarget');
-    this.assert(p.userId && target.userId && !this.withBots(), 'err.rateAccounts'); // with bots two friends could rate each other all day
-    this.assert([1, -1, 0].includes(value), 'err.invalidTarget');
-    const mine = (this.ratings[pid] ||= {});
-    const old = mine[targetId] || 0;
-    if (old === value) return;
-    if (value) mine[targetId] = value; else delete mine[targetId];
-    this.onRate(target.userId, old, value, p.userId);
-    this.touch();
-  }
-
   // ---------- emoji reactions ----------
   // Not stored: the server just relays them. Dead players and spectators can't react during
   // a game (they could hint at roles), and nobody reacts at night.
@@ -1016,24 +997,21 @@ class Room {
           role: roleVisible(p) ? p.role : null,
           avatar: p.bot ? `/bots/${p.bot}.svg` : profile?.avatar || null,
           bot: !!p.bot,
-          score: profile ? profile.score : null,
           cos: profile?.equipped || {},
           title: profile?.title || null,
-          rateable: !!p.userId && !this.withBots(),
           ready: !!p.ready,
         };
       }),
       spectators: this.spectators.map(p => {
         const profile = p.userId ? this.profileOf(p.userId) : null;
-        return { id: p.id, userId: p.userId, name: p.name, connected: p.connected, avatar: profile?.avatar || null, score: profile ? profile.score : null, cos: profile?.equipped || {}, title: profile?.title || null };
+        return { id: p.id, userId: p.userId, name: p.name, connected: p.connected, avatar: profile?.avatar || null, cos: profile?.equipped || {}, title: profile?.title || null };
       }),
       countdownEndsAt: this.countdownEndsAt,
       nightEndsAt: this.phase === PHASES.NIGHT ? this.nightEndsAt : null,
       me: me ? {
         id: me.id, name: me.name, role: watching ? null : me.role, alive: watching ? false : me.alive, spectator: watching,
-        revealed: !!this.revealedRoles[pid], rateable: !watching && !!me.userId && !this.withBots(),
+        revealed: !!this.revealedRoles[pid],
       } : null,
-      myRatings: (me && this.ratings[pid]) || {},
       roleInfo: ROLE_INFO,
       log: this.log,
       privateLog: this.privateLog[pid] || [],

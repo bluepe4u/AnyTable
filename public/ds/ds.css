@@ -125,13 +125,6 @@ body.ds {
 .ds .profile-tabs { flex: none; overflow-x: auto; scrollbar-width: none; }
 .ds .profile-tabs button { flex: 1 0 auto; padding-inline: 12px; }
 .ds .site-menu, .ds .settings-menu { background: var(--white); border: 0; border-radius: var(--r-2); box-shadow: 0 var(--edge) 0 var(--edge-ink); }
-/* how decent a player is: from red through amber to green, readable on white */
-.ds .status { text-shadow: none; animation: none; border: 0; }
-.ds .status.t0, .ds .status.t1 { background: #ffdfd8; color: #a3200c; }
-.ds .status.t2 { background: #ffe9c2; color: #7a4a00; }
-.ds .status.t4, .ds .status.t5, .ds .status.t6 { background: #d3f3df; color: #0d5c31; }
-.ds .tier-ladder .status { opacity: 1; }
-.ds .tier-ladder .status.current { transform: none; box-shadow: 0 0 0 2px var(--ink); }
 .ds .avatar { box-shadow: 0 0 0 2px var(--ink); }
 
 /* ---------- 5. the top bar and the footer ---------- */
@@ -400,7 +393,6 @@ body.ds {
 @media (max-width: 360px) { .ds:not([data-phase="lobby"], [data-phase="home"])[class*="on-"] .topbar { padding-inline: 10px; gap: 5px; } .ds .topbar .room-pill .code { padding-inline: 6px; font-size: .9375rem; letter-spacing: .04em; } } /* the widest code fits too */
 
 /* ---------- 11. small windows and labels ---------- */
-.ds .status { font-size: .78rem; font-weight: 700; padding: 2px 10px; }
 .ds .avatar-edit { font-size: .75rem; }
 .ds .pass-eye, .ds .pass-eye:hover:not(:disabled) { min-height: 0; height: 36px; width: 36px; padding: 7px; background: none; box-shadow: none; color: var(--ink-2); }
 .ds .mark-menu { background: var(--white); border: 0; border-radius: var(--r-2); box-shadow: 0 var(--edge) 0 var(--edge-ink), 0 0 0 2px var(--border); max-width: calc(100vw - 20px); }
