@@ -37,6 +37,7 @@
       // not to the page's own welcome screen
       const floor = () => { const c = getComputedStyle(document.body).getPropertyValue('--floor').trim(); if (c && document.body.dataset.phase !== 'home') outer.floor(c); };
       let last = document.body.dataset.phase || 'home';
+      if (last !== 'home') { floor(); outer.seated(); }
       // the seat can come before the page has finished loading: then there's nothing to wait for
       let timer = last === 'home' ? setTimeout(() => outer.pick(), 10000) : null;
       new MutationObserver(() => {
@@ -91,37 +92,42 @@
     const AUTH_KEY = 'mafia.auth'; // the site's login, as in common.js
     const TEXT = {
       en: {
-        connecting: 'Finding your table…', invite: 'Invite friends', title: 'Pick a game', lead: 'Everyone who opens this Activity sits down at the same table.',
-        inviteShort: 'Invite', here: n => (n === 1 ? 'One person here' : `${n} people here`), report: 'Report a problem',
+        ready: 'Connecting to Discord…', code: 'Waiting for Discord to confirm your name…', login: 'Signing you in…', styles: 'Setting the table…', game: name => `Opening ${name}…`,
+        slow: 'This is taking longer than it should.', slowCode: 'Is Discord asking for your permission? Press “Authorize” in its window.',
+        mafia: 'Mafia', spy: 'Find the spy', mono: 'Tycoon', cit: 'Kingdoms', seats: n => `${n} players`,
+        invite: 'Invite friends', title: 'Pick a game', lead: 'Everyone who opens this Activity sits down at the same table.',
+        inviteShort: 'Invite', here: n => (n === 1 ? 'One person here' : `${n} people here`), terms: 'Terms', privacy: 'Privacy', report: 'Report a problem',
         leave: 'Leave the table', alone: ({ game }) => `Your ${game} game with the bots ends when you pick another one.`,
         askSwitch: ({ game, next }) => `Leave ${game} and set the table for ${next}?`, askLeave: ({ game }) => `Give up your seat in ${game}?`, yes: 'Yes, leave', no: 'Keep playing',
         playing: ({ game, names }) => (names ? `${names}: at the ${game} table` : `The ${game} table is set`), join: 'Join', back: 'Back to the game', busy: 'You can change the game when this one is over.',
         retry: 'Try again', outside: 'Open Houseruled from Discord to play here.',
-        denied: 'Houseruled needs your Discord name to give you a seat. Nothing else is read, and there is no form to fill in.',
-        login: "Discord didn't confirm who you are. Try again.", down: "Discord isn't answering right now. Try again in a moment.", server: "Houseruled can't be reached. Try again in a moment.",
-        slow: 'Too many tries. Wait a minute.', noInvite: "Discord couldn't open the invite here. Friends can join from the channel.",
+        denied: 'Houseruled needs your Discord name and picture to give you a seat. Nothing else is read, and there is no form to fill in.',
+        signin: "Discord didn't confirm who you are. Try again.", down: "Discord isn't answering right now. Try again in a moment.", server: "Houseruled can't be reached. Try again in a moment.",
+        many: 'Too many tries. Wait a minute.', noInvite: "Discord couldn't open the invite here. Friends can join from the channel.",
       },
       ru: {
-        connecting: 'Ищем ваш стол…', invite: 'Позвать друзей', title: 'Выберите игру', lead: 'Все, кто откроет эту активность, сядут за один стол.',
-        inviteShort: 'Позвать', here: n => `Здесь: ${n}`, report: 'Сообщить о проблеме',
+        ready: 'Соединяемся с Discord…', code: 'Ждём, пока Discord подтвердит ваше имя…', login: 'Входим…', styles: 'Накрываем на стол…', game: name => `Открываем игру «${name}»…`,
+        slow: 'Что-то слишком долго.', slowCode: 'Discord просит разрешения? Нажмите «Авторизовать» в его окне.',
+        mafia: 'Мафия', spy: 'Шпион', mono: 'Магнат', cit: 'Королевства', seats: n => `${n} игроков`,
+        invite: 'Позвать друзей', title: 'Выберите игру', lead: 'Все, кто откроет эту активность, сядут за один стол.',
+        inviteShort: 'Позвать', here: n => `Здесь: ${n}`, terms: 'Условия', privacy: 'Конфиденциальность', report: 'Сообщить о проблеме',
         leave: 'Выйти из-за стола', alone: ({ game }) => `Игра с ботами («${game}») закончится, когда вы выберете другую.`,
         askSwitch: ({ game, next }) => `Выйти из игры «${game}» и накрыть стол «${next}»?`, askLeave: ({ game }) => `Отдать своё место в игре «${game}»?`, yes: 'Да, выйти', no: 'Играть дальше',
         playing: ({ game, names }) => (names ? `${names}: за столом «${game}»` : `Стол «${game}» накрыт`), join: 'Присоединиться', back: 'Вернуться в игру', busy: 'Сменить игру можно, когда закончится эта.',
         retry: 'Попробовать снова', outside: 'Чтобы играть здесь, откройте Houseruled в Discord.',
-        denied: 'Houseruled нужно ваше имя в Discord, чтобы посадить вас за стол. Больше ничего мы не читаем, и форм заполнять не придётся.',
-        login: 'Discord не подтвердил, кто вы. Попробуйте снова.', down: 'Discord сейчас не отвечает. Попробуйте чуть позже.', server: 'Houseruled не отвечает. Попробуйте чуть позже.',
-        slow: 'Слишком много попыток. Подождите минуту.', noInvite: 'Discord не смог открыть приглашение. Друзья могут зайти из канала.',
+        denied: 'Houseruled нужны ваше имя и картинка в Discord, чтобы посадить вас за стол. Больше ничего мы не читаем, и форм заполнять не придётся.',
+        signin: 'Discord не подтвердил, кто вы. Попробуйте снова.', down: 'Discord сейчас не отвечает. Попробуйте чуть позже.', server: 'Houseruled не отвечает. Попробуйте чуть позже.',
+        many: 'Слишком много попыток. Подождите минуту.', noInvite: 'Discord не смог открыть приглашение. Друзья могут зайти из канала.',
       },
     };
     // the language can change inside the game's page: read it again each time
-    const language = () => { try { const l = localStorage.getItem('mafia.lang'); if (TEXT[l]) return l; } catch {} return lang; };
+    const language = () => { try { const l = localStorage.getItem('mafia.lang'); if (TEXT[l]) return l; } catch {} return document.documentElement.lang; };
     const text = (key, p) => { const v = TEXT[language()][key]; return typeof v === 'function' ? v(p) : v; };
-    // our name for it, its translation, how many play, its pictures, its floor (as in site/games.js)
-    const GAMES = [['mafia', 'site.mafia', '4–12', 'mafia', '#5f5cf0'], ['spy', 'site.spyfall', '3–12', 'spy', '#f79ec5'], ['mono', 'site.monopoly', '2–8', 'tycoon', '#f7c43a'], ['cit', 'site.citadels', '3–8', 'kingdoms', '#6fc9f7']];
-    const gameName = game => t(GAMES.find(g => g[0] === game)[1]);
+    // how many play, its pictures, its floor (as in site/games.js)
+    const GAMES = [['mafia', '4–12', 'mafia', '#5f5cf0'], ['spy', '3–12', 'spy', '#f79ec5'], ['mono', '2–8', 'tycoon', '#f7c43a'], ['cit', '3–8', 'kingdoms', '#6fc9f7']];
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const $ = id => document.getElementById(id);
-    const LOGO = '<svg class="wordmark" viewBox="-3 20 681 108" role="img" aria-label="Houseruled"><use class="line" href="/logo.svg#line"/><use href="/logo.svg#name"/></svg>';
+    const LOGO = $('splash').querySelector('.wordmark').outerHTML;
 
     let sdk = null;
     let token = null;
@@ -133,15 +139,69 @@
     function toast(msg) {
       const el = $('toast');
       el.textContent = msg;
-      el.classList.remove('hidden');
+      el.hidden = false;
       clearTimeout(toast.timer);
-      toast.timer = setTimeout(() => el.classList.add('hidden'), 4000);
+      toast.timer = setTimeout(() => { el.hidden = true; }, 4000);
     }
-    function say(msg, again) {
-      if (msg !== text('connecting')) hideGame();
-      $('shell').innerHTML = `<div>${LOGO}<p class="lead">${esc(msg)}</p>${again ? `<button id="again" class="primary" type="button">${esc(text('retry'))}</button>` : ''}</div>`;
-      if (again) $('again').onclick = again;
+
+    // ---------- the first screen: what is going on, and a way out when it takes too long ----------
+    const root = document.documentElement;
+    const DONE = { ready: 25, code: 45, login: 65, styles: 80, game: 90 }; // how full the bar is, in %
+    let stage = 'script', retry = null;
+    function splash(msg, { done = 0, slow = '', button = text('retry') } = {}) {
+      $('step').textContent = msg;
+      $('bar').hidden = !done;
+      $('bar').style.setProperty('--done', done);
+      $('why').textContent = slow;
+      $('reload').textContent = button;
+      $('reload').hidden = !button;
+      $('splash').hidden = false;
     }
+    function step(name, game) {
+      stage = name;
+      retry = null; // starts over with a fresh page
+      splash(name === 'game' ? text('game', text(game)) : text(name), { done: DONE[name], slow: text(name === 'code' ? 'slowCode' : 'slow') });
+      root.removeAttribute('data-slow');
+      clearTimeout(step.timer);
+      step.timer = setTimeout(() => root.setAttribute('data-slow', ''), 8000);
+    }
+    function say(msg, again, button = !!again) {
+      clearTimeout(step.timer);
+      retry = again;
+      splash(msg, button ? {} : { button: '' });
+      root.setAttribute('data-slow', '');
+    }
+    function ready() {
+      clearTimeout(step.timer);
+      $('splash').hidden = true;
+      $('splash').style.cssText = '';
+    }
+    // Otherwise the link opens this page afresh, without a referrer: Discord's SDK sends its messages to
+    // the address in document.referrer, and after location.reload() that is our own instead of Discord's.
+    $('reload').onclick = e => { if (retry) { e.preventDefault(); retry(); } };
+
+    // ---------- how long the start takes: times only, for our own log ----------
+    root.setAttribute('data-on', '');
+    const marks = {};
+    const mark = name => { marks[name] ??= Math.round(performance.now()); };
+    function report(end) {
+      if (end === report.last || report.last === 'seat') return; // the choice of games, then the first game
+      report.last = end;
+      const [nav] = performance.getEntriesByType('navigation');
+      if (nav) { marks.byte = Math.round(nav.responseStart); marks.html = Math.round(nav.responseEnd); }
+      fetch('/api/discord/timing', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ end, marks, device: params.get('platform') }) }).catch(() => {});
+    }
+    mark('script');
+    requestAnimationFrame(() => mark('shown')); // a browser draws nothing in a frame that isn't on screen
+    addEventListener('pagehide', () => { if (!report.last) { mark('gone'); report(stage); } }); // closed while waiting
+
+    // everything else is asked for once the page counts as loaded, so that nothing holds that up
+    const later = as => [...document.querySelectorAll(`link[data-as="${as}"]`)];
+    const loaded = new Promise(done => { if (document.readyState === 'complete') done(); else addEventListener('load', done); }).then(() => mark('load'));
+    const styled = loaded.then(() => Promise.race([
+      Promise.all(later('stylesheet').map(l => new Promise(done => { l.onload = l.onerror = done; l.rel = 'stylesheet'; }))),
+      new Promise(done => setTimeout(done, 10000)),
+    ])).then(() => mark('styles'));
 
     // ---------- talking to our server ----------
     class Refused extends Error {}
@@ -155,29 +215,37 @@
         });
         data = await res.json();
       } catch { throw new Refused('server'); }
-      if (!data.ok) throw new Refused({ 'err.discordLogin': 'login', 'err.loginRequired': 'login', 'err.discordDown': 'down', 'err.slowDown': 'slow', 'err.tableBusy': 'busy' }[data.error?.key] || 'server');
+      if (!data.ok) throw new Refused({ 'err.discordLogin': 'signin', 'err.loginRequired': 'signin', 'err.discordDown': 'down', 'err.slowDown': 'many', 'err.tableBusy': 'busy' }[data.error?.key] || 'server');
       return data;
     }
 
     // ---------- the sign-in: Discord asks once, then remembers ----------
     const within = (promise, ms) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Refused('down')), ms))]);
+    const sdkFile = loaded.then(() => import(later('sdk')[0].href));
+    sdkFile.then(() => { mark('sdk'); for (const l of later('prefetch')) l.rel = 'prefetch'; }, () => {});
     async function signIn() {
-      say(text('connecting'));
+      step('ready');
       try {
         if (!sdk) {
-          const { DiscordSDK } = await import('/discord-sdk.js');
-          sdk = new DiscordSDK(clientId, { disableConsoleLogOverride: true });
+          let file;
+          try { file = await sdkFile; } catch { throw new Refused('server'); }
+          sdk = new file.DiscordSDK(clientId, { disableConsoleLogOverride: true });
           sdk.isUp = sdk.ready();
         }
-        await within(sdk.isUp, 20000);
+        await within(sdk.isUp, 30000);
+        mark('ready');
+        step('code');
         let code;
         try {
           ({ code } = await sdk.commands.authorize({ client_id: clientId, response_type: 'code', state: '', prompt: 'none', scope: ['identify'] }));
         } catch { throw new Refused('denied'); }
+        mark('code');
+        step('login');
         try { token = localStorage.getItem(AUTH_KEY); } catch {}
         const before = token;
-        const me = await call('login', { code });
+        const me = await call('login', { code, instance });
         token = me.token;
+        mark('login');
         try {
           localStorage.setItem(AUTH_KEY, token);
           // the same account keeps its login; anyone else must not get the seats the games' pages remember
@@ -185,26 +253,38 @@
         } catch {}
         // some of Discord's own windows (inviting) want this; the game works without it
         sdk.commands.authenticate({ access_token: me.accessToken }).catch(() => {});
-        await look(true);
+        room = me.room;
+        if (room && room.join && !room.wait) enter();
+        else {
+          step('styles');
+          await styled;
+          picker();
+          if (room && room.wait) look().catch(() => {});
+        }
         if (!watchPeople.on) { watchPeople.on = true; watchPeople(); watchLayout(); }
         clearInterval(signIn.timer);
         signIn.timer = setInterval(() => { if (!document.hidden) look().catch(() => {}); }, 4000);
       } catch (e) {
-        say(text(e instanceof Refused ? e.message : 'server'), signIn);
+        const reason = e instanceof Refused ? e.message : 'server';
+        report(`${stage}${reason}`);
+        say(text(reason), sdk ? signIn : null, true);
       }
     }
 
     // ---------- the shared room ----------
     // the group's room now; follow it, unless the player is in the middle of a game or choosing
-    async function look(first = false) {
+    async function look() {
       if (working) return;
       const before = JSON.stringify(room);
       const next = (await call(`room?instance=${encodeURIComponent(instance)}`)).room;
       if (working) return;
       room = next;
       const moved = room && room.code !== seat;
-      if (moved && !chosen && !midGame() && room.join) return enter();
-      if ((first || JSON.stringify(room) !== before) && $('game').hidden) picker();
+      if (moved && !chosen && !midGame() && room.join) {
+        if (!room.wait) return enter();
+        setTimeout(() => look().catch(() => {}), 700);
+      }
+      if (JSON.stringify(room) !== before && $('game').hidden) picker();
     }
     const phase = () => { try { return $('game').firstChild?.contentDocument?.body?.dataset.phase || 'home'; } catch { return 'home'; } };
     const midGame = () => !!seat && !['home', 'lobby', 'ended'].includes(phase());
@@ -212,14 +292,18 @@
     function enter() {
       chosen = false;
       seat = room.code;
+      mark('game');
       const frame = document.createElement('iframe');
-      frame.title = gameName(room.game);
+      frame.title = text(room.game);
       frame.allow = 'autoplay; clipboard-write; fullscreen';
       frame.src = `${room.path}?room=${room.code}&join=1`;
-      window.houseruled.floor(GAMES.find(g => g[0] === room.game)[4]);
       $('game').replaceChildren(frame);
       showGame();
       fit();
+      step('game', room.game); // over the frame, until its page has a seat, in the colour of its table
+      const [,,, floor] = GAMES.find(g => g[0] === room.game);
+      $('splash').style.background = document.body.style.background = floor;
+      $('splash').style.color = room.game === 'mafia' ? '#fff' : '';
     }
     // Discord's box is about 1140 by 640 on a laptop and 1500 by 840 on a monitor, always wide. The
     // games' pages are made for a window of 1320 by 740, so they are drawn that large and scaled to
@@ -257,6 +341,7 @@
         picker();
       } finally { working = false; }
     }
+
     // in the middle of a game with nobody but bots: free to drop it for another one
     const seated = () => !!room && seat === room.code && phase() !== 'home';
     const alone = () => seated() && midGame() && room.players.length < 2;
@@ -306,29 +391,32 @@
     const SITE = 'https://houseruled.com', MAIL = 'hello@houseruled.com';
     function picker() {
       hideGame();
+      ready();
+      mark('picker');
+      requestAnimationFrame(() => report('picker')); // when it's on screen
       const live = room && (room.phase !== 'ended' || room.players.length);
       const mine = live && seated(), solo = live && alone();
       const busy = live && !solo && !['lobby', 'ended'].includes(room.phase) && room.players.length > 0;
       const names = live ? room.players.slice(0, 4).join(', ') + (room.players.length > 4 ? ` +${room.players.length - 4}` : '') : '';
-      const now = live ? `<div class="card dc-now"><p>${esc(text('playing', { game: gameName(room.game), names }))}${busy || solo ? `<small>${esc(text(busy ? 'busy' : 'alone', { game: gameName(room.game) }))}</small>` : ''}</p>
+      const now = live ? `<div class="card dc-now"><p>${esc(text('playing', { game: text(room.game), names }))}${busy || solo ? `<small>${esc(text(busy ? 'busy' : 'alone', { game: text(room.game) }))}</small>` : ''}</p>
         ${mine && busy ? `<button id="leaveNow" type="button">${esc(text('leave'))}</button>` : ''}<button id="joinNow" class="primary" type="button">${esc(text(mine ? 'back' : 'join'))}</button></div>` : '';
       // each mat is a picture with the game's name on it, drawn from the home page's 3D
       const l = language();
       const picture = id => `<picture><source media="(min-width: 900px) and (min-height: 520px)" srcset="${`/ds/stills/pick-big-${id}-${l}.webp`}"><img src="${`/ds/stills/pick-far-${id}-${l}.webp`}" alt=""></picture>`;
       $('shell').innerHTML = `<div class="dc-top">${LOGO}<ul id="here" class="dc-here"></ul><button id="inviteNow" type="button" aria-label="${esc(text('invite'))}"><span class="long">${esc(text('invite'))}</span><span class="short">${esc(text('inviteShort'))}</span></button></div>
         ${now || `<div class="dc-head"><h1>${esc(text('title'))}</h1><p class="lead">${esc(text('lead'))}</p></div>`}
-        <div class="dc-room"><div class="dc-mats">${GAMES.map(([id, key, players, img]) => `<button class="dc-game" type="button" data-game="${id}" aria-label="${esc(`${t(key)}, ${t('hub.players', { n: players })}`)}"${busy ? ' disabled' : ''}>${picture(img)}</button>`).join('')}</div></div>
-        <div class="dc-foot"><a href="${SITE}/terms/">${esc(t('footer.terms'))}</a><a href="${SITE}/privacy/">${esc(t('footer.privacy'))}</a><a href="mailto:${MAIL}">${esc(text('report'))}: ${MAIL}</a></div>`;
+        <div class="dc-room"><div class="dc-mats">${GAMES.map(([id, players, img]) => `<button class="dc-game" type="button" data-game="${id}" aria-label="${esc(`${text(id)}, ${text('seats', players)}`)}"${busy ? ' disabled' : ''}>${picture(img)}</button>`).join('')}</div></div>
+        <div class="dc-foot"><a href="${SITE}/terms/">${esc(text('terms'))}</a><a href="${SITE}/privacy/">${esc(text('privacy'))}</a><a href="mailto:${MAIL}">${esc(text('report'))}: ${MAIL}</a></div>`;
       paintPeople();
       $('inviteNow').onclick = () => window.houseruled.invite();
       for (const a of document.querySelectorAll('.dc-foot a')) a.onclick = e => { e.preventDefault(); window.houseruled.open(a.href); };
-      if (live) $('joinNow').onclick = () => { if (mine) { chosen = false; showGame(); fit(); } else enter(); };
-      if (mine && busy) $('leaveNow').onclick = () => ask(text('askLeave', { game: gameName(room.game) }), async () => { await leaveSeat(); await look().catch(() => {}); picker(); });
+      if (live) $('joinNow').onclick = () => { if (mine) { chosen = false; showGame(); ready(); fit(); } else enter(); };
+      if (mine && busy) $('leaveNow').onclick = () => ask(text('askLeave', { game: text(room.game) }), async () => { await leaveSeat(); await look().catch(() => {}); picker(); });
       for (const b of document.querySelectorAll('.dc-game')) {
         b.onclick = () => {
           const game = b.dataset.game;
           if (mine && game === room.game && room.phase !== 'ended') return $('joinNow').click(); // the table that is set
-          if (solo) return ask(text('askSwitch', { game: gameName(room.game), next: gameName(game) }), () => choose(game));
+          if (solo) return ask(text('askSwitch', { game: text(room.game), next: text(game) }), () => choose(game));
           choose(game);
         };
       }
@@ -339,19 +427,18 @@
       text,
       pick() {
         if (!token) return;
-        setLang(language());
         chosen = true;
         picker();
         look().catch(() => {});
       },
-      seated() { chosen = false; showGame(); fit(); },
+      seated() { chosen = false; showGame(); ready(); fit(); mark('seat'); requestAnimationFrame(() => report('seat')); },
       // what the game's page stands on, for the edges a phone keeps free
       floor(colour) { $('game').style.background = document.body.style.background = colour; },
       shaped: () => fit(), // a game's page has come up: it learns how it is shown
       async invite() {
         try { await sdk.commands.openInviteDialog(); } catch {
           // no invites here (a direct message, or no right to invite): share a link instead
-          try { await sdk.commands.shareLink({ message: room ? gameName(room.game) : 'Houseruled' }); } catch { toast(text('noInvite')); }
+          try { await sdk.commands.shareLink({ message: room ? text(room.game) : 'Houseruled' }); } catch { toast(text('noInvite')); }
         }
       },
       open: url => { sdk.commands.openExternalLink({ url }).catch(() => {}); },

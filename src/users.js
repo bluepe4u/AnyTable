@@ -420,6 +420,18 @@ class UserStore {
     this.save();
   }
 
+  // Everyone on the leaderboards, as `viewer` sees them. Players from Discord see their own row, others
+  // don't see theirs: Discord wants names and pictures shown only to people who already meet there.
+  board(viewer) {
+    return Object.values(this.users).filter(u => !u.guest && (!u.discordId || u.id === viewer.id)).map(u => this.publicProfile(u));
+  }
+
+  removeAvatar(user) {
+    if (user.avatar) fs.rm(path.join(this.avatarDir, path.basename(user.avatar)), () => {});
+    user.avatar = null;
+    this.save();
+  }
+
   // Apply a change of one player's rating of another: old/new are -1, 0 or 1.
   applyRating(targetId, oldValue, newValue, fromId = null) {
     const u = this.users[targetId];
