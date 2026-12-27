@@ -185,6 +185,7 @@ input.switch:focus { box-shadow: 0 0 0 4px rgba(61, 214, 140, .2); }
 .share { font-size: .88rem; }
 .share .code { color: var(--warn); background: var(--warn-soft); padding: 2px 8px; border-radius: 7px; cursor: pointer; }
 .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+.role-field { justify-content: space-between; } /* a long role name takes two lines: the numbers stay in one row */
 .role-field input { text-align: center; font-size: 1.15rem; font-weight: 600; padding: 9px; }
 .role-field[data-team="mafia"] span { color: #ff8a8e; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }

@@ -72,6 +72,24 @@ Google sign-in, and the server only gets access to the files it creates):
 bash deploy/connect-gdrive.sh root@<server>
 ```
 
+**Encryption** (optional, off until switched on): `deploy/encryption.sh` encrypts the backups, then the
+stored data. Make a key pair once on your own computer with `age-keygen` (`brew install age`). The
+public key, `age1...`, goes to the server. Keep the private one, `AGE-SECRET-KEY-1...`, in two places
+that aren't the server: **without it nobody can open the backups**.
+
+```sh
+sudo /opt/mafia/deploy/encryption.sh backups age1...                 # every backup from now on is a .tar.gz.age
+sudo /opt/mafia/deploy/restore.sh --check mafia-<date>.tar.gz.age    # asks for the private key: does it open?
+sudo /opt/mafia/deploy/encryption.sh old-backups                     # the earlier ones too, here and on Google Drive
+sudo /opt/mafia/deploy/encryption.sh data on                         # the database and the photos (a short restart)
+```
+
+The database's own key is made on the server (`/etc/mafia-data.key`; `DATA_KEY_FILE` in
+`/etc/mafia.env`) and goes into every encrypted backup, so a new server needs only a backup file and
+the private key. The running site has to read its own data, so that key stays on the server: it protects
+copies of the database and the photos, not the data from someone who controls the server. `data off`
+undoes the last step, `status` shows where things stand.
+
 **Watchdog:** systemd restarts the app if it crashes; a timer also checks `/health` every two minutes
 and restarts it if it hangs (`deploy/watchdog.sh`).
 
@@ -101,7 +119,8 @@ and Cyrillic: Geist and Geist Mono for text, Oranienbaum for headings (Cormorant
 Rubik Wet Paint for the Halloween theme. Nothing loads from Google.
 
 Back up now: `sudo /opt/mafia/deploy/backup.sh` · list / restore: `sudo /opt/mafia/deploy/restore.sh [latest | <file>]`
-(the current data is moved aside, not deleted).
+(the current data is moved aside, not deleted) · only see if a backup opens, on any computer with Node:
+`deploy/restore.sh --check <file>`.
 
 **Accounts:** username, email and password (or just a name, as a guest; see above). Anyone can sign up while "Open sign-up" is on in the
 admin panel (Функции / Features); turned off, registration needs an invite again. Accounts made
