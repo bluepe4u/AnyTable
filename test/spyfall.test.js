@@ -153,6 +153,42 @@ test('accusation: one "no" keeps the round going (unanimous); each player accuse
   assert.strictEqual(m.room.g.scores[m.by.Eve], POINTS.spyWrongAccuse);
 });
 
+test('accusation waits for a disconnected player and for one who comes back after leaving', () => {
+  const { room, by, makeSpy } = setup();
+  makeSpy(by.Dan);
+  room.accuse(by.Ann, by.Dan);
+  const deadline = room.round.accusation.endsAt;
+  room.setConnected(by.Bob, false);
+  room.leave(by.Cid);
+  assert.strictEqual(room.round.stage, 'accuse');
+  room.setConnected(by.Cid, true);
+  room.setConnected(by.Bob, true);
+  room.voteAccusation(by.Bob, true);
+  assert.strictEqual(room.round.stage, 'accuse');
+  assert.strictEqual(room.round.accusation.endsAt, deadline);
+  room.voteAccusation(by.Cid, true);
+  assert.strictEqual(room.round.result.reason, 'caught');
+});
+
+test('final vote waits for a disconnected player and for one who comes back after leaving', () => {
+  const { room, by, makeSpy } = setup();
+  makeSpy(by.Dan);
+  room.startFinal();
+  const deadline = room.round.final.endsAt;
+  room.finalVote(by.Ann, by.Dan);
+  room.finalVote(by.Dan, by.Ann);
+  room.setConnected(by.Bob, false);
+  room.leave(by.Cid);
+  assert.strictEqual(room.round.stage, 'final');
+  room.setConnected(by.Cid, true);
+  room.setConnected(by.Bob, true);
+  room.finalVote(by.Bob, by.Dan);
+  assert.strictEqual(room.round.stage, 'final');
+  assert.strictEqual(room.round.final.endsAt, deadline);
+  room.finalVote(by.Cid, by.Dan);
+  assert.strictEqual(room.round.result.reason, 'finalCaught');
+});
+
 test('spy guess: right wins 4, wrong hands the round to the town', () => {
   const a = setup();
   a.makeSpy(a.by.Bob);
