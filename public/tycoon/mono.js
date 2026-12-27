@@ -244,7 +244,7 @@ function renderLobby() {
     s.roundLimit === QUICK_ROUNDS ? t('mono.length.quick') : s.roundLimit ? t('mono.sumRounds', { n: s.roundLimit }) : '',
     ...['turbo', 'buildLimit', 'doubleGo', 'auctions', 'freeParking', 'noRentInJail'].filter(k => s[k]).map(k => t('mono.rule.' + k)),
     s.family ? t('ui.family') : '',
-    state.features && state.features.voice ? t(s.voice !== false ? 'sum.voiceOn' : 'sum.voiceOff') : '',
+    state.features && state.features.voice && s.voice === false ? t('sum.voiceOff') : '', // on: the button is right there
   ].filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('');
   for (const id of ['#hostSettings', '#gameLength']) $(id).classList.toggle('hidden', !isHost());
   $('#startBtn').classList.toggle('hidden', !isHost());

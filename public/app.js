@@ -355,7 +355,7 @@ function renderLobby() {
     t(s.firstNightKill ? 'sum.firstNightKill' : 'sum.noFirstNightKill'),
     t(s.revealRoleOnDeath ? 'sum.reveal' : 'sum.noReveal'),
     s.family ? t('sum.family') : '',
-    state.features && state.features.voice ? t(s.voice !== false ? 'sum.voiceOn' : 'sum.voiceOff') : '',
+    state.features && state.features.voice && s.voice === false ? t('sum.voiceOff') : '', // on: the button is right there
   ].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('');
   const rce = state.roleCountsError;
   $('#roleError').textContent = state.players.length >= state.minPlayers && rce ? t(rce.key, rce.params) : '';

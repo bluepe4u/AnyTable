@@ -211,7 +211,7 @@ function renderLobby() {
     t('spy.sumRounds', { n: s.rounds, m: s.roundMinutes }),
     t('spy.verdict.' + s.verdict),
     t('spy.sumLocations', { packs: s.packs.map(p => t('spy.pack.' + p)).join(', '), n: Math.min(s.locations, s.packs.reduce((n, p) => n + packSize(p), 0) || s.locations) }),
-    state.features && state.features.voice ? t(s.voice !== false ? 'sum.voiceOn' : 'sum.voiceOff') : '',
+    state.features && state.features.voice && s.voice === false ? t('sum.voiceOff') : '', // on: the button is right there
   ].filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('');
   $('#hostSettings').classList.toggle('hidden', !isHost());
   $('#startBtn').classList.toggle('hidden', !isHost());

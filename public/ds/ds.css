@@ -372,6 +372,7 @@ body.ds {
   .ds:not(.dc) .lobby-players .list li { min-height: 46px; padding-block: 2px; } .ds:not(.dc) .lobby-players .list { gap: 6px 8px; margin-bottom: 8px; } .ds:not(.dc) .piece-box { margin-top: 6px; } .ds:not(.dc) .swatch { width: 34px; height: 34px; min-height: 34px; }
 }
 @media (min-width: 901px) and (max-height: 700px) { .ds:not(.dc) .invite-label { display: none; } .ds:not(.dc) .lobby-col { gap: 10px; } .ds:not(.dc) #lobby .lobby-setup { padding: 8px 18px 12px; } .ds:not(.dc) #openRules { margin-top: 8px; } .ds:not(.dc) .length-pick, .ds:not(.dc) #gameMode { margin-bottom: 8px; } }
+@container (max-height: 290px) { .ds:not(.dc) .seat-tags { display: none; } } /* names would lie on top of each other and hide the table; the list has them */
 @container (max-height: 96px) { .table-stage > * { display: none; } }
 @media (max-width: 900px), (max-height: 500px) {
   .ds #houseRules .field-hint, .ds #houseRules .uniq-text { display: none; } .ds #houseRules .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; } .ds #houseRules input:is([type="number"], [type="text"]) { min-height: 42px; }
@@ -427,7 +428,7 @@ body.ds {
   .ds .gp-copy h1 { font-size: clamp(1.8rem, 8.6vw, 3.2rem); } .ds .gp-facts { display: none; }
   .ds.invited .gp-play:has(> #authCard:not(.hidden)) { order: -1; } /* someone invited sees where to join first, then what the game is */
   .ds #lobby { position: relative; padding: 0 14px 112px; } .ds .lobby-grid { display: flex; flex-direction: column; gap: var(--s-4); align-items: stretch; } .ds .lobby-col { display: contents; }
-  .ds .lobby-left .table-stage { height: clamp(140px, 25svh, 400px); margin-top: 26px; order: 0; } .ds .lobby-go { order: 1; } .ds .lobby-players { order: 2; } .ds .lobby-setup { order: 3; }
+  .ds .lobby-left .table-stage { height: clamp(140px, 25svh, 400px); margin-top: 26px; order: 0; container-type: size; } .ds .lobby-go { order: 1; } .ds .lobby-players { order: 2; } .ds .lobby-setup { order: 3; }
   .ds .lobby-players .list { gap: 7px; } .ds .lobby-players .list li { min-height: 48px; padding-block: 3px; }
   .ds .list li button[data-kick] { width: 44px; padding: 0; font-size: 0; } .ds .list li button[data-kick]::before { content: '✕'; font-size: 1rem; } /* the names need the room */
   .ds:not(.dc) .lobby-head { position: absolute; } .ds:not(.dc) #lobby .lobby-left .table-stage { margin-top: 34px; }
