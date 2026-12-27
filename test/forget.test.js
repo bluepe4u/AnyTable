@@ -31,7 +31,7 @@ const options = { setTimer: () => 0, clearTimer: () => {}, wallet: { balance: ()
 // the site's stores and rooms as the server puts them together, read from `dir`
 function site(dir = tmp()) {
   const users = new UserStore(dir);
-  const s = { dir, users, tables: new TableStore(dir), archive: new Archive(dir), pledges: new Pledges(dir), blog: new BlogStore(dir), kv: new MemoryKv(), sockets: [] };
+  const s = { dir, users, tables: new TableStore(dir), archive: new Archive(dir), pledges: new Pledges(dir), blog: new BlogStore(dir), kv: new MemoryKv(), sockets: [], closed: [] };
   s.games = [['mafia', Room], ['mono', MonoRoom], ['spy', SpyRoom], ['cit', CitRoom], ['poker', PokerRoom]].map(([game, Kind]) => {
     const saved = roomStore(dir, game, `${game}-rooms.json`);
     const rooms = new Map(saved.load().map(d => [d.code, Kind.restore(d, options)]));
@@ -39,7 +39,7 @@ function site(dir = tmp()) {
     return { game, rooms, add, voice: { leave: sock => sock.left.push('voice') }, sockets: () => s.sockets.filter(x => x.game === game), saveRooms: () => saved.save([...rooms.values()]) };
   });
   [s.mafia, s.mono, s.spy, s.cit, s.poker] = s.games;
-  Object.assign(s, createForget({ dataDir: dir, ...s, kv: () => s.kv }));
+  Object.assign(s, createForget({ dataDir: dir, ...s, live: { close: id => s.closed.push(id) }, kv: () => s.kv }));
   s.save = () => { for (const x of [s.users, s.tables, s.archive, s.pledges, s.blog]) x.write(); for (const g of s.games) g.saveRooms(); };
   s.join = (room, user, how) => room.join(user.username, { userId: user.id, ...how });
   s.restart = () => { for (const g of s.games) for (const r of g.rooms.values()) r.dispose(); dbFor(dir).close(); return site(dir); };
@@ -296,7 +296,9 @@ test('every page they have open is signed out, and nobody else’s', async () =>
   const other = socket('mafia', ann.id, room, a.id);
   s.sockets.push(...theirs, other);
   const session = s.users.newSession(bea);
+  theirs[1].emit = function (event) { this.got.push([event]); this.saved = leftovers(s.dir, [bea.id]); }; // a page says that it's done: so it has to be
   await s.forget(bea);
+  assert.deepStrictEqual([theirs[1].saved, s.closed], [[], [bea.id]]);
   assert.deepStrictEqual(theirs.map(x => x.got.map(([e]) => e)), [['kicked', 'loggedOut'], ['loggedOut'], ['kicked']]);
   assert.deepStrictEqual(theirs.map(x => [x.data.userId, x.data.playerId || null]), [[null, null], [null, null], [null, null]]);
   assert.deepStrictEqual(theirs[0].left, ['voice', 'LOBB']);
@@ -313,7 +315,9 @@ test('stopped halfway, the account is still there, and deleting it again finishe
   s.save();
   const real = s.users.write;
   s.users.write = () => { throw new Error('disk full'); };
+  s.sockets.push(socket('spy', user.id));
   await assert.rejects(s.forget(user), /disk full/);
+  assert.deepStrictEqual(s.sockets[0].got, [], 'no page is told that it worked');
   s.users.write = real;
   const again = s.restart();
   assert.strictEqual(again.archive.games[0].players[0].name, 'Deleted player', 'the archive went first');

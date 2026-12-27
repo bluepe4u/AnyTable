@@ -164,9 +164,9 @@ const running = room => !['lobby', 'ended'].includes(room.phase);
 
 /**
  * `games`: the five games, each { game, rooms: Map, voice, sockets(), saveRooms() }. `kv()`: rate
- * limits and email links (src/kv.js).
+ * limits and email links (src/kv.js). `live`: the stream pictures (src/live.js).
  */
-function createForget({ dataDir, users, tables, archive, pledges, blog, games, kv }) {
+function createForget({ dataDir, users, tables, archive, pledges, blog, games, live, kv }) {
   const seated = userId => games.flatMap(({ game, rooms }) => [...rooms.values()]
     .filter(room => running(room) && room.players.some(p => p.userId === userId && !out(room, p)))
     .map(room => ({ game, code: room.code })));
@@ -180,8 +180,10 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, k
     };
   }
 
-  // every open page of theirs: signed out, and out of its room
+  // every open page of theirs: signed out, and out of its room. Returns what to tell them: only at
+  // the end, as a page says that the account is gone
   function signOut({ rooms, voice, sockets }, user) {
+    const news = [];
     const seats = new Set([...rooms.values()].map(r => r.byUser(user.id)?.id).filter(Boolean));
     for (const sock of sockets()) {
       const seat = seats.has(sock.data.playerId); // a seat works without its account too (see "resume")
@@ -190,12 +192,13 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, k
         voice.leave(sock);
         sock.leave(sock.data.roomCode);
         sock.data.playerId = null;
-        sock.emit('kicked', { closed: true });
+        news.push(() => sock.emit('kicked', { closed: true }));
       }
       if (sock.data.userId !== user.id) continue;
       sock.data.userId = null;
-      sock.emit('loggedOut', { deleted: true });
+      news.push(() => sock.emit('loggedOut', { deleted: true }));
     }
+    return news;
   }
 
   function leaveRooms({ rooms }, user, label) {
@@ -260,7 +263,8 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, k
     if (seated(user.id).length) throw new GameError('err.delete.playing');
     const label = labelFor(user, archive.games, games.flatMap(g => [...g.rooms.values()]));
     forgotten.set(user.id, label);
-    for (const g of games) { signOut(g, user); leaveRooms(g, user, label); g.saveRooms(); }
+    const news = [];
+    for (const g of games) { news.push(...signOut(g, user)); leaveRooms(g, user, label); g.saveRooms(); }
     forgetInGames(archive.games, user, label);
     archive.write();
     forgetInTables(tables.tables, user, label);
@@ -276,6 +280,8 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, k
     console.log(`Account deleted: ${user.id}`);
     // a database file keeps what was deleted or replaced until its space is used again
     try { dbFor(dataDir).compact(); } catch (e) { console.error('Compacting the database failed:', e.message); }
+    live.close(user.id);
+    for (const tell of news) tell();
     await forgetLinks(user).catch(e => console.error('Removing the email links failed:', e.message));
   }
 

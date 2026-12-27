@@ -131,6 +131,7 @@ class Room {
     this.players = []; // { id, token, userId, name, seat, connected, alive, role, ready }
     this.spectators = []; // { id, token, userId, name, connected }: watch the game, see only public info
     this.lastReactAt = {};
+    this.cameAt = new Map(); // userId -> when a page of theirs last came here: the stream picture shows the latest of their rooms (src/live.js)
     this.hostId = null;
     // voteSeconds / nightSeconds: 0 means no time limit
     this.settings = {
@@ -380,6 +381,7 @@ class Room {
     if (!p) return;
     p.connected = connected;
     if (connected) delete p.left;
+    if (connected && p.userId) this.cameAt.set(p.userId, Date.now());
     // a host who drops out of the lobby keeps the role for a while (a refresh, a flaky phone)
     if (this.hostTimer && this.hostTimer.pid === pid) { this.clearTimer(this.hostTimer.handle); this.hostTimer = null; }
     if (!connected && this.phase === PHASES.LOBBY && this.hostId === pid) {

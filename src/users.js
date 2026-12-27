@@ -199,6 +199,18 @@ class UserStore {
     return { user, recoveryCode };
   }
 
+  // ---------- the stream picture ----------
+  // The key in an account's private link for streaming programs (src/live.js). A fresh one switches
+  // the old link off.
+  liveKey(user, fresh = false) {
+    if (fresh || !user.liveKey) { user.liveKey = crypto.randomBytes(16).toString('base64url'); this.save(); }
+    return user.liveKey;
+  }
+
+  byLiveKey(key) {
+    return typeof key === 'string' && key ? Object.values(this.users).find(u => u.liveKey === key) : undefined;
+  }
+
   seen(user) {
     if (user.guest) { user.lastSeen = Date.now(); this.save(); }
   }
