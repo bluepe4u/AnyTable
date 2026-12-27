@@ -106,8 +106,42 @@ for (const locale of ['en-US', 'ru-RU']) {
         return cut;
       });
       assert.deepEqual(cut, [], `${viewport.width} wide`);
-      if (process.env.SHOT) await host.screenshot({ path: `${process.env.SHOT}/${locale}-${viewport.width}.png` });
     }
     await host.context().close();
   });
 }
+
+test("tycoon: a press on \"Leave the game\" counts although somebody else leaves during it", async () => {
+  const host = await lobby('tycoon', 1, LAPTOP), code = await host.evaluate(() => state.code);
+  const friend = await guest(browser, server, 'Friend', 'desktop', { viewport: LAPTOP, locale: 'en-US', reducedMotion: 'reduce' });
+  await friend.goto(`${server.url}/tycoon/?room=${code}`);
+  await friend.locator('#lobby').waitFor();
+  await host.evaluate(() => send('start'));
+  await Promise.all([host, friend].map(p => p.locator('#game').waitFor()));
+  await friend.click('#settingsBtn');
+  await friend.hover('#resignBtn');
+  await friend.mouse.down();
+  await host.evaluate(() => send('resign'));
+  await friend.locator('#playerList .pcard.out').waitFor(); // the panels on the left change their height
+  await friend.mouse.up();
+  await friend.locator('#askBox button.danger').waitFor();
+  assert.equal(await friend.locator('#settingsMenu').isVisible(), false, 'the menu is out of the way of the question');
+  await Promise.all([host, friend].map(p => p.context().close()));
+});
+
+test('an address that leads nowhere shows the way back, in the language of the browser', async () => {
+  for (const [locale, title] of [['en-US', 'Nobody is at this table'], ['ru-RU', 'За этим столом никого']]) {
+    const context = await browser.newContext({ viewport: PHONE, locale }), page = await context.newPage();
+    const res = await page.goto(`${server.url}/nowhere/at/all`);
+    assert.equal(res.status(), 404);
+    assert.equal(await page.locator('h1').textContent(), title);
+    assert.equal(await page.locator('nav a').count(), 5);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing is wider than a phone');
+    await page.click('main a.primary');
+    assert.equal(new URL(page.url()).pathname, '/');
+    await context.close();
+  }
+  const api = await fetch(`${server.url}/api/nowhere`);
+  assert.equal(api.status, 404);
+  assert.doesNotMatch(await api.text(), /at this table/);
+});

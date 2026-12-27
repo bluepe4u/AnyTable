@@ -472,3 +472,8 @@ body.ds {
 .ds .pk-ach { opacity: 1; background: var(--surface-2); border: 0; } .ds .pk-ach.got { background: #ffedc2; } .ds .pk-shop-bal { margin-left: 8px; }
 /* Halloween keeps its bats and fog; the main button stays the main button */
 .ds.halloween button.primary, .ds.halloween button.primary:hover:not(:disabled) { background: var(--c); box-shadow: 0 var(--edge) 0 var(--e); } .ds.halloween button.primary:disabled { background: #e4e1ea; }
+
+/* ---------- an address that leads nowhere (site/pages/404.astro) ---------- */
+.ds main.lost { min-height: 100dvh; max-width: 620px; display: flex; flex-direction: column; justify-content: center; gap: var(--s-5); padding: 24px 16px 40px; }
+.lost .brand { align-self: center; } .lost h1 { font-size: var(--t-1); overflow-wrap: anywhere; } .ds .lost .card { width: 100%; padding: clamp(20px, 5vw, 36px); display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+.lost p { margin: 0; } .lost .lost-or { margin-top: 10px; font-weight: 700; } .lost nav { display: flex; flex-wrap: wrap; gap: 10px; } .ds.hub:has(.lost) { background: var(--floor); }
