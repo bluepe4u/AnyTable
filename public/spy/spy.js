@@ -406,13 +406,25 @@ $('#stageActs').onclick = e => {
 
 // ---------- the seats round the table: you are always the nearest one ----------
 const seats = new Map(); // player id -> its element
+// On a narrow flat table leave room for two lines under each face. Walk the
+// perimeter from the bottom centre, with a pair at the far end for odd counts.
+function phoneSeat(i, n) {
+  if (i === 0) return [0, 1];
+  const side = i < n / 2 ? -1 : 1;
+  const step = Math.min(i, n - i);
+  if (step === Math.floor(n / 2)) return [n % 2 ? side / 2 : 0, -1];
+  const rows = Math.ceil(n / 2) - 1;
+  const reach = rows === 3 ? .9 : .95;
+  return [side, reach * (1 - 2 * (step - 1) / (rows - 1))];
+}
 function renderSeats(stage) {
   const g = state.game;
   const r = g.round;
   const n = g.order.length;
   const mine = Math.max(0, g.order.indexOf(state.me.id));
   for (const [pid, el] of seats) if (!g.order.includes(pid)) { el.remove(); seats.delete(pid); }
-  const turnOf = pid => ((g.order.indexOf(pid) - mine + n) % n) / n; // how far round the table, 0 to 1
+  const seatOf = pid => (g.order.indexOf(pid) - mine + n) % n;
+  const turnOf = pid => seatOf(pid) / n; // how far round the table, 0 to 1
   g.order.forEach(pid => {
     const p = member(pid) || { name: '?' };
     let el = seats.get(pid);
@@ -428,6 +440,11 @@ function renderSeats(stage) {
     el.style.setProperty('--x', Math.cos(a).toFixed(4));
     el.style.setProperty('--y', Math.sin(a).toFixed(4));
     el.style.setProperty('--v', (Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.75).toFixed(4)); // the flat table: more room between the seats at the sides
+    if (n > 6) {
+      const [x, y] = phoneSeat(seatOf(pid), n);
+      el.style.setProperty('--phone-x', x);
+      el.style.setProperty('--phone-y', y);
+    }
     const vote = stage === 'accuse' ? r.accusation.votes[pid] : undefined;
     const mark = stage === 'talk' && r.asker === pid ? '?'
       : vote !== undefined ? (vote ? '✓' : '✗')
