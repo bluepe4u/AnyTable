@@ -1824,6 +1824,12 @@ Site.init = function init({ game, socket, urlRoom, hooks }) {
   Site.urlRoom = urlRoom;
   Object.assign(Site.hooks, hooks);
   socket.on('gift', refreshAccount);
+  // the table shows a newer picture of us than the profile button (Discord's comes after the sign-in)
+  let shown;
+  socket.on('state', s => {
+    const me = account && [...s.players, ...(s.spectators || [])].find(p => p.userId === account.id);
+    if (me && me.avatar !== account.avatar && me.avatar !== shown) { shown = me.avatar; refreshAccount(); }
+  });
   renderInvite();
   socket.on('tableGame', call => { loadTables(); followTable(call, account && call.byId === account.id); });
   // the admin reset this account's password: every open page goes back to the login form

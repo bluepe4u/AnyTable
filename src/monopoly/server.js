@@ -200,8 +200,7 @@ function attachMonopoly({ io, app, users, api, currentUser, dataDir, codeTaken, 
 
   // stats pages
   app.get('/api/mono/leaderboard', api(req => {
-    currentUser(req);
-    return { users: Object.values(users.users).filter(u => !u.guest).map(u => users.publicProfile(u)) };
+    return { users: users.board(currentUser(req)) };
   }));
 
   setInterval(() => {
