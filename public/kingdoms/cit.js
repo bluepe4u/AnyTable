@@ -573,7 +573,7 @@ const fitsScreen = matchMedia('(min-width: 1000px) and (min-height: 600px)');
 function fitRow(row, n, { aspect, extra = 0, gap = 5, min, max }) {
   row.style.removeProperty('--cw');
   row.classList.remove('tiny', 'compact');
-  if (!fitsScreen.matches || !n) return;
+  if (!(fitsScreen.matches || document.body.classList.contains('dc')) || !n) return; // in Discord a phone's table fits the screen, too
   const W = row.clientWidth - 1, H = row.clientHeight; // clientWidth may be rounded up, and then the last card wraps
   if (!W || !H) return;
   let cw = min;

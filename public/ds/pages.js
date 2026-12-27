@@ -75,13 +75,13 @@ const Pages = (() => {
 
   function fit(box, book) {
     box.style.removeProperty('--tail');
-    box.classList.remove('paged');
+    if (box.classList.contains('paged')) box.classList.remove('paged');
     const height = box.clientHeight;
     if (!height || !box.offsetParent) { book.page = 0; book.nav.remove(); return; }
     book.columns = getComputedStyle(box).columnCount !== 'auto';
     const total = book.columns ? box.scrollWidth : box.scrollHeight;
     // a box whose inside is turned already isn't turned itself
-    if (total <= (book.columns ? box.clientWidth : height) + 2 || box.querySelector(':scope > .dc-fit')) {
+    if (total <= (book.columns ? box.clientWidth : height) + 2 || [...box.children].some(c => c.classList.contains('dc-fit') && getComputedStyle(c).overflowY === 'hidden')) {
       book.page = 0; book.starts = [0]; book.nav.remove();
       box.style.clipPath = '';
       if (place(box, book)) box.scrollTo(0, 0);
@@ -107,14 +107,18 @@ const Pages = (() => {
   function check() {
     if (due) return;
     due = true;
-    const go = () => { due = false; for (const [box, book] of books) if (box.isConnected) fit(box, book); };
+    const go = () => {
+      due = false;
+      for (const [box, book] of books) if (box.isConnected) fit(box, book);
+      watch.takeRecords(); // what fit() changed itself is no reason to look again, or it would never rest
+    };
     if (document.hidden) setTimeout(go, 50); else requestAnimationFrame(go);
   }
-  const sizes = new ResizeObserver(check);
+  const sizes = new ResizeObserver(check), watch = new MutationObserver(check);
 
   function add(box) {
     if (!box || books.has(box)) return;
-    if (!books.size) new MutationObserver(check).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'data-phase', 'data-show'] });
+    if (!books.size) watch.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'data-phase', 'data-show'] });
     const book = { page: 0, starts: [0], total: 0 };
     book.nav = arrows(box);
     books.set(box, book);

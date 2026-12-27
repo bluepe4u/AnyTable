@@ -99,8 +99,8 @@ test('every game fits the box, from the lobby to the table', { timeout: 120000 }
   }));
 });
 
-// Every screen of a computer's window with a full table: nothing scrolls, and what is too long has arrows
-// under it that lead to all of it.
+// Every screen with a full table: nothing scrolls, and what is too long has arrows under it that lead to
+// all of it. On a phone, too, where the parts of a table are tabs.
 const scrolling = () => {
   const out = [], name = e => (e.id ? `#${e.id}` : `${e.tagName.toLowerCase()}.${[...e.classList].join('.')}`);
   for (const e of [document.scrollingElement, ...document.querySelectorAll('body *')]) {
@@ -111,10 +111,29 @@ const scrolling = () => {
   }
   return out;
 };
-const fitsNow = async (p, what) => { let out; for (let i = 0; i < 20; i++) { out = await p.inGame(scrolling); if (!out.length) return; await p.waitForTimeout(100); } assert.deepEqual(out, [], what); };
-test('nothing scrolls: the lobby, all house rules, the rules, a full table, the results', { timeout: 180000 }, async () => {
+// what is played with, and lies outside the window or under the tabs
+const outside = () => {
+  const tabs = document.querySelector('.dc-tabs'), bar = tabs && tabs.checkVisibility() && getComputedStyle(tabs).position === 'fixed' ? tabs.offsetHeight : 0;
+  return [...document.querySelectorAll(`#${document.body.dataset.phase === 'lobby' ? 'lobby' : 'game'} :is(button, li, .seat, .dcard, .pcard)`)]
+    .filter(e => e.checkVisibility() && !e.closest('.overlay, .dc-fit.paged, .feed, .summary, .dc-pages'))
+    .filter(e => { const r = e.getBoundingClientRect(); return r.height && (r.bottom > innerHeight - bar + 2 || r.right > innerWidth + 2 || r.left < -2 || r.top < -2); })
+    .map(e => `${e.id || e.className || e.tagName} is outside`);
+};
+const check = async (p, what) => { let out; for (let i = 0; i < 20; i++) { out = [...await p.inGame(scrolling), ...await p.inGame(outside)]; if (!out.length) return; await p.waitForTimeout(100); } assert.deepEqual(out, [], what); };
+const fits = async (p, what, boxes = []) => {
+  if (!boxes.length) return check(p, what);
+  for (const box of boxes) {
+    const { width, height } = stand.BOXES[box];
+    await p.setViewportSize({ width, height });
+    await until(p, `innerWidth < innerHeight === ${width < height}`, `${what}: never turned`);
+    await p.waitForTimeout(150);
+    await check(p, `${what}, ${box}`);
+  }
+};
+for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['sideways', 'small-phone', 'phone']]]) test(`nothing scrolls ${where}: the lobby, all house rules, the rules, a full table, the results`, { timeout: 240000 }, async () => {
   await Promise.all([['mafia', 11], ['spy', 11], ['mono', 7], ['cit', 7]].map(async ([game, bots]) => {
-    const ann = await visit('Ann', `i-noscroll-${game}`, { context: { locale: game === 'cit' ? 'ru-RU' : 'en-US' } });
+    const ann = await visit('Ann', `i-noscroll-${game}-${boxes.length}`, { box: boxes.at(-1) || 'laptop', context: { locale: game === 'cit' ? 'ru-RU' : 'en-US' } });
+    const fitsNow = (p, what) => fits(p, what, boxes);
     await pick(ann, game);
     await fitsNow(ann, `${game}: the lobby`);
     for (let n = 0; n < bots; n++) assert.ok((await ann.inGame(() => send('addBot', { lang: 'en' }))).ok);
@@ -137,12 +156,26 @@ test('nothing scrolls: the lobby, all house rules, the rules, a full table, the 
     await ann.game.locator('#game').waitFor();
     if (game === 'mafia') { await ann.game.locator('#revealCard').click(); await ann.game.locator('#revealDone').click(); }
     await fitsNow(ann, `${game}: the table`);
+    if (boxes.length) for (const tab of await ann.game.locator('.dc-tabs button').filter({ visible: true }).all().then(all => all.reverse())) { await tab.click(); await fitsNow(ann, `${game}: ${await tab.innerText()}`); }
+    if (game === 'mafia' && boxes.length) await ann.game.locator('.dc-tabs button').nth(2).click();
     if (game === 'mafia') for (const tab of ['log', 'votes', 'rounds', 'notes', 'chat']) { await ann.game.locator(`[data-tab="${tab}"]`).click(); await fitsNow(ann, `mafia: ${tab}`); }
+    if (game === 'spy' && boxes.length) await ann.game.locator('.dc-tabs button').nth(1).click();
     if (game === 'spy') for (const tab of [1, 0]) { await ann.game.locator('.sp-tabs button').nth(tab).click(); await fitsNow(ann, `spy: tab ${tab}`); }
     // Kingdoms opens the choice of a character by itself when it's Ann's turn, over the button
     await ann.inGame(() => document.querySelector('#settingsBtn').click());
     await fitsNow(ann, `${game}: the settings menu`);
     if (game === 'mono') assert.equal(await ann.game.locator('#settingsMenu #resignBtn').isVisible(), true, 'giving up is in the menu');
+    await ann.keyboard.press('Escape');
+    // the game is over: everybody's result and the way on
+    await server.room(await ann.inGame(() => state.code), room => {
+      if (room.finishByRounds) room.finishByRounds();
+      else if (room.g?.round) { room.g.roundN = room.settings.rounds; room.endGame(); }
+      else if (room.g) room.endGame();
+      else { room.players.forEach(p => { if (p.role === 'mafia') p.alive = false; }); room.checkWin(); }
+      (room.touch || room.onChange).call(room, room);
+    });
+    await ann.game.locator('#results').waitFor();
+    await fitsNow(ann, `${game}: the results`);
     await done(ann);
   }));
 });
@@ -157,7 +190,15 @@ test('a page of a long list never ends in the middle of a line', { timeout: 6000
   });
   const nav = ann.game.locator('#results .dc-pages');
   await nav.waitFor();
-  await fitsNow(ann, 'the results');
+  await fits(ann, 'the results');
+  // the arrows are drawn once, not again and again
+  const drawn = await ann.inGame(() => new Promise(done => {
+    let n = 0;
+    const seen = new MutationObserver(() => { n++; });
+    seen.observe(document.querySelector('.res-more'), { attributes: true });
+    setTimeout(() => { seen.disconnect(); done(n); }, 600);
+  }));
+  assert.ok(drawn < 5, `the pages were laid out ${drawn} times while nothing happened`);
   const shown = () => {
     const box = document.querySelector('.res-more'), r = box.getBoundingClientRect(), low = r.bottom - parseFloat(box.style.clipPath.split(' ')[2]);
     const steps = [...box.querySelectorAll('.recap-step')].map(e => e.getBoundingClientRect());
