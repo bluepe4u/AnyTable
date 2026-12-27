@@ -1428,7 +1428,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.kingdoms.f3t": "Live scoring",
     "gp.kingdoms.f3": "See every city's score as it grows.",
     'footer.terms': 'Terms', 'footer.privacy': 'Privacy', 'footer.source': 'Open source', 'footer.fair': 'Fair poker',
-    'auth.legal': 'By signing up you confirm you are 16 or older and accept the',
+    'auth.legal': 'By signing up you confirm you are 13 or older and accept the',
     'auth.legalAnd': 'and the', 'auth.legalTerms': 'terms of use', 'auth.legalPrivacy': 'privacy policy',
   },
 
@@ -2850,7 +2850,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.kingdoms.f3t": "Подсчёт на виду",
     "gp.kingdoms.f3": "Счёт каждого города виден по ходу игры.",
     'footer.terms': 'Условия', 'footer.privacy': 'Конфиденциальность', 'footer.source': 'Открытый код', 'footer.fair': 'Честный покер',
-    'auth.legal': 'Регистрируясь, вы подтверждаете, что вам есть 16 лет, и принимаете',
+    'auth.legal': 'Регистрируясь, вы подтверждаете, что вам есть 13 лет, и принимаете',
     'auth.legalAnd': 'и', 'auth.legalTerms': 'условия использования', 'auth.legalPrivacy': 'политику конфиденциальности',
   },
 };
