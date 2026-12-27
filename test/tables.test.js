@@ -62,3 +62,20 @@ test('tables: private by default, the owner makes one public, saved', () => {
   back.setPublic(tb.id, admin, false);
   assert.deepStrictEqual(back.publicList(), []);
 });
+
+test('tables: competitive Mafia adds up the points of every room, saved, without deleted accounts', () => {
+  const dir = tmp();
+  const store = new TableStore(dir);
+  const tb = store.create(ann, 'Club');
+  const game = (a, b) => [{ userId: 'a', name: 'Ann', won: a > 0, points: a }, { userId: 'b', name: 'Bob', won: b > 0, points: b }];
+  store.addScores(tb.id, game(1, 0));
+  store.addScores(tb.id, game(0, 1));
+  const standings = store.addScores(tb.id, game(0.25, 1));
+  assert.deepStrictEqual(standings.map(x => [x.name, x.games, x.wins, x.points]), [['Bob', 3, 2, 2], ['Ann', 3, 2, 1.25]]);
+  assert.strictEqual(store.addScores('NOTABLE1', game(1, 0)), null);
+  store.saveNow();
+  const back = new TableStore(dir);
+  assert.deepStrictEqual(back.get(tb.id).standings, standings);
+  back.prune(['a']);
+  assert.deepStrictEqual(back.get(tb.id).standings.map(x => x.name), ['Ann']);
+});

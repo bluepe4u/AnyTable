@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Houseruled</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="/icon-48.png">
+  <link rel="stylesheet" href="/live/live.css">
+</head>
+<!-- The stream picture, for OBS and the like (src/live.js). The address ends with the private key of
+     an account; everything drawn here is what everyone at the table can see. -->
+<body>
+  <div id="stage" data-phase="wait">
+    <header class="banner">
+      <div class="clock"><span id="clock"></span></div>
+      <div><h1 id="title"></h1><p id="sub"></p></div>
+    </header>
+    <main id="table">
+      <div class="mat"><img class="hat" src="/ds/stills/cut-hat.webp" alt=""><img class="moon" src="/ds/stills/cut-moon.webp" alt=""></div>
+      <div id="skips"></div>
+    </main>
+    <aside>
+      <svg class="logo" viewBox="-3 20 681 108" role="img" aria-label="Houseruled"><use class="line" href="/logo.svg#line"/><use href="/logo.svg#name"/></svg>
+      <p class="site">houseruled.com</p>
+      <ol id="story"></ol>
+    </aside>
+    <section id="wait"><img src="/ds/stills/cut-hat.webp" alt=""><h1></h1><p></p></section>
+    <section id="moment"><div class="moment-card"><div class="picture"></div><div><p></p><h2></h2><b></b></div></div></section>
+    <p id="lost"></p>
+  </div>
+  <script src="/socket.io.min.js"></script>
+  <script src="/i18n.js"></script>
+  <script src="/live/live.js"></script>
+</body>
+</html>

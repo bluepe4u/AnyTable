@@ -194,7 +194,7 @@ function attachSpyfall({ io, app, users, api, currentUser, dataDir, codeTaken, s
   // a room as the admin and the "back to my game" button see it
   const summary = room => ({
     game: 'spy', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
-    players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot })), spectators: room.spectators.length,
+    players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot, left: !!p.left })), spectators: room.spectators.length,
   });
 
   return {
@@ -238,6 +238,8 @@ function attachSpyfall({ io, app, users, api, currentUser, dataDir, codeTaken, s
     },
     refreshUser: userId => { for (const room of rooms.values()) if (room.byUser(userId)) broadcast(room); },
     shutdown: () => { saveNow(); shuttingDown = true; },
+    // for deleting an account (src/forget.js); saveRooms throws if it can't
+    rooms, voice, saveRooms: () => saved.save([...rooms.values()]),
   };
 }
 

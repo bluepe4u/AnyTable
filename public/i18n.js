@@ -26,6 +26,105 @@ const DICT = {
     'blurb.doctor': 'Each night, protect one player from being killed, or nobody. Never the same player two nights in a row, and yourself only once per game.',
     'blurb.hooker': 'Each night, visit one player and sing them to sleep. Their night action is cancelled — and if you visit any Mafia member, nobody is killed that night.',
 
+    // competitive Mafia (club.js)
+    'role.don': 'Don', 'role.sheriff': 'Sheriff',
+    'club.mode.casual': 'Casual', 'club.mode.club': 'Competitive',
+    'club.mode.casualHint': 'For 4 to 12 friends, with your own roles and clocks.',
+    'club.mode.hint': 'The strict game for ten that clubs play. The site is the judge.',
+    'club.fillBots': 'Fill with bots',
+    'club.missing': p => `${p.n} more player${p.n === 1 ? '' : 's'} needed: this game is for exactly ten.`,
+    'club.sum.roles': 'Ten seats and roles, drawn at random: 6 citizens, the Sheriff, the Don and 2 Mafia',
+    'club.sum.speech': 'One minute per speech, with one nomination',
+    'club.sum.vote': 'Votes are final and go in the order of nomination',
+    'club.sum.night': 'The Mafia shoot without seeing each other’s choice',
+    'club.sum.fouls': 'You can cut in three times; the third costs your next speech',
+    'club.sum.points': 'Points after every game, roles hidden until the end',
+    'club.sum.voice': 'Voice chat: only the speaker is heard',
+    'club.sum.noVoice': 'Voice chat is off: talk in a call of your own, the site keeps the turns',
+    'club.blurb.citizen': 'Listen, remember who says what, and vote the Mafia out.',
+    'club.blurb.sheriff': 'Each night you learn whether one player is with the Mafia. Tell the town when it helps.',
+    'club.blurb.mafia': 'Agree on your targets the first night. Later you only kill if all of you pick the same player.',
+    'club.blurb.don': 'You lead the Mafia. Give them a list of targets, and look for the Sheriff each night.',
+    'club.don': '{who} (Don)',
+    'club.phase.deal': 'The deal', 'club.phase.plan': 'First night', 'club.phase.shot': 'Night {n}', 'club.phase.checks': 'Night {n}',
+    'club.phase.speech': 'Day {n} · Speeches', 'club.phase.defence': 'Day {n} · Second vote', 'club.phase.vote': 'Day {n} · Vote', 'club.phase.lift': 'Day {n} · Vote',
+    'club.phase.words': 'Last words', 'club.phase.best': 'Best move', 'club.phase.over': 'Game over',
+    'club.day': 'Day {n}', 'club.day.first': 'First to speak: {who}',
+    'club.waitOthers': 'Waiting for the others',
+    'club.deal.title': 'Look at your role', 'club.deal.text': 'Remember it, and your number. Then press the button.', 'club.deal.watch': 'The players are looking at their roles.', 'club.deal.done': 'I’ve seen it',
+    'club.plan.title': 'Meet your Mafia', 'club.plan.mafia': 'Only you hear each other. Agree whom to kill: from now on you can’t talk at night.',
+    'club.plan.don': 'Only you hear each other. Pick up to five targets in order; your Mafia will see the list every night.',
+    'club.plan.list': 'Targets', 'club.plan.empty': 'the Don hasn’t picked yet', 'club.plan.with': 'With you', 'club.plan.done': 'We’ve agreed', 'club.plan.others': 'The Mafia are meeting. They can talk at night only this once.',
+    'club.shot.now': 'The Mafia’s shot', 'club.shot.title': 'Pick whom to kill', 'club.shot.yours': 'Your shot: {who}', 'club.shot.text': 'It works only if all of you pick the same player.',
+    'club.night.others': 'The Mafia shoot, then the Don and the Sheriff check.', 'club.night.out': 'You’re out. Stay quiet and watch how it ends.',
+    'club.check.now.don': 'The Don’s check', 'club.check.now.sheriff': 'The Sheriff’s check', 'club.check.yours': 'You checked {who}', 'club.check.kept': 'The answer stays on your role card.', 'club.peek': 'Hold to see the answer',
+    'club.check.don': 'Look for the Sheriff', 'club.check.sheriff': 'Look for the Mafia', 'club.check.btn': 'Check {who}', 'club.check.done': 'Only you know this.',
+    'club.found.mafia': 'Mafia', 'club.found.town': 'not Mafia', 'club.found.sheriff': 'the Sheriff', 'club.found.notSheriff': 'not the Sheriff',
+    'club.checked': p => `${clubName(p)}: ${t('club.found.' + p.found)}`,
+    'club.speech.now': 'Speaking now', 'club.speech.you': 'Everyone hears you.', 'club.next': 'Next',
+    'club.silent.now': 'No speech this time', 'club.silent.text': 'Three cut-ins cost this player a speech.', 'club.silent.you': 'Three cut-ins cost you this speech. You can still nominate.',
+    'club.nominated': 'Nominated', 'club.nominate.title': 'Nominate one player for the vote, if you want', 'club.nominate.btn': 'Nominate {who}', 'club.nominate.done': 'You nominated {who}.', 'club.noVoteToday': 'A player was removed, so there is no vote.',
+    'club.cutIn': 'Cut in ({n} left)', 'club.cutIn.now': 'You’re heard for 5 seconds', 'club.cutIn.none': 'No cut-ins left', 'club.cutIn.other': '{who} cuts in',
+    'club.defence.now': 'Speaks before the second vote', 'club.defence.you': 'Half a minute to say why you should stay.',
+    'club.vote.again': 'The second vote', 'club.vote.call': 'Who votes for {who}?', 'club.vote.btn': 'Vote for {who}', 'club.vote.done': 'Voted', 'club.vote.yours': 'Your vote: {who}', 'club.vote.rest': 'One vote, and it’s final. If you don’t vote, it goes to {who}.',
+    'club.lift.title': 'Should all of them leave? {who}', 'club.lift.text': 'They leave if more than half of the living players say yes.', 'club.lift.yes': 'Yes, all of them', 'club.lift.no': 'No, they stay', 'club.lift.done': 'Your answer is in.',
+    'club.words.you': 'One last minute. Everyone hears you.',
+    'club.best.now': 'Best move', 'club.best.you': 'You were killed first. Name up to three players you think are Mafia. Two right earn ¼ of a point, three earn ½.', 'club.best.text': 'Killed first, this player may name three suspects.', 'club.best.skip': 'Name nobody', 'club.best.done': p => `Name ${p.n === 1 ? 'this player' : `these ${p.n}`}`, 'club.best.named': 'Suspects',
+    'club.news.noVote': 'The night comes next.', 'club.news.noVote.removed': 'No vote: a player was removed', 'club.news.noVote.nobody': 'No vote: nobody was nominated', 'club.news.noVote.one': 'No vote: one nominee isn’t enough on the first day',
+    'club.news.tie': 'A tie: {who}', 'club.news.tie.sub': 'Each of them speaks, then you vote again.', 'club.news.tieAgain': 'The same tie again', 'club.news.tieAgain.sub': 'Now you decide whether all of them leave.',
+    'club.news.votedOut': 'Voted out: {who}', 'club.news.lifted': 'They all leave: {who}', 'club.news.stay': 'Nobody leaves', 'club.news.killed': 'Killed in the night: {who}', 'club.news.miss': 'Nobody was killed',
+    'club.motion': '{by} asks to remove {who} from the game.', 'club.motion.count': '{n} of {need} needed', 'club.motion.agree': 'I agree', 'club.motion.agreed': 'You agreed',
+    'club.order.title': 'Order at the table', 'club.order.text': 'If someone insults others or spoils the game, more than half of the living players can remove them. That costs the table a vote.', 'club.order.btn': 'Remove a player', 'club.order.send': 'Ask to remove {who}',
+    'club.seat.nominated': 'nominated', 'club.seat.fouls': 'Cut-ins used: {n} of {max}', 'club.seat.muted': 'no next speech',
+    'club.create': 'Competitive table for ten', 'club.seatNo': 'seat {n}', 'club.count': p => `${p.n} vote${p.n === 1 ? '' : 's'}`,
+    'club.out.shot': 'killed', 'club.out.vote': 'voted out', 'club.out.table': 'removed', 'club.out.left': 'left',
+    'club.votes.again': 'second vote', 'club.votes.lift': 'All leave', 'club.chatClosed': 'The chat is closed in a competitive game: everything is said out loud.',
+    'club.score.how': 'A win is 1 point. The first one killed earns ¼ or ½ for naming two or three Mafia. Players who left or were removed get nothing.', 'club.score.best': 'best move +{n}',
+    'club.standings': 'Standings', 'club.standings.name': 'Player', 'club.standings.games': 'Games', 'club.standings.wins': 'Wins', 'club.standings.points': 'Points',
+    'club.story.shot': '{by} shot at {to}', 'club.story.check': '{by} checked {to}: {found}', 'club.story.best': '{by} suspected {who}', 'club.story.out': 'Out: {who}.', 'club.story.removed': 'Left or removed: {who}.',
+    'club.alert.best': 'Name your suspects',
+    'club.log.begun': 'Seats and roles are drawn. The first night begins.', 'club.log.day': p => `Day ${p.day}. ${clubName(p)} speaks first.`,
+    'club.log.nominated': p => `${clubName(p.by)} nominated ${clubName(p.target)}.`,
+    'club.log.noVote.removed': 'No vote: a player was removed.', 'club.log.noVote.nobody': 'No vote: nobody was nominated.', 'club.log.noVote.one': 'No vote on the first day: only one player was nominated.',
+    'club.log.tally': p => `Votes: ${p.tally.map(x => `${clubName(x)} ${x.votes}`).join(', ')}.`, 'club.log.votedOut': p => `Voted out: ${clubNames(p.who)}.`, 'club.log.lifted': p => `They all leave: ${clubNames(p.who)}.`,
+    'club.log.lift': '{yes} of {of} wanted all of them out.', 'club.log.stay': p => `They stay: ${clubNames(p.who)}.`,
+    'club.log.night': 'Night {day}.', 'club.log.killed': p => `${clubName(p)} was killed.`, 'club.log.miss': 'Nobody was killed.', 'club.log.best': p => `${clubName(p)} suspected ${clubNames(p.who)}.`,
+    'club.log.foul': p => `${clubName(p)} cut in (${p.fouls} of ${p.max}).`, 'club.log.removed.table': p => `The table removed ${clubName(p)}.`, 'club.log.removed.left': p => `${clubName(p)} left the game.`,
+    'club.log.won.town': 'The town has won.', 'club.log.won.mafia': 'The Mafia have won.', 'club.log.won.draw': 'A draw: three nights without anybody leaving.',
+    'end.draw': 'A draw!', 'archive.draw': 'A draw',
+    'err.clubTen': 'Competitive Mafia is for exactly {n} players', 'err.clubNotYourTurn': 'It’s not your turn', 'err.clubNominatedOnce': 'You can nominate only one player per speech', 'err.clubAlreadyNominated': 'This player is already nominated',
+    'err.clubVoted': 'You’ve already voted', 'err.clubTooLate': 'Too late: the next name is being called', 'err.clubCheckedOnce': 'Only one check a night', 'err.clubNoCutIn': 'You can’t cut in now', 'err.clubNoFoulsLeft': 'You’ve used all {n} cut-ins', 'err.clubNotNow': 'You can’t do that now', 'err.clubNoSay': 'The site is the judge in a competitive game',
+    'rules.club': `## The goal
+The town wins when the Don and both Mafia are out. The Mafia win when they are at least half of the living players. Three nights in a row with nobody leaving are a draw.
+
+## Ten roles
+- 6 citizens — no night move.
+- Sheriff — each night learns whether one player is with the Mafia.
+- Don — leads the Mafia and each night checks whether one player is the Sheriff.
+- 2 Mafia — know each other and the Don.
+
+## The first night
+The Mafia meet for one minute and agree on their targets. Nobody is killed, and nobody is checked.
+
+## The day
+Everyone speaks for one minute, in the order of the seats; each day the next seat begins. Only the speaker is heard. In your own speech you may nominate one player.
+
+## The vote
+The names are called in the order of nomination. You have one vote and can’t take it back. If you haven’t voted by the last name, your vote goes there. On the first day a single nominee isn’t voted on.
+After a tie the tied players speak for half a minute, and you vote again. If the tie stays the same, you vote on all of them leaving; that takes more than half of the living players. Whoever leaves has one minute of last words. Roles stay hidden.
+
+## The night
+Each Mafia picks a target without seeing the others’ choice. The player is killed only if all of them picked the same one. Then the Don and the Sheriff check. Whoever is killed on the first of these nights may name three suspects, unless the day before cost the table two players.
+
+## Cutting in
+You can cut into a speech three times a game, for five seconds each. The third time costs your next speech.
+
+## Order
+More than half of the living players can remove someone who spoils the game. The vote of that day, or the next one, is then cancelled. Whoever leaves or is offline for two minutes is out.
+
+## Points
+1 for a win. The player killed first earns ¼ for two right suspects and ½ for three.`,
+
     'ui.language': 'Language',
     'ui.watch': 'Watch',
     'ui.spectators': 'Watching',
@@ -424,6 +523,37 @@ const DICT = {
     'admin.hAgo': '{n} h ago',
     'admin.rename': 'Rename',
     'admin.renamed': 'Renamed to {name}',
+    'delete.name': 'Deleted player',
+    'delete.title': 'Delete my account',
+    'delete.hint': 'Your name, stats, chips and picture go for good.',
+    'delete.lead': "This can't be undone.",
+    'delete.gone': 'Deleted for good',
+    'delete.gone.full': 'Name, email, password and picture',
+    'delete.gone.guest': 'Name and picture',
+    'delete.gone.discord': 'Name, picture and Discord ID',
+    'delete.gone.stats': 'Stats, chips, items and badges',
+    'delete.gone.logins': 'The login on every device',
+    'delete.stays': 'What stays',
+    'delete.stays.games': 'Finished games stay for the other players, with “Deleted player” instead of the name.',
+    'delete.stays.tables': 'Tables go to their next member. A table with nobody else in it is deleted.',
+    'delete.stays.unpaid': 'An unpaid settlement keeps the name, and where to pay, for the other player until it is settled.',
+    'delete.stays.backups': 'Backups keep a copy for about 14 days, then it is gone there too.',
+    'delete.password': 'Your password',
+    'delete.typeName': 'Type the name {name} to confirm',
+    'delete.submit': 'Delete forever',
+    'delete.done': 'The account is deleted',
+    'delete.playing': 'There is a game going on. Finish it or leave it first, then come back here.',
+    'delete.lastAdmin': "This is the site's only admin account, so it can't be deleted.",
+    'err.delete.playing': 'The account is in a running game: finish it or leave it first',
+    'err.delete.lastAdmin': "The only admin account can't be deleted",
+    'err.delete.name': "That's not the name of the account",
+    'admin.delete': 'Delete account',
+    'admin.delete.title': 'Delete the account of {name}',
+    'admin.delete.playing': 'This player is in a running game. Wait until it ends, or end the room.',
+    'admin.delete.email': 'Make sure the player asked for it: the request should come from {email}.',
+    'admin.delete.unverified': 'This address was never confirmed, so it may belong to someone else.',
+    'admin.delete.noEmail': "There is no email to check the request against. It's safer if they do it themselves, at the bottom of their profile.",
+    'admin.delete.discord': 'Discord ID: {id}',
     'admin.resetPassword': 'Reset password',
     'admin.resetConfirm': 'Give {name} a new temporary password? They will be logged out everywhere.',
     'admin.tempPassword': 'New password for {name}:',
@@ -494,9 +624,9 @@ const DICT = {
     'pk.player.handsWon': 'Hands won', 'pk.player.wtsd': 'Went to showdown', 'pk.player.wsd': 'Won at showdown', 'pk.player.allIns': 'All-ins won',
     'pk.player.rebuys': 'Rebuys', 'pk.player.bestHand': 'Best hand shown',
     'pk.player.styleHint': 'VPIP: how often you put chips in before the flop on your own (not the blinds). PFR: how often you raised before the flop. Loose and aggressive players have both high; tight ones keep them around 15–25%.',
-    'char.witch': 'Witch', 'char.assassin': 'Assassin', 'char.thief': 'Thief', 'char.magician': 'Magician', 'char.king': 'King',
-    'char.abbot': 'Abbot', 'char.bishop': 'Bishop', 'char.merchant': 'Merchant', 'char.architect': 'Architect',
-    'char.diplomat': 'Diplomat', 'char.warlord': 'Warlord', 'char.queen': 'Queen',
+    'char.witch': 'Potion-maker', 'char.assassin': 'Shadow', 'char.thief': 'Pickpocket', 'char.magician': 'Conjurer', 'char.king': 'King',
+    'char.abbot': 'Pilgrim', 'char.bishop': 'Guardian', 'char.merchant': 'Guildmaster', 'char.architect': 'Master Builder',
+    'char.diplomat': 'Envoy', 'char.warlord': 'Commander', 'char.queen': 'Duchess',
     'cit.player.style': 'Playstyle',
     'cit.axis.results': 'Results', 'cit.axis.builder': 'Builder', 'cit.axis.finisher': 'Finisher', 'cit.axis.schemer': 'Schemer', 'cit.axis.score': 'Points',
     'cit.help.results': 'how high you finish (1st = 100%)',
@@ -631,19 +761,19 @@ Everyone gets 4 district cards and 2 gold. A random player gets the crown.
 - Use your character’s ability at the moment it says, or at any time in your turn. Gold for coloured districts: once a turn, before or after building.
 
 ## Characters
-- 1 Witch: gather, then bewitch a character and stop. When it’s called, that player only gathers, and you play the rest of its turn with your own cards, gold and city.
-- 2 Thief: name a character (not 1, not the bewitched one); when it’s called, take all its gold.
-- 3 Magician: swap your whole hand with a player, or put any cards under the deck and draw as many.
+- 1 Potion-maker: gather, then bewitch a character and stop. When it’s called, that player only gathers, and you play the rest of its turn with your own cards, gold and city.
+- 2 Pickpocket: name a character (not 1, not the bewitched one); when it’s called, take all its gold.
+- 3 Conjurer: swap your whole hand with a player, or put any cards under the deck and draw as many.
 - 4 King: take the crown; 1 gold per yellow district. Even a bewitched King gets the crown.
-- 5 Abbot: a gold or a card per blue district; if you’re not the richest, the richest gives you 1 gold.
-- 6 Merchant: 1 extra gold, and 1 per green district.
-- 7 Architect: 2 extra cards; build up to 3 districts.
-- 8 Diplomat: 1 gold per red district; you may swap a district of yours for another player’s, paying the difference. Not with a completed city.
-- 9 Queen: 3 gold if you sit next to the King’s player. 5+ players only.
-- The lobby can swap in the classic Assassin (1), Bishop (5) and Warlord (8).
+- 5 Pilgrim: a gold or a card per blue district; if you’re not the richest, the richest gives you 1 gold.
+- 6 Guildmaster: 1 extra gold, and 1 per green district.
+- 7 Master Builder: 2 extra cards; build up to 3 districts.
+- 8 Envoy: 1 gold per red district; you may swap a district of yours for another player’s, paying the difference. Not with a completed city.
+- 9 Duchess: 3 gold if you sit next to the King’s player. 5+ players only.
+- The lobby can swap in the Shadow (1), Guardian (5) and Commander (8).
 
 ## The end
-When a city reaches 7 districts, the round is finished. Score: the cost of all your districts, +3 for all five colours, +4 for the first completed city (+2 for the others), plus the purple districts’ bonuses. On a tie, the higher character in the last round wins.`,
+When a city reaches 7 districts, the round is finished. Score: the cost of all your districts, +3 for all five colours, +4 for the first completed city (+2 for the others), plus the wonders’ bonuses. On a tie, the higher character in the last round wins.`,
     'rules.poker': `## In short
 Texas hold'em, no limit, for chips (no money). Everyone gets two cards of their own; five shared cards go on the table. The best five-card hand out of your two and the five on the table wins the pot — or bet so that everyone else folds.
 
@@ -688,20 +818,63 @@ Everyone votes for who they think the spy is. If the table agrees on the spy, th
 ## Points
 Spy: 2 if the clock runs out, 4 for naming the location or getting an innocent player voted out. Town: 1 each, 2 for whoever started the accusation that caught the spy.`,
     'streamer.title': 'Streamer mode',
-    'streamer.hint': 'For playing on stream: the game window looks the same whatever your role, the night is blurred, room codes are hidden; your role, night moves and secret chats go to a separate window you keep out of the capture.',
-    'streamer.on': 'Streamer mode is on. Open the secret window from your role card and keep it off stream.',
+    'streamer.hint': 'For playing on stream: the game window shows only what everyone may see, and room codes are hidden. Your secrets (role, card, hand) go to a separate window you keep out of the capture.',
+    'streamer.on': 'Streamer mode is on. Your secrets are in the secret window now: open it and keep it off your stream.',
+    'streamer.onCode': 'Streamer mode is on: room codes are hidden. Nothing else in this game is secret.',
     'streamer.roleHidden': 'Streamer mode: your role is in the secret window.',
     'streamer.openSecret': 'Open the secret window',
     'streamer.popupBlocked': 'The browser blocked the window — allow pop-ups for this site',
     'streamer.nightNote': 'Night moves are made in the secret window.',
     'streamer.secretTitle': 'Secret window',
     'streamer.secretHint': 'Keep this window out of your stream.',
-    'streamer.noGame': 'The game hasn\'t started yet.',
+    'streamer.idle': 'Nothing secret right now. Keep this window open: your secrets will appear here.',
+    'streamer.lost': 'The game page is closed or still loading. If nothing changes, open this window from the game again.',
+    'streamer.cardHidden': 'Your card is in the secret window',
+    'streamer.voteThere': 'Your vote stays secret until everyone has voted: pick a player in the secret window.',
+    'streamer.yourCards': 'Your cards',
+    'streamer.cardsHidden': 'Your cards are in the secret window',
+    'streamer.board': 'On the table',
+    'streamer.yourCharacter': 'Your character this round',
+    'streamer.inGame': 'Now choose in the game window.',
+    'streamer.buildThere': 'You can build {n} more ({total} this turn): pick a card in the secret window.',
     'streamer.nightMove': 'Your night move',
     'streamer.send': 'Send',
     'streamer.audioTitle': 'Mafia voices at night',
     'streamer.audioHint': 'Play your team\'s night voices on an output the stream doesn\'t capture (e.g. headphones). Your own microphone still goes out — talk quietly or mute your stream mic at night.',
     'streamer.audioDefault': 'Same as everything else',
+    // the stream picture: its settings in the game, then the picture itself (public/live/)
+    'live.title': 'Stream picture',
+    'live.lead': 'Play here as usual. Your viewers get their own picture of the table, without your role and without the room code.',
+    'live.open': 'Connected: the picture is open.',
+    'live.closed': 'Not connected yet.',
+    'live.copy': 'Copy the link',
+    'live.copied': 'Link copied. Paste it into OBS.',
+    'live.see': 'See the picture',
+    'live.st1': 'In OBS or a similar program, add a source and choose Browser.',
+    'live.st2': 'Paste the link into URL. Set the width to 1920 and the height to 1080.',
+    'live.st3': 'Stream this picture instead of the game window. The bottom right corner is free for your camera.',
+    'live.modeOn': 'Streamer mode is on, so your role is in the secret window. With the stream picture you don’t need that.',
+    'live.modeOff': 'Switch streamer mode off',
+    'live.private': 'You set this up once: the link stays the same for every game of Mafia. If somebody else has it, make a new one.',
+    'live.renew': 'Make a new link',
+    'live.renewed': 'The old link no longer works. Copy the new one.',
+    'live.streamer': 'Live',
+    'live.wait': 'The next game starts soon',
+    'live.gone': 'This link no longer works',
+    'live.goneHint': 'Copy the new one: in the game, press the gear, then “Stream picture”.',
+    'live.lobby': 'Players are taking their seats',
+    'live.starting': 'The game is about to start',
+    'live.players': p => `${p.n} ${p.n === 1 ? 'player' : 'players'} at the table`,
+    'live.day': 'Day {n}',
+    'live.guess': 'who do you think is the Mafia?',
+    'live.next': 'next: {name}',
+    'live.voted': '{n} of {total} have voted',
+    'live.killed': '{name} was killed',
+    'live.killed.family': '{name} has left the game',
+    'live.nobodyDied': 'Nobody died',
+    'live.nobodyDied.family': 'Everybody is still here',
+    'live.votedOut': '{name} was voted out',
+    'live.nobodyOut': 'Nobody was voted out',
     'voice.ch.streamerNight': 'Night',
     'site.hub': 'Home',
     'hub.eyebrow': 'Free game nights in the browser',
@@ -1310,6 +1483,8 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "seo.mafia.a1": "From 4 to 12. The site picks a balanced set of roles for your group.",
     "seo.mafia.q2": "Do we need a host?",
     "seo.mafia.a2": "No. The site runs the nights and days, so everyone gets to play.",
+    "seo.mafia.q3": "Is there a competitive mode?",
+    "seo.mafia.a3": "Yes, for exactly ten players. Choose \"Competitive\" in the lobby: seats and roles are drawn, only the speaker is heard, and the site keeps the time, the votes, the fouls and the points. You can practise with bots.",
     "seo.poker.h": "Free Texas hold'em with your friends",
     "seo.poker.intro": "A private no-limit hold'em table for your group, right in the browser. Invite friends with a link, play for free chips and replay the biggest hands. Every deck is provably fair: after the session, anyone can check that the cards weren't stacked.",
     "seo.poker.s0": "Open a table and share the link: 2–9 players.",
@@ -1344,7 +1519,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "seo.spy.q2": "Can we play over a video call?",
     "seo.spy.a2": "Yes, or talk in the built-in voice chat.",
     "seo.kingdoms.h": "Kingdoms: a card game of secret roles and city building",
-    "seo.kingdoms.intro": "Each round, every player secretly picks a character, such as the King, the Thief or the Architect, and uses its power to build districts, take gold or slow a rival down. Whoever finishes a city first ends the game, and the most valuable city wins.",
+    "seo.kingdoms.intro": "Each round, every player secretly picks a character, such as the King, the Pickpocket or the Master Builder, and uses its power to build districts, take gold or slow a rival down. Whoever finishes a city first ends the game, and the most valuable city wins.",
     "seo.kingdoms.s0": "Start a room for 3–8 players and invite them with a link.",
     "seo.kingdoms.s1": "Pick a character in secret, then take turns in the order of their numbers.",
     "seo.kingdoms.s2": "Build districts: once someone has seven, the round finishes and the cities are scored.",
@@ -1363,6 +1538,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.fact.length": "A game",
     "gp.how": "How a game goes",
     "gp.faq": "Questions",
+    "gp.stream": "Playing on stream?",
+    "gp.st0": "Open the gear menu at the top of the page and switch on streamer mode.",
+    "gp.st1": "Start a room. Its code stays hidden, so copy the link and send it only to the people you want to play with.",
     "gp.other": "Other games",
     "gp.mafia.fact.players": "4–12",
     "gp.mafia.fact.narrator": "The site",
@@ -1376,10 +1554,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.mafia.f2": "Citizens, mafia, cop, doctor and singer, in a set that fits your group.",
     "gp.mafia.f3t": "The whole story after",
     "gp.mafia.f3": "The recap shows every role and every night move.",
-    "gp.mafia.stream": "Playing on stream?",
+    "gp.mafia.f4t": "Competitive Mafia for ten",
+    "gp.mafia.f4": "The strict game clubs play: the Don and the Sheriff, timed speeches, nominations, fouls and points. The site is the judge.",
     "gp.mafia.streamIntro": "Streamer mode keeps your role, your night moves and the secret chats off your stream, so viewers can't give you away. You need a computer for it.",
-    "gp.mafia.st0": "Open the gear menu at the top of the page and switch on streamer mode.",
-    "gp.mafia.st1": "Start a room. Its code stays hidden, so copy the link and send it only to the people you want to play with.",
     "gp.mafia.st2": "When the game starts, open the secret window from your role card. If it doesn't open, allow pop-ups for this site.",
     "gp.mafia.st3": "Show only the game window on your stream. Your role and your night moves are in the secret one.",
     "gp.poker.fact.players": "2–9",
@@ -1394,6 +1571,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.poker.f2": "All-in odds, the card that decided it, and what the board would have been.",
     "gp.poker.f3t": "Chips, never money",
     "gp.poker.f3": "Everyone gets free chips to start and more every day. They can't be bought or cashed out.",
+    "gp.poker.streamIntro": "Streamer mode keeps your cards off your stream, so nobody at the table can see them there. You need a computer for it.",
+    "gp.poker.st2": "When the first hand is dealt, open the secret window with the button below the table. If it doesn't open, allow pop-ups for this site.",
+    "gp.poker.st3": "Show only the game window on your stream. Your cards and the moves you choose early are in the secret one. You bet in the game window as usual.",
     "gp.spy.fact.players": "3–12",
     "gp.spy.fact.round": "About 8 min",
     "gp.spy.fact.join": "Just a name",
@@ -1406,6 +1586,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.spy.f2": "Everyone plays from their own phone, in one room or over the built-in voice chat.",
     "gp.spy.f3t": "Points across rounds",
     "gp.spy.f3": "Play several rounds; the points decide the winner.",
+    "gp.spy.streamIntro": "Streamer mode keeps your card off your stream, so viewers can't tell anyone the place or who the spy is. You need a computer for it.",
+    "gp.spy.st2": "When the game starts, press your card to open the secret window. If it doesn't open, allow pop-ups for this site.",
+    "gp.spy.st3": "Show only the game window on your stream. Your card and your final vote are in the secret one. If you're the spy, name the place there too.",
     "gp.tycoon.fact.players": "2–8",
     "gp.tycoon.fact.voice": "Built in",
     "gp.tycoon.fact.join": "Just a name",
@@ -1430,6 +1613,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.kingdoms.f2": "Each round, characters pass round the table in secret.",
     "gp.kingdoms.f3t": "Live scoring",
     "gp.kingdoms.f3": "See every city's score as it grows.",
+    "gp.kingdoms.streamIntro": "Streamer mode keeps your character and your hand off your stream, so viewers can't give you away. You need a computer for it.",
+    "gp.kingdoms.st2": "When the game starts, open the secret window with the button next to your hand. If it doesn't open, allow pop-ups for this site.",
+    "gp.kingdoms.st3": "Show only the game window on your stream. You choose your character and build from your hand in the secret one.",
     'footer.terms': 'Terms', 'footer.privacy': 'Privacy', 'footer.source': 'Open source', 'footer.fair': 'Fair poker',
     'auth.legal': 'By signing up you confirm you are 16 or older and accept the',
     'auth.legalAnd': 'and the', 'auth.legalTerms': 'terms of use', 'auth.legalPrivacy': 'privacy policy',
@@ -1446,6 +1632,105 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'blurb.cop': 'Каждую ночь проверяйте одного игрока и узнавайте, мафия ли он.',
     'blurb.doctor': 'Каждую ночь защищайте одного игрока от убийства или никого. Нельзя лечить одного и того же игрока две ночи подряд, а себя — только один раз за игру.',
     'blurb.hooker': 'Каждую ночь навещайте одного игрока. Его ночное действие отменяется, а если это мафия — этой ночью никто не умрёт.',
+
+    // спортивная мафия (club.js)
+    'role.don': 'Дон', 'role.sheriff': 'Шериф',
+    'club.mode.casual': 'Обычная', 'club.mode.club': 'Спортивная',
+    'club.mode.casualHint': 'Для компании от 4 до 12 человек, роли и время выбираете сами.',
+    'club.mode.hint': 'Строгая игра на десятерых, как в клубах. Судит сайт.',
+    'club.fillBots': 'Дополнить ботами',
+    'club.missing': p => `${ruPlural(p.n, 'Нужен', 'Нужны', 'Нужно')} ещё ${p.n} ${ruPlural(p.n, 'игрок', 'игрока', 'игроков')}: в этой игре ровно десять мест.`,
+    'club.sum.roles': 'Места и роли по жребию: 6 мирных, шериф, дон и 2 мафии',
+    'club.sum.speech': 'Минута на речь, за речь можно выставить одного игрока',
+    'club.sum.vote': 'Голосование в порядке выставления, голос изменить нельзя',
+    'club.sum.night': 'Мафия стреляет, не видя выбора друг друга',
+    'club.sum.fouls': 'Перебить можно три раза; третий лишает следующей речи',
+    'club.sum.points': 'Баллы после каждой игры, роли скрыты до конца',
+    'club.sum.voice': 'Голосовой чат: слышно только того, кто говорит',
+    'club.sum.noVoice': 'Голосовой чат выключен: созвонитесь сами, а очередь ведёт сайт',
+    'club.blurb.citizen': 'Слушайте, запоминайте, кто что говорит, и голосуйте против мафии.',
+    'club.blurb.sheriff': 'Каждую ночь вы узнаёте про одного игрока, мафия ли он. Расскажите об этом, когда это поможет городу.',
+    'club.blurb.mafia': 'Договоритесь о целях в первую ночь. Потом выстрел сработает, только если все выберут одного игрока.',
+    'club.blurb.don': 'Вы главный в мафии. Назначьте список целей и каждую ночь ищите шерифа.',
+    'club.don': '{who} (дон)',
+    'club.phase.deal': 'Раздача ролей', 'club.phase.plan': 'Первая ночь', 'club.phase.shot': 'Ночь {n}', 'club.phase.checks': 'Ночь {n}',
+    'club.phase.speech': 'День {n} · Речи', 'club.phase.defence': 'День {n} · Переголосование', 'club.phase.vote': 'День {n} · Голосование', 'club.phase.lift': 'День {n} · Голосование',
+    'club.phase.words': 'Последнее слово', 'club.phase.best': 'Лучший ход', 'club.phase.over': 'Игра окончена',
+    'club.day': 'День {n}', 'club.day.first': 'Первым говорит {who}',
+    'club.waitOthers': 'Ждём остальных',
+    'club.deal.title': 'Посмотрите свою роль', 'club.deal.text': 'Запомните её и свой номер, потом нажмите кнопку.', 'club.deal.watch': 'Игроки смотрят свои роли.', 'club.deal.done': 'Роль запомнил(а)',
+    'club.plan.title': 'Знакомство мафии', 'club.plan.mafia': 'Слышите друг друга только вы. Договоритесь, в кого стрелять: больше ночью говорить нельзя.',
+    'club.plan.don': 'Слышите друг друга только вы. Выберите до пяти целей по порядку: мафия будет видеть этот список каждую ночь.',
+    'club.plan.list': 'Цели', 'club.plan.empty': 'дон ещё не выбрал', 'club.plan.with': 'С вами', 'club.plan.done': 'Договорились', 'club.plan.others': 'Мафия знакомится. Говорить ночью она может только сейчас.',
+    'club.shot.now': 'Выстрел мафии', 'club.shot.title': 'Выберите, в кого стрелять', 'club.shot.yours': 'Ваш выстрел: {who}', 'club.shot.text': 'Сработает, только если вся мафия выберет одного игрока.',
+    'club.night.others': 'Мафия стреляет, потом проверяют дон и шериф.', 'club.night.out': 'Вы выбыли. Не подсказывайте и смотрите, чем кончится.',
+    'club.check.now.don': 'Проверка дона', 'club.check.now.sheriff': 'Проверка шерифа', 'club.check.yours': 'Вы проверили: {who}', 'club.check.kept': 'Ответ останется на карточке роли.', 'club.peek': 'Держите, чтобы увидеть ответ',
+    'club.check.don': 'Найдите шерифа', 'club.check.sheriff': 'Найдите мафию', 'club.check.btn': 'Проверить: {who}', 'club.check.done': 'Об этом знаете только вы.',
+    'club.found.mafia': 'мафия', 'club.found.town': 'не мафия', 'club.found.sheriff': 'шериф', 'club.found.notSheriff': 'не шериф',
+    'club.checked': p => `${clubName(p)}: ${t('club.found.' + p.found)}`,
+    'club.speech.now': 'Сейчас говорит', 'club.speech.you': 'Вас слышат все.', 'club.next': 'Дальше',
+    'club.silent.now': 'Без речи', 'club.silent.text': 'Игрок трижды перебил других и пропускает речь.', 'club.silent.you': 'Вы трижды перебили других и пропускаете речь. Выставить игрока можно.',
+    'club.nominated': 'Выставлены', 'club.nominate.title': 'Можно выставить одного игрока на голосование', 'club.nominate.btn': 'Выставить: {who}', 'club.nominate.done': 'Вы выставили: {who}.', 'club.noVoteToday': 'Игрок удалён, поэтому голосования не будет.',
+    'club.cutIn': p => `Перебить (ещё ${p.n})`, 'club.cutIn.now': 'Вас слышно 5 секунд', 'club.cutIn.none': 'Перебивать больше нельзя', 'club.cutIn.other': 'Перебивает {who}',
+    'club.defence.now': 'Говорит перед переголосованием', 'club.defence.you': 'Полминуты, чтобы объяснить, почему вам нужно остаться.',
+    'club.vote.again': 'Переголосование', 'club.vote.call': 'Голосуем: {who}', 'club.vote.btn': 'Проголосовать: {who}', 'club.vote.done': 'Голос отдан', 'club.vote.yours': 'Ваш голос: {who}', 'club.vote.rest': 'Голос один, изменить его нельзя. Не проголосуете — он достанется игроку {who}.',
+    'club.lift.title': 'Пусть уйдут все? {who}', 'club.lift.text': 'Они уйдут, если «да» скажут больше половины живых.', 'club.lift.yes': 'Да, все', 'club.lift.no': 'Нет, остаются', 'club.lift.done': 'Ответ принят.',
+    'club.words.you': 'Последняя минута. Вас слышат все.',
+    'club.best.now': 'Лучший ход', 'club.best.you': 'Вас убили первым. Назовите до трёх игроков, которых считаете мафией. Двое верно — ¼ балла, трое — ½.', 'club.best.text': 'Первый убитый может назвать трёх подозреваемых.', 'club.best.skip': 'Никого не называть', 'club.best.done': p => `Назвать (${p.n})`, 'club.best.named': 'Подозреваемые',
+    'club.news.noVote': 'Наступает ночь.', 'club.news.noVote.removed': 'Без голосования: игрок удалён', 'club.news.noVote.nobody': 'Без голосования: никого не выставили', 'club.news.noVote.one': 'Без голосования: в первый день одного выставленного мало',
+    'club.news.tie': 'Поровну: {who}', 'club.news.tie.sub': 'Каждый из них скажет слово, потом голосуем ещё раз.', 'club.news.tieAgain': 'Снова поровну', 'club.news.tieAgain.sub': 'Теперь решите, уйдут ли они все.',
+    'club.news.votedOut': 'По голосованию уходит: {who}', 'club.news.lifted': 'Уходят все: {who}', 'club.news.stay': 'Никто не уходит', 'club.news.killed': 'Ночью убит(а): {who}', 'club.news.miss': 'Никто не убит',
+    'club.motion': '{by} просит удалить из игры: {who}.', 'club.motion.count': 'голосов {n} из {need}', 'club.motion.agree': 'Согласен(на)', 'club.motion.agreed': 'Вы согласились',
+    'club.order.title': 'Порядок за столом', 'club.order.text': 'Если кто-то оскорбляет других или портит игру, больше половины живых могут его удалить. Стол теряет одно голосование.', 'club.order.btn': 'Удалить игрока', 'club.order.send': 'Предложить удалить: {who}',
+    'club.seat.nominated': 'выставлен(а)', 'club.seat.fouls': 'Перебил(а): {n} из {max}', 'club.seat.muted': 'без следующей речи',
+    'club.create': 'Спортивный стол на десятерых', 'club.seatNo': 'место {n}', 'club.count': p => `${p.n} ${ruPlural(p.n, 'голос', 'голоса', 'голосов')}`,
+    'club.out.shot': 'убит(а)', 'club.out.vote': 'по голосованию', 'club.out.table': 'удалён(а)', 'club.out.left': 'покинул(а) игру',
+    'club.votes.again': 'переголосование', 'club.votes.lift': 'Уходят все', 'club.chatClosed': 'В спортивной игре чат закрыт: всё говорится вслух.',
+    'club.score.how': 'Победа — 1 балл. Первый убитый получает ¼ или ½ балла, если назвал двух или трёх мафиози. Кто ушёл или удалён, баллов не получает.', 'club.score.best': 'лучший ход +{n}',
+    'club.standings': 'Таблица', 'club.standings.name': 'Игрок', 'club.standings.games': 'Игры', 'club.standings.wins': 'Победы', 'club.standings.points': 'Баллы',
+    'club.story.shot': '{by} стреляет: {to}', 'club.story.check': '{by} проверяет: {to} — {found}', 'club.story.best': '{by} подозревает: {who}', 'club.story.out': 'Уходит: {who}.', 'club.story.removed': 'Вышли или удалены: {who}.',
+    'club.alert.best': 'Назовите подозреваемых',
+    'club.log.begun': 'Места и роли розданы. Наступает первая ночь.', 'club.log.day': p => `День ${p.day}. Первым говорит ${clubName(p)}.`,
+    'club.log.nominated': p => `${clubName(p.by)} выставляет: ${clubName(p.target)}.`,
+    'club.log.noVote.removed': 'Без голосования: игрок удалён.', 'club.log.noVote.nobody': 'Без голосования: никого не выставили.', 'club.log.noVote.one': 'В первый день без голосования: выставлен только один игрок.',
+    'club.log.tally': p => `Голоса: ${p.tally.map(x => `${clubName(x)} — ${x.votes}`).join(', ')}.`, 'club.log.votedOut': p => `По голосованию уходит: ${clubNames(p.who)}.`, 'club.log.lifted': p => `Уходят все: ${clubNames(p.who)}.`,
+    'club.log.lift': 'За то, чтобы ушли все: {yes} из {of}.', 'club.log.stay': p => `Остаются: ${clubNames(p.who)}.`,
+    'club.log.night': 'Ночь {day}.', 'club.log.killed': p => `Ночью убит(а): ${clubName(p)}.`, 'club.log.miss': 'Никто не убит.', 'club.log.best': p => `${clubName(p)} подозревает: ${clubNames(p.who)}.`,
+    'club.log.foul': p => `${clubName(p)} перебивает (${p.fouls} из ${p.max}).`, 'club.log.removed.table': p => `Стол удалил из игры: ${clubName(p)}.`, 'club.log.removed.left': p => `Вышел из игры: ${clubName(p)}.`,
+    'club.log.won.town': 'Победили мирные.', 'club.log.won.mafia': 'Победила мафия.', 'club.log.won.draw': 'Ничья: три ночи подряд никто не ушёл.',
+    'end.draw': 'Ничья!', 'archive.draw': 'Ничья',
+    'err.clubTen': 'В спортивной мафии ровно {n} игроков', 'err.clubNotYourTurn': 'Сейчас не ваша очередь', 'err.clubNominatedOnce': 'За речь можно выставить только одного игрока', 'err.clubAlreadyNominated': 'Этого игрока уже выставили',
+    'err.clubVoted': 'Вы уже проголосовали', 'err.clubTooLate': 'Поздно: голосуют уже за следующего', 'err.clubCheckedOnce': 'За ночь только одна проверка', 'err.clubNoCutIn': 'Сейчас перебить нельзя', 'err.clubNoFoulsLeft': 'Вы уже перебивали {n} раза', 'err.clubNotNow': 'Сейчас так нельзя', 'err.clubNoSay': 'В спортивной игре судит сайт',
+    'rules.club': `## Цель
+Город побеждает, когда ушли дон и обе мафии. Мафия побеждает, когда её не меньше половины живых. Если три ночи подряд никто не уходит, это ничья.
+
+## Десять ролей
+- 6 мирных жителей — ночного хода нет.
+- Шериф — каждую ночь узнаёт про одного игрока, мафия ли он.
+- Дон — главный в мафии, каждую ночь проверяет, не шериф ли один из игроков.
+- 2 мафии — знают друг друга и дона.
+
+## Первая ночь
+Мафия знакомится одну минуту и договаривается о целях. Никого не убивают и никого не проверяют.
+
+## День
+Все говорят по минуте в порядке мест; каждый день начинает следующее место. Слышно только того, кто говорит. В своей речи можно выставить одного игрока.
+
+## Голосование
+Имена называются в порядке выставления. Голос один, изменить его нельзя. Кто не проголосовал до последнего имени, голосует за него. В первый день одного выставленного не голосуют.
+Если голосов поровну, эти игроки говорят по полминуты и голосование повторяется. Если снова поровну у тех же, решаете, уйдут ли они все: нужно больше половины живых. У того, кто уходит, минута на последнее слово. Роли остаются скрытыми.
+
+## Ночь
+Каждый в мафии выбирает цель, не видя выбора остальных. Игрок убит, только если все выбрали его. Потом проверяют дон и шериф. Убитый в первую из таких ночей может назвать трёх подозреваемых, если днём до этого не ушли двое.
+
+## Перебить
+За игру можно трижды перебить чужую речь, каждый раз на пять секунд. Третий раз лишает следующей речи.
+
+## Порядок
+Больше половины живых могут удалить того, кто портит игру. Голосование этого или следующего дня тогда отменяется. Кто вышел или две минуты не в сети, выбывает.
+
+## Баллы
+1 за победу. Первый убитый получает ¼ балла за двух верно названных и ½ за трёх.`,
 
     'ui.language': 'Язык',
     'ui.watch': 'Смотреть',
@@ -1847,6 +2132,37 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'admin.hAgo': '{n} ч назад',
     'admin.rename': 'Переименовать',
     'admin.renamed': 'Новое имя: {name}',
+    'delete.name': 'Удалённый игрок',
+    'delete.title': 'Удалить мой аккаунт',
+    'delete.hint': 'Имя, статистика, фишки и фото исчезнут навсегда.',
+    'delete.lead': 'Это нельзя отменить.',
+    'delete.gone': 'Удалим навсегда',
+    'delete.gone.full': 'Имя, почту, пароль и фото',
+    'delete.gone.guest': 'Имя и фото',
+    'delete.gone.discord': 'Имя, фото и Discord ID',
+    'delete.gone.stats': 'Статистику, фишки, предметы и значки',
+    'delete.gone.logins': 'Вход на всех устройствах',
+    'delete.stays': 'Что останется',
+    'delete.stays.games': 'Сыгранные партии останутся у других игроков, вместо имени там будет «Удалённый игрок».',
+    'delete.stays.tables': 'Столы перейдут следующему участнику. Стол, где больше никого нет, исчезнет.',
+    'delete.stays.unpaid': 'Незакрытый долг сохранит для второго игрока имя и адрес для оплаты, пока его не закроют.',
+    'delete.stays.backups': 'В резервных копиях данные хранятся ещё около 14 дней, потом исчезнут и там.',
+    'delete.password': 'Ваш пароль',
+    'delete.typeName': 'Для подтверждения введите имя {name}',
+    'delete.submit': 'Удалить навсегда',
+    'delete.done': 'Аккаунт удалён',
+    'delete.playing': 'Сейчас идёт игра. Доиграйте или выйдите из неё, а потом возвращайтесь сюда.',
+    'delete.lastAdmin': 'Это единственный аккаунт администратора, поэтому удалить его нельзя.',
+    'err.delete.playing': 'Аккаунт в идущей игре: сначала доиграйте или выйдите из неё',
+    'err.delete.lastAdmin': 'Единственный аккаунт администратора удалить нельзя',
+    'err.delete.name': 'Имя не совпадает с именем аккаунта',
+    'admin.delete': 'Удалить аккаунт',
+    'admin.delete.title': 'Удалить аккаунт {name}',
+    'admin.delete.playing': 'Этот игрок сейчас в игре. Дождитесь её конца или закройте комнату.',
+    'admin.delete.email': 'Убедитесь, что об этом просит сам игрок: письмо должно прийти с адреса {email}.',
+    'admin.delete.unverified': 'Этот адрес не подтверждён и может быть чужим.',
+    'admin.delete.noEmail': 'Почты нет, проверить просьбу не по чему. Надёжнее, если игрок удалит аккаунт сам, внизу своего профиля.',
+    'admin.delete.discord': 'Discord ID: {id}',
     'admin.resetPassword': 'Сбросить пароль',
     'admin.resetConfirm': 'Выдать {name} временный пароль? Его выкинет из аккаунта на всех устройствах.',
     'admin.tempPassword': 'Новый пароль для {name}:',
@@ -1917,9 +2233,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'pk.player.handsWon': 'Выиграно раздач', 'pk.player.wtsd': 'Доходил до вскрытия', 'pk.player.wsd': 'Выиграл на вскрытии', 'pk.player.allIns': 'Олл-инов выиграно',
     'pk.player.rebuys': 'Докупок', 'pk.player.bestHand': 'Лучшая показанная рука',
     'pk.player.styleHint': 'VPIP — как часто вы сами вкладываете фишки до флопа (блайнды не считаются). PFR — как часто рейзите до флопа. У лузово-агрессивных оба числа высокие, у тайтовых — около 15–25%.',
-    'char.witch': 'Ведьма', 'char.assassin': 'Убийца', 'char.thief': 'Вор', 'char.magician': 'Чародей', 'char.king': 'Король',
-    'char.abbot': 'Аббат', 'char.bishop': 'Епископ', 'char.merchant': 'Купец', 'char.architect': 'Зодчий',
-    'char.diplomat': 'Дипломат', 'char.warlord': 'Кондотьер', 'char.queen': 'Королева',
+    'char.witch': 'Зельеварка', 'char.assassin': 'Тень', 'char.thief': 'Карманник', 'char.magician': 'Фокусник', 'char.king': 'Король',
+    'char.abbot': 'Паломник', 'char.bishop': 'Хранитель', 'char.merchant': 'Глава гильдии', 'char.architect': 'Зодчий',
+    'char.diplomat': 'Посланник', 'char.warlord': 'Воевода', 'char.queen': 'Герцогиня',
     'cit.player.style': 'Стиль игры',
     'cit.axis.results': 'Результат', 'cit.axis.builder': 'Строитель', 'cit.axis.finisher': 'Финишёр', 'cit.axis.schemer': 'Интриган', 'cit.axis.score': 'Очки',
     'cit.help.results': 'насколько высоко финишируете (1-е место = 100%)',
@@ -2054,19 +2370,19 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
 - Свойство героя применяйте в указанный на карте момент, иначе — в любой момент своего хода. Золото за цветные кварталы — один раз за ход, до строительства или после.
 
 ## Герои
-- 1 Ведьма: возьмите ресурсы и назовите героя, которого заколдовали; пока не стройте. Когда он откроется, он только возьмёт ресурсы, а вы продолжите ход с его свойствами, своими картами, золотом и городом.
-- 2 Вор: назовите героя (не № 1 и не заколдованного); когда он откроется, заберите всё его золото.
-- 3 Чародей: обменяйтесь всей рукой с любым игроком или сбросьте сколько угодно карт под колоду и возьмите столько же.
+- 1 Зельеварка: возьмите ресурсы и назовите героя, которого заколдовали; пока не стройте. Когда он откроется, он только возьмёт ресурсы, а вы продолжите ход с его свойствами, своими картами, золотом и городом.
+- 2 Карманник: назовите героя (не № 1 и не заколдованного); когда он откроется, заберите всё его золото.
+- 3 Фокусник: обменяйтесь всей рукой с любым игроком или сбросьте сколько угодно карт под колоду и возьмите столько же.
 - 4 Король: возьмите корону; по 1 золотому за каждый жёлтый квартал. Даже заколдованный Король получает корону.
-- 5 Аббат: за каждый синий квартал — карта или золото на выбор; если вы не самый богатый, один из самых богатых даёт вам 1 золотой.
-- 6 Купец: 1 дополнительное золотое и по 1 за каждый зелёный квартал.
+- 5 Паломник: за каждый синий квартал — карта или золото на выбор; если вы не самый богатый, один из самых богатых даёт вам 1 золотой.
+- 6 Глава гильдии: 1 дополнительное золотое и по 1 за каждый зелёный квартал.
 - 7 Зодчий: 2 дополнительные карты; можно построить до 3 кварталов.
-- 8 Дипломат: по 1 золотому за каждый красный квартал; можно обменять свой квартал на чужой, доплатив разницу владельцу. Из завершённого города забирать нельзя.
-- 9 Королева: 3 золотых, если вы сидите рядом с игроком, у которого Король. Только от 5 игроков.
-- В лобби можно заменить героев на классических: Убийца (1), Епископ (5), Кондотьер (8).
+- 8 Посланник: по 1 золотому за каждый красный квартал; можно обменять свой квартал на чужой, доплатив разницу владельцу. Из завершённого города забирать нельзя.
+- 9 Герцогиня: 3 золотых, если вы сидите рядом с игроком, у которого Король. Только от 5 игроков.
+- В лобби можно заменить героев на других: Тень (1), Хранитель (5), Воевода (8).
 
 ## Как закончить и посчитать очки
-Как только у кого-то построено 7 кварталов, доигрывается текущий раунд. Каждый складывает стоимость всех своих кварталов, +3 за все пять цветов, +4 первому, кто завершил город (остальным завершившим +2), и бонусы фиолетовых карт. При равенстве побеждает тот, кто в последнем раунде открыл героя с более высоким номером.`,
+Как только у кого-то построено 7 кварталов, доигрывается текущий раунд. Каждый складывает стоимость всех своих кварталов, +3 за все пять цветов, +4 первому, кто завершил город (остальным завершившим +2), и бонусы чудес. При равенстве побеждает тот, кто в последнем раунде открыл героя с более высоким номером.`,
     'rules.poker': `## В двух словах
 Техасский холдем без лимита, на фишки (без денег). Каждый получает две свои карты, на стол выкладываются пять общих. Побеждает лучшая комбинация из пяти карт — из двух своих и пяти общих, — или ставка, после которой все остальные сбросили карты.
 
@@ -2111,20 +2427,62 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
 ## Очки
 Шпион: 2, если время вышло; 4 — если назвал локацию или стол выгнал невиновного. Мирные: по 1, а тот, чьё обвинение поймало шпиона, — 2.`,
     'streamer.title': 'Режим стримера',
-    'streamer.hint': 'Для игры на стриме: окно игры выглядит одинаково при любой роли, ночь размыта, коды комнат скрыты; роль, ночные ходы и тайные чаты — в отдельном окне, которое вы не показываете в трансляции.',
-    'streamer.on': 'Режим стримера включён. Откройте секретное окно из карточки роли и не показывайте его на стриме.',
+    'streamer.hint': 'Для игры на стриме: в окне игры видно только то, что можно видеть всем, а коды комнат скрыты. Ваши секреты (роль, карта, рука) — в отдельном окне, которое вы не показываете в трансляции.',
+    'streamer.on': 'Режим стримера включён. Ваши секреты теперь в секретном окне: откройте его и не показывайте на стриме.',
+    'streamer.onCode': 'Режим стримера включён: коды комнат скрыты. Других секретов в этой игре нет.',
     'streamer.roleHidden': 'Режим стримера: ваша роль — в секретном окне.',
     'streamer.openSecret': 'Открыть секретное окно',
     'streamer.popupBlocked': 'Браузер заблокировал окно — разрешите всплывающие окна для сайта',
     'streamer.nightNote': 'Ночные ходы делаются в секретном окне.',
     'streamer.secretTitle': 'Секретное окно',
     'streamer.secretHint': 'Не показывайте это окно на стриме.',
-    'streamer.noGame': 'Игра ещё не началась.',
+    'streamer.idle': 'Сейчас секретов нет. Не закрывайте это окно: ваши секреты появятся здесь.',
+    'streamer.lost': 'Страница игры закрыта или ещё загружается. Если ничего не меняется, откройте это окно из игры снова.',
+    'streamer.cardHidden': 'Ваша карточка в секретном окне',
+    'streamer.voteThere': 'Ваш голос остаётся тайной, пока не проголосуют все: выберите игрока в секретном окне.',
+    'streamer.yourCards': 'Ваши карты',
+    'streamer.cardsHidden': 'Ваши карты в секретном окне',
+    'streamer.board': 'На столе',
+    'streamer.yourCharacter': 'Ваш герой в этом раунде',
+    'streamer.inGame': 'Теперь сделайте выбор в окне игры.',
+    'streamer.buildThere': 'Можно построить ещё {n} (за ход: {total}): выберите карту в секретном окне.',
     'streamer.nightMove': 'Ваш ночной ход',
     'streamer.send': 'Отправить',
     'streamer.audioTitle': 'Голоса мафии ночью',
     'streamer.audioHint': 'Выведите ночные голоса команды на устройство, которое стрим не захватывает (например, наушники). Ваш микрофон всё равно идёт в эфир — ночью говорите тихо или выключайте микрофон стрима.',
     'streamer.audioDefault': 'Как всё остальное',
+    'live.title': 'Картинка для стрима',
+    'live.lead': 'Играйте здесь как обычно. Зрители увидят отдельную картинку стола: без вашей роли и без кода комнаты.',
+    'live.open': 'Подключено: картинка открыта.',
+    'live.closed': 'Пока не подключено.',
+    'live.copy': 'Скопировать ссылку',
+    'live.copied': 'Ссылка скопирована. Вставьте её в OBS.',
+    'live.see': 'Посмотреть картинку',
+    'live.st1': 'В OBS или похожей программе добавьте источник «Браузер».',
+    'live.st2': 'Вставьте ссылку в поле URL. Укажите ширину 1920 и высоту 1080.',
+    'live.st3': 'Показывайте на стриме эту картинку вместо окна игры. Правый нижний угол свободен для камеры.',
+    'live.modeOn': 'Режим стримера включён, поэтому ваша роль — в секретном окне. С картинкой для стрима он не нужен.',
+    'live.modeOff': 'Выключить режим стримера',
+    'live.private': 'Это настраивается один раз: ссылка одна для всех игр в мафию. Если она попала к кому-то ещё, создайте новую.',
+    'live.renew': 'Создать новую ссылку',
+    'live.renewed': 'Старая ссылка больше не работает. Скопируйте новую.',
+    'live.streamer': 'Стример',
+    'live.wait': 'Скоро начнётся новая игра',
+    'live.gone': 'Эта ссылка больше не работает',
+    'live.goneHint': 'Скопируйте новую: в игре нажмите шестерёнку, затем «Картинка для стрима».',
+    'live.lobby': 'Игроки садятся за стол',
+    'live.starting': 'Игра вот-вот начнётся',
+    'live.players': 'Игроков за столом: {n}',
+    'live.day': 'День {n}',
+    'live.guess': 'как думаете, кто мафия?',
+    'live.next': 'дальше: {name}',
+    'live.voted': 'проголосовали: {n} из {total}',
+    'live.killed': 'Убит игрок {name}',
+    'live.killed.family': 'Из игры выбывает {name}',
+    'live.nobodyDied': 'Никто не погиб',
+    'live.nobodyDied.family': 'Все остались в игре',
+    'live.votedOut': 'Город изгнал игрока {name}',
+    'live.nobodyOut': 'Никто не изгнан',
     'voice.ch.streamerNight': 'Ночь',
     'site.hub': 'Главная',
     'hub.eyebrow': 'Бесплатные игровые вечера в браузере',
@@ -2735,6 +3093,8 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "seo.mafia.a1": "От 4 до 12. Сайт сам подберёт сбалансированный набор ролей.",
     "seo.mafia.q2": "Нужен ли ведущий?",
     "seo.mafia.a2": "Нет. Ночи и дни ведёт сайт, так что играют все.",
+    "seo.mafia.q3": "Есть ли спортивная мафия?",
+    "seo.mafia.a3": "Да, ровно на десять игроков. Выберите в лобби «Спортивная»: места и роли раздаются по жребию, слышно только того, кто говорит, а сайт следит за временем, голосами, фолами и баллами. Потренироваться можно с ботами.",
     "seo.poker.h": "Бесплатный техасский холдем с друзьями",
     "seo.poker.intro": "Приватный стол безлимитного холдема для вашей компании прямо в браузере. Позовите друзей по ссылке, играйте на бесплатные фишки и пересматривайте самые яркие раздачи. Каждая колода доказуемо честная: после игры любой может убедиться, что карты не подтасованы.",
     "seo.poker.s0": "Откройте стол и поделитесь ссылкой: 2–9 игроков.",
@@ -2769,7 +3129,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "seo.spy.q2": "Можно играть по видеосвязи?",
     "seo.spy.a2": "Да. Или общайтесь во встроенном голосовом чате.",
     "seo.kingdoms.h": "Королевства: карточная игра с тайными ролями и строительством",
-    "seo.kingdoms.intro": "Каждый раунд игроки тайно выбирают персонажа — Короля, Вора, Зодчего — и с его помощью строят кварталы, забирают золото или мешают соперникам. Кто первым достроит город, тот завершает игру, а побеждает самый ценный город.",
+    "seo.kingdoms.intro": "Каждый раунд игроки тайно выбирают персонажа — Короля, Карманника, Зодчего — и с его помощью строят кварталы, забирают золото или мешают соперникам. Кто первым достроит город, тот завершает игру, а побеждает самый ценный город.",
     "seo.kingdoms.s0": "Создайте комнату на 3–8 игроков и позовите их по ссылке.",
     "seo.kingdoms.s1": "Тайно выберите персонажа, затем ходите по порядку их номеров.",
     "seo.kingdoms.s2": "Стройте кварталы: когда у кого-то их станет семь, раунд доигрывается и города подсчитываются.",
@@ -2788,6 +3148,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.fact.length": "Партия",
     "gp.how": "Как проходит игра",
     "gp.faq": "Вопросы",
+    "gp.stream": "Играете на стриме?",
+    "gp.st0": "Откройте меню с шестерёнкой вверху страницы и включите режим стримера.",
+    "gp.st1": "Создайте комнату. Её код будет скрыт, поэтому скопируйте ссылку и отправьте только тем, с кем хотите играть.",
     "gp.other": "Другие игры",
     "gp.mafia.fact.players": "4–12",
     "gp.mafia.fact.narrator": "Сайт",
@@ -2801,10 +3164,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.mafia.f2": "Мирные, мафия, комиссар, доктор и путана — в наборе под вашу компанию.",
     "gp.mafia.f3t": "Разбор после игры",
     "gp.mafia.f3": "В конце видны все роли и все ночные ходы.",
-    "gp.mafia.stream": "Играете на стриме?",
+    "gp.mafia.f4t": "Спортивная мафия на десятерых",
+    "gp.mafia.f4": "Строгая игра, как в клубах: дон и шериф, речи по времени, выставление, фолы и баллы. Судит сайт.",
     "gp.mafia.streamIntro": "Режим стримера убирает со стрима вашу роль, ночные ходы и тайные чаты, чтобы зрители вас не выдали. Для него нужен компьютер.",
-    "gp.mafia.st0": "Откройте меню с шестерёнкой вверху страницы и включите режим стримера.",
-    "gp.mafia.st1": "Создайте комнату. Её код будет скрыт, поэтому скопируйте ссылку и отправьте только тем, с кем хотите играть.",
     "gp.mafia.st2": "Когда игра начнётся, откройте секретное окно из карточки роли. Если оно не открылось, разрешите всплывающие окна для этого сайта.",
     "gp.mafia.st3": "Показывайте на стриме только окно игры. Ваша роль и ночные ходы будут в секретном.",
     "gp.poker.fact.players": "2–9",
@@ -2819,6 +3181,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.poker.f2": "Шансы в олл-ине, решающая карта и то, какой была бы доска.",
     "gp.poker.f3t": "Фишки, а не деньги",
     "gp.poker.f3": "Каждый получает бесплатные фишки на старт и ещё каждый день. Их нельзя купить или вывести.",
+    "gp.poker.streamIntro": "Режим стримера убирает со стрима ваши карты, чтобы соперники не подсмотрели их там. Для него нужен компьютер.",
+    "gp.poker.st2": "Когда раздадут первые карты, откройте секретное окно кнопкой под столом. Если оно не открылось, разрешите всплывающие окна для этого сайта.",
+    "gp.poker.st3": "Показывайте на стриме только окно игры. Ваши карты и ходы, выбранные заранее, будут в секретном. Ставки вы делаете в окне игры, как обычно.",
     "gp.spy.fact.players": "3–12",
     "gp.spy.fact.round": "Около 8 минут",
     "gp.spy.fact.join": "Только имя",
@@ -2831,6 +3196,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.spy.f2": "Каждый играет со своего телефона — в одной комнате или через встроенный голосовой чат.",
     "gp.spy.f3t": "Очки за несколько раундов",
     "gp.spy.f3": "Сыграйте несколько раундов — победителя определят очки.",
+    "gp.spy.streamIntro": "Режим стримера убирает со стрима вашу карточку, чтобы зрители не выдали место или шпиона. Для него нужен компьютер.",
+    "gp.spy.st2": "Когда игра начнётся, нажмите на свою карточку, чтобы открыть секретное окно. Если оно не открылось, разрешите всплывающие окна для этого сайта.",
+    "gp.spy.st3": "Показывайте на стриме только окно игры. Ваша карточка и последний голос будут в секретном. Если вы шпион, место тоже называйте там.",
     "gp.tycoon.fact.players": "2–8",
     "gp.tycoon.fact.voice": "Встроен",
     "gp.tycoon.fact.join": "Только имя",
@@ -2855,6 +3223,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.kingdoms.f2": "Каждый раунд персонажи тайно передаются по кругу.",
     "gp.kingdoms.f3t": "Подсчёт на виду",
     "gp.kingdoms.f3": "Счёт каждого города виден по ходу игры.",
+    "gp.kingdoms.streamIntro": "Режим стримера убирает со стрима вашего персонажа и карты в руке, чтобы зрители вас не выдали. Для него нужен компьютер.",
+    "gp.kingdoms.st2": "Когда игра начнётся, откройте секретное окно кнопкой рядом с вашими картами. Если оно не открылось, разрешите всплывающие окна для этого сайта.",
+    "gp.kingdoms.st3": "Показывайте на стриме только окно игры. Персонажа вы выбираете и здания строите в секретном.",
     'footer.terms': 'Условия', 'footer.privacy': 'Конфиденциальность', 'footer.source': 'Открытый код', 'footer.fair': 'Честный покер',
     'auth.legal': 'Регистрируясь, вы подтверждаете, что вам есть 16 лет, и принимаете',
     'auth.legalAnd': 'и', 'auth.legalTerms': 'условия использования', 'auth.legalPrivacy': 'политику конфиденциальности',
@@ -2877,15 +3248,23 @@ function setLang(l) {
   document.documentElement.lang = l;
 }
 
+// The server puts "Deleted player" in place of the name of a deleted account (src/forget.js)
+const nameInLang = s => (lang !== 'en' && typeof s === 'string' ? s.replaceAll('Deleted player', DICT[lang]['delete.name']) : s);
+
 // Family mode swaps in gentler texts: a key with a "<key>.family" version uses that instead.
 let i18nVariant = null;
 function t(key, params = {}) {
   const alt = i18nVariant && (DICT[lang][`${key}.${i18nVariant}`] ?? DICT.en[`${key}.${i18nVariant}`]);
   const v = alt ?? DICT[lang][key] ?? DICT.en[key];
   if (v === undefined) return key;
-  if (typeof v === 'function') return v(params);
-  return v.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
+  return nameInLang(typeof v === 'function' ? v(params) : v.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m)));
 }
+
+// A player inside a text of the competitive game. The marks around the seat number and the name are
+// turned into a round number badge by Club.rich(), and into "Clara (seat 1)" by Club.plain();
+// the stream picture has its own say() (live/live.js).
+const clubName = p => `\uE000${p.n}\uE001${p.name}\uE002`;
+const clubNames = list => list.map(clubName).join(', ');
 
 function tally(p) {
   const parts = p.tally.map(([name, c]) => `${name} ${c}`);

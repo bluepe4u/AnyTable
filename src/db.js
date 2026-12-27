@@ -89,7 +89,7 @@ class Db {
       else this.sql.exec("DELETE FROM meta WHERE key = 'sealed'");
     });
     try {
-      this.sql.exec('VACUUM; PRAGMA wal_checkpoint(TRUNCATE);');
+      this.compact();
     } catch (e) { // the rows are done; a full disk must not keep the site down
       console.error('The database file could not be written anew, run VACUUM on it later:', e.message);
     }
@@ -110,6 +110,11 @@ class Db {
       this.sql.exec('ROLLBACK');
       throw e;
     }
+  }
+
+  // Writes the file anew without what was deleted or replaced: SQLite only marks that space as free.
+  compact() {
+    this.sql.exec('VACUUM; PRAGMA wal_checkpoint(TRUNCATE);');
   }
 
   close() {

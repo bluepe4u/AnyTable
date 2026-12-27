@@ -5,6 +5,10 @@
 const real = globalThis.fetch;
 const used = new Set();
 globalThis.fetch = async (url, options = {}) => {
+  if (String(url).startsWith('https://cdn.discordapp.com/avatars/')) {
+    await new Promise(r => setTimeout(r, 4000)); // comes after the player has sat down
+    return new Response(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'icon-48.png')));
+  }
   if (!String(url).startsWith('https://discord.com/api/')) return real(url, options);
   if (String(url).endsWith('/oauth2/token')) {
     const code = options.body.get('code');
@@ -13,5 +17,5 @@ globalThis.fetch = async (url, options = {}) => {
     return Response.json({ access_token: `at.${code}` });
   }
   const [, id, name] = options.headers.Authorization.split('-');
-  return Response.json({ id, username: 'someone', global_name: Buffer.from(name, 'hex').toString() });
+  return Response.json({ id, username: 'someone', global_name: Buffer.from(name, 'hex').toString(), avatar: 'a'.repeat(32) });
 };

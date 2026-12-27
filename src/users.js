@@ -11,6 +11,7 @@ const { ITEMS, EQUIP_SLOTS } = require('./items');
 const { ACHIEVEMENTS, dailyBonus } = require('./achievements');
 const { Saved } = require('./db');
 const { sealFiles, isSealed } = require('./seal');
+const { forgetInUsers } = require('./forget');
 
 const USERNAME_RE = /^[\p{L}\p{N} _.-]{2,20}$/u;
 const MIN_PASSWORD = 4;
@@ -98,11 +99,16 @@ class UserStore {
     this.features = { ...DEFAULT_FEATURES, ...data.features };
   }
 
-  saveNow() {
+  // saves at once, and throws if it can't
+  write() {
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
+    this.store.save({ users: this.users, sessions: this.sessions, invites: this.invites, features: this.features });
+  }
+
+  saveNow() {
     try {
-      this.store.save({ users: this.users, sessions: this.sessions, invites: this.invites, features: this.features });
+      this.write();
     } catch (e) {
       console.error('Saving users failed:', e.message);
     }
@@ -194,6 +200,18 @@ class UserStore {
     const recoveryCode = this.newRecoveryCode(user);
     this.save();
     return { user, recoveryCode };
+  }
+
+  // ---------- the stream picture ----------
+  // The key in an account's private link for streaming programs (src/live.js). A fresh one switches
+  // the old link off.
+  liveKey(user, fresh = false) {
+    if (fresh || !user.liveKey) { user.liveKey = crypto.randomBytes(16).toString('base64url'); this.save(); }
+    return user.liveKey;
+  }
+
+  byLiveKey(key) {
+    return typeof key === 'string' && key ? Object.values(this.users).find(u => u.liveKey === key) : undefined;
   }
 
   seen(user) {
@@ -366,6 +384,34 @@ class UserStore {
     return password;
   }
 
+  // ---------- deleting an account for good (see src/forget.js) ----------
+  sameName(user, name) {
+    return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase() === user.username.toLowerCase();
+  }
+
+  // Before that the password once more, or the name for accounts without one (guests, players from
+  // Discord). Wrong ones count as failed log-ins do.
+  confirm(user, { password, name }) {
+    const key = user.username.toLowerCase();
+    const now = Date.now();
+    const recent = (this.failures.get(key) || []).filter(t => now - t < LOGIN_WINDOW_MS);
+    if (recent.length >= LOGIN_MAX_FAILURES) throw new GameError('err.tooManyLogins');
+    if (user.hash ? passwordMatches(String(password || ''), user) : this.sameName(user, name)) return;
+    this.failures.set(key, [...recent, now]);
+    throw new GameError(user.hash ? 'err.badPassword' : 'err.delete.name');
+  }
+
+  // The account and its picture. Everything else that knows it comes first, so call forget() instead.
+  remove(user) {
+    // all of its pictures: an old one may still be there if deleting it failed. First, as without
+    // the account nothing says whose they were
+    const pictures = fs.existsSync(this.avatarDir) ? fs.readdirSync(this.avatarDir) : [];
+    for (const f of pictures) if (f.startsWith(`${user.id}-`)) fs.rmSync(path.join(this.avatarDir, f), { force: true });
+    forgetInUsers(this, user);
+    for (const key of [user.username.toLowerCase(), user.email]) this.failures.delete(key);
+    this.write();
+  }
+
   setFeatures(changes) {
     for (const k of Object.keys(DEFAULT_FEATURES)) if (changes[k] !== undefined) this.features[k] = !!changes[k];
     this.save();
@@ -408,6 +454,7 @@ class UserStore {
   }
 
   setAvatar(user, buf) {
+    if (!this.users[user.id]) throw new GameError('err.loginRequired'); // deleted in the meantime
     if (buf.length > MAX_AVATAR_BYTES) throw new GameError('err.avatarTooBig');
     const ext = imageType(buf);
     if (!ext) throw new GameError('err.avatarType');
@@ -425,6 +472,18 @@ class UserStore {
     let buf;
     try { buf = fs.readFileSync(path.join(this.avatarDir, file)); } catch { return null; }
     return isSealed(buf) ? this.sealer.open(`avatars/${file}`, buf) : null;
+  }
+
+  // Everyone on the leaderboards, as `viewer` sees them. Players from Discord see their own row, others
+  // don't see theirs: Discord wants names and pictures shown only to people who already meet there.
+  board(viewer) {
+    return Object.values(this.users).filter(u => !u.guest && (!u.discordId || u.id === viewer.id)).map(u => this.publicProfile(u));
+  }
+
+  removeAvatar(user) {
+    if (user.avatar) fs.rm(path.join(this.avatarDir, path.basename(user.avatar)), () => {});
+    user.avatar = null;
+    this.save();
   }
 
   // ---------- admin ----------
@@ -666,7 +725,7 @@ class UserStore {
   // The user's own view: the public profile and the email (never shown to anyone else).
   selfProfile(user) {
     if (!user) return null;
-    return { ...this.publicProfile(user), email: user.email || null, emailVerified: !!user.emailVerified, guest: !!user.guest };
+    return { ...this.publicProfile(user), email: user.email || null, emailVerified: !!user.emailVerified, guest: !!user.guest, hasPassword: !!user.hash };
   }
 
   // What other players (and the user) get to see.

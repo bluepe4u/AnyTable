@@ -70,6 +70,8 @@
 .ccard.tile .cc-art { position: absolute; inset: 0 0 23px; border-radius: var(--r-1) var(--r-1) 0 0; } .ccard.tile:has(.mark, .cc-who.muted) .cc-art { bottom: 40px; }
 .ccard.tile .cc-rank { left: 8px; top: 7px; font-size: 1.5rem; text-shadow: 0 2px 0 rgba(27, 21, 48, .55); }
 .ccard.tile .cc-name { order: 3; margin-top: auto; font-size: var(--t-min); line-height: 1.15; overflow-wrap: anywhere; } .ccard.tile .mark { order: 2; margin-top: auto; } .ccard.tile .mark ~ .cc-who { order: 1; } .ccard.tile:has(.mark) .cc-name { margin-top: 0; }
+/* a name on two lines (Master Builder) covers a little more of the picture */
+.ccard.tile .cc-name { margin: auto -8px -5px; padding: 3px 8px 5px; border-radius: 0 0 var(--r-1) var(--r-1); background: inherit; }
 .ccard.tile:hover { transform: translateY(-2px); }
 .ccard.tile:is(.out, .done) { box-shadow: none; background: #d3e4f0; } .ccard.tile.done .cc-art { opacity: .5; } .ccard.tile.out .cc-art { opacity: .4; filter: grayscale(1); }
 .ccard.tile.now { box-shadow: 0 0 0 4px var(--ink), 0 8px 0 var(--ink); transform: translateY(-2px); }
@@ -150,7 +152,7 @@
 .dcard.sm .dc-cost { top: 3px; left: 3px; min-width: max(17px, calc(var(--w) * .25)); height: max(17px, calc(var(--w) * .25)); padding: 0 3px; font-size: max(11px, calc(var(--w) * .16)); }
 .dcard.sm .dc-ico { display: none; }
 .dcard.sm .dc-x2 { font-size: 11px; padding: 0 4px; top: 4px; right: 3px; }
-.dcard.sm .dc-name { font-size: max(10px, calc(var(--w) * .15)); font-weight: 700; padding: 3px 1px 0; letter-spacing: -.015em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dcard.sm .dc-name { font-size: max(10px, calc(var(--w) * .15)); font-weight: 700; padding: 3px 1px 0; letter-spacing: -.015em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tiny .dcard.sm { height: calc(var(--w) * .92); } .tiny .dcard.sm .dc-name { display: none; } .tiny .dcard.sm .dc-art { height: 100%; border-radius: inherit; }
 /* in the hand: a frame in the colour of its type, the scene, the name on a pale strip, and the price on the corner */
 .dcard:is(.md, .lg) { --w: var(--cw, 112px); --in: calc(var(--w) * .045); width: var(--w); padding: var(--in); overflow: visible; border-radius: calc(var(--w) * .12); background: var(--cc); box-shadow: 0 0 0 1.5px var(--ink), 0 5px 0 1px var(--ink); }
@@ -239,7 +241,7 @@
 .hand { padding-top: 5px; display: flex; flex-wrap: wrap; gap: 12px 10px; align-items: flex-start; }
 .hand-note { display: block; text-align: center; font-size: .75rem; line-height: 1.25; font-weight: 700; margin-top: 6px; color: var(--ink-2); white-space: nowrap; }
 .hand .card-btn { width: var(--cw, 112px); } .hand.tight :is(.hand-note, .dc-ico) { display: none; } /* tiny cards: the frame says it, and the card up close */
-.hand.tight .dc-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding: 2px 1px; flex: none; } /* two lines at most, so the picture stays */
+.hand.tight .dc-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding: 2px 0; flex: none; font-size: 10px; letter-spacing: -.03em; } /* two lines at most, so the picture stays */
 .hand-note.ok { color: var(--green); }
 .ds.cit .hand .card-btn.buildable .dcard { box-shadow: 0 0 0 4px var(--ink), 0 8px 0 2px var(--ink); }
 
@@ -328,8 +330,16 @@
   .cit:not([data-phase="lobby"], [data-phase="home"]) .topbar .brand { display: none; }
   .chip-more { display: none; } .cit .phase-chip { width: min-content; padding: 4px 7px; border-radius: 12px; font-size: .75rem; line-height: 1.2; text-align: center; } .cit .phase-chip::before { display: none; }
 }
+@media (max-width: 360px) { .ccard.strip .cc-name { font-size: .9rem; } .ccard.strip .cc-text { hyphens: auto; overflow-wrap: anywhere; } }
+@media (max-width: 640px) { .dcard.sm { height: calc(var(--w) * 1.12 + 24px); } .dcard.sm .dc-name { line-height: 1.02; padding-top: 1px; } }
 @media (max-width: 380px) { .cit:not([data-phase="lobby"], [data-phase="home"]) .phase-chip { display: none; } }
 @media (min-width: 1000px) and (max-width: 1180px) {
   .mb-stats .pips { display: none; } .chip-more { display: none; } .cit :is(.phase-chip, #leaveBtn) { white-space: nowrap; }
-  .ccard.tile { padding-inline: 6px; } .ccard.tile .cc-name { font-size: 11.5px; letter-spacing: -.02em; }
+  .ccard.tile { padding-inline: 6px; } .ccard.tile .cc-name { margin-inline: -6px; padding-inline: 6px; font-size: 11.5px; letter-spacing: -.02em; }
 }
+
+/* ---------- streamer mode: my cards face down here, and face up in the secret window ---------- */
+.dcard.face-down { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .16) 0 4px, transparent 4px 12px), #2f86dd; box-shadow: 0 0 0 1.5px var(--ink), inset 0 0 0 5px #fff, 0 5px 0 1px var(--ink); }
+.cit .mb-section h3 [data-secret-open] { margin-left: 12px; }
+.secret-window .s-zoom { display: grid; justify-items: center; gap: 18px; padding: 12px 0 4px; } .secret-window .card-actions { width: 100%; padding: 0; box-shadow: none; }
+.secret-window .pick-info { margin-top: 12px; } .secret-window .hand { --cw: 112px; } .secret-window :is(.chooser-body, .drawn) + .row { margin-top: 14px; }
