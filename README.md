@@ -238,23 +238,25 @@ Without 3D a flat table on the page shows the same. Both read only what every pl
 
 ## Королевства (Kingdoms)
 
-`/kingdoms/` — a city-building card game with secret characters, 3–8 players, with the beginner set of nine characters from the
-house rules sheet: Witch, Thief, Magician, King, Abbot, Merchant, Architect, Diplomat, Queen.
+`/kingdoms/` — a city-building card game with secret characters, 3–8 players, with a beginner set of nine
+characters: Potion-maker, Pickpocket, Conjurer, King, Pilgrim, Guildmaster, Master Builder, Envoy, Duchess.
+The code and saved games use older ids (`witch`, `thief`, `d.smithy`…); players see the names in
+`public/i18n.js` and `public/kingdoms/cit-i18n.js`.
 
 - The draft goes round from the crown, with face-up discards by player count (5 → 2, 6 → 1,
   7–8 → 0, never the King); the last chooser also sees the face-down card. With 3 players everyone
-  plays two characters a round; the Queen needs 5+.
+  plays two characters a round; the Duchess needs 5+.
 - A turn: gather first (2 gold, or draw 2 and keep 1), then the ability, income once (before or
-  after building; added at the end of the turn if forgotten) and one build (Architect: three).
-  The bewitched character only gathers, then the Witch plays its turn with her own cards, gold and
+  after building; added at the end of the turn if forgotten) and one build (Master Builder: three).
+  The bewitched character only gathers, then the Potion-maker plays its turn with their own cards, gold and
   city; a bewitched or killed King still gets the crown. The game ends after the round in which a
   city reaches 7 districts; ties go to the higher character of the last round.
-- 54 ordinary districts and 29 unique (purple) ones with their 2016 abilities, 14 of them shuffled
+- 54 ordinary districts and 29 wonders (purple) with abilities, 14 of them shuffled
   into each game by default.
-- Lobby settings (remembered by a table like the other games' house rules): the classic Assassin,
-  Bishop and Warlord instead of the Witch, Abbot and Diplomat, no 9th character, districts to end,
-  starting gold and cards, gold and cards when gathering, the end-of-game bonuses, which unique
-  districts can come up and how many, the King among the face-up discards, turn and draft timers
+- Lobby settings (remembered by a table like the other games' house rules): the Shadow,
+  Guardian and Commander instead of the Potion-maker, Pilgrim and Envoy, no 9th character, districts to end,
+  starting gold and cards, gold and cards when gathering, the end-of-game bonuses, which
+  wonders can come up and how many, the King among the face-up discards, turn and draft timers
   (idle turns take gold and end), voice chat. A player who leaves keeps their city and the game
   plays their turns.
 - Same accounts, tables, voice chat, stats (profile tab), leaderboard, archive and admin tools as
