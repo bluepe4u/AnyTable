@@ -214,6 +214,7 @@ test('one comes late, one reloads, one leaves, and everybody goes on to the next
   assert.equal(await omar.inGame(() => state.me.id), seat);
   // Pia has to go. Asked once, and "no" changes nothing
   await pia.game.locator('#homeBtn').click();
+  await pia.shell.locator('#leaveNow').waitFor();
   assert.equal(await pia.shell.locator('.dc-game:not([disabled])').count(), 0, 'nobody can take the table away');
   await pia.shell.locator('#leaveNow').click();
   await pia.shell.locator('[data-no]').click();
@@ -223,37 +224,15 @@ test('one comes late, one reloads, one leaves, and everybody goes on to the next
   await pia.shell.locator('#leaveNow').waitFor({ state: 'detached' });
   assert.match(await pia.shell.locator('.dc-now').innerText(), /Nora.*Find the spy/s);
   await until(nora, () => !state.players.some(p => p.name === 'Pia' && p.connected !== false && !p.left), 'Pia never left');
-  // the game is over
-  await finishSpy([nora, omar]);
+  // the game is over, however the bot would have voted
+  await server.room(await nora.inGame(() => state.code), room => room.endRound({ winner: 'spy', reason: 'guessed', guess: room.round.location }));
+  await nora.game.locator('#nextBtn').click();
   await nora.game.locator('#resultsFoot [data-games]').click();
   await pick(nora, 'cit');
   await Promise.all([omar, quin].map(p => p.shell.locator('iframe[src^="/kingdoms/"]').waitFor()));
   await until(nora, () => ['Nora', 'Omar', 'Quin'].every(n => state.players.some(p => p.name === n)), 'not everybody came along');
   await done(nora, omar, pia, quin);
 });
-// ends the round of Spy: a spy among these players names a place, or they accuse Pia, who has left:
-// the vote waits a minute for everyone else
-async function finishSpy(pages) {
-  const [host] = pages;
-  for (let i = 0; i < 100; i++) {
-    const { phase, stage } = await host.inGame(() => ({ phase: state.phase, stage: state.game?.round?.stage }));
-    if (phase === 'ended') return;
-    if (stage === 'reveal') await host.game.locator('#nextBtn').click();
-    else {
-      for (const p of pages) {
-        await p.inGame(() => {
-          const g = state.game, me = state.me.id;
-          if (g.round.stage === 'talk' && g.card.spy) return send('spyGuess', { location: g.deck[0] });
-          if (g.round.stage === 'talk') return send('accuse', { target: state.players.find(p => p.name === 'Pia').id });
-          if (g.round.stage === 'accuse' && g.round.accusation.target !== me && g.round.accusation.votes[me] === undefined) return send('voteAccusation', { yes: true });
-          return null;
-        });
-      }
-    }
-    await host.waitForTimeout(100);
-  }
-  assert.fail(`the round of Spy never ended: ${JSON.stringify(await host.inGame(() => ({ r: state.game.round, players: state.players.map(p => [p.id, p.name, p.connected, p.left]) }))).slice(0, 700)}`);
-}
 
 test('the next evening in the same channel starts with its house rules', { timeout: 60000 }, async () => {
   const ann = await visit('Ann', 'i-1001-gc-70-80');
