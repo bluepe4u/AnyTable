@@ -351,12 +351,18 @@ test('someone leaving doesn\'t take away the roll of whoever is to move', async 
   await g.close();
 });
 
-test('Leave the game still asks for confirmation when the host leaves during the press', async ({ play }) => {
-  const g = await play({ count: 3 });
+test('Leave the game still asks for confirmation when the host leaves during the press', async ({ play, server }) => {
+  // Use the flat board so a 3D fallback can't also move the controls during the press.
+  const flat = { cookies: [], origins: [{ origin: server.url, localStorage: [{ name: 'mono.flat', value: 'on' }] }] };
+  const g = await play({ count: 3, options: { storageState: flat } });
   const [host, , third] = g.pages;
   await host.click('#leaveBtn');
+  await third.evaluate(() => {
+    document.addEventListener('pointerdown', e => { window.pressTarget = e.target.id; }, { capture: true, once: true });
+  });
   await third.hover('#resignBtn');
   await third.mouse.down();
+  assert.equal(await third.evaluate(() => window.pressTarget), 'resignBtn');
   await host.click('#askBox button.danger');
   // Release at the same spot once this player has seen the host leave.
   await visible(third, '#playerList .pcard.out');
