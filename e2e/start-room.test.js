@@ -171,7 +171,7 @@ test('with the live 3D: the mats come into the choice and go back', async t => {
   });
   await page.keyboard.press('Escape');
   await page.locator('#newRoom').waitFor({ state: 'hidden' });
-  assert.equal(await page.locator('.home-hero canvas').count(), 1);
+  await page.locator('.home-hero canvas').waitFor({ state: 'attached' }); // with the dialog's close event, a moment later
   await page.click('#createBtn');
   await page.locator('#newRoom.live > canvas').waitFor();
 });
