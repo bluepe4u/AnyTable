@@ -188,7 +188,7 @@ function renderLobby() {
   $('#lobbyPlayers').innerHTML = state.players.map(p => `
     <li class="${p.connected ? '' : 'offline'} ${p.ready ? 'is-ready' : ''}" data-pid="${p.id}">
       <span class="avatar-wrap clickable" data-open-player="${p.userId || ''}">${avatar(p.name, p.avatar, p.cos)}${p.ready ? '<span class="voted ready-mark">✓</span>' : ''}</span>
-      <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${statusPill(p.score)}${p.id === state.hostId ? `<span class="tag host">${esc(t('tag.host'))}</span>` : ''}</span>
+      <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${p.id === state.hostId ? `<span class="tag host">${esc(t('tag.host'))}</span>` : ''}</span>
       ${Bots.withBots() ? '' : `<span class="pk-lot-price ${p.chips !== null && p.chips < state.settings.startStack ? 'short' : ''}" title="${esc(t('pk.chips.balance'))}">${p.chips === null ? '—' : fmtRaw(p.chips)}</span>`}
       ${isHost() && !p.bot ? `<button class="ghost small icon-only" data-rename="${p.id}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}
       ${isHost() && p.id !== state.me.id ? `<button class="ghost small" data-kick="${p.id}">${esc(t('ui.remove'))}</button>` : ''}
@@ -1561,7 +1561,7 @@ function renderBoardSheet() {
     <li class="board-row ${account && u.id === account.id ? 'me' : ''}" data-player="${u.id}">
       <span class="board-rank">${['🥇', '🥈', '🥉'][i] || `<span class="rank">${i + 1}</span>`}</span>
       ${avatar(u.username, u.avatar, u.equipped)}
-      <span class="board-id"><b class="${nameCls(u.equipped)}">${esc(u.username)}</b>${statusPill(u.score)}<span class="muted small-text">${esc(t('board.sub', { g: u.pokerStats.games, w: u.pokerStats.wins }))}</span></span>
+      <span class="board-id"><b class="${nameCls(u.equipped)}">${esc(u.username)}</b><span class="muted small-text">${esc(t('board.sub', { g: u.pokerStats.games, w: u.pokerStats.wins }))}</span></span>
       <span class="board-metric">${m[1]}</span>
     </li>`).join('') : `<p class="muted small-text">${esc(t('board.empty'))}</p>`;
   for (const row of $$('#boardList [data-player]')) row.onclick = () => openPlayer(row.dataset.player);

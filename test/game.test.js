@@ -460,30 +460,16 @@ test('graveyard chat: only the dead write and read it; each can reveal their rol
   assert.strictEqual(room.viewFor(by.E.id).me.revealed, true);
 });
 
-test('ratings: only after the game, between account holders, changeable, reported to the store', () => {
-  const changes = [];
-  const room = new Room({ code: 'R', setTimer: () => 0, clearTimer: () => {}, rng: () => 0, onRate: (...a) => changes.push(a) });
-  const ps = SIX.map((n, i) => room.join(n, { userId: i < 5 ? 'u' + n : null }));
-  room.updateSettings(ps[0].id, { roleCounts: { mafia: 1, cop: 0, doctor: 0, hooker: 0 } });
-  room.start(ps[0].id);
-  assert.throws(() => room.rate(ps[0].id, ps[1].id, 1), /err\.rateAfterGame/);
-  const mafia = room.players.find(p => p.role === 'mafia');
-  room.forceEndNight(ps[0].id);
-  room.skipToVote(ps[0].id);
-  for (const p of room.alive()) if (p.id !== mafia.id) room.vote(p.id, mafia.id);
-  room.forceEndVote(ps[0].id);
-  assert.strictEqual(room.phase, PHASES.ENDED);
-  room.rate(ps[0].id, ps[1].id, 1);
-  room.rate(ps[0].id, ps[1].id, 1); // same again: no change
-  room.rate(ps[0].id, ps[1].id, -1);
-  room.rate(ps[0].id, ps[1].id, 0);
-  assert.deepStrictEqual(changes, [['uB', 0, 1, 'uA'], ['uB', 1, -1, 'uA'], ['uB', -1, 0, 'uA']]);
-  assert.throws(() => room.rate(ps[0].id, ps[0].id, 1), /err\.invalidTarget/);
-  assert.throws(() => room.rate(ps[0].id, ps[5].id, 1), /err\.rateAccounts/);
-  room.rate(ps[2].id, ps[3].id, -1);
-  assert.deepStrictEqual(room.viewFor(ps[2].id).myRatings, { [ps[3].id]: -1 });
-  room.restart(ps[0].id);
-  assert.deepStrictEqual(room.ratings, {});
+test('a room saved while players could still rate each other loads and plays on', () => {
+  const { room, by } = setup(SIX, SIX_ROLES);
+  const saved = { ...JSON.parse(JSON.stringify(room)), ratings: { [by.A.id]: { [by.B.id]: -1 } } };
+  const back = Room.restore(saved, { setTimer: () => 0, clearTimer: () => {} });
+  assert.strictEqual(back.phase, room.phase);
+  const view = back.viewFor(by.A.id);
+  assert.deepStrictEqual(view.players.map(p => p.name), SIX);
+  assert.ok(!('ratings' in back.toJSON()) && !('myRatings' in view), 'the old ratings are left behind');
+  back.forceEndNight(back.hostId);
+  assert.notStrictEqual(back.phase, PHASES.NIGHT);
 });
 
 test('hooker visiting one of two mafia cancels the whole kill', () => {
@@ -711,14 +697,6 @@ test('lobby: a disconnected host keeps the role for 30 s; coming back cancels th
   room.setConnected(ann.id, false);
   timers.at(-1).fn();
   assert.strictEqual(room.hostId, bob.id);
-});
-
-test('family mode: no likes or dislikes after the game', () => {
-  const room = new Room({ code: 'F', setTimer: () => 0, clearTimer: () => {} });
-  const ann = room.join('Ann');
-  room.updateSettings(ann.id, { family: true });
-  room.phase = 'ended';
-  assert.throws(() => room.rate(ann.id, 'x', 1), /err\.familyNoRatings/);
 });
 
 test('transcripts: only when on, tagged by channel, secret until the game ends, archived', () => {
