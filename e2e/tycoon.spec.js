@@ -178,6 +178,7 @@ test('Space keeps playing after a press on a switch or a closed window, and pres
   await autoEnd.click();
   assert.equal(await autoEnd.getAttribute('aria-pressed'), 'false');
   // reached with the keyboard: Space is for that button, as anywhere on the web
+  await page.keyboard.press('Shift'); // the focus comes from the keyboard now, so the press before doesn't take it back
   await autoEnd.focus();
   await page.keyboard.press('Space');
   assert.equal(await autoEnd.getAttribute('aria-pressed'), 'true');
@@ -551,7 +552,10 @@ for (const size of Object.keys(SIZES)) {
     await wholeBoard(page);
     assert.ok(Math.abs((await look(7)).size - before.size) < .005, 'the whole board is back');
 
+    const tab = async n => { if (size === 'phone') await page.locator('.game-tabs button').nth(n).click(); };
+    await tab(1); // the streets
     await page.click('#buildBox [data-build="1"]');
+    await tab(0);
     await settled(1);
     await wholeBoard(page);
     await g.close();

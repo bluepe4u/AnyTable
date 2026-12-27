@@ -10,9 +10,9 @@ import AuthCard from '../components/AuthCard.astro';
 import PlayCard from '../components/PlayCard.astro';
 import GameAbout from '../components/GameAbout.astro';
 import { FLOORS, FONTS, early } from '../games.js';
-const { id, t, ico, facts, about, color, bodyClass = '', css = [], ...page } = Astro.props;
+const { id, t, ico, facts, about, color, bodyClass = '', css = [], scripts, ...page } = Astro.props;
 ---
-<Page path={`/${id}/`} image={id} current={id} color={FLOORS[id]} gameColor={color} bodyClass={`ds at-home on-${id} ${bodyClass}`.trim()} css={[...css, '/ds/ds.css']} fonts={FONTS} modules={['/ds/table.js']} early={early(id)} {...page}>
+<Page path={`/${id}/`} image={id} current={id} color={FLOORS[id]} gameColor={color} bodyClass={`ds at-home on-${id} ${bodyClass}`.trim()} css={[...css, '/ds/ds.css', '/ds/phone.css']} scripts={[...scripts, '/ds/tabs.js']} fonts={FONTS} modules={['/ds/table.js']} early={early(id)} {...page}>
   <slot name="backdrop" slot="backdrop" />
     <section id="home" class="screen">
       <div class="gp-hero">

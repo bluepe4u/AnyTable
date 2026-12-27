@@ -585,6 +585,7 @@ function bindCityClicks(root) {
         if (!targeting.can(pid, card)) return;
         const tg = targeting;
         targeting = null;
+        if (document.body.classList.contains('fit')) GameTabs.open($('#actionPanel'));
         return tg.pick(pid, card);
       }
       openCard(card, { owner: pid });
@@ -598,7 +599,7 @@ const fitsScreen = matchMedia('(min-width: 1000px) and (min-height: 600px)');
 function fitRow(row, n, { aspect, extra = 0, gap = 5, min, max }) {
   row.style.removeProperty('--cw');
   row.classList.remove('tiny', 'compact');
-  if (!(fitsScreen.matches || document.body.classList.contains('dc')) || !n) return; // in Discord a phone's table fits the screen, too
+  if (!(fitsScreen.matches || document.body.classList.contains('fit')) || !n) return; // a phone's table fits the screen, too (ds/tabs.js)
   const W = row.clientWidth - 1, H = row.clientHeight; // clientWidth may be rounded up, and then the last card wraps
   if (!W || !H) return;
   let cw = min;
@@ -634,7 +635,7 @@ function fitTable() {
     const cw = fitRow(hand, cards, { aspect: 1.36, extra: 28, gap: 10, min: 64, max: 150 });
     if (cw && cw < 100) { hand.classList.add('compact'); fitRow(hand, cards, { aspect: 1.08, extra: 28, gap: 10, min: 52, max: 150 }); hand.classList.add('compact'); }
     hand.classList.toggle('tight', !!cw && parseFloat(hand.style.getPropertyValue('--cw')) < 80);
-    if (hand.classList.contains('tight')) { const dc = document.body.classList.contains('dc') && !fitsScreen.matches; fitRow(hand, cards, { aspect: 1.08, extra: 8, gap: dc ? 6 : 10, min: dc ? 34 : 48, max: 90 }); hand.classList.add('compact', 'tight'); }
+    if (hand.classList.contains('tight')) { const phone = document.body.classList.contains('fit') && !fitsScreen.matches; fitRow(hand, cards, { aspect: 1.08, extra: 8, gap: phone ? 6 : 10, min: phone ? 34 : 48, max: 90 }); hand.classList.add('compact', 'tight'); }
     lowHand = hand.classList.contains('compact');
     for (const img of hand.querySelectorAll('.card-pic')) { const src = picSrc(kindOf(img.closest('[data-hand]').dataset.hand), lowHand); if (img.getAttribute('src') !== src) img.src = src; }
   }
@@ -912,8 +913,9 @@ function startTargeting(title, can, pick) {
   targeting = { title, can, pick };
   render();
   if (fitsScreen.matches) return toast(title, 'info');
-  // on a phone the first city to choose in may be far down the page
+  // on a phone the first city to choose in may be on another tab or far down the page
   const city = $('#cities .can-target');
+  if (city && document.body.classList.contains('fit')) { GameTabs.open(city); toast(title, 'info'); }
   if (city) city.closest('[data-pid]').scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 

@@ -132,10 +132,10 @@ test('kingdoms: on a phone the cards I can play and the end of the turn are in v
     for (const box of document.querySelectorAll('.overlay')) box.classList.add('hidden');
     scrollTo(0, 0);
   });
-  const [card, city, end] = await Promise.all(['#myBoard .hand .dcard', '#myBoard .city-row', '#actionPanel [data-act="endTurn"]'].map(s => host.locator(s).first().boundingBox()));
-  assert.ok(card.y + card.height / 2 < end.y, `the cards start at ${Math.round(card.y)}, the button at ${Math.round(end.y)}`);
+  const [card, end] = await Promise.all(['#myBoard .hand .dcard', '#actionPanel [data-act="endTurn"]'].map(s => host.locator(s).first().boundingBox()));
+  assert.ok(card.y + card.height < end.y, `the cards end at ${Math.round(card.y + card.height)}, the button starts at ${Math.round(end.y)}`);
+  assert.ok(card.width >= 56, `the cards are ${Math.round(card.width)} px wide`);
   assert.ok(end.y + end.height <= SMALL.height, 'the button is on the screen');
-  assert.ok(city.y > card.y, 'the hand comes before the city');
   await host.context().close();
 });
 
@@ -193,41 +193,41 @@ for (const three of [false, true]) for (const locale of ['en-US', 'ru-RU']) {
       socket.disconnect();
       return [state.me.id, ...state.game.order.filter(id => id !== state.me.id)];
     });
-    for (const width of [360, 390]) {
-      await host.setViewportSize({ width, height: width === 360 ? 640 : 844 });
-      for (let n = 3; n <= (three ? 10 : 12); n++) {
-        await host.evaluate(async ids => {
+    for (const [width, height] of [[360, 640], [375, 553], [390, 844], [844, 340]]) {
+      await host.setViewportSize({ width, height });
+      for (let n = 3; n <= (three ? 10 : 12); n++) for (const myTurn of [false, true]) {
+        await host.evaluate(async ({ ids, myTurn }) => {
+          state.everybody ??= state.players;
+          state.players = state.everybody.filter(p => ids.includes(p.id));
           state.game.order = ids;
-          state.game.round.asker = ids[1];
+          state.game.round.asker = ids[myTurn ? 0 : 1];
           const names = lang === 'ru' ? ['Бот Клара', 'Александрина', 'Константин П', 'Владиславичи'] : ['Bot Boris', 'Maximilian W', 'ChristopherW', 'WilliamJames'];
           ids.forEach((id, i) => { member(id).name = names[i % names.length]; });
           renderGame();
           await document.fonts.ready;
-        }, order.slice(0, n));
-        // Reduced motion places the pawns immediately. Give the canvas resize and camera a frame each.
-        if (three) await host.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-        const problems = await host.evaluate(({ n, three }) => {
-          const status = document.querySelector('.sp-status').getBoundingClientRect();
-          const actions = document.querySelector('.sp-acts').getBoundingClientRect();
-          if (three) {
-            if (document.querySelectorAll('.has-3d .sp-seat.placed').length !== n) return ['missing 3D seats'];
-            // On main the table is 37svh high with a flex gap on either side.
-            const gap = parseFloat(getComputedStyle(document.querySelector('.sp-left')).rowGap);
-            if (actions.top - status.bottom > innerHeight * .37 + 2 * gap + 25) return ['actions pushed down'];
-          }
+          // Reduced motion places the pawns immediately. Give the canvas resize and camera a frame each.
+          await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+        }, { ids: order.slice(0, n), myTurn });
+        const problems = await host.evaluate(({ n, three, myTurn }) => {
+          const place = el => document.querySelector(el).getBoundingClientRect();
+          const hit = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+          const panels = ['.topbar', '.sp-status', '.sp-acts', '.spy-card-box'].map(place);
+          if (hit(panels[2], panels[3])) return ['actions pushed down'];
+          if (three && document.querySelectorAll('.has-3d .sp-seat.placed').length !== n) return ['missing 3D seats'];
           const tags = [...document.querySelectorAll('.sp-tag')];
           if (tags.length !== n) return ['missing seats'];
+          // on the smallest screens the buttons to choose a player take the table's place
+          if (myTurn && n > 7 && tags.every(el => !el.checkVisibility())) return [];
           const boxes = tags.map(el => el.getBoundingClientRect());
           return tags.filter((el, i) => {
             const b = el.querySelector('b'), a = boxes[i];
             return !a.width || !a.height || b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 ||
-              (three && n <= 6 && b.clientHeight > parseFloat(getComputedStyle(b).lineHeight) + 1) ||
+              (n <= 6 && b.clientHeight > parseFloat(getComputedStyle(b).lineHeight) + 1) ||
               a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight ||
-              (three && (a.top < status.bottom || a.bottom > actions.top)) ||
-              boxes.some((r, j) => j !== i && a.left < r.right && a.right > r.left && a.top < r.bottom && a.bottom > r.top);
+              panels.some(p => hit(a, p)) || boxes.some((r, j) => j !== i && hit(a, r));
           }).map(el => el.textContent);
-        }, { n, three });
-        assert.deepEqual(problems, [], `${width}px, ${n} players: ${problems}`);
+        }, { n, three, myTurn });
+        assert.deepEqual(problems, [], `${width} x ${height}, ${n} players, ${myTurn ? 'my' : 'another'} turn: ${problems}`);
       }
     }
     await host.context().close();

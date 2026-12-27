@@ -72,6 +72,7 @@
 .ds.on-mafia .seat.speaking .seat-head { box-shadow: 0 0 0 3px var(--yellow), 0 5px 0 2px rgba(27, 21, 48, .35); } .ds.on-mafia .seat.me.speaking .seat-head { box-shadow: 0 0 0 3px #fff, 0 5px 0 2px rgba(27, 21, 48, .35); }
 .ds.on-mafia .seat.selected .seat-head { box-shadow: 0 0 0 3px var(--red), 0 5px 0 2px rgba(27, 21, 48, .35); }
 .ds.on-mafia .seat.dead { opacity: 1; filter: none; } .ds.on-mafia .seat.dead .seat-head { background: #d5d0e4; } .ds.on-mafia .seat.dead .avatar { filter: grayscale(1); opacity: .7; } .ds.on-mafia .seat.dead .name { color: #4b4560; }
+.ds.on-mafia .seat .tag small { font: inherit; }
 .ds.on-mafia .seat .voted { width: 18px; height: 18px; right: -3px; bottom: -3px; }
 .ds.on-mafia .seat .meta { font-size: var(--t-min); font-weight: 700; color: #fff; gap: 3px 5px; max-width: 168px; } .ds.on-mafia .seat .meta .tag { box-shadow: 0 2px 0 rgba(27, 21, 48, .28); }
 .ds.on-mafia .seat .votes { font-size: var(--t-min); font-weight: 700; line-height: 1.3; color: var(--ink); background: #ffe9b8; border-radius: 10px; padding: 4px 9px; max-width: 168px; max-height: 3.4em; overflow: hidden; }

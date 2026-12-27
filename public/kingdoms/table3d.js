@@ -80,7 +80,7 @@ function layOut(w, h) {
 
 // ---------- the town ----------
 const towns = new Map(); // player id -> { key, town, dispose }
-const big = matchMedia('(min-width: 1000px) and (min-height: 600px)'), roomy = { get matches() { return big.matches || document.body.classList.contains('dc'); } }; // the table fills the screen (in Discord always); else a town is as tall as it needs
+const big = matchMedia('(min-width: 1000px) and (min-height: 600px)'), roomy = { get matches() { return big.matches || document.body.classList.contains('fit'); } }; // the table fills the screen (in Discord always); else a town is as tall as it needs
 // moves a city's cards to their plots, in a row this wide and high
 function settle(pid, row, wide, high) {
   const cards = [...row.querySelectorAll('[data-city][data-card]')];
