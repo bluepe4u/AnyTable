@@ -7,10 +7,12 @@
 //
 // Whatever is sent here is on a stream, so a view lists what may be shown. Never build one from
 // viewFor() with a few things taken out: the next secret added there would be on the stream too.
-// Not in a view: room codes, chats, players' ids and tokens, and who has acted at night. (The address
+// Not in a view: room codes, chats, players' ids and tokens, and secret moves already made. (The address
 // of an uploaded photo has its account's id in it, as on every page; nobody can sign in with that.)
 
 const { PHASES } = require('./game');
+const { ACCUSE_MS, FINAL_MS } = require('./spyfall/game');
+const { byId } = require('./spyfall/locations');
 
 const MAX_PICTURES = 10; // open at once for one account
 const AWAY_MS = 30 * 1000; // a player whose page reloads or loses its connection keeps the picture
@@ -72,17 +74,67 @@ function clubView(club, view, seat) {
   return view;
 }
 
+// Find the spy. Until a round is over nothing here depends on who the spy is or where everyone is, and
+// the last vote says only who has voted, as at the table. The places come in the game's own order.
+function spyView(room, userId) {
+  const { g, settings } = room, r = room.round, over = r?.stage === 'reveal';
+  const seat = id => { const i = room.players.findIndex(p => p.id === id); return i < 0 ? null : i; };
+  const seats = votes => Object.keys(votes).map(seat);
+  const place = id => ({ en: byId[id].en, ru: byId[id].ru });
+  const around = g ? g.order.map(id => room.player(id)).filter(Boolean) : room.players; // as they sit
+  const view = {
+    game: 'spy', phase: room.phase === 'playing' ? r.stage : room.phase,
+    players: around.map(p => ({
+      seat: seat(p.id), name: p.name, online: p.connected, streamer: p.userId === userId,
+      avatar: p.bot ? `/bots/${p.bot}.svg` : room.profileOf(p.userId)?.avatar || null,
+      score: g ? g.scores[p.id] : null,
+    })),
+    until: null, // when the clock runs out, and how many seconds it had
+    seconds: null,
+  };
+  if (!g) return view;
+  const played = new Set(g.history.map(h => h.location)); // never g.used: this round's place is in it
+  Object.assign(view, {
+    round: r.n, rounds: settings.rounds, all: settings.verdict === 'unanimous',
+    places: Object.keys(byId).filter(id => !g.deck || g.deck.includes(id)).map(id => ({ ...place(id), played: played.has(id) })),
+    story: g.history.map(h => ({ round: h.n, ...place(h.location), spy: seat(h.spy), winner: h.result.winner, reason: h.result.reason })),
+    winners: room.phase === 'ended' ? g.winners.map(seat) : null,
+  });
+  if (r.stage === 'talk') {
+    Object.assign(view, { until: r.endsAt, seconds: settings.roundMinutes * 60, asker: seat(r.asker), before: seat(r.lastAsker), away: seat(r.passedFrom) });
+  }
+  const last = r.lastAccusation; // the last one in this round that the table didn't agree with
+  if (last) view.letGo = { by: seat(last.by), target: seat(last.target), yes: Object.values(last.votes).filter(Boolean).length, of: room.players.length - 1 };
+  if (r.stage === 'accuse') {
+    const { by, target, votes, endsAt } = r.accusation;
+    Object.assign(view, { until: endsAt, seconds: ACCUSE_MS / 1000, accused: seat(target), by: seat(by), answers: Object.entries(votes).map(([from, yes]) => ({ from: seat(from), yes })) });
+  }
+  if (r.stage === 'final') Object.assign(view, { until: r.final.endsAt, seconds: FINAL_MS / 1000, voted: seats(r.final.votes) });
+  if (over) {
+    view.end = {
+      spy: seat(r.spy), ...place(r.location), winner: r.result.winner, reason: r.result.reason,
+      guess: r.result.guess ? place(r.result.guess) : null,
+      points: Object.entries(r.points).map(([id, n]) => ({ seat: seat(id), n })),
+      roles: Object.entries(r.roles).map(([id, i]) => ({ seat: seat(id), ...byId[r.location].roles[i] })),
+    };
+    if (r.final) view.votes = Object.entries(r.final.votes).map(([from, to]) => ({ from: seat(from), to: seat(to) }));
+  }
+  return view;
+}
+
 /**
- * `rooms`: the Mafia rooms by code. `tell(userId, open)` is called when an account's picture is
- * opened somewhere, and when the last one is closed.
+ * `games`: { rooms, view } for each game that has a picture: its rooms by code, and what may be shown
+ * of one. `tell(userId, open)` is called when an account's picture is opened somewhere, and when the
+ * last one is closed.
  */
-function createLive({ io, users, rooms, tell }) {
+function createLive({ io, users, games, tell }) {
   const live = io.of('/live');
   const open = userId => [...live.sockets.values()].filter(s => s.data.owner === userId);
+  const gameOf = room => games.find(g => g.rooms.get(room.code) === room); // none: the room is gone
 
   const cameAt = (room, userId) => room.cameAt.get(userId) || 0;
   // the room the account is at now; with several open, the one it came to last
-  const roomOf = userId => [...rooms.values()].filter(room => room.byUser(userId)?.connected)
+  const roomOf = userId => games.flatMap(g => [...g.rooms.values()]).filter(room => room.byUser(userId)?.connected)
     .sort((a, b) => cameAt(b, userId) - cameAt(a, userId) || b.lastActivity - a.lastActivity)[0] || null;
 
   // Only a changed picture is sent: a message without a change would tell that someone at the table
@@ -92,14 +144,14 @@ function createLive({ io, users, rooms, tell }) {
     clearTimeout(data.timer);
     let room = roomOf(owner);
     // gone from the room in the picture, but not to a newer one: maybe the page only reloads
-    const seat = last && rooms.has(last.code) && last.byUser(owner);
+    const seat = last && gameOf(last) && last.byUser(owner);
     if (!seat || seat.connected || (room && cameAt(room, owner) > cameAt(last, owner))) data.awayAt = null;
     else {
       data.awayAt ||= Date.now();
       const left = data.awayAt + AWAY_MS - Date.now();
       if (left > 0) { room = last; data.timer = setTimeout(show, left, socket).unref(); }
     }
-    const view = room && mafiaView(room, owner), text = JSON.stringify(view);
+    const view = room && gameOf(room).view(room, owner), text = JSON.stringify(view);
     data.room = room;
     if (text === data.sent) return;
     data.sent = text;
@@ -139,4 +191,4 @@ function createLive({ io, users, rooms, tell }) {
   };
 }
 
-module.exports = { createLive, mafiaView };
+module.exports = { createLive, mafiaView, spyView };

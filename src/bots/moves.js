@@ -174,7 +174,11 @@ function poker(s) {
   if (!seat) return [];
   const h = g.hand;
   if (seat.sitOut) return [['sitOut', { on: false }]]; // its time ran out while nobody was here
-  if (seat.stack === 0 && s.settings.rebuy && !g.ending && (!h || h.stage === 'done' || h.folded[s.me.id] || !h.seats.includes(s.me.id))) return [['rebuy']];
+  if (seat.stack === 0 && s.settings.rebuy && !g.ending && (!h || h.stage === 'done' || h.folded[s.me.id] || !h.seats.includes(s.me.id))) {
+    // The test copy's guests pay from their wallets. The site's own bots play for free.
+    const chips = s.players.find(p => p.id === s.me.id)?.chips;
+    return !g.siteChips || chips >= s.settings.startStack ? [['rebuy']] : [];
+  }
   const o = h?.options;
   if (!o) return [];
   const fold = ['act', { type: 'fold' }], call = ['act', { type: 'call' }], check = ['act', { type: 'check' }];

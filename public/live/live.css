@@ -17,9 +17,11 @@ body { overflow: hidden; }
 #stage {
   --ink: #1b1530; --ink-2: #544d6b; --ivory: #fff3dc; --red: #ff5a3c; --yellow: #ffc21a; --lilac: #ebe6f8; --violet: #4744db;
   --title: 'Dela Gothic One', Impact, sans-serif;
-  position: fixed; inset: 0; overflow: hidden; background: #5f5cf0; color: var(--ink); font: 600 2.4rem/1.25 'Golos Text', system-ui, sans-serif; transition: background 1.2s;
+  --ground: #5f5cf0; --rim: var(--violet); --rim-2: #3330a8; --text: #fff; --text-2: #d9d4ff; --bar: rgba(27, 21, 48, .34); /* a game's own colours */
+  position: fixed; inset: 0; overflow: hidden; background: var(--ground); color: var(--ink); font: 600 2.4rem/1.25 'Golos Text', system-ui, sans-serif; transition: background 1.2s;
 }
 #stage[data-phase="night"] { background: #242060; }
+#stage[data-game="spy"] { --ground: #f79ec5; --rim: #ff8fc0; --rim-2: #c9517f; --text: var(--ink); --text-2: #4b2440; --bar: rgba(255, 255, 255, .5); }
 #stage h1, #stage h2 { font-family: var(--title); font-weight: 400; line-height: 1.08; letter-spacing: -.01em; }
 
 /* ---------- what is going on ---------- */
@@ -36,12 +38,26 @@ body { overflow: hidden; }
 
 /* ---------- the table ---------- */
 #table { position: absolute; left: 3rem; top: 21rem; right: 3rem; bottom: 2rem; }
-.mat { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, var(--ivory) 61%, var(--violet) 61.6%); box-shadow: 0 2.4rem 0 #3330a8; }
-.mat img { position: absolute; left: 50%; top: 50%; height: 42%; transform: translate(-50%, -54%); filter: drop-shadow(0 1rem 0 rgba(27, 21, 48, .16)); transition: opacity .8s; }
+.mat { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, var(--ivory) 61%, var(--rim) 61.6%); box-shadow: 0 2.4rem 0 var(--rim-2); }
+[data-game="spy"] .mat { background: radial-gradient(closest-side, var(--ivory) 66%, var(--rim) 66.6%); }
+.mat > img { position: absolute; left: 50%; top: 50%; height: 42%; transform: translate(-50%, -54%); filter: drop-shadow(0 1rem 0 rgba(27, 21, 48, .16)); transition: opacity .8s; }
 .moon, #stage[data-phase="night"] .hat { opacity: 0; }
 #stage[data-phase="night"] .moon { opacity: 1; }
 #stage[data-phase="night"] .mat { background: radial-gradient(closest-side, #b9ae9c 61%, #33309e 61.6%); box-shadow: 0 2.4rem 0 #1b1852; }
 #stage[data-phase="vote"] .hat { opacity: .25; }
+[data-game="spy"] :is(.hat, .moon), .glass { display: none; }
+/* seen from right above, turned to whoever it's about, and then laid flat like the table */
+[data-game="spy"] .glass { position: absolute; left: 50%; top: 50%; width: 44%; aspect-ratio: 1; display: grid; place-items: center; transform: translate(-50%, -50%) scaleY(var(--flat)); filter: drop-shadow(0 1.1rem 0 rgba(27, 21, 48, .2)); transition: opacity .5s; }
+.glass img { display: block; width: 100%; transform: rotate(var(--turn, 0deg)); transition: transform .9s cubic-bezier(.3, 1.3, .5, 1); }
+[data-phase="final"] .glass img { animation: search 7s ease-in-out infinite alternate; }
+@keyframes search { from { transform: rotate(-150deg); } to { transform: rotate(150deg); } }
+#stage[data-phase="reveal"] .glass { opacity: 0; }
+
+/* where they were, at the end of a round */
+#spot { position: absolute; z-index: 1; width: 42rem; padding: 1.6rem 2.4rem 2rem; border-radius: 2.6rem; background: var(--yellow); box-shadow: 0 1.1rem 0 #b97a00; text-align: center; transform: translate(-50%, -50%) rotate(-3deg); animation: drop .5s cubic-bezier(.2, 1.4, .5, 1) backwards; }
+#spot small { display: block; font-size: 2.2rem; }
+#spot b { display: grid; place-items: center; height: 11rem; font: 400 5rem/1.08 var(--title); }
+#stage:not([data-game="spy"][data-phase="reveal"]) #spot { display: none; }
 
 /* a player: the piece stands on the table, the name is in front of it */
 .seat { position: absolute; width: 0; height: 0; transform: scale(var(--k, 1)); transition: left .6s, top .6s; }
@@ -51,6 +67,9 @@ body { overflow: hidden; }
 .plate { position: absolute; left: 0; top: .5rem; transform: translateX(-50%); height: 5.4rem; max-width: 26.4rem; display: flex; align-items: center; gap: .8rem; padding: 0 1.7rem 0 .8rem; border-radius: 3rem; background: #fff; box-shadow: 0 .5rem 0 rgba(27, 21, 48, .3); white-space: nowrap; }
 .chip { flex: none; display: grid; place-items: center; width: 3.7rem; height: 3.7rem; border-radius: 50%; background: var(--seat); color: var(--on, #fff); font-size: 2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 :is(#title, #sub, #story, h2) .chip { display: inline-grid; width: 1.5em; height: 1.5em; font: 800 .74em/1 'Golos Text', system-ui, sans-serif; vertical-align: .12em; } /* a seat's number in a text */
+.score { flex: none; min-width: 3.7rem; padding: 0 .9rem; border-radius: 2rem; background: var(--lilac); font-size: 2.2rem; font-weight: 800; line-height: 3.7rem; text-align: center; font-variant-numeric: tabular-nums; }
+.score.up { background: var(--yellow); }
+[data-game="spy"] .plate { padding: 0 .8rem 0 1.5rem; } [data-game="spy"] .plate > img { margin-left: -.8rem; } [data-phase="lobby"] .plate { padding-right: 1.7rem !important; }
 .plate img[hidden] { display: none; }
 .plate img { flex: none; width: 4.2rem; height: 4.2rem; border-radius: 50%; object-fit: cover; }
 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 2.6rem; font-weight: 700; }
@@ -65,6 +84,10 @@ body { overflow: hidden; }
 .speaking .piece::before { content: ''; position: absolute; left: -2.4rem; right: -2.4rem; bottom: -.9rem; height: 3.6rem; border-radius: 50%; background: var(--yellow); animation: speak 1.6s ease-in-out infinite; }
 .speaking .piece svg { position: relative; }
 .speaking .plate { background: var(--yellow); }
+:is(.accused, .spy).speaking .piece::before { background: var(--red); }
+:is(.accused, .spy).speaking .plate { background: var(--red); }
+.spy .piece { --seat: var(--ink); }
+.speaking :is(.votes, .count) { margin: 0 1.2rem; }
 @keyframes speak { 50% { transform: scale(1.18); } }
 .out .piece svg { transform: rotate(-90deg) translate(-8%, 0); filter: grayscale(1) brightness(1.15); opacity: .75; }
 .out .piece img { transform: translateX(-50%) rotate(-90deg) translate(-8%, 0); filter: grayscale(.8); opacity: .8; }
@@ -82,18 +105,30 @@ body { overflow: hidden; }
 .right .votes { left: auto; right: 3.8rem; flex-direction: row-reverse; } .right .count { right: auto; left: 3.8rem; }
 .votes .chip, #skips .chip { width: 3.3rem; height: 3.3rem; font-size: 1.8rem; box-shadow: 0 .35rem 0 rgba(27, 21, 48, .35), 0 0 0 .25rem #fff; animation: drop .35s cubic-bezier(.2, 1.6, .5, 1) backwards; }
 @keyframes drop { from { transform: translateY(-3rem) scale(.4); opacity: 0; } }
+.yes .count, .no .count { font-size: 2.6rem; } .no .count { background: #0b9a5e; box-shadow: 0 .5rem 0 #076640; color: #fff; }
+.chip.face { background: var(--seat); } .chip.face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.votes .chip.face { width: 3.6rem; height: 3.6rem; font-size: 2rem; box-shadow: 0 .35rem 0 rgba(27, 21, 48, .35), 0 0 0 .3rem var(--seat); }
 #skips { position: absolute; transform: translate(-50%, -50%); width: 34rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
 #skips b { flex: 1 0 100%; text-align: center; font-size: 2.8rem; }
 #skips:empty, .votes:empty, .count:empty, .tags:empty { display: none; }
 
 /* ---------- beside the table: whose site it is, and what happened. The corner below stays empty for the camera ---------- */
-.logo { display: block; width: 100%; height: 7.4rem; fill: currentColor; }
+.logo { display: block; width: 100%; height: 7.4rem; fill: var(--text); }
 .logo .line { fill: var(--red); }
 .site { font-size: 2.4rem; font-weight: 700; text-align: right; }
 #story { list-style: none; margin-top: 2.4rem; display: flex; flex-direction: column; gap: .9rem; }
-#story li { display: flex; align-items: baseline; gap: 1.4rem; padding: .9rem 1.8rem; border-radius: 1.8rem; background: rgba(27, 21, 48, .34); font-size: 2.3rem; }
-#story small { flex: none; width: 8.4rem; font-size: 1.9rem; font-weight: 700; color: #d9d4ff; }
+#story li { display: flex; align-items: baseline; gap: 1.4rem; padding: .9rem 1.8rem; border-radius: 1.8rem; background: var(--bar); font-size: 2.3rem; }
+#story small { flex: none; width: 8.4rem; font-size: 1.9rem; font-weight: 700; color: var(--text-2); }
 #story b { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+
+#places { margin-top: 1.6rem; padding: 1.8rem 1.4rem 1.6rem 2.2rem; border-radius: 2.6rem; background: #fff; color: var(--ink); box-shadow: 0 .8rem 0 rgba(27, 21, 48, .3); }
+#places h2 { margin-bottom: 1rem; font-size: 3.2rem; }
+#places ul { list-style: none; column-gap: 1rem; line-height: 1.2; }
+#places li { break-inside: avoid; padding: .16em .4em .2em; font-weight: 650; overflow-wrap: anywhere; }
+#places .dense { column-gap: .4rem; } #places .dense li { padding: .08em .3em .12em; line-height: 1.15; }
+#places .played { color: #8d86a3; text-decoration: line-through; }
+#places .answer { border-radius: .6em; background: var(--yellow); font-weight: 800; }
+#stage:not([data-game="spy"]) #places, #stage:is([data-phase="lobby"], [data-phase="ended"]) #places { display: none; }
 
 /* ---------- a moment: it covers the table for a few seconds ---------- */
 #moment { position: absolute; left: 3rem; right: 3rem; top: 21rem; bottom: 2rem; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity .4s; z-index: 300; }
@@ -101,16 +136,18 @@ body { overflow: hidden; }
 .moment-card { display: flex; align-items: center; gap: 4rem; max-width: 112rem; padding: 4.6rem 6rem; border-radius: 5rem; background: var(--ink); color: #fff; box-shadow: 0 1.4rem 0 rgba(27, 21, 48, .45); transform: scale(.9); transition: transform .5s cubic-bezier(.2, 1.5, .5, 1); }
 #moment.on .moment-card { transform: none; }
 .picture { flex: none; display: grid; } .picture :is(img, svg) { height: 21rem; fill: var(--seat); }
+[data-game="spy"] .picture img { height: 15rem; margin: 3rem -2rem 3rem -1rem; transform: rotate(-42deg); }
 .moment-card p { font-size: 3rem; color: #d9d4ff; }
+.moment-card :is(h2, b) { text-wrap: balance; }
 .moment-card h2 { margin: .6rem 0; font-size: 6.4rem; overflow-wrap: anywhere; }
-.moment-card b { font-size: 3.2rem; font-weight: 700; color: var(--yellow); }
+.moment-card b { display: block; font-size: 3.2rem; font-weight: 700; color: var(--yellow); }
 .moment-card :is(.picture, p, b):empty { display: none; }
 .confetti { position: absolute; top: -4rem; width: 1.6rem; height: 2.6rem; z-index: 310; animation: fall linear forwards; }
 @keyframes fall { to { transform: translateY(116rem) rotate(var(--r)); } }
 
 /* ---------- no game yet, or a link that no longer works ---------- */
-#wait { display: none; position: absolute; inset: 0; place-content: center; justify-items: center; gap: 2rem; padding: 4rem; text-align: center; color: #fff; }
-#wait img { height: 30rem; }
+#wait { display: none; position: absolute; inset: 0; place-content: center; justify-items: center; gap: 2rem; padding: 4rem; text-align: center; color: var(--text); }
+#wait img { height: 30rem; } [data-game="spy"] #wait img { height: 20rem; margin: 5rem 0; transform: rotate(-42deg); }
 #wait h1 { font-size: 7rem; }
 #wait p { max-width: 100rem; font-size: 3.2rem; }
 #stage[data-phase="wait"] > :not(#wait, #lost), #stage[data-phase="gone"] > :not(#wait) { display: none; }
@@ -123,7 +160,7 @@ aside { display: none; }
 @media (min-aspect-ratio: 3/2) {
   html { font-size: min(calc(100vw / 160), calc(100vh / 108)); }
   .banner, #table, #moment { right: 53rem; }
-  aside { display: block; position: absolute; right: 3rem; top: 3rem; width: 47rem; color: #fff; }
+  aside { display: block; position: absolute; right: 3rem; top: 3rem; width: 47rem; color: var(--text); }
 }
 
 @media (prefers-reduced-motion: reduce) { #stage, #stage * { transition: none !important; animation: none !important; } .confetti { display: none; } }

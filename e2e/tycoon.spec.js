@@ -10,6 +10,12 @@ const visible = (page, sel) => page.locator(sel).first().waitFor({ state: 'visib
 const gone = (page, sel) => page.locator(sel).first().waitFor({ state: 'hidden', timeout: PATIENCE });
 const waitFor = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: PATIENCE });
 
+// WebKit can report "finished" while the previous frame's transform still applies.
+// These animations have no fill, so wait until the browser drops them before measuring.
+function waitForAnimations(page, selector) {
+  return waitFor(page, sel => document.querySelector(sel).getAnimations({ subtree: true }).length === 0, selector);
+}
+
 // Mobile browsers can expand innerWidth to fit overflowing content. Keep
 // the requested viewport as a hard limit and report what extended past it.
 async function checkWidth(page, what) {
@@ -97,7 +103,7 @@ for (const size of Object.keys(SIZES)) {
     await server.dice(g.code, [1, 2, 'bus']);
     await page.click('#rollBtn');
     await visible(page, '[data-bus="2"]');
-    await waitFor(page, () => document.querySelector('#dice').getAnimations({ subtree: true }).every(a => a.playState !== 'running')); // the dice come to rest
+    await waitForAnimations(page, '#dice'); // the dice come to rest
     await check('the bus');
     await page.click('[data-bus="2"]');
     await visible(page, '#declineBtn');
@@ -415,7 +421,7 @@ for (const { width, height, locale } of cases) {
     });
     const asked = g.at(await server.room(g.code, room => room.g.order[1]));
     await visible(asked, '#dealSheet [data-deal="accept"]');
-    await waitFor(asked, () => document.querySelector('#dealSheet').getAnimations({ subtree: true }).every(x => x.playState !== 'running'));
+    await waitForAnimations(asked, '#dealSheet');
     await reachableOn(asked, 'an offer', '#dealSheet [data-deal="accept"]', '#dealSheet [data-deal="decline"]');
     await asked.click('#dealSheet [data-deal="decline"]');
     await gone(asked, '#dealSheet');
@@ -442,7 +448,7 @@ for (const { width, height, locale } of cases) {
     // a street's window: all of it on the screen, or it scrolls
     await page.click('#squares [data-sq="21"]');
     await visible(page, '#sqClose');
-    await waitFor(page, () => document.querySelector('#sqCard').getAnimations().every(a => a.playState !== 'running'));
+    await waitForAnimations(page, '#sqCard');
     const card = await page.evaluate(() => { const r = document.querySelector('#sqCard').getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; });
     assert.equal(card, true, 'the street window fits the screen');
     await page.click('#sqCard [data-act="mortgage"]');

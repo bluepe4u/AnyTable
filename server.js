@@ -16,7 +16,7 @@ const { attachCitadels } = require('./src/citadels/server');
 const { attachPoker } = require('./src/poker/server');
 const { Bots, people, personHere } = require('./src/bots');
 const { limitSocket } = require('./src/ratelimit');
-const { createLive } = require('./src/live');
+const { createLive, mafiaView, spyView } = require('./src/live');
 const { TableStore } = require('./src/tables');
 const { Archive } = require('./src/archive');
 const { Pledges } = require('./src/pledges');
@@ -769,6 +769,7 @@ const spy = attachSpyfall({
   io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || cit.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
   onStart: room => { stats.game('spy', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'spy', room.settings); discord.started('spy', room); },
+  onRoom: room => live.update(room),
 });
 const cit = attachCitadels({
   io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || spy.has(code) || poker.has(code),
@@ -816,9 +817,10 @@ function refreshUser(userId) {
 }
 
 const live = createLive({
-  io, users, rooms,
+  io, users, games: [{ rooms, view: mafiaView }, { rooms: spy.rooms, view: spyView }],
   tell: (userId, open) => { for (const sock of allSockets()) if (sock.data.userId === userId) sock.emit('live', { open }); },
 });
+for (const game of ['/', '/spyfall']) io.of(game).on('connection', socket => { if (live.isOpen(socket.data.userId)) socket.emit('live', { open: true }); });
 
 const roomOptions = () => ({
   onChange: onRoomChange,
@@ -937,7 +939,6 @@ io.use((socket, next) => {
 
 io.on('connection', socket => {
   limitSocket(socket);
-  if (live.isOpen(socket.data.userId)) socket.emit('live', { open: true });
   const me = () => {
     const user = users.users[socket.data.userId];
     if (!user) throw new GameError('err.loginRequired');
