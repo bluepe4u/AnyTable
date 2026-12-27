@@ -223,7 +223,6 @@ body:has(#shell .dc-mats) { background: #f7604f; }
 .ds.on-mafia.dc .sidebar > .grow { flex: 1 1 0; min-height: 180px; } .ds.on-mafia.dc #privateBox { flex: 0 1 auto; min-height: 92px; display: flex; flex-direction: column; } .dc #privateLog { max-height: 118px; }
 .ds.on-mafia.dc .host-panel { padding: 10px 14px; } .ds.on-mafia.dc .host-panel :is(h3, p) { display: none; } .ds.on-mafia.dc #hostButtons { gap: 8px; flex-wrap: nowrap; } .ds.on-mafia.dc #hostButtons button { flex: 1 1 0; min-width: 0; padding: 6px 10px; line-height: 1.2; }
 .dc.spyfall #game[data-stage="ended"] .sp-tabs { display: none; }
-.dc #settingsMenu .tools { padding: 10px; margin: 0; background: none; box-shadow: none; border-top: 2px solid var(--border); border-radius: 0; }
 .dc .sp-tabbed { display: flex; flex-direction: column; min-height: 0; } .dc .sp-tabs { flex: none; } .dc .sp-panel { flex: 1 1 0; min-height: 0; }
 .dc .sp-places .small-text { display: none; }
 

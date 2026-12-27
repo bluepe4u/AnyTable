@@ -86,9 +86,10 @@ const game = {
           <section class="panel news" aria-live="off">
             <div class="panel-head"><h3 data-i18n="mono.news.title"></h3><button id="logBtn" class="link-btn" type="button"></button></div>
             <ul id="feed" class="feed"></ul>
-          </section>
-          <section class="panel tools">
             <p id="bankInfo" class="bank-info"></p>
+          </section>
+          <!-- mono.js puts these into the settings menu, where they stay in place whatever the panels above do -->
+          <section class="tools">
             <div class="tool-row">
               <button id="autoEndBtn" class="toggle-chip hidden" type="button" aria-pressed="false"></button>
               <button id="viewBtn" class="toggle-chip hidden" type="button" aria-pressed="false" data-i18n="mono.view3d"></button>

@@ -1518,6 +1518,8 @@ function highlightsHtml(g, rows) {
       <span class="hl-text"><span class="muted small-text">${esc(label)}</span><b>${value}</b><span class="small-text">${sub}</span></span></div>`).join('')}</div>
   </section>`;
 }
+$('#settingsMenu').append($('.tools'));
+$('#resignBtn').addEventListener('click', () => $('#settingsMenu').classList.add('hidden'));
 $('#resignBtn').onclick = async () => (await askConfirm({ title: t('mono.resign'), text: resignText(), danger: true })) && send('resign');
 
 // ---------- reactions ----------

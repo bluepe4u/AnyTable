@@ -82,9 +82,8 @@
 
   // The panels beside the tables. What doesn't belong to the turn goes where it isn't in the way.
   function panels($, say) {
-    // Tycoon: the 3D switch, ending turns by itself and giving up are in the settings menu
-    const tools = document.querySelector('.panel.tools');
-    if (tools) $('settingsMenu').append(tools);
+    // Tycoon: the bank stands with the 3D switch, ending turns by itself and giving up in the settings menu
+    if ($('bankInfo')) document.querySelector('.tools').prepend($('bankInfo'));
     // the results: who won on the left, what happened on the right
     const body = $('resultsBody'), more = document.createElement('div');
     more.className = 'res-more';
