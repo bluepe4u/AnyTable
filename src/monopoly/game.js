@@ -1141,7 +1141,7 @@ class MonoRoom {
   }
 
   unmortgageCost(sq) {
-    return Math.ceil((SQUARES[sq].price * 11) / 20); // mortgage value + 10%, in whole roubles
+    return Math.ceil((SQUARES[sq].price * 11) / 20); // mortgage value + 10%, in whole numbers
   }
 
   unmortgage(pid, sq) {

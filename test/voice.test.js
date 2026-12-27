@@ -25,6 +25,8 @@ function fakeNsp() {
   return { nsp, connect, sent };
 }
 
+const join = (x, payload = {}) => { let got = null; x.s.fire('voice:join', payload, r => { got = r; }); return got; };
+
 test('voice hub: presence per room, offers relayed only to someone in the same voice chat', () => {
   const { nsp, connect, sent } = fakeNsp();
   const hub = createVoiceHub(nsp);
@@ -32,19 +34,100 @@ test('voice hub: presence per room, offers relayed only to someone in the same v
   const b = connect('s2', 'ROOM', 'pb');
   const c = connect('s3', 'OTHER', 'pc');
   for (const x of [a, b, c]) hub.attach(x.s, x.ctx);
-  a.s.fire('voice:join', {});
-  b.s.fire('voice:join', {});
-  c.s.fire('voice:join', {});
-  assert.deepStrictEqual(hub.peersOf('ROOM'), ['pa', 'pb']);
-  assert.deepStrictEqual(sent.at(-2).data.peers, ['pa', 'pb']);
-  a.s.fire('voice:signal', { to: 'pb', data: { description: { type: 'offer', sdp: 'x' } } });
-  assert.deepStrictEqual(b.s.got.at(-1), { ev: 'voice:signal', data: { from: 'pa', data: { description: { type: 'offer', sdp: 'x' } } } });
-  a.s.fire('voice:signal', { to: 'pc', data: {} }); // a different room: dropped
+  const [ja, jb, jc] = [join(a, { mic: true }), join(b), join(c)];
+  const both = [{ id: 'pa', conn: ja.conn, mic: true }, { id: 'pb', conn: jb.conn, mic: false }];
+  assert.deepStrictEqual(hub.peersOf('ROOM'), both);
+  assert.deepStrictEqual(sent.at(-2).data.peers, both);
+  assert.deepStrictEqual(jb.peers, both);
+  const offer = { description: { type: 'offer', sdp: 'x' } };
+  a.s.fire('voice:signal', { to: 'pb', conn: jb.conn, data: offer });
+  assert.deepStrictEqual(b.s.got.at(-1), { ev: 'voice:signal', data: { from: 'pa', conn: ja.conn, data: offer } });
+  a.s.fire('voice:signal', { to: 'pc', conn: jc.conn, data: {} }); // a different room: dropped
   assert.strictEqual(c.s.got.length, 0);
-  a.s.fire('voice:signal', { to: 'pb', data: { big: 'x'.repeat(30000) } }); // too big: dropped
+  a.s.fire('voice:signal', { to: 'pb', conn: jb.conn, data: { big: 'x'.repeat(30000) } }); // too big: dropped
   assert.strictEqual(b.s.got.length, 1);
   b.s.fire('disconnect');
-  assert.deepStrictEqual(hub.peersOf('ROOM'), ['pa']);
+  assert.deepStrictEqual(hub.peersOf('ROOM'), both.slice(0, 1));
+});
+
+test('voice hub: a message for a connection that is gone never reaches the one after it', () => {
+  const { nsp, connect } = fakeNsp();
+  const hub = createVoiceHub(nsp);
+  const a = connect('s1', 'ROOM', 'pa');
+  const b = connect('s2', 'ROOM', 'pb');
+  for (const x of [a, b]) hub.attach(x.s, x.ctx);
+  join(a);
+  const first = join(b);
+  b.s.fire('disconnect');
+  const again = connect('s4', 'ROOM', 'pb');
+  hub.attach(again.s, again.ctx);
+  const second = join(again);
+  assert.notStrictEqual(second.conn, first.conn);
+  a.s.fire('voice:signal', { to: 'pb', conn: first.conn, data: {} });
+  assert.strictEqual(again.s.got.length, 0);
+  a.s.fire('voice:signal', { to: 'pb', conn: second.conn, data: {} });
+  assert.strictEqual(again.s.got.length, 1);
+});
+
+test('voice hub: joining on a second device moves the voice chat there', () => {
+  const { nsp, connect } = fakeNsp();
+  const hub = createVoiceHub(nsp);
+  const laptop = connect('s1', 'ROOM', 'pa');
+  const phone = connect('s2', 'ROOM', 'pa');
+  const b = connect('s3', 'ROOM', 'pb');
+  for (const x of [laptop, phone, b]) hub.attach(x.s, x.ctx);
+  join(laptop);
+  const jb = join(b);
+  const { conn } = join(phone);
+  assert.deepStrictEqual(laptop.s.got.at(-1), { ev: 'voice:off', data: { moved: true } });
+  laptop.s.fire('voice:signal', { to: 'pb', conn: jb.conn, data: {} }); // no longer in it
+  assert.strictEqual(b.s.got.length, 0);
+  laptop.s.fire('disconnect'); // closing the laptop doesn't take the phone out
+  assert.deepStrictEqual(hub.peersOf('ROOM').find(p => p.id === 'pa'), { id: 'pa', conn, mic: false });
+});
+
+test('voice hub: a listener turns the microphone on; everyone out when the voice chat is closed', () => {
+  const { nsp, connect, sent } = fakeNsp();
+  const hub = createVoiceHub(nsp);
+  const a = connect('s1', 'ROOM', 'pa');
+  hub.attach(a.s, a.ctx);
+  a.s.fire('voice:mic', { on: true }); // not in it yet
+  assert.strictEqual(sent.length, 0);
+  let seen = null;
+  a.s.fire('voice:peers', {}, r => { seen = r.peers; });
+  assert.deepStrictEqual(seen, []);
+  join(a);
+  a.s.fire('voice:mic', { on: true });
+  assert.strictEqual(sent.at(-1).data.peers[0].mic, true);
+  hub.closeRoom('ROOM');
+  assert.deepStrictEqual(a.s.got.at(-1), { ev: 'voice:off', data: {} });
+  assert.deepStrictEqual(sent.at(-1).data.peers, []);
+});
+
+test('voice hub: where strangers meet, browsers are told to use the relay only', () => {
+  const { nsp, connect } = fakeNsp();
+  const hub = createVoiceHub(nsp, { strangers: room => room.code === 'OPEN' });
+  const a = connect('s1', 'OPEN', 'pa');
+  const b = connect('s2', 'ROOM', 'pb');
+  for (const x of [a, b]) hub.attach(x.s, x.ctx);
+  assert.strictEqual(join(a).relay, true);
+  assert.strictEqual(join(b).relay, false);
+});
+
+test('voice hub: a table opened to strangers while its players talk needs the relay from the next one who joins', () => {
+  const { nsp, connect, sent } = fakeNsp();
+  let open = false;
+  const hub = createVoiceHub(nsp, { strangers: () => open });
+  const [a, b, c] = ['pa', 'pb', 'pc'].map((pid, i) => connect(`s${i}`, 'ROOM', pid));
+  for (const x of [a, b, c]) hub.attach(x.s, x.ctx);
+  assert.strictEqual(join(a).relay, false);
+  open = true;
+  assert.strictEqual(join(b).relay, true);
+  assert.strictEqual(sent.at(-1).data.relay, true); // and so does everyone already in it
+  open = false; // the stranger is still there
+  assert.strictEqual(join(c).relay, true);
+  for (const x of [a, b, c]) x.s.fire('voice:leave');
+  assert.strictEqual(join(a).relay, false);
 });
 
 test('voice hub: a message without its fields is ignored', () => {
@@ -54,7 +137,7 @@ test('voice hub: a message without its fields is ignored', () => {
   hub.attach(a.s, a.ctx, { onTranscript: (_room, _pid, text) => { assert.strictEqual(text, undefined); } });
   for (const joined of [false, true]) {
     if (joined) a.s.fire('voice:join', null);
-    for (const ev of ['voice:signal', 'voice:transcript', 'voice:peers', 'voice:leave']) for (const payload of [null, undefined, 1, 'x']) assert.doesNotThrow(() => a.s.fire(ev, payload));
+    for (const ev of ['voice:signal', 'voice:transcript', 'voice:peers', 'voice:mic', 'voice:leave']) for (const payload of [null, undefined, 1, 'x']) assert.doesNotThrow(() => a.s.fire(ev, payload));
   }
 });
 
