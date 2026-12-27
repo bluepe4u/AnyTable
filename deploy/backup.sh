@@ -2,6 +2,8 @@
 # Nightly backup of everything the site keeps (the database, avatars): a dated
 # .tar.gz in /var/backups/mafia, kept for 14 days, and a copy on Google Drive once the
 # rclone remote "gdrive" is connected (see deploy/connect-gdrive.sh).
+# Once deploy/encryption.sh has been given a public key, every backup is encrypted for it
+# (.tar.gz.age) and only the private key, which isn't on this server, opens it.
 #
 #   sudo /opt/mafia/deploy/backup.sh     # manual backup, also used before updates
 #   sudo /usr/local/lib/mafia-update/backup.sh --test-email   # mail only
@@ -16,6 +18,8 @@ APP_USER="${APP_USER:-mafia}"
 APP_DIR="${APP_DIR:-/opt/mafia}"
 # The pre-update checkout may be under /root, inaccessible to the app user.
 UPDATE_DIR="${UPDATE_DIR:-/usr/local/lib/mafia-update}"
+RECIPIENTS="${RECIPIENTS:-/etc/mafia-backup.recipients}" # public keys; no file: no encryption
+DATA_KEY="${DATA_KEY:-/etc/mafia-data.key}"              # the database's own key, if it has one
 cache="$BACKUP_DIR/.admin-emails.json"
 
 # Root owns the file. Only pass its contents on stdin, never in the command line or the journal.
@@ -113,14 +117,24 @@ elif $nightly; then
   echo "backup failed: site.db is missing" >&2
   exit 1
 fi
-partial="$(mktemp "$file.XXXXXXXX.part")"
-tar -czf "$partial" -C "$stage" "$name"
+if [[ -s "$RECIPIENTS" ]]; then
+  # the database's key goes along: the private key alone is enough to restore everything
+  file="$file.age"
+  partial="$(mktemp "$file.XXXXXXXX.part")"
+  extra=()
+  if [[ -f "$DATA_KEY" ]]; then extra=(-C "$(dirname "$DATA_KEY")" "$(basename "$DATA_KEY")"); fi
+  tar -czf - -C "$stage" "$name" "${extra[@]}" | age -R "$RECIPIENTS" >"$partial"
+else
+  if [[ -f "$DATA_KEY" ]]; then echo "this backup isn't encrypted, so the database's key is not in it: keep a copy of $DATA_KEY elsewhere" >&2; fi
+  partial="$(mktemp "$file.XXXXXXXX.part")"
+  tar -czf "$partial" -C "$stage" "$name"
+fi
 chmod 600 "$partial"
 mv "$partial" "$file"
 partial=""
 saved="A backup was saved on the server: $file"
 step="removing old local backups"
-find "$BACKUP_DIR" -name 'mafia-*.tar.gz' -mtime +"$KEEP_DAYS" -delete
+find "$BACKUP_DIR" \( -name 'mafia-*.tar.gz' -o -name 'mafia-*.tar.gz.age' \) -mtime +"$KEEP_DAYS" -delete
 echo "saved $file ($(du -h "$file" | cut -f1))"
 
 if [[ -f "$DATA_DIR/site.db" ]] && ! remember_admins; then
@@ -137,7 +151,7 @@ elif grep -Fxq -- "${REMOTE%%:*}:" <<< "$remotes"; then
   step="uploading the backup to Google Drive"
   rclone copy "$file" "$REMOTE"
   step="removing old backups from Google Drive"
-  rclone delete "$REMOTE" --min-age "${KEEP_DAYS}d" --include 'mafia-*.tar.gz'
+  rclone delete "$REMOTE" --min-age "${KEEP_DAYS}d" --include 'mafia-*.tar.gz' --include 'mafia-*.tar.gz.age'
   echo "uploaded to $REMOTE"
 else
   echo "Google Drive is not connected yet: the backup is kept on this server only"
