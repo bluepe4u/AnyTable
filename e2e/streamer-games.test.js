@@ -171,6 +171,13 @@ test('poker: my cards, their name and my early choices are only in the secret wi
   assert.equal(await page.locator(mine.map(c => `:is(#pkSeats, #pkDock) [data-card="${c}"]`).join()).count(), 0);
   await picture(page, 'poker-game');
   await picture(secret, 'poker-secret');
+  // the four-color deck, a player's own choice, has the same colors in both windows
+  const diamonds = p => p.evaluate(() => getComputedStyle(document.body).getPropertyValue('--s-d').trim());
+  const blue = await diamonds(page);
+  assert.equal(await diamonds(secret), blue);
+  await page.evaluate(() => { prefs.fourColor = false; render(); });
+  assert.notEqual(await diamonds(page), blue);
+  assert.equal(await diamonds(secret), await diamonds(page));
   await reload(page, secret);
 
   // play on: check or call from the game window until an early choice can be made, then make it

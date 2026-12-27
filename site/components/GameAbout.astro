@@ -5,6 +5,13 @@ const { id, about } = Astro.props;
 const game = GAMES.find(g => g.id === id);
 const seo = `seo.${id}`, gp = `gp.${id}`;
 const site = { '@type': 'WebSite', name: 'Houseruled', url: Astro.site.href };
+// steps for streamers: the first two are the same in every game
+const streamSteps = about.stream && [
+  ['gp.st0', 'Open the gear menu at the top of the page and switch on streamer mode.'],
+  ['gp.st1', 'Start a room. Its code stays hidden, so copy the link and send it only to the people you want to play with.'],
+  [`${gp}.st2`, about.stream.open],
+  [`${gp}.st3`, about.stream.show],
+];
 const data = [
   {
     '@context': 'https://schema.org', '@type': 'WebApplication', name: game.name, url: new URL(`/${id}/`, Astro.site).href,
@@ -28,9 +35,9 @@ const data = [
         <div class="gp-grid">{about.features.map(([title, text], i) => <div class="gp-card"><b data-i18n={`${gp}.f${i}t`}>{title}</b><span data-i18n={`${gp}.f${i}`}>{text}</span></div>)}</div>
       </section>
       {about.stream && <section class="gp-section gp-about" id="streaming">
-        <h2 class="gp-h2" data-i18n={`${gp}.stream`}>{about.stream.title}</h2>
+        <h2 class="gp-h2" data-i18n="gp.stream">Playing on stream?</h2>
         <p class="gp-intro" data-i18n={`${gp}.streamIntro`}>{about.stream.intro}</p>
-        <ol class="gp-grid gp-steps">{about.stream.steps.map((s, i) => <li class="gp-card"><span class="gp-n">{i + 1}</span><span data-i18n={`${gp}.st${i}`}>{s}</span></li>)}</ol>
+        <ol class="gp-grid gp-steps">{streamSteps.map(([key, s], i) => <li class="gp-card"><span class="gp-n">{i + 1}</span><span data-i18n={key}>{s}</span></li>)}</ol>
       </section>}
       <section class="gp-section gp-about gp-two">
         <div class="gp-faq"><h2 class="gp-h2" data-i18n="gp.faq">Questions</h2>{about.faq.map(([q, a], i) => <details><summary data-i18n={`${seo}.q${i}`}>{q}</summary><p data-i18n={`${seo}.a${i}`}>{a}</p></details>)}</div>

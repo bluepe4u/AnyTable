@@ -156,6 +156,7 @@ function render() {
   if (inRoom) $('#topCode').textContent = codeText(state.code);
   $('#topRound').textContent = inRoom && state.game ? topChip() : '';
   if (inRoom && urlRoom !== state.code) { urlRoom = state.code; Streamer.address(state.code); }
+  document.body.classList.toggle('four-color', !!prefs.fourColor);
   Streamer.update();
   updateTurnAlert(myTurn() ? { key: `act:${H().n}:${H().actions.length}`, text: t('pk.alert.turn') } : null);
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
@@ -163,7 +164,6 @@ function render() {
   Bots.update();
   Results.sync();
   document.documentElement.style.setProperty('--topbar-h', `${$('.topbar').offsetHeight}px`);
-  document.body.classList.toggle('four-color', !!prefs.fourColor);
   if (!inRoom) { renderHomeWallet(); return show('home'); }
   if (state.phase === 'lobby') { show('lobby'); return renderLobby(); }
   show('game');

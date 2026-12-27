@@ -90,6 +90,7 @@ const Streamer = (() => {
     if (!root) return;
     if (d.documentElement.lang !== lang) fresh = true;
     d.documentElement.lang = lang;
+    d.body.classList.toggle('four-color', document.body.classList.contains('four-color')); // Poker's four-color deck
     d.getElementById('secretTitle').textContent = `🔒 ${t('streamer.secretTitle')}`;
     d.getElementById('secretHint').textContent = t('streamer.secretHint');
     d.getElementById('secretLost').textContent = t('streamer.lost');
