@@ -78,8 +78,12 @@ case "${1:-} ${2:-}" in
     if $drive; then rclone copy "$REMOTE" "$BACKUP_DIR" --include 'mafia-*.tar.gz'; fi
     for file in "$BACKUP_DIR"/mafia-*.tar.gz; do
       [[ -f $file ]] || continue
-      ( umask 077; age -R "$RECIPIENTS" -o "$file.age" "$file" )
-      touch -r "$file" "$file.age" # it still leaves with its 14 days
+      # done in an earlier try: keep that copy, since encrypting again gives other bytes than Drive has
+      if [[ ! -f $file.age ]]; then
+        ( umask 077; age -R "$RECIPIENTS" -o "$file.age.part" "$file" )
+        touch -r "$file" "$file.age.part" # it still leaves with its 14 days
+        mv "$file.age.part" "$file.age"
+      fi
       rm "$file"
     done
     if $drive; then

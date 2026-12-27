@@ -172,8 +172,10 @@ test('encryption: switched on, backed up, lost with the server, restored with th
     from="\${from/#gdrive:bluepeau-backups/$HOME/drive}" to="\${to/#gdrive:bluepeau-backups/$HOME/drive}"
     case $1 in
       listremotes) echo gdrive: ;;
-      copy) [[ $4 == --include ]]; for f in "$from"/$5; do if [[ -f $f ]]; then cp -p "$f" "$to/"; fi; done ;;
-      check) [[ ! -e "$HOME/drive-broken" ]] ;;
+      # like the real one: a file with the same size and time is taken for the same file
+      copy) [[ $4 == --include ]]; for f in "$from"/$5; do
+        if [[ -f $f && "$(stat -c '%s %Y' "$f")" != "$(stat -c '%s %Y' "$to/\${f##*/}" 2>/dev/null)" ]]; then cp -p "$f" "$to/"; fi; done ;;
+      check) [[ ! -e "$HOME/drive-broken" ]]; for f in "$from"/$6; do cmp "$f" "$to/\${f##*/}"; done ;;
       lsf) cd "$from"; for f in $4; do if [[ -f $f ]]; then echo "$f"; fi; done ;;
       deletefile) rm "$from" ;;
       *) exit 1 ;;
