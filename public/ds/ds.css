@@ -413,6 +413,7 @@ body.ds {
 /* ---------- 11. small windows and labels ---------- */
 .ds .avatar-edit { font-size: .75rem; }
 .ds .pass-eye, .ds .pass-eye:hover:not(:disabled) { min-height: 0; height: 36px; width: 36px; padding: 7px; background: none; box-shadow: none; color: var(--ink-2); }
+.ds .guest-name-btn, .ds .guest-name-btn:hover:not(:disabled) { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; padding: 10px; background: none; color: var(--ink); } .guest-name-btn .ui-ico { display: block; width: 24px; height: 24px; } .ds .pass-wrap:has(.guest-name-btn:not(.hidden)) input { padding-right: 48px; }
 .ds .mark-menu { background: var(--white); border: 0; border-radius: var(--r-2); box-shadow: 0 var(--edge) 0 var(--edge-ink), 0 0 0 2px var(--border); max-width: calc(100vw - 20px); }
 .ds .board-tabs, .ds #rules .tabs, .ds #admin .tabs { flex-wrap: wrap; } .ds :is(.board-tabs, #rules .tabs, #admin .tabs) button { flex: 1 0 auto; }
 @media (max-width: 420px) { .ds #playCard .join-row { flex-wrap: wrap; } .ds #playCard .join-row input { flex: 1 1 100%; } .ds #playCard .join-row button { flex: 1; } }

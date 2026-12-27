@@ -118,6 +118,29 @@ test('Kingdoms: a hand of any size stays in the window', { timeout: 90000 }, asy
   }));
 });
 
+test("the screen is kept on only where Discord's frame allows it", { timeout: 60000 }, async () => {
+  const chromium = browser.browserType().name() === 'chromium'; // the others can't tell a page what its frame allows
+  await Promise.all([false, true].map(async allowed => {
+    const before = async page => {
+      await page.addInitScript(() => {
+        window.lockAsked = 0;
+        const lock = Object.assign(new EventTarget(), { released: false, release: async () => {} });
+        Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { lockAsked++; return lock; } } });
+      });
+      if (allowed) await page.route('https://discord.com/channels/**', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replace('allow="', 'allow="screen-wake-lock; ') });
+      });
+    };
+    const ann = await visit('Ann', `i-awake-${allowed}`, { before });
+    await pick(ann, 'mono');
+    await begin(ann, 1);
+    await ann.game.locator('.turn-info').click();
+    assert.equal(await ann.inGame(() => lockAsked), allowed && chromium ? 1 : 0, allowed ? 'allowed' : 'not allowed');
+    await done(ann);
+  }));
+});
+
 test("the 3D board doesn't make the page longer than Discord's window", { timeout: 60000 }, async () => {
   const ann = await visit('Ann', 'i-tall-1', { draw: true });
   await pick(ann, 'mono');

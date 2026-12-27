@@ -1460,6 +1460,10 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'err.blog.title': 'The article needs a title', 'err.blog.slug': 'The address can only have Latin letters, digits and dashes', 'err.blog.slugTaken': 'Another article already uses that address', 'err.blog.imageSize': 'The picture is too big (up to {mb} MB)',
     'auth.play': 'Play now', 'auth.playNow': 'Play', 'auth.takeSeat': 'Take a seat', 'auth.yourName': 'Your name',
     'auth.guestHint': 'No sign-up needed. After the game you can save an account to keep your stats.',
+    // a guest's ready-made name: any word of the first line with any of the second, and the same places in every language
+    'guest.adjectives': 'Sleepy Happy Jolly Brave Clever Lucky Sunny Kind Quick Quiet Calm Snowy Bold Starry Golden Amber Curly Fluffy Mighty Proud Polite Magic Wise Nimble',
+    'guest.animals': 'Fox Swan Panda Badger Penguin Koala Hedgehog Hare Dolphin Squirrel Turtle Raccoon Tiger Falcon Chipmunk Llama Giraffe Zebra Sparrow Heron',
+    'guest.another': 'Another name',
     'auth.legalGuest': 'By playing you accept the',
     'invite.title': p => `You're invited to a game of ${p.game}`, 'invite.who': p => `Already here: ${p.names}${p.more}`, 'invite.more': p => ` and ${p.n} more`, 'invite.empty': 'You can be the first one at the table.',
     'save.title': 'Keep your stats?', 'save.later': 'Not now',
@@ -3068,6 +3072,10 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'err.blog.title': 'У статьи должен быть заголовок', 'err.blog.slug': 'В адресе только латинские буквы, цифры и дефисы', 'err.blog.slugTaken': 'Этот адрес уже занят другой статьёй', 'err.blog.imageSize': 'Картинка слишком большая (до {mb} МБ)',
     'auth.play': 'Играть', 'auth.playNow': 'Играть', 'auth.takeSeat': 'Сесть за стол', 'auth.yourName': 'Ваше имя',
     'auth.guestHint': 'Регистрация не нужна. После игры можно создать аккаунт и сохранить статистику.',
+    // the second form goes with the animals in -а and -я
+    'guest.adjectives': 'Сонный/Сонная Радостный/Радостная Весёлый/Весёлая Храбрый/Храбрая Умный/Умная Везучий/Везучая Солнечный/Солнечная Добрый/Добрая Быстрый/Быстрая Тихий/Тихая Спокойный/Спокойная Снежный/Снежная Смелый/Смелая Звёздный/Звёздная Золотой/Золотая Янтарный/Янтарная Кудрявый/Кудрявая Пушистый/Пушистая Могучий/Могучая Гордый/Гордая Вежливый/Вежливая Волшебный/Волшебная Мудрый/Мудрая Ловкий/Ловкая',
+    'guest.animals': 'Лиса Лебедь Панда Барсук Пингвин Коала Ёжик Заяц Дельфин Белка Черепаха Енот Тигр Сокол Бурундук Лама Жираф Зебра Воробей Цапля',
+    'guest.another': 'Другое имя',
     'auth.legalGuest': 'Начиная игру, вы принимаете',
     'invite.title': p => `Вас зовут сыграть: ${p.game}`, 'invite.who': p => `Уже за столом: ${p.names}${p.more}`, 'invite.more': p => ` и ещё ${p.n}`, 'invite.empty': 'Вы будете первым за столом.',
     'save.title': 'Сохранить статистику?', 'save.later': 'Не сейчас',

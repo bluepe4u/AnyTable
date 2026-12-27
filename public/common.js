@@ -421,8 +421,34 @@ const inviteCode = () => (new URLSearchParams(location.search).get('room') || Si
 function legalHtml(mode) {
   return `${esc(t(mode === 'guest' ? 'auth.legalGuest' : 'auth.legal'))} <a href="/terms/" target="_blank">${esc(t('auth.legalTerms'))}</a> ${esc(t('auth.legalAnd'))} <a href="/privacy/" target="_blank">${esc(t('auth.legalPrivacy'))}</a>.`;
 }
+// A guest can start with a ready-made name such as "Sleepy Fox" (the words are in i18n.js): number `a`
+// of the adjectives with number `n` of the animals.
+function guestName({ a, n }, l = lang) {
+  const animal = DICT[l]['guest.animals'].split(' ')[n];
+  const [form, feminine = form] = DICT[l]['guest.adjectives'].split(' ')[a].split('/');
+  return `${/[ая]$/.test(animal) ? feminine : form} ${animal}`;
+}
+const anyGuestName = () => {
+  const [a, n] = ['guest.adjectives', 'guest.animals'].map(k => Math.floor(Math.random() * DICT.en[k].split(' ').length));
+  return { a, n };
+};
+// The ready-made name in the field, as long as the player hasn't typed there. It's in the page's
+// language; logging in and signing up start without one.
+let readyName = null;
+function offerName(name) {
+  readyName = name;
+  $('#authUser').value = name ? guestName(name) : '';
+}
+function suggestName() {
+  if ($('#authUser').value && !readyName) return; // the player's own
+  offerName(authMode === 'guest' ? readyName || anyGuestName() : null);
+}
 function renderAuthMode() {
   const m = authMode;
+  suggestName();
+  $('#guestNameBtn').classList.toggle('hidden', m !== 'guest');
+  $('#guestNameBtn').title = t('guest.another');
+  $('#guestNameBtn').setAttribute('aria-label', t('guest.another'));
   document.body.classList.toggle('invited', !!inviteCode()); // on a phone the way in comes first (ds.css)
   for (const b of $$('[data-auth-mode]')) b.classList.toggle('active', b.dataset.authMode === m);
   $('.auth-tabs').classList.toggle('hidden', m === 'reset');
@@ -460,6 +486,18 @@ $('#inviteField').insertAdjacentHTML('afterend', `<label id="recoverField" class
   <input id="authRecovery" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></label>`);
 $('#authSubmit').insertAdjacentHTML('afterend', '<button type="button" id="forgotBtn" class="link-btn"></button><button type="button" id="codeBtn" class="link-btn hidden" data-i18n="auth.haveCode"></button>');
 $('.auth-tabs').insertAdjacentHTML('afterbegin', '<button type="button" data-auth-mode="guest" data-i18n="auth.play"></button>');
+$('#guestNameBtn').onclick = () => {
+  const field = $('#authUser'), old = field.value;
+  while (field.value === old) offerName(anyGuestName());
+};
+$('#authUser').addEventListener('input', () => { readyName = null; });
+// the first press on a ready-made name selects all of it, so typing replaces it; the next one puts the cursor
+let selectName = false;
+$('#authUser').addEventListener('focus', e => { selectName = !!readyName; if (selectName) e.target.select(); });
+$('#authUser').addEventListener('click', ({ target }) => {
+  if (selectName) setTimeout(() => { if (readyName && target.selectionStart === target.selectionEnd) target.select(); }); // Safari puts the cursor there after the click
+  selectName = false;
+});
 $('#forgotBtn').onclick = () => { authMode = authMode === 'login' ? 'forgot' : 'login'; renderAuthMode(); };
 $('#codeBtn').onclick = () => { authMode = 'recover'; renderAuthMode(); };
 for (const b of $$('[data-auth-mode]')) b.onclick = () => { authMode = b.dataset.authMode; renderAuthMode(); };
@@ -1902,12 +1940,49 @@ Site.setHome = function setHome(home) {
   Site.home = home;
   refreshHome();
 };
+
+// The screen stays on while a game runs in view, also for those who only watch. One request at a time:
+// Safari grants it only just after a press, and a browser may take the lock back, for example on low
+// battery. In both cases the player's next press asks again.
+// In another site's frame, such as Discord's, that site has to allow it. Safari writes every refusal to the
+// console as an error, so there we ask only if the browser can say that it's allowed (Chromium can).
+const mayLockScreen = window === window.top || !!document.featurePolicy?.allowsFeature('screen-wake-lock');
+let screenLock = null, keepAwake = false, lockMissing = false;
+let wakeChange = Promise.resolve();
+function updateWakeLock() {
+  const { phase } = document.body.dataset;
+  const wanted = !document.hidden && !!phase && !['home', 'lobby', 'ended'].includes(phase);
+  if (wanted === keepAwake || !mayLockScreen || !navigator.wakeLock) return;
+  keepAwake = wanted;
+  lockMissing = false;
+  // Queue changes behind any pending request so a late lock is released when play stops.
+  wakeChange = wakeChange.then(async () => {
+    if (keepAwake && (!screenLock || screenLock.released)) {
+      screenLock = await navigator.wakeLock.request('screen');
+      screenLock.addEventListener('release', () => { lockMissing = keepAwake; });
+    } else if (!keepAwake && screenLock) {
+      await screenLock.release();
+      screenLock = null;
+    }
+  }).catch(() => { lockMissing = keepAwake; });
+}
+function askWakeLockAgain() {
+  if (!lockMissing) return;
+  keepAwake = false;
+  updateWakeLock();
+}
+
 // A game's page is on the design system (class ds) on its welcome screen and in the lobby. A running
 // game has its own look until it moves over (class ds-game on its page); the games set data-phase
 // just before they call setHome.
 const isGamePage = document.body.matches('.ds:not(.hub)');
+if (isGamePage) {
+  document.addEventListener('visibilitychange', updateWakeLock);
+  for (const press of ['pointerup', 'keydown']) document.addEventListener(press, askWakeLockAgain, { capture: true, passive: true });
+}
 Site.look = function look() {
   if (!isGamePage) return;
+  updateWakeLock();
   const on = document.body.classList.contains('ds-game') || ['home', 'lobby'].includes(document.body.dataset.phase);
   document.body.classList.toggle('ds', on);
   // the lobby opens at its table, however far down the button that led here was

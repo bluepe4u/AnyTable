@@ -360,6 +360,7 @@ const Club = (() => {
     const g = state.club, key = [state.gameId, g.stage, g.day, g.vote ? `${g.vote.round}.${g.vote.index}` : '', g.stage === 'news' && g.news ? g.news.kind : ''].join(':'), was = last;
     last = key;
     if (quiet || was === key) return;
+    heldCard = null; // not every stage has a big card of its own
     if (g.stage === 'news' && g.news) {
       const night = ['killed', 'miss'].includes(g.news.kind);
       showPhaseCard(night ? ICONS.speech : ICONS.vote, ...news(g.news));

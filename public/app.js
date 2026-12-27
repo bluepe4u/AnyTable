@@ -807,13 +807,18 @@ function renderRoleCard() {
 function maybeReveal() {
   const show = !state.me.spectator && !hideSecrets() && state.phase !== 'lobby' && state.phase !== 'ended' && state.gameId && store.get(REVEALED_KEY) !== state.gameId;
   const overlay = $('#reveal');
-  if (!show) { overlay.classList.add('hidden'); return; }
+  if (!show) return closeReveal();
   if (!overlay.classList.contains('hidden')) return;
+  $('#phaseCard').classList.add('hidden');
   $('#revealCard').classList.remove('flipped');
   $('#revealDone').classList.add('hidden');
   $('#revealFront').className = `flip-face flip-front ${state.roleInfo[state.me.role].team}`;
   $('#revealFront').innerHTML = `<span class="eyebrow">${esc(t('ui.yourRole'))}</span>${roleDetails()}`;
   overlay.classList.remove('hidden');
+}
+function closeReveal() {
+  $('#reveal').classList.add('hidden');
+  if (heldCard) showPhaseCard(...heldCard);
 }
 $('#revealCard').onclick = () => {
   $('#revealCard').classList.add('flipped');
@@ -822,7 +827,7 @@ $('#revealCard').onclick = () => {
 $('#revealDone').onclick = () => {
   store.set(REVEALED_KEY, state.gameId);
   Club.seenRole();
-  $('#reveal').classList.add('hidden');
+  closeReveal();
 };
 
 // ---------- sidebar tabs: log, votes, notes ----------
@@ -1326,8 +1331,14 @@ const diedAt = {}; // playerId -> when we saw them die
 let seatsEnteredAt = 0;
 let seatsGame = null;
 
+// It would cover an open role card, so it waits until that is closed. Only the latest one is kept, and
+// only while the game is still in that phase.
+let heldCard = null;
 function showPhaseCard(icon, title, sub) {
   if (reducedMotion()) return;
+  const wait = state.phase !== 'ended' && !$('#reveal').classList.contains('hidden'); // the end closes the role card
+  heldCard = wait ? [icon, title, sub] : null;
+  if (wait) return;
   const card = $('#phaseCard');
   $('#phaseCardIcon').innerHTML = icon;
   $('#phaseCardTitle').innerHTML = Club.rich(title);
@@ -1352,11 +1363,11 @@ function celebrate(winner) {
 }
 
 function fxOnState() {
-  if (!state || !state.me) { fxPrev = null; return; }
+  if (!state || !state.me) { fxPrev = heldCard = null; return; }
   const now = { gameId: state.gameId, phase: state.phase, day: state.day, alive: new Set(state.players.filter(p => p.alive).map(p => p.id)) };
   const prev = fxPrev;
   fxPrev = now;
-  if (!prev || prev.gameId !== now.gameId || !now.gameId) { if (state.club) Club.fx(true); return; } // first look (page load, new game): no replay
+  if (!prev || prev.gameId !== now.gameId || !now.gameId) { heldCard = null; if (state.club) Club.fx(true); return; } // first look (page load, new game): no replay
   for (const id of prev.alive) {
     if (!now.alive.has(id) && !state.settings.family) { diedAt[id] = Date.now(); sfx('death'); }
   }
