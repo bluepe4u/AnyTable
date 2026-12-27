@@ -137,8 +137,10 @@ body.spyfall .spy-mark circle, body.spyfall .spy-mark path { fill: none; stroke:
   .spyfall:not(.dc) .sp-table:has(.sp-seat:nth-child(9)) { min-height: 320px; }
   .spyfall:not(.dc) .sp-table:has(.sp-seat:nth-child(11)) { min-height: 400px; }
   /* In 3D the labels stack upwards above the pawns. */
-  .spyfall:not(.dc) .sp-table.has-3d { min-height: 224px; margin-top: 42px; margin-bottom: -14px; }
-  .spyfall:not(.dc) .sp-table.has-3d:has(.many) { min-height: 310px; }
+  .spyfall:not(.dc) .sp-table.has-3d { min-height: 200px; margin-top: 26px; margin-bottom: -14px; }
+  /* Keep the two far seats side by side at five players, above the question buttons. */
+  .spyfall:not(.dc) .has-3d .sp-seats:not(.many) .sp-tag { max-width: 96px; padding-block: 2px; }
+  .spyfall:not(.dc) .sp-table.has-3d:has(.many) { min-height: 310px; margin-top: 42px; }
 }
 /* a small phone: the buttons matter more than the size of the table */
 /* a short phone: with a small group the names to ask stand above your card; a big one picks at the table as well */
