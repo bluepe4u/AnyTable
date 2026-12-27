@@ -134,7 +134,8 @@ const TycoonPicture = (() => {
   const STEP = 170, LEAP = 800, DICE = 900, READ = 3200; // in ms; as long as in the game, but the viewers read a card for longer
   function tripOf(move, from, rolled) {
     let at = rolled ? DICE : 150, here = from, reads = null;
-    const stops = [[at, middleOf(here)]], to = (ms, i, lift) => { const a = middleOf(here), b = middleOf(i); stops.push([at + ms / 2, a.map((v, k) => (v + b[k]) / 2), lift], [at + ms, b]); at += ms; here = i; };
+    const stops = [[0, middleOf(here)], [at, middleOf(here)]]; // it waits for the dice where it stood
+    const to = (ms, i, lift) => { const a = middleOf(here), b = middleOf(i); stops.push([at + ms / 2, a.map((v, k) => (v + b[k]) / 2), lift], [at + ms, b]); at += ms; here = i; };
     for (const { kind, from: start, to: end, card, deck } of move.way) {
       if (kind === 'draw') {
         reads = { at, card, deck };

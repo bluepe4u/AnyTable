@@ -461,13 +461,13 @@ test('Tycoon: a piece walks before anything comes of its roll, then the streets,
   const steps = await live.evaluate(() => { // a slow machine draws only a few frames of it, so it's played again and stopped after each step
     const squares = [...$('.squares').children].slice(0, 11).map(e => e.getBoundingClientRect()); // the row it starts in
     walk.pause();
-    return [900, 1070, 1240, 1410].map(ms => {
+    return [0, 450, 900, 1070, 1240, 1410].map(ms => {
       walk.currentTime = ms;
       const { x, width } = walk.effect.target.getBoundingClientRect(), middle = x + width / 2;
       return squares.findIndex(r => middle > r.left && middle < r.right);
     });
   });
-  assert.deepEqual(steps, [0, 1, 2, 3], 'it goes from square to square');
+  assert.deepEqual(steps, [0, 0, 0, 1, 2, 3], 'it waits for the dice and goes from square to square');
   await live.evaluate(() => walk.cancel());
   assert.match(await desk(), /^Chocolate Square Price \$70 Rent \$5$/i);
   await picture(live, 'live-tycoon-2-buy');
