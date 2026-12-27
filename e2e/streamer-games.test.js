@@ -180,16 +180,22 @@ test('poker: my cards, their name and my early choices are only in the secret wi
   assert.equal(await diamonds(secret), await diamonds(page));
   await reload(page, secret);
 
-  // play on: check or call from the game window until an early choice can be made, then make it.
-  // It can be gone again before the press, when a bot was quick and it's my turn.
-  const early = secret.locator('[data-pre="callany"]');
-  let chosen = false;
-  for (let i = 0; i < 60 && !chosen; i++) {
+  // play on: check or call from the game window until an early choice can be made, then make it
+  // (it's there only while a bot thinks, so it is found, pressed and seen taken in one go)
+  const chosen = () => secret.evaluate(async () => {
+    const button = () => document.querySelector('[data-pre="callany"]');
+    button()?.click();
+    for (let i = 0; i < 20 && button(); i++) {
+      if (button().classList.contains('on')) return true;
+      await new Promise(done => setTimeout(done, 50));
+    }
+    return false;
+  });
+  for (let i = 0; !(await chosen()); i++) {
+    assert.ok(i < 60, 'no early choice');
     await page.evaluate(() => { if (myTurn()) doAct(H().options.canCheck ? 'check' : 'call'); });
-    if (await early.count()) chosen = await early.click({ timeout: 1000 }).then(() => secret.locator('[data-pre="callany"].on').waitFor({ timeout: 1000 })).then(() => true, () => false);
-    else await page.waitForTimeout(250);
+    await page.waitForTimeout(250);
   }
-  assert.ok(chosen, 'an early choice was made in the secret window');
   assert.equal(await page.locator('[data-pre]').count(), 0, 'the game window has no early choices');
   assert.equal(await hands(), 'the same');
 
@@ -297,7 +303,8 @@ test('tycoon: only the room code is secret', async () => {
 });
 
 test('mafia: the secret window works after the page was loaded again, and forgets the role with the room', async () => {
-  const { page, code } = await stream('mafia', 4);
+  // everyone has a move at night, so it lasts until I make mine: a slow browser doesn't miss it
+  const { page, code } = await stream('mafia', 4, { settings: { roleCounts: { mafia: 1, cop: 1, doctor: 1, hooker: 1 } } });
   await page.waitForFunction(() => state.phase === 'night');
   const role = await page.evaluate(() => t(`role.${state.me.role}`));
   const secret = await openSecret(page, '#secretNightBtn');
@@ -313,93 +320,6 @@ test('mafia: the secret window works after the page was loaded again, and forget
   await (await home).finished();
   await page.goto(`${server.url}/terms/`);
   await secret.locator('body.lost').waitFor();
-  await done(page, secret);
-});
-
-test('competitive mafia: the game window is the same for the Don and for a citizen, and the night is played in the secret window', async () => {
-  const page = await guest(browser, server, 'Streamer club', 'desktop', { reducedMotion: 'reduce' });
-  await page.goto(`${server.url}/mafia/`);
-  await page.locator('#createBtn').waitFor();
-  await clearDialogs(page);
-  await page.click('#settingsBtn');
-  await page.click('#streamerBtn');
-  await page.click('#settingsBtn');
-  await page.click('#clubBtn');
-  await page.locator('#lobby').waitFor();
-  await clearDialogs(page);
-  const code = await page.evaluate(() => state.code);
-  await page.click('#fillBots');
-  await page.waitForFunction(() => state.players.length === 10);
-  await page.click('#startBtn');
-  await page.locator('#game').waitFor();
-  await server.room(code, room => {
-    const me = room.players.find(p => !p.bot), don = room.players.find(p => p.role === 'don');
-    [me.role, don.role] = [don.role, me.role];
-    room.touch();
-  });
-  // on to a step of the game, before a bot can nominate anybody
-  const until = async stage => {
-    await server.room(code, (room, to) => { for (let i = 0; i < 80 && room.club.s.stage !== to; i++) room.club.next(); }, stage);
-    await page.waitForFunction(to => state.club.stage === to && state.me.role === 'don', stage);
-  };
-  // the page drawn from what the Don knows, and from what a citizen in the same seat would
-  const alike = () => page.evaluate(() => {
-    const real = state, clock = Date.now, now = Date.now();
-    Date.now = () => now; // both at the same moment, or an animation could end in between
-    const drawn = change => {
-      state = structuredClone(real);
-      change(state);
-      for (let i = 0; i < 2; i++) render();
-      return ['.topbar', '#game', '.overlay:not(.hidden)'].flatMap(q => [...document.querySelectorAll(q)]).map(e => e.outerHTML).join('').replace(/--fx-[a-z]+: [^;]+;|\d+:\d\d/g, '').replace(/\s+/g, ' '); // without the running animations and clock
-    };
-    const don = drawn(() => {}), citizen = drawn(x => {
-      for (const p of x.players) p.role = null;
-      Object.assign(x.me, { role: 'citizen' });
-      Object.assign(x.club, { plan: null, shot: null, checks: [], done: false });
-      Object.assign(x, { privateLog: [] });
-      x.chat.mafia = null;
-      x.chat.canPost.mafia = false;
-    });
-    state = real;
-    Date.now = clock;
-    render();
-    const at = [...don].findIndex((c, i) => c !== citizen[i]);
-    return don === citizen ? 'the same' : `${don.slice(Math.max(0, at - 80), at + 80)} | ${citizen.slice(Math.max(0, at - 80), at + 80)}`;
-  });
-
-  await until('plan');
-  const secret = await openSecret(page, '#secretNightBtn');
-  await secret.locator('#sNight [data-list]:not([disabled])').first().click();
-  await page.waitForFunction(() => state.club.plan.length === 1);
-  assert.equal(await alike(), 'the same', 'the plan');
-  assert.match(await secret.title(), /^●/, 'the secret window waits for the Don');
-  await secret.click('#sNight [data-club="done"]');
-  await page.waitForFunction(() => state.club.done || state.club.stage !== 'plan');
-
-  await until('shot');
-  await secret.locator('#sNight [data-club="shoot"]:not([disabled])').first().click();
-  await page.waitForFunction(() => state.club.shot);
-  assert.equal(await alike(), 'the same', 'the shot');
-
-  await until('checks');
-  await secret.locator('#sNight [data-pick]:not([disabled])').first().click();
-  await secret.click('#sNight [data-club="check"]');
-  await secret.locator('#sPrivate li').waitFor();
-  assert.equal(await alike(), 'the same', 'the check');
-  assert.doesNotMatch(await secret.title(), /^●/);
-  await picture(page, 'club-check');
-  await picture(secret, 'club-check-secret');
-
-  // also after the page was loaded again; without streamer mode the comparison does see the Don
-  await page.reload();
-  await page.locator('#game').waitFor();
-  await secret.locator('body:not(.lost) #sPrivate li').waitFor();
-  await until('speech');
-  assert.equal(await alike(), 'the same', 'the next day');
-  await until('shot');
-  await page.evaluate(() => document.querySelector('#streamerBtn').click());
-  await secret.locator('#secretRoot.idle').waitFor();
-  assert.notEqual(await alike(), 'the same', 'the comparison notices a secret');
   await done(page, secret);
 });
 

@@ -83,6 +83,9 @@ const gameTitle = game => t(gameInfoOf(game).name);
 const STREAMER_KEY = 'mafia.streamer'; // from when only Mafia had it
 const ROOM_LINK_KEY = 'site.roomLink';
 const streamerOn = () => store.get(STREAMER_KEY) === 'on';
+// a game keeps my role and cards off its page: in streamer mode, and in the little window Discord shows
+// while I read another channel (discord.js)
+const secretsAway = () => streamerOn() || document.body.classList.contains('dc-glance');
 const codeText = code => (streamerOn() ? '••••' : code);
 const roomUrl = (game, search) => gameInfoOf(game).path + (streamerOn() ? '' : `?${search}`);
 const roomLink = (game, search) => `href="${roomUrl(game, search)}" data-room-link="${search}"`;
@@ -236,7 +239,7 @@ function updateTurnAlert(need) {
 
 // ---------- site switcher (top-left menu) ----------
 $('#brandBtn').onclick = e => { e.stopPropagation(); $('#siteMenu').classList.toggle('hidden'); };
-document.addEventListener('pointerdown', e => { if (!e.target.closest('.brand-switch')) $('#siteMenu').classList.add('hidden'); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest?.('.brand-switch')) $('#siteMenu').classList.add('hidden'); }); // in Firefox the target can be the document itself
 
 // ---------- shared windows: profile, admin, gift ----------
 document.body.insertAdjacentHTML('beforeend', `
@@ -370,7 +373,7 @@ function showRecoveryCode(code, key) {
   }
   $('#settingsBtn').innerHTML = COMMON_ICONS.gear;
   $('#settingsBtn').onclick = e => { e.stopPropagation(); menu.classList.toggle('hidden'); };
-  document.addEventListener('pointerdown', e => { if (!e.target.closest('.settings-wrap')) menu.classList.add('hidden'); });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest?.('.settings-wrap')) menu.classList.add('hidden'); });
   $('#rulesBtn').onclick = () => { menu.classList.add('hidden'); openRules(); };
   void top;
 })();

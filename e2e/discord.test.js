@@ -240,7 +240,7 @@ test('leaving goes back to the games, and the group follows to the next one', { 
   // Ben was still choosing: he is taken along
   await Promise.all([ann, ben].map(p => p.game.locator('#lobby').waitFor()));
   for (const p of [ann, ben]) await clearDialogs({ locator: s => p.game.locator(s), waitForTimeout: ms => p.waitForTimeout(ms) });
-  await ann.game.locator('#leaveBtn').click();
+  await ann.game.locator('#homeBtn').click();
   // drawn at once from what Ann knew when she picked the game, then with who sits there now
   await ann.shell.locator('.dc-now', { hasText: 'Ben' }).waitFor();
   await ann.shell.locator('[data-game="cit"]').click();
@@ -307,8 +307,9 @@ test('another Discord account in the same browser does not get the seat of the o
   await ann.addInitScript(() => {
     let io, last;
     const note = s => { const now = s.me && [...s.players, ...s.spectators].find(p => p.id === s.me.id)?.name; if (now && now !== last) held(last = now); };
-    // listening from the moment the page makes its socket
-    Object.defineProperty(window, 'io', { set(v) { io = v; }, get: () => io && ((...args) => io(...args).on('state', note)) });
+    // listening from the moment the page makes its socket. WebKit can run this twice in one window: in the
+    // empty page a frame starts with, and in the real one
+    Object.defineProperty(window, 'io', { configurable: true, set(v) { io = v; }, get: () => io && ((...args) => io(...args).on('state', note)) });
   });
   await ann.opens('Zoe');
   await ann.game.locator('#game').waitFor();

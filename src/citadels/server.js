@@ -196,7 +196,7 @@ function attachCitadels({ io, app, users, api, currentUser, dataDir, codeTaken, 
   // a room as the admin and the "back to my game" button see it
   const summary = room => ({
     game: 'cit', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
-    players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot })), spectators: room.spectators.length,
+    players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot, left: !!p.left })), spectators: room.spectators.length,
   });
 
   return {

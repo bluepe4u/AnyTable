@@ -268,10 +268,11 @@ app.post('/api/login', api(async req => {
 discord.routes({
   app, api, currentUser, bearer, throttle, refreshUser, gameInfo: (game, code) => gameInfo(game, code),
   hasSeat: (game, code, userId) => (otherGame(game) ? otherGame(game).userRooms(userId).some(r => r.code === code) : !!rooms.get(code)?.byUser(userId)),
-  // voice off: Discord has its own, and blocks ours
-  createRoom: game => {
-    if (otherGame(game)) return otherGame(game).create(null, { voice: false });
+  // `rules`: the channel's, from last time. Voice off: Discord has its own, and blocks ours
+  createRoom: (game, rules) => {
+    if (otherGame(game)) return otherGame(game).create(null, { ...rules, voice: false });
     const room = createRoom();
+    for (const k of Object.keys(room.settings)) if (rules && k in rules) room.settings[k] = rules[k];
     room.settings.voice = false;
     return room.code;
   },
@@ -282,7 +283,7 @@ app.get('/api/me', api(req => {
   // coming to the site: the daily bonus in site chips (and the welcome gift on the first visit)
   const daily = users.claimDaily(user);
   users.seen(user);
-  return { user: users.selfProfile(user), daily, mail: mailer.enabled };
+  return { user: users.selfProfile(user), daily: req.discord ? null : daily, mail: mailer.enabled }; // chips are for poker, which isn't in Discord
 }));
 app.post('/api/password', api(req => {
   const token = users.changePassword(currentUser(req), req.body.oldPassword, req.body.newPassword);
@@ -758,7 +759,7 @@ const bots = new Bots({ game: 'mafia', max: MAX_PLAYERS, isOpen: room => rooms.g
 const mono = attachMonopoly({
   io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || spy.has(code) || cit.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
-  onStart: room => { stats.game('mono', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mono', room.settings); },
+  onStart: room => { stats.game('mono', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mono', room.settings); discord.started('mono', room); },
 });
 
 const voiceHub = createVoiceHub(io.of('/'), { strangers });
@@ -767,12 +768,12 @@ const voiceAllowed = room => users.features.voice && room.settings.voice !== fal
 const spy = attachSpyfall({
   io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || cit.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
-  onStart: room => { stats.game('spy', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'spy', room.settings); },
+  onStart: room => { stats.game('spy', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'spy', room.settings); discord.started('spy', room); },
 });
 const cit = attachCitadels({
   io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || mono.has(code) || spy.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
-  onStart: room => { stats.game('cit', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'cit', room.settings); },
+  onStart: room => { stats.game('cit', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'cit', room.settings); discord.started('cit', room); },
 });
 // Poker (Texas hold'em): chips only
 const poker = attachPoker({
@@ -793,7 +794,7 @@ const poker = attachPoker({
 const allSockets = () => [...io.sockets.sockets.values(), ...mono.sockets(), ...spy.sockets(), ...cit.sockets(), ...poker.sockets()];
 const roomSummary = room => ({
   game: 'mafia', code: room.code, phase: room.phase, lastActivity: room.lastActivity,
-  players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot })), spectators: room.spectators.length,
+  players: room.players.map(p => ({ name: p.name, connected: p.connected, bot: !!p.bot, left: !!p.left })), spectators: room.spectators.length,
 });
 
 function newCode() {
@@ -829,7 +830,7 @@ const roomOptions = () => ({
   },
   onRound: (room, day) => noteRound(room, day),
   onClubEnd: (room, results) => (room.tableId ? tables.addScores(room.tableId, results) : null),
-  onStart: room => { stats.game('mafia', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mafia', room.settings); },
+  onStart: room => { stats.game('mafia', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mafia', room.settings); discord.started('mafia', room); },
   features: () => users.features,
 });
 
