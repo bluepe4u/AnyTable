@@ -240,7 +240,7 @@ test('leaving goes back to the games, and the group follows to the next one', { 
   // Ben was still choosing: he is taken along
   await Promise.all([ann, ben].map(p => p.game.locator('#lobby').waitFor()));
   for (const p of [ann, ben]) await clearDialogs({ locator: s => p.game.locator(s), waitForTimeout: ms => p.waitForTimeout(ms) });
-  await ann.game.locator('#leaveBtn').click();
+  await ann.game.locator('#homeBtn').click();
   // drawn at once from what Ann knew when she picked the game, then with who sits there now
   await ann.shell.locator('.dc-now', { hasText: 'Ben' }).waitFor();
   await ann.shell.locator('[data-game="cit"]').click();
@@ -307,8 +307,9 @@ test('another Discord account in the same browser does not get the seat of the o
   await ann.addInitScript(() => {
     let io, last;
     const note = s => { const now = s.me && [...s.players, ...s.spectators].find(p => p.id === s.me.id)?.name; if (now && now !== last) held(last = now); };
-    // listening from the moment the page makes its socket
-    Object.defineProperty(window, 'io', { set(v) { io = v; }, get: () => io && ((...args) => io(...args).on('state', note)) });
+    // listening from the moment the page makes its socket. WebKit can run this twice in one window: in the
+    // empty page a frame starts with, and in the real one
+    Object.defineProperty(window, 'io', { configurable: true, set(v) { io = v; }, get: () => io && ((...args) => io(...args).on('state', note)) });
   });
   await ann.opens('Zoe');
   await ann.game.locator('#game').waitFor();
@@ -318,6 +319,33 @@ test('another Discord account in the same browser does not get the seat of the o
   assert.equal(await ann.inGame(() => state.me.role ?? null), null, "Ann's role stays hers");
   noErrors([ann, cat]);
   await close([ann, cat]);
+});
+
+test('an account is deleted from inside Discord, and only starting again makes a new one', { timeout: 60000 }, async () => {
+  const dora = await player('Dora', 'i-delete-1', { phone: true });
+  const kit = await player('Kit', 'i-delete-1');
+  await dora.shell.locator('[data-game="spy"]').click();
+  await Promise.all([dora, kit].map(p => p.game.locator('#lobby').waitFor()));
+  await clearDialogs({ locator: s => dora.game.locator(s), waitForTimeout: ms => dora.waitForTimeout(ms) });
+  const id = await dora.inGame(() => account.id);
+  await dora.game.locator('#profileBtn').click();
+  await dora.game.locator('[data-ptab="account"]').click();
+  await dora.game.locator('#deleteBtn').click();
+  // there is no password to ask for: the name
+  await dora.game.locator('#deleteForm [name="name"]').fill('Dora');
+  assert.match(await dora.game.locator('#deleteForm').innerText(), /Discord ID/);
+  await dora.game.locator('#deleteForm .danger').click();
+  await dora.shell.locator('#reload', { hasText: 'Start again' }).waitFor();
+  assert.match(await dora.shell.locator('#splash').innerText(), /account is deleted/);
+  assert.deepEqual(await kit.inGame(() => state.players.map(p => p.name)), ['Kit']);
+  await dora.waitForTimeout(5000); // longer than it takes to look for the group's room again
+  assert.equal(await dora.shell.locator('#reload').innerText(), 'Start again', 'still out');
+  await dora.shell.locator('#reload').click();
+  await dora.game.locator('#lobby').waitFor();
+  assert.notEqual(await dora.inGame(() => account.id), id);
+  assert.equal(await dora.inGame(() => account.username), 'Dora', 'the name was free');
+  noErrors([dora, kit]);
+  await close([dora, kit]);
 });
 
 test('saying no to Discord explains why, and trying again works', { timeout: 60000 }, async () => {

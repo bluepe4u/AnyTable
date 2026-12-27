@@ -17,7 +17,7 @@ const Streamer = (() => {
   let win = null; // the secret window, once it's ours
   let fresh = true;
   const isOpen = () => !!(win && !win.closed);
-  const hides = () => streamerOn() && !!cfg && !!cfg.draw && cfg.secrets();
+  const hides = () => secretsAway() && !!cfg && !!cfg.draw && cfg.secrets();
 
   // ---------- the switch ----------
   $('#settingsMenu').insertAdjacentHTML('beforeend', `<div class="set-row"><span data-i18n="streamer.title"></span><button id="streamerBtn" class="icon-btn" type="button">${ICON}</button></div>
@@ -39,6 +39,61 @@ const Streamer = (() => {
     renderActive();
     renderTables();
   };
+
+  // ---------- the stream picture ----------
+  // The better way for whoever has OBS: play here as usual, and the viewers get a page of their own
+  // (public/live/, src/live.js). Only for the games it can draw: Streamer.use({ picture: true }).
+  let picture = { link: '', open: false };
+  $('#streamerBtn').parentNode.insertAdjacentHTML('beforebegin', '<button id="liveOpen" class="set-row set-link hidden" type="button"><span data-i18n="live.title"></span><i class="live-dot"></i></button>');
+  document.body.insertAdjacentHTML('beforeend', `<div id="liveSheet" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="liveTitle">
+    <div class="sheet live-sheet"><div class="sheet-head"><h2 id="liveTitle" data-i18n="live.title"></h2><button id="liveClose" class="ghost small" type="button" data-i18n="ui.close"></button></div>
+    <div class="sheet-body">
+      <p data-i18n="live.lead"></p>
+      <p id="liveState" class="live-state" role="status"><i class="live-dot"></i><span></span></p>
+      <div class="live-acts"><button id="liveCopy" class="primary" type="button" data-i18n="live.copy"></button><a id="liveSee" target="_blank" rel="noopener" data-i18n="live.see"></a></div>
+      <input id="liveLink" class="hidden" readonly>
+      <ol><li data-i18n="live.st1"></li><li data-i18n="live.st2"></li><li data-i18n="live.st3"></li></ol>
+      <p id="liveOff" class="live-note"><span data-i18n="live.modeOn"></span> <button class="small" type="button" data-i18n="live.modeOff"></button></p>
+      <p class="live-note"><span data-i18n="live.private"></span> <button id="liveRenew" class="ghost small" type="button" data-i18n="live.renew"></button></p>
+    </div></div></div>`);
+  const sheet = $('#liveSheet');
+  function paintPicture() {
+    document.body.classList.toggle('on-air', picture.open);
+    $('#liveOpen').classList.toggle('hidden', !(cfg && cfg.picture && account));
+    $('#liveState span').textContent = t(picture.open ? 'live.open' : 'live.closed');
+    $('#liveOff').classList.toggle('hidden', !streamerOn());
+    if (picture.link) $('#liveSee').href = picture.link.replace('#', '&layer-name=Houseruled#'); // its name when it's dragged into OBS
+  }
+  async function ask(fresh) {
+    const r = await api('live', { lang, fresh });
+    if (r.ok) picture = { link: r.link, open: r.open };
+    paintPicture();
+    return r.ok;
+  }
+  $('#liveOpen').onclick = async () => {
+    $('#settingsMenu').classList.add('hidden');
+    $('#liveLink').classList.add('hidden');
+    if (!await ask()) return;
+    sheet.classList.remove('hidden');
+    $('#liveCopy').focus();
+  };
+  const closeSheet = () => sheet.classList.add('hidden');
+  $('#liveClose').onclick = closeSheet;
+  sheet.addEventListener('pointerdown', e => { if (e.target === sheet) closeSheet(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+  $('#liveCopy').onclick = () => navigator.clipboard.writeText(picture.link).then(() => toast(t('live.copied'), 'info'), () => {
+    // no access to the clipboard: the link itself, ready to copy by hand
+    const box = $('#liveLink');
+    box.classList.remove('hidden');
+    box.value = picture.link;
+    box.select();
+  });
+  $('#liveRenew').onclick = async () => { if (await ask(true)) toast(t('live.renewed'), 'info'); };
+  $('#liveOff button').onclick = () => { $('#streamerBtn').click(); paintPicture(); };
+  function listen() {
+    Site.socket.on('connect', () => { picture.open = false; paintPicture(); }); // if it's open, the server says so next
+    Site.socket.on('live', ({ open }) => { picture.open = open; paintPicture(); });
+  }
 
   // ---------- room codes ----------
   // the lobby's code and QR picture; `game` is the name /qr.svg knows it by, none for Mafia
@@ -156,12 +211,14 @@ const Streamer = (() => {
   window.addEventListener('pagehide', () => { if (isOpen()) win.document.body.classList.add('lost'); });
 
   return {
-    use(options) { cfg = options; paint(); },
+    use(options) { cfg = options; paint(); if (cfg.picture) listen(); },
     update() {
       paint();
+      paintPicture();
       if (streamerOn() && location.search.includes('room=')) address(); // the code came with the link
       draw();
     },
+    redraw: () => cfg && cfg.render(), // Discord's little window has come or gone
     hides, open, adopt, draw, parts, note, move, invite, address,
     button: (id = '', cls = '') => `<button class="${cls}" ${id ? `id="${id}"` : ''} type="button" data-secret-open>${esc(t('streamer.openSecret'))}</button>`,
     icon: ICON,

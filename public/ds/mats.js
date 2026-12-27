@@ -8,7 +8,7 @@ const PITCH = 3.95, INK = '#1b1530', BACK = -3.05, NAMES = 2.94; // a mat's back
 const SQUASH = .74, LINE = 1.3; // how flat the camera sees what lies on a mat
 // How large the descriptions are, in scene units, and how far the camera stands. The widths are also in
 // ds.css, which picks the picture. On a phone the camera is far away, so no mat is seen from the side.
-export const KINDS = { phone: { text: .22, dist: 110 }, mid: { text: .32, dist: 32 }, big: { text: .24, dist: 32 } };
+export const KINDS = { phone: { text: .22, dist: 110 }, mid: { text: .32, dist: 32 }, big: { text: .24, dist: 32 }, far: { text: .1, dist: 110 } }; // far: Discord's phones, names only
 export const kind = () => matchMedia('(max-width: 900px)').matches ? 'phone' : matchMedia('(max-width: 1279px)').matches ? 'mid' : 'big';
 
 /** The words on the page, in its language now. */
@@ -42,7 +42,7 @@ export function lay(all, size) {
     let mat = mats[i]; const base = slab(3.72, front - BACK, .36, .62, COLORS[w.id]); base.geometry.translate(0, 0, (front + BACK) / 2);
     if (!mat) {
       const h = hero(w.id); h.position.set(w.id === 'spy' ? -.1 : 0, w.id === 'spy' ? .3 : .36, w.id === 'poker' ? -.75 : -.42); h.scale.setScalar(1.1);
-      base.position.x = (i - 2) * PITCH; base.add(h); scene.add(base); mat = mats[i] = { m: base, h, y: h.position.y };
+      base.position.x = (i - (all.length - 1) / 2) * PITCH; base.add(h); scene.add(base); mat = mats[i] = { m: base, h, y: h.position.y };
     } else { mat.m.geometry.dispose(); mat.m.geometry = base.geometry; }
     drop(mat.m, mat.name); drop(mat.m, mat.text);
     mat.name = decal(3.5, 1.2, 190, (c, W, H) => lettering(c, W, H, w)); mat.name.position.set(0, .366, 2.2);
@@ -51,7 +51,7 @@ export function lay(all, size) {
     Object.assign(mat.text.material, { roughness: 1, envMapIntensity: 0 }); mat.text.position.set(0, .366, NAMES + high / 2);
     mat.m.add(mat.name, mat.text);
   });
-  const w = 2 * PITCH + 1.9; return { box: [[-w, 0, BACK], [w, 1.4, front]], dir: [0, 1.06, 1], dist };
+  const w = (all.length - 1) / 2 * PITCH + 1.9; return { box: [[-w, 0, BACK], [w, 1.4, front]], dir: [0, 1.06, 1], dist };
 }
 /** Two neighbouring points on the front edge, for whoever has to know how far apart the mats are. */
 export const edge = view => [0, PITCH].map(x => new T.Vector3(x, 0, view.box[1][2]));

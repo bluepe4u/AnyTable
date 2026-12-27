@@ -30,6 +30,7 @@ class MemoryKv {
     return n;
   }
 
+  async keys(prefix) { return [...this.map.keys()].filter(k => k.startsWith(prefix) && this.live(k)); }
   sweep() { for (const k of this.map.keys()) this.live(k); }
   async close() {}
 }
@@ -47,6 +48,13 @@ class RedisKv {
   async incr(key, ttlSec) {
     const [n] = await this.client.multi().incr(key).expire(key, ttlSec, 'NX').exec();
     return Number(n);
+  }
+
+  // `prefix`: plain letters and colons (Redis reads * and ? as wildcards)
+  async keys(prefix) {
+    const found = [];
+    for await (const key of this.client.scanIterator({ MATCH: `${prefix}*`, COUNT: 500 })) found.push(key);
+    return found;
   }
 
   async close() { await this.client.quit().catch(() => {}); }

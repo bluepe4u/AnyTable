@@ -36,7 +36,7 @@ process.on('message', ({ id, op, code, body }) => {
 });
 
 // the rooms of the other games, for op 'room'
-const others = [require('../src/spyfall/game').SpyRoom, require('../src/poker/game').PokerRoom, require('../src/citadels/game').CitRoom];
+const others = [require('../src/game').Room, require('../src/spyfall/game').SpyRoom, require('../src/poker/game').PokerRoom, require('../src/citadels/game').CitRoom];
 for (const { prototype } of others) {
   const { touch: changed } = prototype;
   prototype.touch = function () { rooms.set(this.code, this); return changed.call(this); };

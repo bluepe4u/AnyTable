@@ -132,7 +132,7 @@ function leftRoom() {
 const my = () => full.game.me; // my own cards, whatever this window may show
 function seen(s) {
   const g = s.game;
-  if (!streamerOn() || s.phase !== 'playing' || !g || !g.me) return s;
+  if (!secretsAway() || s.phase !== 'playing' || !g || !g.me) return s;
   const known = chars => chars.filter(c => g.revealed.includes(c));
   const me = g.players[s.me.id];
   return { ...s, game: { ...g,
@@ -619,7 +619,8 @@ function fitRow2(row, n) {
   fitRow(row, n, { aspect: 0.92, min: 26, max: 62 });
   row.classList.add('tiny');
 }
-new ResizeObserver(() => { if (state && state.game && !$('#game').classList.contains('hidden')) fitTable(); }).observe(document.body);
+// in the next frame: fitting changes the size it watches, which the browser reports as an error
+new ResizeObserver(() => requestAnimationFrame(() => { if (state && state.game && !$('#game').classList.contains('hidden')) fitTable(); })).observe(document.body);
 fitsScreen.addEventListener('change', () => fitTable());
 
 // ---------- hover card: an opponent's city in detail ----------

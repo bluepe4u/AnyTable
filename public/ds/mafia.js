@@ -82,7 +82,7 @@ function drawSeats(view) {
     if (mark) w.mark.material = markMat(mark);
     if (p.speaking && !w.speaking) { const o = w.obj; go(560, t => { if (w.obj === o && !w.down) o.position.y = TOP + Math.sin(Math.PI * t) * .9; }, ease.lin); }
     w.speaking = p.speaking;
-    w.tag.textContent = p.name;
+    w.tag.textContent = nameInLang(p.name);
     w.tag.className = ['seat-tag', p.me && 'me', !p.alive && 'out', p.speaking && 'now', !p.connected && 'away'].filter(Boolean).join(' ');
   }
   tags.classList.toggle('many', view.players.length > 6);

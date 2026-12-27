@@ -22,6 +22,7 @@ const DISCORD_ORIGINS = ['https://discord.com', 'https://ptb.discord.com', 'http
 const GAMES = { mafia: '/mafia/', spy: '/spy/', mono: '/tycoon/', cit: '/kingdoms/' };
 const GAME_PAGES = new Set(Object.values(GAMES));
 const ROOM_TTL = 24 * 60 * 60; // seconds an Activity remembers its room
+const RULES_TTL = 180 * 24 * 60 * 60; // and a channel its house rules
 // what the page reports about its start, in order: the first byte, the page, the
 // script, the page counting as loaded, first shown on screen, Discord's code, Discord's link, Discord's yes, our sign-in, the styles, the choice of games, a game asked for, a seat in it
 const STEPS = ['byte', 'html', 'script', 'load', 'shown', 'sdk', 'ready', 'code', 'login', 'styles', 'picker', 'game', 'seat', 'gone'];
@@ -47,7 +48,7 @@ const SHELL = (clientId, lang) => `<!doctype html>
     body { overflow: hidden; }
     [hidden] { display: none !important; }
     /* Discord's phone apps say how much their own buttons cover */
-    #splash, #shell, #game { position: fixed; inset: var(--discord-safe-area-inset-top, env(safe-area-inset-top, 0px)) var(--discord-safe-area-inset-right, env(safe-area-inset-right, 0px)) var(--discord-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) var(--discord-safe-area-inset-left, env(safe-area-inset-left, 0px)); }
+    #splash, #shell, #game { width: auto; position: fixed; inset: var(--discord-safe-area-inset-top, env(safe-area-inset-top, 0px)) var(--discord-safe-area-inset-right, env(safe-area-inset-right, 0px)) var(--discord-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) var(--discord-safe-area-inset-left, env(safe-area-inset-left, 0px)); }
     #splash { z-index: 5; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; background: #f7604f; text-align: center; font: 600 17px/1.4 'Golos Text', system-ui, sans-serif; }
     #splash p { margin: 0; min-height: 1.4em; max-width: 26em; text-wrap: balance; }
     .wordmark { width: min(260px, 60vw); height: auto; display: block; } .wordmark .line { color: #ff5a3c; } #splash .line { color: #fff3dc; }
@@ -68,23 +69,12 @@ const SHELL = (clientId, lang) => `<!doctype html>
     #shell .wordmark { margin-bottom: 20px; } #shell .wordmark .line { color: var(--red); }
     #shell h1 { font-size: var(--t-1); margin-top: 0; margin-bottom: 8px; }
     #shell .lead { margin-top: 0; margin-bottom: 20px; }
-    .dc-now { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 18px 20px; margin-bottom: 24px; }
-    .dc-now p { flex: 1 1 200px; margin: 0; font-weight: 700; }
-    .dc-games { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 14px; }
-    .ds .dc-game { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 0 14px; overflow: hidden; border-radius: var(--r-3); background: var(--mat); box-shadow: 0 var(--edge) 0 var(--edge-ink); text-align: left; }
-    .ds .dc-game:hover:not(:disabled) { background: var(--mat); }
-    .ds .dc-game:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 var(--edge-ink); }
-    .ds .dc-game:disabled { background: var(--mat); color: var(--ink); opacity: .55; }
-    .dc-game img { width: 100%; height: clamp(84px, 21vh, 180px); object-fit: cover; object-position: 50% 60%; }
-    .dc-game :is(b, span) { padding-inline: 16px; }
-    .dc-game b { font: 400 clamp(1.05rem, 3vw, 1.5rem)/1.15 var(--title); }
-    .dc-game span { font-size: var(--t-small); font-weight: 600; }
-    @media (min-width: 720px) and (max-height: 620px) { .dc-games { grid-template-columns: repeat(4, 1fr); } }
   </style>
   <script src="/discord.js" defer></script>
   <link rel="later" data-as="sdk" href="/discord-sdk.js">
   <link rel="later" data-as="stylesheet" href="/style.css">
   <link rel="later" data-as="stylesheet" href="/ds/ds.css">
+  <link rel="later" data-as="stylesheet" href="/ds/discord.css">
   <!-- every game needs these next: fetched while the player signs in and chooses -->
   <link rel="later" data-as="prefetch" href="/i18n.js">
   <link rel="later" data-as="prefetch" href="/common.js">
@@ -112,7 +102,7 @@ const PAGE_HEAD = `<style>
 .game-nav, .brand-switch, #siteFooter, #voiceSlot, #gameVoiceSlot, #inviteQr, #shareLink,
 a[href^="/poker/"], [data-rules="poker"], [data-ptab="poker"], #emailForm, #passwordForm,
 .player-section:has(> #recoveryBtn), #logoutBtn { display: none !important; }
-</style><script src="/discord.js"></script>`;
+</style><link rel="stylesheet" href="/ds/discord.css"><script src="/discord.js"></script>`;
 
 // Discord names can hold anything; ours are letters, digits, spaces and _ . -
 function cleanName(...names) {
@@ -135,7 +125,7 @@ function queue() {
   };
 }
 
-const OFF = { enabled: false, pages: (_req, _res, next) => next(), routes() {}, listen() {} };
+const OFF = { enabled: false, pages: (_req, _res, next) => next(), routes() {}, listen() {}, started() {} };
 
 function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalThis.fetch }) {
   const clientId = String(env.DISCORD_CLIENT_ID || '').trim();
@@ -251,6 +241,23 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
     return true;
   }
 
+  // ---------- a channel's house rules: each game's settings as they last played it there ----------
+  // An Activity ends when the last person leaves, so the next one starts from the channel. Its number
+  // is in the Activity's id; we keep only what can't be read back without our secret.
+  const rulesKey = instance => {
+    const [, channel] = /^i-\d+-(gc-\d+-\d+|pc-\d+)$/.exec(instance) || [];
+    return channel ? `discord:rules:${crypto.createHmac('sha256', secret).update(channel).digest('hex')}` : null;
+  };
+  const roomKey = (game, code) => `discord:channel:${game}:${code}`; // whose rules a room's game becomes
+  const rulesAt = async key => JSON.parse((key && await kv().get(key)) || '{}');
+  // a game has begun with these settings
+  async function started(game, { code, settings }) {
+    try {
+      const key = await kv().get(roomKey(game, code));
+      if (key) await kv().set(key, JSON.stringify({ ...await rulesAt(key), [game]: settings }), RULES_TTL);
+    } catch (e) { console.error(`A channel's house rules weren't kept: ${e.message}`); }
+  }
+
   // ---------- the room an Activity's players share ----------
   function routes({ app, api, currentUser, bearer, throttle, gameInfo, hasSeat, createRoom, refreshUser }) {
     const locked = queue();
@@ -265,16 +272,17 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
     };
     // `players`: the people there now (bots are always there). `join`: a room to go straight into;
     // a game everyone has left is one only for those who still have a seat in it. `wait`: whoever
-    // picked this game isn't in yet, and the first one in is the host
+    // picked this game isn't in yet, and the first one in is the host. `kept`: it began with the
+    // channel's house rules
     async function roomOf(instance, user) {
       const saved = JSON.parse((await kv().get(instance.key)) || (await kv().get(instance.old)) || 'null');
       const info = saved && GAMES[saved.game] && gameInfo(saved.game, saved.code);
       if (!info) return null;
-      const { game, code, by, at } = saved;
+      const { game, code, by, at, kept = false } = saved;
       const players = info.players.filter(p => p.connected && !p.bot).map(p => p.name);
       const join = info.phase === 'lobby' || players.length > 0 || (info.phase !== 'ended' && hasSeat(game, code, user.id));
       const wait = !!by && by !== user.id && !players.length && Date.now() - at < HOST_FIRST;
-      return { game, code, path: GAMES[game], phase: info.phase, players, join, wait };
+      return { game, code, path: GAMES[game], phase: info.phase, players, seats: info.players.filter(p => !p.bot && !p.left).length, join, wait, kept };
     }
     const running = room => !['lobby', 'ended'].includes(room.phase) && room.players.length > 0;
 
@@ -320,13 +328,16 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
         const now = await roomOf(instance, user);
         if (now && now.code !== (req.body.was || null)) return { room: now };
         if (now && running(now)) throw new GameError('err.tableBusy');
-        await kv().set(instance.key, JSON.stringify({ game, code: createRoom(game), by: user.id, at: Date.now() }), ROOM_TTL);
+        const channel = rulesKey(req.body.instance), rules = (await rulesAt(channel))[game];
+        const code = createRoom(game, rules);
+        if (channel) await kv().set(roomKey(game, code), channel, ROOM_TTL);
+        await kv().set(instance.key, JSON.stringify({ game, code, by: user.id, at: Date.now(), kept: !!rules }), ROOM_TTL);
         return { room: await roomOf(instance, user) };
       });
     }));
   }
 
-  return { enabled: true, pages, routes, listen };
+  return { enabled: true, pages, routes, listen, started };
 }
 
 module.exports = { createDiscord, cleanName };

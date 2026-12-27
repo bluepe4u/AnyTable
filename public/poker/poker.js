@@ -684,7 +684,7 @@ function updateSeat(el, pid, pos, i, { h, newHand, hl, eq, r, paid, winners, hel
   }
   const name = el.querySelector('.pk-name');
   name.className = `pk-name ${nameCls(p.cos)}`;
-  name.textContent = p.name;
+  name.textContent = nameInLang(p.name);
   // the stack: counts as chips go in or come back
   const stackEl = el.querySelector('.pk-stack');
   const allIn = dealt && h.allIn[pid] && h.stage !== 'done';

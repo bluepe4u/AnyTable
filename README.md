@@ -110,6 +110,13 @@ before emails existed keep working without one and can add it in the profile. On
 register with it to become the admin (the email is optional for that one). Invites still work as
 links that seat a newcomer at a table.
 
+**Deleting an account:** at the bottom of the player's profile, also inside Discord, or in the admin panel
+(Users) for someone who writes in. It asks for the password, or for the name where there is none, and
+can't be undone. `src/forget.js` says what goes and what stays: finished games stay for the others with
+"Deleted player" as the name. Backups made before still have the account for up to 14 days, so after
+restoring one, delete the accounts again that were deleted since (`journalctl -u mafia | grep
+'Account deleted'` lists their ids).
+
 **Email** (confirming addresses, password reset links): add an SMTP account from any provider to
 `/etc/mafia.env`, then `systemctl restart mafia`:
 
@@ -136,6 +143,14 @@ DISCORD_CLIENT_SECRET=...
 Without both, `/discord/` doesn't exist. How it works is at the top of `src/discord.js`. The log says how
 long each start took, step by step and without names: `journalctl -u mafia | grep Discord`. Discord puts
 its own security header in place of ours, so test any idea that needs one of our headers there.
+
+Discord shows the games in a small wide box, so their pages look different there: `public/ds/discord.css`
+holds everything that differs, and `public/discord.js` draws the choice of games. On a computer a page is
+always laid out about 1320 by 740 and scaled to the box; a small box gets the layout of a phone held
+sideways; a phone gets the page as it is. After a change to a game's page look at it in Discord's sizes
+too: `node tools/rehearsal/run.js tycoon,laptop` plays a visit and takes pictures
+(`tools/rehearsal/README.md`). A channel's house rules are kept for 180 days, under a key that can't be
+read back.
 
 **Storage:** everything lives in one SQLite database, `/var/lib/mafia/site.db` (Node's built-in
 `node:sqlite`, `src/db.js`): each record is one row, and saving writes only what changed. On the
@@ -187,7 +202,8 @@ Room codes are masked, have no QR picture and stay out of links and the address 
 know is in a separate "secret window" that you keep out of the stream capture, and so are the moves
 that would give it away:
 - Mafia: role, teammates, night moves, results, secret chats, and where the Mafia's night voices play.
-  The game window looks the same whatever your role, with the night blurred.
+  The game window looks the same whatever your role, with the night blurred. Competitive Mafia too: the
+  Don's list, the shot, and the checks with their answers.
 - Find the spy: your card, the places you cross out, naming the place, and the final vote.
 - Poker: your cards, the name of your hand and the choices you make before your turn.
 - Kingdoms: your character, your hand, the cards you draw, and building from your hand.
@@ -196,6 +212,18 @@ that would give it away:
 The switch, the codes and the window are in `public/streamer.js`. A game page keeps what the server sent
 in `full` and draws `state = seen(full)`, a copy without the player's secrets. The window finds the game
 page again after a reload (`public/secret.js`).
+
+**Stream picture (Mafia, gear menu):** for streamers with OBS or a similar program. They play in the
+normal page, and the viewers get a page of their own, `/live/`, added once as a browser source
+(1920 x 1080). It shows the table, who speaks, the votes, what happened so far and, at the end, the
+roles; the bottom right corner is free for a camera. The link is private to the account, follows it from
+room to room, and can be replaced in the same window. In a competitive game a vote is shown once its call
+is over, as at the table.
+- `src/live.js` lists what a picture may hold, and the link takes no moves: no room code, chat, role or
+  night move ever reaches it. A new game needs a view of its own there and `picture: true` in its
+  `Streamer.use()`.
+- `public/live/` draws it. OBS 30 has Chromium 103, so newer CSS and JavaScript don't work there, and OBS
+  makes the page's `body` see-through.
 
 ## Магнат (Tycoon)
 
@@ -352,6 +380,34 @@ Default counts by player count (host can override in the lobby):
 
 **Win:** Town wins when no Mafia remain; Mafia wins when they are at least as many as the town.
 
+### Competitive Mafia
+
+A second mode of the same room (Casual / Competitive in the lobby, or "Competitive table for ten" on
+the Mafia page): the strict game clubs play, for exactly ten, by voice. The site is the judge and the
+host has no say once it runs. Empty seats can be filled with bots.
+
+- **Roles:** six citizens, the Sheriff, the Don and two Mafia. Seats and roles are drawn, and roles stay
+  hidden until the end.
+- **First night:** everyone looks at their role, then the Mafia talk for a minute, once, and the Don can
+  leave them a list of up to five targets. Nobody is shot or checked.
+- **Day:** a minute of speech each, one nomination per speech, then a vote in the order of nomination.
+  A vote is final, and whoever doesn't vote votes for the last name. One nomination on day 1 means no
+  vote. After a tie the tied speak for 30 seconds and there's a second vote; the same tie again
+  asks whether all of them leave.
+- **Night:** the Mafia pick blind and only the same pick by all of them kills; then the Don looks for
+  the Sheriff and the Sheriff for the Mafia. Three nights in a row with nobody leaving is a draw.
+  Teammates and past checks are only on the role card, while it's held. Outside a player's own night
+  step, a glance at their page doesn't tell their side.
+- **Order:** only the speaker is heard. Cutting in gives five seconds and a foul; the third foul costs the
+  next speech and there is no fourth. More than half of the living can remove a player, which costs
+  the table a vote. A lost connection ends a turn after 15 seconds and the game after two minutes.
+- **Points:** 1 for a win, and the first one killed names three suspects for ¼ (two right) or ½ (three).
+  A saved table adds up its games into standings. Games with bots don't count.
+
+`src/mafia-club.js` holds the rules and every clock (`SECONDS`; no I/O, tested in
+`test/mafia-club.test.js`), run by the room in `src/game.js`; `public/club.js` draws the judge's card and
+the score sheet. Who may be heard goes through `Room.floor()` and is kept by the players' browsers.
+
 ## Structure
 
 - `src/game.js` — game rules and state (no I/O), unit-tested in `test/`
@@ -373,6 +429,8 @@ Default counts by player count (host can override in the lobby):
   holds what all the games share: login, avatars and cosmetics, sounds and turn alerts, the profile
   window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, gifts, renames,
   password resets), gifts and the "back to my game" banner
+- `src/forget.js` — deleting an account: every place that keeps something about a player, and what
+  becomes of it there
 - `src/assets.js` — how a page gets to the browser fast. While sending, it puts a version on the address
   of every file a page, a style or a script names (`/ds/ds.css?v=…`), so browsers keep the file for
   good and a changed one has a new address; it sends scripts, styles and models compressed; and it

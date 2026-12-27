@@ -181,12 +181,21 @@ test('poker: my cards, their name and my early choices are only in the secret wi
   await reload(page, secret);
 
   // play on: check or call from the game window until an early choice can be made, then make it
-  for (let i = 0; i < 60 && !(await secret.locator('[data-pre]').count()); i++) {
+  // (it's there only while a bot thinks, so it is found, pressed and seen taken in one go)
+  const chosen = () => secret.evaluate(async () => {
+    const button = () => document.querySelector('[data-pre="callany"]');
+    button()?.click();
+    for (let i = 0; i < 20 && button(); i++) {
+      if (button().classList.contains('on')) return true;
+      await new Promise(done => setTimeout(done, 50));
+    }
+    return false;
+  });
+  for (let i = 0; !(await chosen()); i++) {
+    assert.ok(i < 60, 'no early choice');
     await page.evaluate(() => { if (myTurn()) doAct(H().options.canCheck ? 'check' : 'call'); });
     await page.waitForTimeout(250);
   }
-  await secret.locator('[data-pre="callany"]').click();
-  await secret.locator('[data-pre="callany"].on').waitFor();
   assert.equal(await page.locator('[data-pre]').count(), 0, 'the game window has no early choices');
   assert.equal(await hands(), 'the same');
 
@@ -294,7 +303,8 @@ test('tycoon: only the room code is secret', async () => {
 });
 
 test('mafia: the secret window works after the page was loaded again, and forgets the role with the room', async () => {
-  const { page, code } = await stream('mafia', 4);
+  // everyone has a move at night, so it lasts until I make mine: a slow browser doesn't miss it
+  const { page, code } = await stream('mafia', 4, { settings: { roleCounts: { mafia: 1, cop: 1, doctor: 1, hooker: 1 } } });
   await page.waitForFunction(() => state.phase === 'night');
   const role = await page.evaluate(() => t(`role.${state.me.role}`));
   const secret = await openSecret(page, '#secretNightBtn');

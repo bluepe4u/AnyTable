@@ -68,7 +68,7 @@ async function site(t, { fetch = discordSays(), env: e = env } = {}) {
     refreshUser: id => refreshed.push(id),
     gameInfo: (game, code) => rooms.get(`${game}:${code}`) || null,
     hasSeat: (game, code, userId) => !!rooms.get(`${game}:${code}`)?.seats?.includes(userId),
-    createRoom: game => { const code = `R${rooms.size}`; rooms.set(`${game}:${code}`, { phase: 'lobby', players: [] }); return code; },
+    createRoom: (game, rules) => { const code = `R${rooms.size}`; rooms.set(`${game}:${code}`, { phase: 'lobby', players: [], rules }); return code; },
   });
   const server = http.createServer(app);
   discord.listen(server);
@@ -80,7 +80,7 @@ async function site(t, { fetch = discordSays(), env: e = env } = {}) {
     method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   })).json();
-  return { users, rooms, refreshed, kv, get, call };
+  return { users, rooms, refreshed, kv, get, call, started: discord.started };
 }
 
 test('without its keys Discord is off, and the site answers as before', async t => {
@@ -140,6 +140,19 @@ test('a Discord account gets one account here, whatever it is called later', asy
   assert.notStrictEqual(other.user.id, first.user.id);
   assert.notStrictEqual(other.token, first.token);
   assert.throws(() => users.login('Dana 2', ''), /err\.badLogin/, 'no password opens it');
+});
+
+test('after deleting their account the same Discord player starts afresh', async t => {
+  const { users, call } = await site(t);
+  const first = await call('login', null, { code: 'code-444444444444444444-Anna' });
+  users.users[first.user.id].chips = 5;
+  users.remove(users.users[first.user.id]);
+  assert.strictEqual(users.byToken(first.token), null);
+  const again = await call('login', null, { code: 'code-444444444444444444-Anna' });
+  assert.notStrictEqual(again.user.id, first.user.id);
+  assert.strictEqual(again.user.username, 'Anna', 'the name was free again');
+  assert.notStrictEqual(users.users[again.user.id].chips, 5);
+  assert.deepStrictEqual(Object.values(users.users).map(u => u.discordId), ['444444444444444444']);
 });
 
 test('no account without a yes from Discord', async t => {
@@ -228,7 +241,7 @@ test('an Activity shares one room, also when two people pick at once', async t =
   const [a, b] = await Promise.all([call('room', token, { instance, game: 'mafia' }), call('room', eve, { instance, game: 'spy' })]);
   assert.strictEqual(a.room.code, b.room.code);
   assert.strictEqual(rooms.size, 1);
-  assert.ok(![...kv.map.keys()].some(k => /5678|9012/.test(k) && !/^discord:room:[0-9a-f]{64}$/.test(k)), "the server's and the channel's numbers are not kept");
+  assert.ok(![...kv.map.keys()].some(k => /5678|9012/.test(k) && !/^discord:(room|rules):[0-9a-f]{64}$/.test(k)), "the server's and the channel's numbers are not kept");
   assert.strictEqual((await call(`room?instance=${instance}`, eve)).room.code, a.room.code);
   assert.strictEqual((await call('login', null, { code: 'code-222222222222222222-Eve', instance })).room.code, a.room.code, 'the sign-in already tells');
   assert.deepStrictEqual(await Promise.all([token, eve].map(async who => (await call(`room?instance=${instance}`, who)).room.wait)), [false, true], 'whoever picked the game sits down first and is the host');
@@ -239,11 +252,15 @@ test('an Activity shares one room, also when two people pick at once', async t =
   live.phase = 'night';
   live.players = [{ name: 'Dana', connected: true }, { name: 'Eve', connected: false }];
   assert.deepStrictEqual((await call(`room?instance=${instance}`, eve)).room.players, ['Dana']);
+  assert.strictEqual((await call(`room?instance=${instance}`, eve)).room.seats, 2, 'Eve still has her seat');
   const pick = { instance, game: 'mono', was: a.room.code };
   assert.strictEqual((await call('room', eve, pick)).error, 'err.tableBusy');
   live.players[0].connected = false;
   live.players.push({ name: 'Bot Anna', connected: true, bot: true }); // bots don't hold a table
   const seen = async who => (await call(`room?instance=${instance}`, who)).room;
+  assert.strictEqual((await seen(eve)).seats, 2, 'bots are not counted');
+  live.players[1].left = true;
+  assert.strictEqual((await seen(eve)).seats, 1, 'nor who left for good');
   assert.deepStrictEqual([(await seen(eve)).players, (await seen(eve)).join], [[], false], 'a game nobody is in is not opened by itself');
   live.seats = [Object.values(users.users).find(u => u.username === 'Dana').id];
   assert.strictEqual((await seen(token)).join, true, 'but Dana, back after a reload, goes to her seat');
@@ -254,6 +271,27 @@ test('an Activity shares one room, also when two people pick at once', async t =
   assert.strictEqual((await call('room', token, { instance, game: 'cit', was: a.room.code })).room.code, next.code);
   rooms.clear();
   assert.strictEqual((await call(`room?instance=${instance}`, token)).room, null, 'a room that is gone is forgotten');
+});
+
+test("a channel gets its house rules back in its next Activity, another channel doesn't", async t => {
+  const { rooms, kv, call, started } = await site(t);
+  const { token } = await call('login', null, { code: 'code-111111111111111111-Dana' });
+  const pick = async (instance, game, was) => (await call('room', token, { instance, game, was })).room;
+  const rules = room => rooms.get(`${room.game}:${room.code}`).rules;
+  const first = await pick('i-1-gc-5678-9012', 'mono');
+  assert.deepStrictEqual([first.kept, rules(first)], [false, undefined]);
+  await started('mono', { code: first.code, settings: { startCash: 2000 } });
+  await started('mono', { code: 'WEB1', settings: { startCash: 1 } }); // a room of the website
+  // a new Activity in the same channel, and another game there
+  const again = await pick('i-2-gc-5678-9012', 'mono');
+  assert.deepStrictEqual([again.kept, rules(again)], [true, { startCash: 2000 }]);
+  const other = await pick('i-2-gc-5678-9012', 'spy', again.code);
+  assert.deepStrictEqual([other.kept, rules(other)], [false, undefined]);
+  await started('spy', { code: other.code, settings: { rounds: 3 } });
+  assert.deepStrictEqual(rules(await pick('i-3-gc-5678-9012', 'mono')), { startCash: 2000 }, 'each game keeps its own');
+  assert.strictEqual((await pick('i-4-gc-5678-9013', 'mono')).kept, false);
+  assert.strictEqual((await pick('i-odd-instance', 'mono')).kept, false);
+  assert.ok(![...kv.map].some(e => /gc-|"?5678-9012/.test(JSON.stringify(e))), "the channel's number is not kept");
 });
 
 test('an Activity that was open before its id was hashed keeps its table', async t => {

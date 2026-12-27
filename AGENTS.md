@@ -85,6 +85,7 @@ For reviewing a PR, whoever wrote it. Report what would hurt players or the live
 
 - a game can stall, lose a turn or chips, or break when a player leaves or reconnects;
 - secrets reach the wrong browser (roles, cards, server seeds, private tables, another account's data);
+- something new the site saves about a player outlives their account (`src/forget.js` has to remove it);
 - saved rooms or accounts from the version now live no longer load;
 - text shown to players lacks English or Russian, or the layout breaks on a phone;
 - the PR changes files outside its claim.
