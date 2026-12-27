@@ -207,7 +207,7 @@ for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['s
       if (room.g?.players?.[room.g.order[0]]?.city) {
         room.g.crown = room.g.firstComplete = room.g.order[0];
         room.players.find(p => p.id === room.g.order[0]).name = 'Maximilian the Great';
-        room.g.order.forEach((id, i) => { room.gp(id).city = city.slice(0, i < 4 ? 7 : 6); room.g.who[room.g.chars[i]] = id; });
+        room.g.order.forEach((id, i) => { room.gp(id).city = city.slice(0, i < 4 ? 7 : 6); room.gp(id).hand = i ? [] : ['secretVault.0']; room.g.who[room.g.chars[i]] = id; });
       }
       if (room.finishByRounds) room.finishByRounds();
       else if (room.g?.round) { room.g.roundN = room.settings.rounds; room.endGame(); }
