@@ -386,7 +386,7 @@ test('Kingdoms: the cities grow, nobody\u2019s hand or character is there before
   await closed(['witch', 'king']);
   assert.equal(await text('#heroes .mark'), 'bewitched');
   assert.equal(await mat(me).locator('.crown').count(), 1);
-  await page.waitForFunction(() => state.game.turn.pid === state.me.id && state.game.turn.stage === 'gather');
+  await page.waitForFunction(() => state.game.turn?.pid === state.me.id && state.game.turn.stage === 'gather');
   await page.evaluate(() => send('gather', { choice: 'gold' }));
   await page.evaluate(() => send('build', { card: 'castle.1' }));
   await mat(me).locator('.place').waitFor();
