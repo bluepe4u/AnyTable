@@ -118,6 +118,19 @@ Without `SMTP_URL` the messages are printed to the log instead (`journalctl -u m
 work once, for 30 minutes; `PUBLIC_URL` (set by the installer) is the address the links point to.
 Signing up, logging in and reset requests are rate-limited per address. Old recovery codes keep working.
 
+**Discord** (optional): the games also open inside Discord as an Activity. Players sign in with their
+Discord account, and everyone in the same Activity shares a room. In Discord's developer portal the app
+needs any OAuth2 redirect (`https://127.0.0.1` will do; it's never used), Activities switched on, and the
+root URL mapping `/` pointing at `<your domain>/discord`. Then in `/etc/mafia.env`, followed by
+`systemctl restart mafia`:
+
+```
+DISCORD_CLIENT_ID=...
+DISCORD_CLIENT_SECRET=...
+```
+
+Without both, `/discord/` doesn't exist. How it works is at the top of `src/discord.js`.
+
 **Storage:** everything lives in one SQLite database, `/var/lib/mafia/site.db` (Node's built-in
 `node:sqlite`, `src/db.js`): each record is one row, and saving writes only what changed. On the
 first start after the update the old JSON files are imported once and renamed to `*.json.migrated`.
@@ -295,19 +308,19 @@ house rules sheet: Witch, Thief, Magician, King, Abbot, Merchant, Architect, Dip
 
 ## Rules as implemented
 
-**Roles:** Citizen, Mafia, Cop, Doctor, Hooker (Cop/Doctor/Hooker are on the town side).
+**Roles:** Citizen, Mafia, Cop, Doctor, Singer (Cop/Doctor/Singer are on the town side; the Singer is `hooker` in the code).
 Default counts by player count (host can override in the lobby):
 
-| Players | Mafia | Cop | Doctor | Hooker |
+| Players | Mafia | Cop | Doctor | Singer |
 |---|---|---|---|---|
 | 4 | 1 | 1 | – | – |
-| 5 | 1 | 1 | 1 | – |
-| 6–8 | 2 | 1 | 1 | – |
-| 9–11 | 3 | 1 | 1 | 1 |
-| 12 | 4 | 1 | 1 | 1 |
+| 5–7 | 1 | 1 | 1 | – |
+| 8 | 2 | 1 | 1 | – |
+| 9–11 | 2 | 1 | 1 | 1 |
+| 12 | 3 | 1 | 1 | 1 |
 
 **Night** (game starts with Night 1; the host can turn off the Mafia kill on Night 1 so the Mafia only meet — other roles still act). All night roles pick a target at the same time; the night resolves once all have picked (or the host forces it):
-1. **Hooker** visits a player — that player's night action is cancelled. Visiting any Mafia member cancels the Mafia kill for that night, even when several Mafia are alive.
+1. **Singer** visits a player — that player's night action is cancelled. Visiting any Mafia member cancels the Mafia kill for that night, even when several Mafia are alive.
 2. **Mafia** each pick a target or "nobody" (they see each other's picks). Most votes wins; a tie or a "nobody" majority means no kill.
 3. **Doctor** protects a player or nobody: never the same player two nights in a row, and themself only once per game (a blocked attempt still counts).
 4. **Cop** learns whether their target is Mafia (private note).

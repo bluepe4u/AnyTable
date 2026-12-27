@@ -61,9 +61,10 @@ function shuffle(arr, rng = Math.random) {
   return a;
 }
 
+// One Mafia member for every four players. With one in three the town loses most games.
 function defaultRoleCounts(n) {
   return {
-    mafia: n >= 6 ? Math.floor(n / 3) : 1,
+    mafia: Math.max(1, Math.floor(n / 4)),
     cop: n >= 4 ? 1 : 0,
     doctor: n >= 5 ? 1 : 0,
     hooker: n > 8 ? 1 : 0,
@@ -545,7 +546,7 @@ class Room {
     const actors = this.actorsForNight();
     const actionOf = role => actors.filter(a => a.role === role && a.id in this.nightActions);
 
-    // 1. Hooker blocks
+    // 1. Hooker blocks (players see this role as the Singer in English)
     const blocked = new Set();
     for (const h of actionOf(ROLES.HOOKER)) {
       const t = this.nightActions[h.id];

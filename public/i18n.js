@@ -19,12 +19,12 @@ const DICT = {
     'role.mafia': 'Mafia',
     'role.cop': 'Cop',
     'role.doctor': 'Doctor',
-    'role.hooker': 'Hooker',
+    'role.hooker': 'Singer',
     'blurb.citizen': 'Find the Mafia and vote them out during the day.',
     'blurb.mafia': 'Each night, agree with your fellow Mafia on someone to kill. Outnumber the town to win.',
     'blurb.cop': 'Each night, check one player and learn whether they are Mafia.',
     'blurb.doctor': 'Each night, protect one player from being killed, or nobody. Never the same player two nights in a row, and yourself only once per game.',
-    'blurb.hooker': 'Each night, visit one player. Their night action is cancelled — and if you visit any Mafia member, nobody is killed that night.',
+    'blurb.hooker': 'Each night, visit one player and sing them to sleep. Their night action is cancelled — and if you visit any Mafia member, nobody is killed that night.',
 
     'ui.language': 'Language',
     'ui.watch': 'Watch',
@@ -921,7 +921,7 @@ The town wins when every Mafia member is out. The Mafia wins when there are as m
 - Mafia — knows the other Mafia members; together they pick a victim each night (or nobody).
 - Cop — checks one player each night and learns whether they are Mafia.
 - Doctor — saves one player each night (or nobody); not the same player two nights in a row, and themselves only once per game.
-- Hooker — visits one player each night and cancels their move; visiting any Mafia member means nobody dies that night.
+- Singer — visits one player each night and sings them to sleep, which cancels their move; visiting any Mafia member means nobody dies that night.
 
 ## A round
 Night: everyone with a role makes a move on their screen, in secret. Morning: the app announces who died. Day: each living player speaks in turn (the timer is on screen), then everyone votes — for a player or to skip.
@@ -1108,7 +1108,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'recap.mafia': 'Mafia ({names}) targeted {target}',
     'recap.doctor': '{actor} (Doctor) protected {target}',
     'recap.cop': '{actor} (Cop) checked {target}: {result}',
-    'recap.hooker': '{actor} (Hooker) visited {target}',
+    'recap.hooker': '{actor} (Singer) visited {target}',
     'recap.blocked': 'blocked',
     'recap.killed': '{name} was killed.',
     'recap.saved': 'The Doctor saved {name}.',
@@ -1167,7 +1167,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'phase.vote': 'Day {n} · Vote',
     'phase.ended': 'Game over',
 
-    'sum.roles': p => `Roles${p.auto ? ' (auto)' : ''}: ${p.mafia} Mafia, ${p.cop} Cop, ${p.doctor} Doctor, ${p.hooker} Hooker, ${p.citizen} Citizen`,
+    'sum.roles': p => `Roles${p.auto ? ' (auto)' : ''}: ${p.mafia} Mafia, ${p.cop} Cop, ${p.doctor} Doctor, ${p.hooker} Singer, ${p.citizen} Citizen`,
     'sum.speech': '{s} seconds per speech',
     'sum.firstNightKill': 'Mafia kill on the first night',
     'sum.noFirstNightKill': 'No kill on the first night (Mafia only meet)',
@@ -1244,7 +1244,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'log.gameBegun': 'The game has begun. Roles have been dealt.',
     'log.nightFalls': 'Night {n} falls. The town sleeps.',
     'log.nightFallsNoKill': 'Night {n} falls. The Mafia meet each other — there is no kill tonight.',
-    'log.hookerVisited': 'You were visited by the Hooker last night. Any night action you took had no effect.',
+    'log.hookerVisited': 'The Singer visited you last night and sang you to sleep. Any night action you took had no effect.',
     'log.copResult': p => `Your investigation: ${p.name} is ${p.mafia ? 'MAFIA' : 'NOT Mafia'}.`,
     'log.morningKilled': p => `Morning ${p.n}: ${p.name} was killed during the night${p.role ? ` — they were ${t('role.' + p.role)}` : ''}.`,
     'log.morningNobody': 'Morning {n}: nobody died last night.',
@@ -1267,7 +1267,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'err.settingsLobbyOnly': 'Settings can only change in the lobby',
     'err.speechRange': 'Speech time must be {min}–{max} seconds',
     'err.invalidCount': p => `Invalid count for ${t('role.' + p.role)}`,
-    'err.singleRoles': 'Cop, Doctor and Hooker are limited to one each',
+    'err.singleRoles': 'Cop, Doctor and Singer are limited to one each',
     'err.needMafia': 'Need at least one Mafia',
     'err.tooManyRoles': 'More roles than players',
     'err.mafiaTooMany': 'Mafia must be fewer than half of the players',
@@ -1386,7 +1386,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.mafia.f1t": "Voice with night channels",
     "gp.mafia.f1": "Talk in the built-in voice chat; at night the mafia hears only each other.",
     "gp.mafia.f2t": "Classic roles, balanced",
-    "gp.mafia.f2": "Citizens, mafia, cop, doctor and hooker, in a set that fits your group.",
+    "gp.mafia.f2": "Citizens, mafia, cop, doctor and singer, in a set that fits your group.",
     "gp.mafia.f3t": "The whole story after",
     "gp.mafia.f3": "The recap shows every role and every night move.",
     "gp.poker.fact.players": "2–9",
