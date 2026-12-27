@@ -91,6 +91,10 @@ added once on start and then edited in the admin panel like any other. Set `INDE
 letters/digits) in `/etc/mafia.env` to have Bing, Yandex and others notified the moment an article is
 published. To see search traffic, verify the domain in Google Search Console and Yandex Webmaster
 (a DNS TXT record) and submit `https://houseruled.com/sitemap.xml` there.
+`npm test` checks the articles in `content/blog` for filler text and compares their numbers with the
+games' rules; `node tools/blog/check.js` lists the problems with their lines. The numbers themselves come
+from the simulations next to it (`mafia-odds.js`, `house-rules.js`, `poker-night.js`).
+`tools/blog/STYLE.md` says how the articles are written and in what order to work.
 
 **Fonts** are served from the site itself (`public/fonts`, SIL Open Font License), each with Latin
 and Cyrillic: Geist and Geist Mono for text, Oranienbaum for headings (Cormorant for their italics),
