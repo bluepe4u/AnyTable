@@ -1338,16 +1338,20 @@ async function renderAdminBlog() {
 
 // visits per day (no cookies: see src/stats.js), where people come from, games started, script errors
 async function renderAdminStats() {
-  const res = await api('admin/stats');
-  if (!res.ok || adminTab !== 'stats') return;
+  const [res, fb] = await Promise.all([api('admin/stats'), api('admin/feedback')]);
+  if (!res.ok || !fb.ok || adminTab !== 'stats') return;
   const st = res.stats;
   const max = Math.max(1, ...st.days.map(d => d.views));
   const list = (rows, label = x => esc(x)) => (rows.length ? `<ul class="admin-stat-list">${rows.map(([k, n]) => `<li><span>${label(k)}</span><b>${n}</b></li>`).join('')}</ul>` : `<p class="muted small-text">${esc(t('admin.stats.none'))}</p>`);
+  const starsOf = ({ game, bots }) => esc(gameName(game) + (bots ? `, ${t('admin.stats.withBots')}` : ''));
   $('#adminBody').innerHTML = `
     <section class="player-section"><h3>${esc(t('admin.stats.days'))}</h3>
       <div class="admin-chart">${st.days.map(d => `<div class="admin-bar" title="${d.day}: ${esc(t('admin.stats.views'))} ${d.views} · ${esc(t('admin.stats.visitors'))} ${d.visitors} · ${esc(t('admin.stats.games'))} ${d.games}">
         <i style="height:${Math.round((d.views / max) * 100)}%"></i><em style="height:${Math.round((d.visitors / max) * 100)}%"></em><span>${d.day.slice(8)}</span></div>`).join('')}</div>
       <p class="muted small-text">${esc(t('admin.stats.legend'))} · ${esc(t('admin.stats.total', { v: st.days.reduce((a, d) => a + d.visitors, 0), g: st.days.reduce((a, d) => a + d.games, 0) }))}</p>
+    </section>
+    <section class="player-section"><h3>${esc(t('admin.stats.stars'))}</h3>${list(fb.games.map(g => [g, `${g.stars.toFixed(1)} ★ · ${g.count}`]), starsOf)}
+      ${fb.lines.length ? `<h3>${esc(t('admin.stats.lines'))}</h3><ul class="admin-errors">${fb.lines.map(a => `<li><b>${esc(a.line)}</b><span class="muted small-text">${'★'.repeat(a.stars)}${'☆'.repeat(5 - a.stars)} · ${starsOf(a)} · ${esc(fmtNightDate(a.at))}</span></li>`).join('')}</ul>` : ''}
     </section>
     <section class="player-section"><h3>${esc(t('admin.stats.pages'))}</h3>${list(st.pages)}</section>
     <section class="player-section"><h3>${esc(t('admin.stats.refs'))}</h3>${list(st.refs)}</section>

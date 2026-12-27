@@ -21,6 +21,7 @@ const { TableStore } = require('./src/tables');
 const { Archive } = require('./src/archive');
 const { createVoiceHub, iceServers } = require('./src/voice');
 const { Stats } = require('./src/stats');
+const { Feedback } = require('./src/feedback');
 const { roomStore } = require('./src/db');
 const { createKv, MemoryKv, limit } = require('./src/kv');
 const { createMailer } = require('./src/mail');
@@ -48,6 +49,7 @@ const archive = new Archive(DATA_DIR);
 archive.prune(Object.keys(users.users));
 try { forgetDebts({ dataDir: DATA_DIR, users }); } catch (e) { console.error('Removing old poker debts failed:', e.message); } // before poker opens its rooms
 const stats = new Stats(DATA_DIR);
+const feedback = new Feedback(DATA_DIR);
 const blog = new blogLib.BlogStore(DATA_DIR);
 blog.seedFrom(path.join(__dirname, 'content', 'blog'));
 // rate limits and one-time email links: Redis when REDIS_URL is set (connected at start), else memory
@@ -318,6 +320,16 @@ app.get('/api/active', api(req => {
   return { rooms: mine.filter(r => r.phase !== 'ended') };
 }));
 
+// stars for the game that has just ended, from somebody who played it (src/feedback.js)
+app.post('/api/feedback', api(async req => {
+  const user = currentUser(req);
+  await throttle(`feedback:${user.id}`, 60, 3600);
+  const { game, code } = req.body;
+  if (!GAMES.includes(game)) throw new GameError('err.invalidTarget');
+  feedback.give({ mafia: rooms, mono: mono.rooms, spy: spy.rooms, cit: cit.rooms, poker: poker.rooms }[game].get(code), game, user.id, req.body);
+  return {};
+}));
+
 // the private link to the stream picture (src/live.js), for OBS and the like
 app.post('/api/live', api(async req => {
   const user = currentUser(req);
@@ -341,6 +353,7 @@ app.get('/api/admin/stats', api(req => {
   adminUser(req);
   return { stats: stats.summary(Math.min(90, Math.max(1, Number(req.query.days) || 14))) };
 }));
+app.get('/api/admin/feedback', api(req => { adminUser(req); return feedback.summary(); }));
 app.get('/api/admin/users', api(req => {
   adminUser(req);
   return { users: Object.values(users.users).map(u => users.adminView(u)).sort((a, b) => a.username.localeCompare(b.username)) };
@@ -1003,6 +1016,7 @@ function pruneGuests() {
   if (gone.length) console.log(`Removed ${gone.length} unsaved guest account(s)`);
 }
 setInterval(pruneGuests, 6 * 60 * 60 * 1000).unref();
+setInterval(() => feedback.prune(), 6 * 60 * 60 * 1000).unref();
 // Redis first (when configured): rate limits and email links, and the Socket.IO adapter, so events
 // could be shared with more processes later. The rooms themselves still live in this one process.
 (async () => {
