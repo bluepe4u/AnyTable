@@ -16,7 +16,7 @@ const { attachCitadels } = require('./src/citadels/server');
 const { attachPoker } = require('./src/poker/server');
 const { Bots, people, personHere } = require('./src/bots');
 const { limitSocket } = require('./src/ratelimit');
-const { createLive, mafiaView, spyView, pokerView, kingdomsView } = require('./src/live');
+const { createLive, mafiaView, spyView, pokerView, kingdomsView, tycoonView } = require('./src/live');
 const { TableStore } = require('./src/tables');
 const { Archive } = require('./src/archive');
 const { createVoiceHub, iceServers } = require('./src/voice');
@@ -682,6 +682,7 @@ const mono = attachMonopoly({
   io, app, users, api, currentUser, strangers, dataDir: DATA_DIR, codeTaken: code => rooms.has(code) || spy.has(code) || cit.has(code) || poker.has(code),
   onArchive: record => archive.add(record),
   onStart: room => { stats.game('mono', room.withBots()); if (room.tableId) tables.saveSettings(room.tableId, 'mono', room.settings); discord.started('mono', room); },
+  onRoom: room => live.update(room),
 });
 
 const voiceHub = createVoiceHub(io.of('/'), { strangers });
@@ -736,10 +737,10 @@ function refreshUser(userId) {
 }
 
 const live = createLive({
-  io, users, games: [{ rooms, view: mafiaView }, { rooms: spy.rooms, view: spyView }, { rooms: poker.rooms, view: pokerView }, { rooms: cit.rooms, view: kingdomsView }],
+  io, users, games: [{ rooms, view: mafiaView }, { rooms: spy.rooms, view: spyView }, { rooms: poker.rooms, view: pokerView }, { rooms: cit.rooms, view: kingdomsView }, { rooms: mono.rooms, view: tycoonView }],
   tell: (userId, open) => { for (const sock of allSockets()) if (sock.data.userId === userId) sock.emit('live', { open }); },
 });
-for (const game of ['/', '/spyfall', '/poker', '/citadels']) io.of(game).on('connection', socket => { if (live.isOpen(socket.data.userId)) socket.emit('live', { open: true }); });
+for (const game of ['/', '/spyfall', '/poker', '/citadels', '/monopoly']) io.of(game).on('connection', socket => { if (live.isOpen(socket.data.userId)) socket.emit('live', { open: true }); });
 
 const roomOptions = () => ({
   onChange: onRoomChange,

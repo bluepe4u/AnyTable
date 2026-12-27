@@ -2,18 +2,18 @@
 
 // Draws the stream picture. The server sends it whole after every change (src/live.js: what is in it
 // and what never is), and this page answers nothing. What only one game has is in a file of its own
-// (mafia.js, spy.js, poker.js, kingdoms.js):
+// (mafia.js, spy.js, poker.js, kingdoms.js, tycoon.js):
 //   banner() -> [title, line below]; seat(p) -> { cls, piece, votes, count, score, tags } of a player,
 //   with { look, make } for something else than a piece: make() draws it again when `look` changes;
 //   plate(p, seat) -> what stands before and after the name; chip(seat): a voter; middle(): what else
-//   changes on the table; story() -> [[when, what], ...]; aside(): what else is beside the table;
+//   changes on the table; story() -> [[when, what, seat], ...], `seat`: whose colour it has; aside(): what else is beside the table;
 //   moments(was): what to announce, compared with the picture before; token: the game's own thing;
 //   colours: of the seats, if not the ones here; scale(n), space, rim(f, rx, ry): how big n players
 //   are, the room a player needs over and under their place, and where they sit, if not on an ellipse;
 //   placed(spots, k): everybody has got their place;
 //   arrange(W, H, at): puts the players where they belong itself, once the game runs, if they don't sit round a table;
 //   before(was, now) -> { wait, view }: another picture to show for `wait` ms first.
-const GAMES = { mafia: MafiaPicture, spy: SpyPicture, poker: PokerPicture, kingdoms: KingdomsPicture };
+const GAMES = { mafia: MafiaPicture, spy: SpyPicture, poker: PokerPicture, kingdoms: KingdomsPicture, tycoon: TycoonPicture };
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -63,14 +63,25 @@ function fit(e, room, least = .6) {
     e.style.fontSize = `${k * size}px`;
   }
 }
+// Is some of the text outside of its element? scrollWidth is rounded, and half a pixel is enough for dots.
+function cut(e) {
+  const text = document.createRange(), box = e.getBoundingClientRect();
+  text.selectNodeContents(e);
+  return text.getBoundingClientRect().right > box.right + .05 || e.scrollHeight > e.clientHeight + 1;
+}
+function shrink(e, least = .89) { // 1.8rem become 1.6: 16 pixels of a 1080p picture
+  e.style.fontSize = '';
+  const size = parseFloat(getComputedStyle(e).fontSize);
+  for (let k = .98; k >= least && cut(e); k -= .02) e.style.fontSize = `${k * size}px`;
+}
 
 // ---------- what is going on ----------
 function drawBanner() {
   const [title, sub] = view.phase === 'lobby' ? [t(view.until ? 'live.starting' : 'live.lobby'), t('live.players', { n: view.players.length })] : game().banner();
   say($('#title'), title);
   say($('#sub'), sub);
+  tick(); // with or without a clock: that decides how much room the texts have
   for (const id of ['#title', '#sub']) fit($(id), $('.banner > div:last-child').clientWidth, .4);
-  tick();
 }
 
 function tick() {
@@ -174,8 +185,9 @@ function place() {
 // ---------- beside the table: what happened so far ----------
 const reachesCamera = e => e.getBoundingClientRect().bottom > innerHeight - innerWidth / 4 * 9 / 16; // its corner is a quarter of the width, 16:9
 function drawAside() {
-  $('#story').replaceChildren(...game().story().map(([when, what]) => {
+  $('#story').replaceChildren(...game().story().map(([when, what, seat]) => {
     const li = el('li');
+    if (seat !== undefined) paint(li, seat);
     li.append(el('small', '', when), el('b'));
     say(li.lastChild, what);
     return li;
@@ -241,6 +253,7 @@ function draw(was) {
     seats.clear();
     $('#skips').replaceChildren(); // Mafia's: who voted for nobody
     $('#felt').replaceChildren(); // Poker's: the board, the pot, the bets
+    $('#town').replaceChildren(); // Tycoon's: the board, the pieces and what lies in the middle
     $('#heroes').replaceChildren(); // Kingdoms': the characters
     for (const img of document.querySelectorAll('#wait img, .token')) img.src = game().token;
     stopMoments();

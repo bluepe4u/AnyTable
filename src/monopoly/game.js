@@ -91,6 +91,7 @@ class MonoRoom {
     this.timer = null;
     this.timerSeq = 0;
     this.lastActivity = Date.now();
+    this.cameAt = new Map(); // userId -> when a page of theirs last came here: the stream picture shows the latest of their rooms (src/live.js)
   }
 
   toJSON() {
@@ -217,6 +218,7 @@ class MonoRoom {
     if (!p) return;
     if (!connected && p.connected) p.awaySince = Date.now();
     if (connected) delete p.left;
+    if (connected && p.userId) this.cameAt.set(p.userId, Date.now());
     p.connected = connected;
     if (this.hostTimer && this.hostTimer.pid === pid) { this.clearTimer(this.hostTimer.handle); this.hostTimer = null; }
     this.watchHost();
