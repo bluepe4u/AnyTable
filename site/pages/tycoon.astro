@@ -88,13 +88,14 @@ const game = {
             <ul id="feed" class="feed"></ul>
             <p id="bankInfo" class="bank-info"></p>
           </section>
-          <!-- mono.js puts these into the settings menu, where they stay in place whatever the panels above do -->
+          <!-- mono.js puts these into the settings menu, where they stay in place whatever the panels do. The
+               3D switch can go away at any moment, so nothing stands below it. -->
           <section class="tools">
+            <button id="resignBtn" class="ghost small hidden" data-i18n="mono.resign"></button>
             <div class="tool-row">
               <button id="autoEndBtn" class="toggle-chip hidden" type="button" aria-pressed="false"></button>
               <button id="viewBtn" class="toggle-chip hidden" type="button" aria-pressed="false" data-i18n="mono.view3d"></button>
             </div>
-            <button id="resignBtn" class="ghost small hidden" data-i18n="mono.resign"></button>
           </section>
         </div>
         <div class="board-area">
