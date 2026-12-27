@@ -43,7 +43,7 @@ test('stars: only from those who played a game that has ended, and only one to f
   refused(undefined, 'ann', { stars: 5 }, 'err.starsLate');
   for (const stars of [0, 6, 2.5, '5', null, undefined, NaN]) refused(room(), 'ann', { stars }, 'err.invalidTarget');
   fb.give(room(), 'spy', 'ann', { stars: 5, line: { toString: 1 }, lang: 'xx' });
-  assert.deepStrictEqual(Object.values(fb.answers).map(({ line, lang }) => ({ line, lang })), [{ line: '', lang: 'en' }]);
+  assert.deepStrictEqual(fb.answers.map(({ line, lang }) => ({ line, lang })), [{ line: '', lang: 'en' }]);
 });
 
 test('stars: the admin sees the latest lines, also of a day with many', t => {
