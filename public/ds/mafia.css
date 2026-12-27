@@ -161,7 +161,7 @@
 /* ---------- 7. streamer mode ---------- */
 .ds.on-mafia.streamer-night #table .seat-head { filter: blur(6px); }
 .ds.on-mafia.streamer-night #table .seat { filter: none; }
-.ds.on-mafia.secret-window { background: var(--floor); --floor: #242060; } .ds.on-mafia.secret-window .secret-head { color: #fff; background: none; border: 0; padding: 4px 6px; } .secret-window .secret-head .muted { color: #dcd9ff; }
+.ds.on-mafia.secret-window { --floor: #242060; } .ds.on-mafia.secret-window .secret-head { color: #fff; }
 
 /* ---------- 8. the competitive game (club.js): the judge's card holds every move ---------- */
 .game-mode .seg { display: grid; grid-template-columns: 1fr 1fr; } .game-mode .seg button { min-height: 48px; font-size: var(--t-body); font-weight: 700; } .game-mode .seg button:disabled { opacity: .6; } .game-mode p { margin: 8px 2px 14px; }

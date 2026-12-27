@@ -593,9 +593,9 @@ More than half of the living players can remove someone who spoils the game. The
     'pk.player.handsWon': 'Hands won', 'pk.player.wtsd': 'Went to showdown', 'pk.player.wsd': 'Won at showdown', 'pk.player.allIns': 'All-ins won',
     'pk.player.rebuys': 'Rebuys', 'pk.player.bestHand': 'Best hand shown',
     'pk.player.styleHint': 'VPIP: how often you put chips in before the flop on your own (not the blinds). PFR: how often you raised before the flop. Loose and aggressive players have both high; tight ones keep them around 15–25%.',
-    'char.witch': 'Witch', 'char.assassin': 'Assassin', 'char.thief': 'Thief', 'char.magician': 'Magician', 'char.king': 'King',
-    'char.abbot': 'Abbot', 'char.bishop': 'Bishop', 'char.merchant': 'Merchant', 'char.architect': 'Architect',
-    'char.diplomat': 'Diplomat', 'char.warlord': 'Warlord', 'char.queen': 'Queen',
+    'char.witch': 'Potion-maker', 'char.assassin': 'Shadow', 'char.thief': 'Pickpocket', 'char.magician': 'Conjurer', 'char.king': 'King',
+    'char.abbot': 'Pilgrim', 'char.bishop': 'Guardian', 'char.merchant': 'Guildmaster', 'char.architect': 'Master Builder',
+    'char.diplomat': 'Envoy', 'char.warlord': 'Commander', 'char.queen': 'Duchess',
     'cit.player.style': 'Playstyle',
     'cit.axis.results': 'Results', 'cit.axis.builder': 'Builder', 'cit.axis.finisher': 'Finisher', 'cit.axis.schemer': 'Schemer', 'cit.axis.score': 'Points',
     'cit.help.results': 'how high you finish (1st = 100%)',
@@ -730,19 +730,19 @@ Everyone gets 4 district cards and 2 gold. A random player gets the crown.
 - Use your character’s ability at the moment it says, or at any time in your turn. Gold for coloured districts: once a turn, before or after building.
 
 ## Characters
-- 1 Witch: gather, then bewitch a character and stop. When it’s called, that player only gathers, and you play the rest of its turn with your own cards, gold and city.
-- 2 Thief: name a character (not 1, not the bewitched one); when it’s called, take all its gold.
-- 3 Magician: swap your whole hand with a player, or put any cards under the deck and draw as many.
+- 1 Potion-maker: gather, then bewitch a character and stop. When it’s called, that player only gathers, and you play the rest of its turn with your own cards, gold and city.
+- 2 Pickpocket: name a character (not 1, not the bewitched one); when it’s called, take all its gold.
+- 3 Conjurer: swap your whole hand with a player, or put any cards under the deck and draw as many.
 - 4 King: take the crown; 1 gold per yellow district. Even a bewitched King gets the crown.
-- 5 Abbot: a gold or a card per blue district; if you’re not the richest, the richest gives you 1 gold.
-- 6 Merchant: 1 extra gold, and 1 per green district.
-- 7 Architect: 2 extra cards; build up to 3 districts.
-- 8 Diplomat: 1 gold per red district; you may swap a district of yours for another player’s, paying the difference. Not with a completed city.
-- 9 Queen: 3 gold if you sit next to the King’s player. 5+ players only.
-- The lobby can swap in the classic Assassin (1), Bishop (5) and Warlord (8).
+- 5 Pilgrim: a gold or a card per blue district; if you’re not the richest, the richest gives you 1 gold.
+- 6 Guildmaster: 1 extra gold, and 1 per green district.
+- 7 Master Builder: 2 extra cards; build up to 3 districts.
+- 8 Envoy: 1 gold per red district; you may swap a district of yours for another player’s, paying the difference. Not with a completed city.
+- 9 Duchess: 3 gold if you sit next to the King’s player. 5+ players only.
+- The lobby can swap in the Shadow (1), Guardian (5) and Commander (8).
 
 ## The end
-When a city reaches 7 districts, the round is finished. Score: the cost of all your districts, +3 for all five colours, +4 for the first completed city (+2 for the others), plus the purple districts’ bonuses. On a tie, the higher character in the last round wins.`,
+When a city reaches 7 districts, the round is finished. Score: the cost of all your districts, +3 for all five colours, +4 for the first completed city (+2 for the others), plus the wonders’ bonuses. On a tie, the higher character in the last round wins.`,
     'rules.poker': `## In short
 Texas hold'em, no limit, for chips (no money). Everyone gets two cards of their own; five shared cards go on the table. The best five-card hand out of your two and the five on the table wins the pot — or bet so that everyone else folds.
 
@@ -787,15 +787,25 @@ Everyone votes for who they think the spy is. If the table agrees on the spy, th
 ## Points
 Spy: 2 if the clock runs out, 4 for naming the location or getting an innocent player voted out. Town: 1 each, 2 for whoever started the accusation that caught the spy.`,
     'streamer.title': 'Streamer mode',
-    'streamer.hint': 'For playing on stream: the game window looks the same whatever your role, the night is blurred, room codes are hidden; your role, night moves and secret chats go to a separate window you keep out of the capture.',
-    'streamer.on': 'Streamer mode is on. Open the secret window from your role card and keep it off stream.',
+    'streamer.hint': 'For playing on stream: the game window shows only what everyone may see, and room codes are hidden. Your secrets (role, card, hand) go to a separate window you keep out of the capture.',
+    'streamer.on': 'Streamer mode is on. Your secrets are in the secret window now: open it and keep it off your stream.',
+    'streamer.onCode': 'Streamer mode is on: room codes are hidden. Nothing else in this game is secret.',
     'streamer.roleHidden': 'Streamer mode: your role is in the secret window.',
     'streamer.openSecret': 'Open the secret window',
     'streamer.popupBlocked': 'The browser blocked the window — allow pop-ups for this site',
     'streamer.nightNote': 'Night moves are made in the secret window.',
     'streamer.secretTitle': 'Secret window',
     'streamer.secretHint': 'Keep this window out of your stream.',
-    'streamer.noGame': 'The game hasn\'t started yet.',
+    'streamer.idle': 'Nothing secret right now. Keep this window open: your secrets will appear here.',
+    'streamer.lost': 'The game page is closed or still loading. If nothing changes, open this window from the game again.',
+    'streamer.cardHidden': 'Your card is in the secret window',
+    'streamer.voteThere': 'Your vote stays secret until everyone has voted: pick a player in the secret window.',
+    'streamer.yourCards': 'Your cards',
+    'streamer.cardsHidden': 'Your cards are in the secret window',
+    'streamer.board': 'On the table',
+    'streamer.yourCharacter': 'Your character this round',
+    'streamer.inGame': 'Now choose in the game window.',
+    'streamer.buildThere': 'You can build {n} more ({total} this turn): pick a card in the secret window.',
     'streamer.nightMove': 'Your night move',
     'streamer.send': 'Send',
     'streamer.audioTitle': 'Mafia voices at night',
@@ -1445,7 +1455,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "seo.spy.q2": "Can we play over a video call?",
     "seo.spy.a2": "Yes, or talk in the built-in voice chat.",
     "seo.kingdoms.h": "Kingdoms: a card game of secret roles and city building",
-    "seo.kingdoms.intro": "Each round, every player secretly picks a character, such as the King, the Thief or the Architect, and uses its power to build districts, take gold or slow a rival down. Whoever finishes a city first ends the game, and the most valuable city wins.",
+    "seo.kingdoms.intro": "Each round, every player secretly picks a character, such as the King, the Pickpocket or the Master Builder, and uses its power to build districts, take gold or slow a rival down. Whoever finishes a city first ends the game, and the most valuable city wins.",
     "seo.kingdoms.s0": "Start a room for 3–8 players and invite them with a link.",
     "seo.kingdoms.s1": "Pick a character in secret, then take turns in the order of their numbers.",
     "seo.kingdoms.s2": "Build districts: once someone has seven, the round finishes and the cities are scored.",
@@ -1464,6 +1474,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.fact.length": "A game",
     "gp.how": "How a game goes",
     "gp.faq": "Questions",
+    "gp.stream": "Playing on stream?",
+    "gp.st0": "Open the gear menu at the top of the page and switch on streamer mode.",
+    "gp.st1": "Start a room. Its code stays hidden, so copy the link and send it only to the people you want to play with.",
     "gp.other": "Other games",
     "gp.mafia.fact.players": "4–12",
     "gp.mafia.fact.narrator": "The site",
@@ -1479,10 +1492,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.mafia.f3": "The recap shows every role and every night move.",
     "gp.mafia.f4t": "Competitive Mafia for ten",
     "gp.mafia.f4": "The strict game clubs play: the Don and the Sheriff, timed speeches, nominations, fouls and points. The site is the judge.",
-    "gp.mafia.stream": "Playing on stream?",
     "gp.mafia.streamIntro": "Streamer mode keeps your role, your night moves and the secret chats off your stream, so viewers can't give you away. You need a computer for it.",
-    "gp.mafia.st0": "Open the gear menu at the top of the page and switch on streamer mode.",
-    "gp.mafia.st1": "Start a room. Its code stays hidden, so copy the link and send it only to the people you want to play with.",
     "gp.mafia.st2": "When the game starts, open the secret window from your role card. If it doesn't open, allow pop-ups for this site.",
     "gp.mafia.st3": "Show only the game window on your stream. Your role and your night moves are in the secret one.",
     "gp.poker.fact.players": "2–9",
@@ -1497,6 +1507,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.poker.f2": "All-in odds, the card that decided it, and what the board would have been.",
     "gp.poker.f3t": "Chips, never money",
     "gp.poker.f3": "Everyone gets free chips to start and more every day. They can't be bought or cashed out.",
+    "gp.poker.streamIntro": "Streamer mode keeps your cards off your stream, so nobody at the table can see them there. You need a computer for it.",
+    "gp.poker.st2": "When the first hand is dealt, open the secret window with the button below the table. If it doesn't open, allow pop-ups for this site.",
+    "gp.poker.st3": "Show only the game window on your stream. Your cards and the moves you choose early are in the secret one. You bet in the game window as usual.",
     "gp.spy.fact.players": "3–12",
     "gp.spy.fact.round": "About 8 min",
     "gp.spy.fact.join": "Just a name",
@@ -1509,6 +1522,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.spy.f2": "Everyone plays from their own phone, in one room or over the built-in voice chat.",
     "gp.spy.f3t": "Points across rounds",
     "gp.spy.f3": "Play several rounds; the points decide the winner.",
+    "gp.spy.streamIntro": "Streamer mode keeps your card off your stream, so viewers can't tell anyone the place or who the spy is. You need a computer for it.",
+    "gp.spy.st2": "When the game starts, press your card to open the secret window. If it doesn't open, allow pop-ups for this site.",
+    "gp.spy.st3": "Show only the game window on your stream. Your card and your final vote are in the secret one. If you're the spy, name the place there too.",
     "gp.tycoon.fact.players": "2–8",
     "gp.tycoon.fact.voice": "Built in",
     "gp.tycoon.fact.join": "Just a name",
@@ -1533,6 +1549,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.kingdoms.f2": "Each round, characters pass round the table in secret.",
     "gp.kingdoms.f3t": "Live scoring",
     "gp.kingdoms.f3": "See every city's score as it grows.",
+    "gp.kingdoms.streamIntro": "Streamer mode keeps your character and your hand off your stream, so viewers can't give you away. You need a computer for it.",
+    "gp.kingdoms.st2": "When the game starts, open the secret window with the button next to your hand. If it doesn't open, allow pop-ups for this site.",
+    "gp.kingdoms.st3": "Show only the game window on your stream. You choose your character and build from your hand in the secret one.",
     'footer.terms': 'Terms', 'footer.privacy': 'Privacy', 'footer.source': 'Open source', 'footer.fair': 'Fair poker',
     'auth.legal': 'By signing up you confirm you are 16 or older and accept the',
     'auth.legalAnd': 'and the', 'auth.legalTerms': 'terms of use', 'auth.legalPrivacy': 'privacy policy',
@@ -2119,9 +2138,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     'pk.player.handsWon': 'Выиграно раздач', 'pk.player.wtsd': 'Доходил до вскрытия', 'pk.player.wsd': 'Выиграл на вскрытии', 'pk.player.allIns': 'Олл-инов выиграно',
     'pk.player.rebuys': 'Докупок', 'pk.player.bestHand': 'Лучшая показанная рука',
     'pk.player.styleHint': 'VPIP — как часто вы сами вкладываете фишки до флопа (блайнды не считаются). PFR — как часто рейзите до флопа. У лузово-агрессивных оба числа высокие, у тайтовых — около 15–25%.',
-    'char.witch': 'Ведьма', 'char.assassin': 'Убийца', 'char.thief': 'Вор', 'char.magician': 'Чародей', 'char.king': 'Король',
-    'char.abbot': 'Аббат', 'char.bishop': 'Епископ', 'char.merchant': 'Купец', 'char.architect': 'Зодчий',
-    'char.diplomat': 'Дипломат', 'char.warlord': 'Кондотьер', 'char.queen': 'Королева',
+    'char.witch': 'Зельеварка', 'char.assassin': 'Тень', 'char.thief': 'Карманник', 'char.magician': 'Фокусник', 'char.king': 'Король',
+    'char.abbot': 'Паломник', 'char.bishop': 'Хранитель', 'char.merchant': 'Глава гильдии', 'char.architect': 'Зодчий',
+    'char.diplomat': 'Посланник', 'char.warlord': 'Воевода', 'char.queen': 'Герцогиня',
     'cit.player.style': 'Стиль игры',
     'cit.axis.results': 'Результат', 'cit.axis.builder': 'Строитель', 'cit.axis.finisher': 'Финишёр', 'cit.axis.schemer': 'Интриган', 'cit.axis.score': 'Очки',
     'cit.help.results': 'насколько высоко финишируете (1-е место = 100%)',
@@ -2256,19 +2275,19 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
 - Свойство героя применяйте в указанный на карте момент, иначе — в любой момент своего хода. Золото за цветные кварталы — один раз за ход, до строительства или после.
 
 ## Герои
-- 1 Ведьма: возьмите ресурсы и назовите героя, которого заколдовали; пока не стройте. Когда он откроется, он только возьмёт ресурсы, а вы продолжите ход с его свойствами, своими картами, золотом и городом.
-- 2 Вор: назовите героя (не № 1 и не заколдованного); когда он откроется, заберите всё его золото.
-- 3 Чародей: обменяйтесь всей рукой с любым игроком или сбросьте сколько угодно карт под колоду и возьмите столько же.
+- 1 Зельеварка: возьмите ресурсы и назовите героя, которого заколдовали; пока не стройте. Когда он откроется, он только возьмёт ресурсы, а вы продолжите ход с его свойствами, своими картами, золотом и городом.
+- 2 Карманник: назовите героя (не № 1 и не заколдованного); когда он откроется, заберите всё его золото.
+- 3 Фокусник: обменяйтесь всей рукой с любым игроком или сбросьте сколько угодно карт под колоду и возьмите столько же.
 - 4 Король: возьмите корону; по 1 золотому за каждый жёлтый квартал. Даже заколдованный Король получает корону.
-- 5 Аббат: за каждый синий квартал — карта или золото на выбор; если вы не самый богатый, один из самых богатых даёт вам 1 золотой.
-- 6 Купец: 1 дополнительное золотое и по 1 за каждый зелёный квартал.
+- 5 Паломник: за каждый синий квартал — карта или золото на выбор; если вы не самый богатый, один из самых богатых даёт вам 1 золотой.
+- 6 Глава гильдии: 1 дополнительное золотое и по 1 за каждый зелёный квартал.
 - 7 Зодчий: 2 дополнительные карты; можно построить до 3 кварталов.
-- 8 Дипломат: по 1 золотому за каждый красный квартал; можно обменять свой квартал на чужой, доплатив разницу владельцу. Из завершённого города забирать нельзя.
-- 9 Королева: 3 золотых, если вы сидите рядом с игроком, у которого Король. Только от 5 игроков.
-- В лобби можно заменить героев на классических: Убийца (1), Епископ (5), Кондотьер (8).
+- 8 Посланник: по 1 золотому за каждый красный квартал; можно обменять свой квартал на чужой, доплатив разницу владельцу. Из завершённого города забирать нельзя.
+- 9 Герцогиня: 3 золотых, если вы сидите рядом с игроком, у которого Король. Только от 5 игроков.
+- В лобби можно заменить героев на других: Тень (1), Хранитель (5), Воевода (8).
 
 ## Как закончить и посчитать очки
-Как только у кого-то построено 7 кварталов, доигрывается текущий раунд. Каждый складывает стоимость всех своих кварталов, +3 за все пять цветов, +4 первому, кто завершил город (остальным завершившим +2), и бонусы фиолетовых карт. При равенстве побеждает тот, кто в последнем раунде открыл героя с более высоким номером.`,
+Как только у кого-то построено 7 кварталов, доигрывается текущий раунд. Каждый складывает стоимость всех своих кварталов, +3 за все пять цветов, +4 первому, кто завершил город (остальным завершившим +2), и бонусы чудес. При равенстве побеждает тот, кто в последнем раунде открыл героя с более высоким номером.`,
     'rules.poker': `## В двух словах
 Техасский холдем без лимита, на фишки (без денег). Каждый получает две свои карты, на стол выкладываются пять общих. Побеждает лучшая комбинация из пяти карт — из двух своих и пяти общих, — или ставка, после которой все остальные сбросили карты.
 
@@ -2313,15 +2332,25 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
 ## Очки
 Шпион: 2, если время вышло; 4 — если назвал локацию или стол выгнал невиновного. Мирные: по 1, а тот, чьё обвинение поймало шпиона, — 2.`,
     'streamer.title': 'Режим стримера',
-    'streamer.hint': 'Для игры на стриме: окно игры выглядит одинаково при любой роли, ночь размыта, коды комнат скрыты; роль, ночные ходы и тайные чаты — в отдельном окне, которое вы не показываете в трансляции.',
-    'streamer.on': 'Режим стримера включён. Откройте секретное окно из карточки роли и не показывайте его на стриме.',
+    'streamer.hint': 'Для игры на стриме: в окне игры видно только то, что можно видеть всем, а коды комнат скрыты. Ваши секреты (роль, карта, рука) — в отдельном окне, которое вы не показываете в трансляции.',
+    'streamer.on': 'Режим стримера включён. Ваши секреты теперь в секретном окне: откройте его и не показывайте на стриме.',
+    'streamer.onCode': 'Режим стримера включён: коды комнат скрыты. Других секретов в этой игре нет.',
     'streamer.roleHidden': 'Режим стримера: ваша роль — в секретном окне.',
     'streamer.openSecret': 'Открыть секретное окно',
     'streamer.popupBlocked': 'Браузер заблокировал окно — разрешите всплывающие окна для сайта',
     'streamer.nightNote': 'Ночные ходы делаются в секретном окне.',
     'streamer.secretTitle': 'Секретное окно',
     'streamer.secretHint': 'Не показывайте это окно на стриме.',
-    'streamer.noGame': 'Игра ещё не началась.',
+    'streamer.idle': 'Сейчас секретов нет. Не закрывайте это окно: ваши секреты появятся здесь.',
+    'streamer.lost': 'Страница игры закрыта или ещё загружается. Если ничего не меняется, откройте это окно из игры снова.',
+    'streamer.cardHidden': 'Ваша карточка в секретном окне',
+    'streamer.voteThere': 'Ваш голос остаётся тайной, пока не проголосуют все: выберите игрока в секретном окне.',
+    'streamer.yourCards': 'Ваши карты',
+    'streamer.cardsHidden': 'Ваши карты в секретном окне',
+    'streamer.board': 'На столе',
+    'streamer.yourCharacter': 'Ваш герой в этом раунде',
+    'streamer.inGame': 'Теперь сделайте выбор в окне игры.',
+    'streamer.buildThere': 'Можно построить ещё {n} (за ход: {total}): выберите карту в секретном окне.',
     'streamer.nightMove': 'Ваш ночной ход',
     'streamer.send': 'Отправить',
     'streamer.audioTitle': 'Голоса мафии ночью',
@@ -2973,7 +3002,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "seo.spy.q2": "Можно играть по видеосвязи?",
     "seo.spy.a2": "Да. Или общайтесь во встроенном голосовом чате.",
     "seo.kingdoms.h": "Королевства: карточная игра с тайными ролями и строительством",
-    "seo.kingdoms.intro": "Каждый раунд игроки тайно выбирают персонажа — Короля, Вора, Зодчего — и с его помощью строят кварталы, забирают золото или мешают соперникам. Кто первым достроит город, тот завершает игру, а побеждает самый ценный город.",
+    "seo.kingdoms.intro": "Каждый раунд игроки тайно выбирают персонажа — Короля, Карманника, Зодчего — и с его помощью строят кварталы, забирают золото или мешают соперникам. Кто первым достроит город, тот завершает игру, а побеждает самый ценный город.",
     "seo.kingdoms.s0": "Создайте комнату на 3–8 игроков и позовите их по ссылке.",
     "seo.kingdoms.s1": "Тайно выберите персонажа, затем ходите по порядку их номеров.",
     "seo.kingdoms.s2": "Стройте кварталы: когда у кого-то их станет семь, раунд доигрывается и города подсчитываются.",
@@ -2992,6 +3021,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.fact.length": "Партия",
     "gp.how": "Как проходит игра",
     "gp.faq": "Вопросы",
+    "gp.stream": "Играете на стриме?",
+    "gp.st0": "Откройте меню с шестерёнкой вверху страницы и включите режим стримера.",
+    "gp.st1": "Создайте комнату. Её код будет скрыт, поэтому скопируйте ссылку и отправьте только тем, с кем хотите играть.",
     "gp.other": "Другие игры",
     "gp.mafia.fact.players": "4–12",
     "gp.mafia.fact.narrator": "Сайт",
@@ -3007,10 +3039,7 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.mafia.f3": "В конце видны все роли и все ночные ходы.",
     "gp.mafia.f4t": "Спортивная мафия на десятерых",
     "gp.mafia.f4": "Строгая игра, как в клубах: дон и шериф, речи по времени, выставление, фолы и баллы. Судит сайт.",
-    "gp.mafia.stream": "Играете на стриме?",
     "gp.mafia.streamIntro": "Режим стримера убирает со стрима вашу роль, ночные ходы и тайные чаты, чтобы зрители вас не выдали. Для него нужен компьютер.",
-    "gp.mafia.st0": "Откройте меню с шестерёнкой вверху страницы и включите режим стримера.",
-    "gp.mafia.st1": "Создайте комнату. Её код будет скрыт, поэтому скопируйте ссылку и отправьте только тем, с кем хотите играть.",
     "gp.mafia.st2": "Когда игра начнётся, откройте секретное окно из карточки роли. Если оно не открылось, разрешите всплывающие окна для этого сайта.",
     "gp.mafia.st3": "Показывайте на стриме только окно игры. Ваша роль и ночные ходы будут в секретном.",
     "gp.poker.fact.players": "2–9",
@@ -3025,6 +3054,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.poker.f2": "Шансы в олл-ине, решающая карта и то, какой была бы доска.",
     "gp.poker.f3t": "Фишки, а не деньги",
     "gp.poker.f3": "Каждый получает бесплатные фишки на старт и ещё каждый день. Их нельзя купить или вывести.",
+    "gp.poker.streamIntro": "Режим стримера убирает со стрима ваши карты, чтобы соперники не подсмотрели их там. Для него нужен компьютер.",
+    "gp.poker.st2": "Когда раздадут первые карты, откройте секретное окно кнопкой под столом. Если оно не открылось, разрешите всплывающие окна для этого сайта.",
+    "gp.poker.st3": "Показывайте на стриме только окно игры. Ваши карты и ходы, выбранные заранее, будут в секретном. Ставки вы делаете в окне игры, как обычно.",
     "gp.spy.fact.players": "3–12",
     "gp.spy.fact.round": "Около 8 минут",
     "gp.spy.fact.join": "Только имя",
@@ -3037,6 +3069,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.spy.f2": "Каждый играет со своего телефона — в одной комнате или через встроенный голосовой чат.",
     "gp.spy.f3t": "Очки за несколько раундов",
     "gp.spy.f3": "Сыграйте несколько раундов — победителя определят очки.",
+    "gp.spy.streamIntro": "Режим стримера убирает со стрима вашу карточку, чтобы зрители не выдали место или шпиона. Для него нужен компьютер.",
+    "gp.spy.st2": "Когда игра начнётся, нажмите на свою карточку, чтобы открыть секретное окно. Если оно не открылось, разрешите всплывающие окна для этого сайта.",
+    "gp.spy.st3": "Показывайте на стриме только окно игры. Ваша карточка и последний голос будут в секретном. Если вы шпион, место тоже называйте там.",
     "gp.tycoon.fact.players": "2–8",
     "gp.tycoon.fact.voice": "Встроен",
     "gp.tycoon.fact.join": "Только имя",
@@ -3061,6 +3096,9 @@ Space — roll / end turn / pay / skip the animation. B — buy. A — auction. 
     "gp.kingdoms.f2": "Каждый раунд персонажи тайно передаются по кругу.",
     "gp.kingdoms.f3t": "Подсчёт на виду",
     "gp.kingdoms.f3": "Счёт каждого города виден по ходу игры.",
+    "gp.kingdoms.streamIntro": "Режим стримера убирает со стрима вашего персонажа и карты в руке, чтобы зрители вас не выдали. Для него нужен компьютер.",
+    "gp.kingdoms.st2": "Когда игра начнётся, откройте секретное окно кнопкой рядом с вашими картами. Если оно не открылось, разрешите всплывающие окна для этого сайта.",
+    "gp.kingdoms.st3": "Показывайте на стриме только окно игры. Персонажа вы выбираете и здания строите в секретном.",
     'footer.terms': 'Условия', 'footer.privacy': 'Конфиденциальность', 'footer.source': 'Открытый код', 'footer.fair': 'Честный покер',
     'auth.legal': 'Регистрируясь, вы подтверждаете, что вам есть 16 лет, и принимаете',
     'auth.legalAnd': 'и', 'auth.legalTerms': 'условия использования', 'auth.legalPrivacy': 'политику конфиденциальности',

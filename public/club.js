@@ -110,6 +110,13 @@ const Club = (() => {
     return null;
   }
 
+  // has my night move still to be made?
+  const nightDue = () => {
+    const g = state.club, role = myRole();
+    return alive() && ((g.stage === 'plan' && isBlack(state.me) && !g.done) || (g.stage === 'shot' && isBlack(state.me) && !g.shot)
+      || (g.stage === 'checks' && (role === 'don' || role === 'sheriff') && !checkedNow(g)));
+  };
+
   function step() {
     const g = state.club, me = state.me, out = { small: '', big: '', text: '', acts: '', below: '' };
     const name = g.turn ? who(g.turn) + (mine() ? ` ${t('speech.you')}` : '') : '';
@@ -117,7 +124,7 @@ const Club = (() => {
     const say = (key, params) => t('club.' + key, params);
 
     if (state.phase === 'night') {
-      const secret = hideSecrets(), open = secret ? `<button type="button" id="secretNightBtn">${esc(t('streamer.openSecret'))}</button>` : '';
+      const secret = hideSecrets(), open = secret ? Streamer.button('secretNightBtn') : '';
       if (g.stage === 'deal') {
         const done = `<button type="button" data-club="done" ${g.done ? 'disabled' : 'class="primary"'}>${esc(g.done ? say('waitOthers') : say('deal.done'))}</button>`;
         return { ...out, big: say('deal.title'), text: say(me.spectator ? 'deal.watch' : 'deal.text'), acts: (me.spectator ? '' : done) + open };
@@ -195,8 +202,6 @@ const Club = (() => {
     const head = state.phase === 'ended' ? `<div class="winner">${esc(t('end.' + state.winner))}</div>` : `${s.small ? `<div class="muted small-text">${rich(s.small)}</div>` : ''}<div class="big">${rich(s.big)}</div>`;
     const html = `${narratorHtml(clockHtml(state.phase !== 'ended', ICONS.ended), `${head}${s.text ? `<div class="prompt">${rich(s.text)}</div>` : ''}`, s.acts, s.below ? `<div class="club-below">${s.below}</div>` : '')}${motion()}`;
     if (html !== shown || !box.firstChild) { shown = html; box.innerHTML = html; }
-    const secret = box.querySelector('#secretNightBtn');
-    if (secret) secret.onclick = openSecret;
     tickTimer();
     comeIntoView(box);
   }
@@ -232,21 +237,33 @@ const Club = (() => {
   function press(e) {
     const b = e.target.closest && e.target.closest('[data-club], [data-pick], [data-list], [data-remove]');
     if (!b || b.disabled || !state || !state.club) return;
-    const { club: move, to, pick, list, remove } = b.dataset;
+    const { to, remove } = b.dataset;
     if (remove) {
       removing = remove === 'close' ? null : { id: remove === 'pick' ? to : null };
       return order($('#clubPanel'));
     }
+    if (b.dataset.club) b.disabled = true; // until the answer: the page is drawn again after it
+    act(b.dataset, send);
+  }
+  // The secret window passes on only what the button says, and the button stays there until the answer.
+  let sending = false;
+  async function secretPress(data) {
+    if (!data.club) return act(data, Streamer.move);
+    if (sending) return;
+    sending = true;
+    await act(data, Streamer.move);
+    sending = false;
+  }
+  function act({ club: move, to, pick, list, yes }, tell) {
     if (pick) { local = { key: stepKey(), ids: [to] }; return redraw(); }
     if (list) {
       const now = picked((list === 'setPlan' ? state.club.plan : state.club.best && state.club.best.ids) || []);
       const ids = now.includes(to) ? now.filter(x => x !== to) : [...now, to];
       local = { key: stepKey(), ids };
       redraw();
-      return send('club', { move: list, value: ids });
+      return tell('club', { move: list, value: ids });
     }
-    b.disabled = true; // until the answer: the page is drawn again after it
-    send('club', { move, value: move === 'liftVote' ? !!b.dataset.yes : to }).then(res => {
+    return tell('club', { move, value: move === 'liftVote' ? !!yes : to }).then(res => {
       if (move === 'proposeRemoval') removing = null;
       if (!res || !res.ok) { shown = ''; $('#clubPanel').dataset.html = ''; redraw(); }
     });
@@ -255,7 +272,7 @@ const Club = (() => {
     if (!state || !state.club) return;
     panel($('#phasePanel'));
     order($('#clubPanel'));
-    renderSecret();
+    Streamer.draw();
   }
   document.addEventListener('click', press);
   // the answer of a check is seen only while its button is held, as the role is
@@ -381,7 +398,7 @@ const Club = (() => {
   }
 
   return {
-    adapt, piece, isBlack, title, panel, order, press, secretStep, seatTags, votes, results, needsMe, fx, lobby, chosen,
+    adapt, piece, isBlack, title, panel, order, secretPress, secretStep, nightDue, seatTags, votes, results, needsMe, fx, lobby, chosen,
     seenRole: () => { if (state && state.club && state.club.stage === 'deal' && !state.club.done) send('club', { move: 'done' }); },
     allies, notes, rich, plain, seats,
   };

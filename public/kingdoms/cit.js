@@ -6,10 +6,11 @@
 const SESSION_KEY = 'cit.session';
 const socket = io('/citadels', { auth: cb => cb({ token: store.get(AUTH_KEY) }) });
 
-let state = null;
+let state = null; // what this window shows; in streamer mode without my cards and picks, see seen()
+let full = null; // what the server sent
 let CARDS = null; // { characters, rankChoices, districts }
 let clockOffset = 0;
-let urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 4);
+let urlRoom = (qs.get('room') || '').toUpperCase().slice(0, 4);
 let homeView = false; // back on the home screen while still in a room
 let targeting = null; // picking a district in the cities: { title, can(pid, card) -> null | { cost }, pick(pid, card) }
 
@@ -110,8 +111,9 @@ socket.on('session', s => { store.set(SESSION_KEY, JSON.stringify(s)); homeView 
 socket.on('state', s => {
   if (s.phase === 'ended' && s.me && !s.me.spectator) Site.gameOver(`${s.code}:${s.gameId || ''}`); // a guest is offered to keep their stats
   clockOffset = s.serverNow - Date.now();
-  const prev = state;
-  state = s;
+  const prev = full;
+  full = s;
+  state = seen(s);
   fxOnState(prev, s);
   render();
 });
@@ -125,6 +127,61 @@ function leftRoom() {
   closeAll();
   render();
 }
+
+// ---------- streamer mode (public/streamer.js): my hand, my character and the cards I draw are only in the secret window ----------
+const my = () => full.game.me; // my own cards, whatever this window may show
+function seen(s) {
+  const g = s.game;
+  if (!streamerOn() || s.phase !== 'playing' || !g || !g.me) return s;
+  const known = chars => chars.filter(c => g.revealed.includes(c));
+  const me = g.players[s.me.id];
+  return { ...s, game: { ...g,
+    players: { ...g.players, [s.me.id]: { ...me, chars: known(me.chars) } },
+    me: { ...g.me, chars: known(g.me.chars), hand: null },
+    sel: g.sel && { ...g.sel, options: null },
+    turn: g.turn && { ...g.turn, drawn: null },
+  } };
+}
+// moves with my cards are made in the secret window, and so are their errors shown there
+const sendCards = (event, payload) => (Streamer.hides() ? Streamer.move : send)(event, payload);
+let zoomed = null; // the card from my hand that is up close in the secret window
+let asking = null; // a choice from my hand (openChooser), with what is picked so far
+Streamer.use({
+  room: () => state && state.me && state.code,
+  render: () => { if (state) state = seen(full); render(); },
+  secrets: () => !!(CARDS && state && state.phase === 'playing' && full.game && full.game.me),
+  waiting: () => full.game.sel && full.game.sel.options ? t('cit.alert.pick') : drewCards() && t('cit.keep.title'),
+  draw(root) {
+    const g = full.game, me = my(), options = g.stage === 'select' && g.sel.options;
+    if (zoomed && !me.hand.includes(zoomed)) zoomed = null;
+    if (asking && !(myTurn() && g.turn.stage === 'main')) asking = null;
+    const choose = (attr, value, html, on) => `<button class="choose-item ${on ? 'on' : ''}" data-${attr}="${value}">${html}</button>`;
+    Streamer.parts(root, {
+      ask: asking && `<h3>${esc(asking.title)}</h3><p>${esc(asking.hint || '')}</p><div class="chooser-body">${asking.items.map((it, i) => choose('ask', i, it.html, asking.picked.has(it.value))).join('')}</div>
+        <div class="row">${asking.multi ? `<button class="primary" data-ask="ok" ${asking.picked.size ? '' : 'disabled'}>${esc(asking.confirm)}</button>` : ''}<button class="ghost" data-ask="no">${esc(t('ui.cancel'))}</button></div>`,
+      pick: options && `<h3>${esc(t('cit.pick.yours'))}</h3><div class="pick-grid">${byRank(options).map(c => choose('pick', c, charHtml(c, { cls: 'strip' }))).join('')}</div><div class="pick-info">${pickInfoHtml(g)}</div>`,
+      keep: drewCards() && `<h3>${esc(t('cit.keep.title'))}</h3><p>${esc(t('cit.keep.hint'))}</p><div class="drawn">${keepHtml(g.turn.drawn)}</div>`,
+      zoom: zoomed && !asking && `<div class="s-zoom">${districtHtml(zoomed, { size: 'lg', cost: me.buildCosts[zoomed] })}<div class="card-actions">${buildHtml(zoomed)}<button class="ghost" data-hand="">${esc(t('ui.close'))}</button></div></div>`,
+      chars: !options && me.chars.length && `<h3>${esc(t('streamer.yourCharacter'))}</h3>${byRank(me.chars).map(c => charHtml(c, { cls: 'strip' })).join('')}`,
+      hand: `<h3>${esc(t('cit.hand'))}</h3><div class="hand">${handHtml(false)}</div>`,
+    });
+  },
+  press(d) {
+    if (d.pick) Streamer.move('pick', { char: d.pick });
+    else if (d.keep) Streamer.move('keep', { card: d.keep });
+    else if (d.hand !== undefined) zoomed = d.hand || null;
+    else if (d.build) { build(zoomed, d.build); zoomed = null; }
+    else if (d.ask) {
+      const { items, multi, picked, onPick } = asking;
+      if (d.ask === 'no') asking = null;
+      else if (d.ask === 'ok') { asking = null; onPick([...picked]); }
+      else if (!multi) { asking = null; onPick(items[d.ask].value); }
+      else if (!picked.delete(items[d.ask].value)) picked.add(items[d.ask].value);
+    }
+    Streamer.draw();
+  },
+});
+const drewCards = () => myTurn() && full.game.turn.stage === 'draw';
 
 // ---------- home ----------
 if (urlRoom) $('#joinCode').value = urlRoom;
@@ -179,9 +236,10 @@ function render() {
   document.body.dataset.phase = inRoom ? state.phase : 'home';
   $('#topRoom').classList.toggle('hidden', !inRoom);
   $('#leaveBtn').classList.toggle('hidden', !inRoom);
-  if (inRoom) $('#topCode').textContent = state.code;
+  if (inRoom) $('#topCode').textContent = codeText(state.code);
   $('#topRound').innerHTML = inRoom && state.game ? roundChip() : '';
-  if (inRoom && urlRoom !== state.code) { urlRoom = state.code; history.replaceState(null, '', `/kingdoms/?room=${state.code}`); }
+  if (inRoom && urlRoom !== state.code) { urlRoom = state.code; Streamer.address(state.code); }
+  Streamer.update();
   updateTurnAlert(citNeed());
   Voice.update(!!(state && state.me && state.features && state.features.voice && state.settings.voice !== false));
   Talk.update();
@@ -231,9 +289,7 @@ function renderLobby() {
   $('#watchToggle').textContent = t(state.me.spectator ? 'ui.playInstead' : 'ui.watchInstead');
   $('#spectatorBox').classList.toggle('hidden', !state.spectators.length);
   $('#spectatorList').innerHTML = state.spectators.map(w => `<span class="spectator">${avatar(w.name, w.avatar, w.cos)}<b>${esc(w.name)}</b></span>`).join('');
-  $('#shareCode').innerHTML = esc(t('ui.shareCode', { code: '\u0000' })).replace('\u0000', `<strong class="code">${esc(state.code)}</strong>`);
-  const qr = `/qr.svg?room=${state.code}&game=cit`;
-  if ($('#inviteQr').getAttribute('src') !== qr) $('#inviteQr').src = qr;
+  Streamer.invite(state.code, 'cit');
   renderSettings();
   $('#resetRules').classList.toggle('hidden', !isHost());
   $('#startBtn').classList.toggle('hidden', !isHost());
@@ -426,7 +482,7 @@ const handChip = pid => `<span class="stat-chip" title="${esc(t('cit.handCount')
 const sizeChip = pid => {
   const p = gp(pid);
   const two = p.size > p.city.length; // the Monument counts twice
-  return `<span class="stat-chip size" title="${esc(two ? t('cit.citySizeMonument', { n: p.city.length }) : t('cit.citySize'))}"><b>${p.size}</b>/${state.settings.districtsToEnd}${two ? '<i class="x2">М×2</i>' : ''}</span>`;
+  return `<span class="stat-chip size" title="${esc(two ? t('cit.citySizeMonument', { n: p.city.length }) : t('cit.citySize'))}"><b>${p.size}</b>/${state.settings.districtsToEnd}${two ? '<i class="x2">×2</i>' : ''}</span>`;
 };
 
 function seatClass(pid) {
@@ -453,24 +509,31 @@ function renderOpponents() {
   bindCityClicks($('#opponents'));
 }
 
+// the cards in my hand, each a button, with what building it takes
+function handHtml(low = lowHand) {
+  const p = gp(myId());
+  const tr = G().turn;
+  const canBuild = myTurn() && tr.stage === 'main' && tr.limit > 0;
+  const spent = c => myTurn() && tr.stage === 'main' && tr.built >= tr.limit && kindOf(c) !== 'stables'; // no more building this turn
+  return my().hand.map(c => {
+    const cost = my().buildCosts[c];
+    const problem = my().buildProblems[c];
+    const short = cost - p.gold;
+    const ok = canBuild && !problem && (short <= 0 || buildAlternatives(c).length) && (tr.built < tr.limit || kindOf(c) === 'stables');
+    const note = problem === 'err.cit.unbuildable' ? '' : problem ? `<span class="hand-note bad">${esc(t('cit.hand.dup'))}</span>`
+      : short > 0 ? `<span class="hand-note bad">${esc(t('cit.hand.short', { n: short }))}</span>` : spent(c) ? `<span class="hand-note">${esc(t('cit.hand.spent'))}</span>` : `<span class="hand-note ok">${esc(t('cit.hand.ok'))}</span>`;
+    return `<button class="card-btn ${ok ? 'buildable' : ''} ${freshCards.has(c) ? 'fresh' : ''}" data-hand="${c}">${districtHtml(c, { size: 'md', cost, low })}${note}</button>`;
+  }).join('') || `<p class="muted small-text">${esc(t('cit.emptyHand'))}</p>`;
+}
+
 function renderMyBoard() {
   const g = G();
   const box = $('#myBoard');
   box.classList.toggle('hidden', !iPlay());
   if (!iPlay()) return;
   const me = myId(), p = gp(me);
-  const tr = g.turn;
-  const canBuild = myTurn() && tr.stage === 'main' && tr.limit > 0;
-  const spent = c => myTurn() && tr.stage === 'main' && tr.built >= tr.limit && kindOf(c) !== 'stables'; // no more building this turn
-  const hand = g.me.hand.map(c => {
-    const cost = g.me.buildCosts[c];
-    const problem = g.me.buildProblems[c];
-    const short = cost - p.gold;
-    const ok = canBuild && !problem && (short <= 0 || buildAlternatives(c).length) && (tr.built < tr.limit || kindOf(c) === 'stables');
-    const note = problem === 'err.cit.unbuildable' ? '' : problem ? `<span class="hand-note bad">${esc(t('cit.hand.dup'))}</span>`
-      : short > 0 ? `<span class="hand-note bad">${esc(t('cit.hand.short', { n: short }))}</span>` : spent(c) ? `<span class="hand-note">${esc(t('cit.hand.spent'))}</span>` : `<span class="hand-note ok">${esc(t('cit.hand.ok'))}</span>`;
-    return `<button class="card-btn ${ok ? 'buildable' : ''} ${freshCards.has(c) ? 'fresh' : ''}" data-hand="${c}">${districtHtml(c, { size: 'md', cost, low: lowHand })}${note}</button>`;
-  }).join('') || `<p class="muted small-text">${esc(t('cit.emptyHand'))}</p>`;
+  const away = Streamer.hides();
+  const hand = away ? '<span class="card-btn"><span class="dcard md face-down"></span></span>'.repeat(p.hand) : handHtml();
   const sc = visibleScore(me);
   box.className = `my-board ${seatClass(me)}`;
   box.dataset.pid = me;
@@ -483,7 +546,7 @@ function renderMyBoard() {
       <div class="mb-stats">${pipsHtml(me)}${handChip(me)}${sizeChip(me)}<span class="opp-score">${esc(t('cit.score.now', { n: sc.total }))}</span></div>
     </div>
     <div class="mb-section"><h3>${esc(t('cit.myCity'))}</h3><div class="city-row">${cityCardsHtml(me)}</div></div>
-    <div class="mb-section"><h3>${esc(t('cit.hand'))}${g.me.museum.length ? ` · ${esc(t('cit.museumCards', { n: g.me.museum.length }))}` : ''}</h3><div class="hand">${hand}</div></div>`;
+    <div class="mb-section"><h3>${esc(t('cit.hand'))}${g.me.museum.length ? ` · ${esc(t('cit.museumCards', { n: g.me.museum.length }))}` : ''}${away ? Streamer.button('', 'small') : ''}</h3><div class="hand">${hand}</div></div>`;
   bindCityClicks(box);
   for (const b of box.querySelectorAll('[data-hand]')) b.onclick = () => openCard(b.dataset.hand, { hand: true });
 }
@@ -625,7 +688,7 @@ function renderAction() {
 function drawAction() {
   const g = G();
   const panel = $('#actionPanel');
-  panel.classList.toggle('mine', state.phase === 'playing' && (myTurn() || (g.stage === 'select' && !!g.sel.options)));
+  panel.classList.toggle('mine', state.phase === 'playing' && (myTurn() || (g.stage === 'select' && g.sel.seq[g.sel.step] === myId())));
   const timer = endsAt => (endsAt ? `<span class="turn-timer" data-ends="${endsAt}">${ICONS.clock}<b>${secondsLeft(endsAt)}</b></span>` : '');
   if (state.phase === 'ended') {
     const top = g.scores[0];
@@ -643,7 +706,7 @@ function drawAction() {
       <div class="pick-progress">${g.sel.seq.map((p, i) => `<span class="${i < g.sel.step ? 'done' : i === g.sel.step ? 'now' : ''}" title="${esc(nameOf(p))}">${avatarCore(nameOf(p), (member(p) || {}).avatar)}</span>`).join('')}</div>
       ${g.sel.faceUp.length ? `<p class="muted small-text">${esc(t('cit.faceUpList', { chars: g.sel.faceUp.map(cName).join(', ') }))}</p>` : ''}
       ${iPlay() && g.me.chars.length && !mine ? `<p class="small-text">${esc(t('cit.youPicked', { chars: g.me.chars.map(cName).join(', ') }))}</p>` : ''}
-      ${mine ? `<div class="row"><button class="primary" data-act="openPick">${esc(t('cit.pick.open'))}</button></div>` : ''}`;
+      ${mine ? `<div class="row">${Streamer.hides() ? Streamer.button('', 'primary') : `<button class="primary" data-act="openPick">${esc(t('cit.pick.open'))}</button>`}</div>` : ''}`;
     return bindActions();
   }
   const tr = g.turn;
@@ -670,7 +733,7 @@ function drawAction() {
   }
   if (tr.stage === 'draw') {
     panel.innerHTML = `${head}<div class="big">${esc(t('cit.keep.title'))}</div>
-      <div class="drawn">${tr.drawn.map(c => `<button class="card-btn" data-keep="${c}">${districtHtml(c, { size: 'md' })}</button>`).join('')}</div>
+      ${Streamer.hides() ? `<div class="row">${Streamer.button('', 'primary')}</div>` : `<div class="drawn">${keepHtml(tr.drawn)}</div>`}
       <p class="muted small-text">${esc(t('cit.keep.hint'))}</p>`;
     for (const b of panel.querySelectorAll('[data-keep]')) b.onclick = () => send('keep', { card: b.dataset.keep });
     return;
@@ -682,7 +745,7 @@ function drawAction() {
   if (abilityKey) {
     if (tr.char === 'magician') {
       actions.push(`<button data-act="swapHands" ${used.ability ? 'disabled' : ''}>${esc(t('cit.act.swapHands'))}</button>`);
-      actions.push(`<button data-act="redraw" ${used.ability || !g.me.hand.length ? 'disabled' : ''}>${esc(t('cit.act.redraw'))}</button>`);
+      actions.push(`<button data-act="redraw" ${used.ability || !me.hand ? 'disabled' : ''}>${esc(t('cit.act.redraw'))}</button>`);
     } else {
       const richest = Math.max(...g.order.map(p => gp(p).gold));
       const disabled = used.ability || (tr.char === 'abbot' && me.gold >= richest);
@@ -698,7 +761,7 @@ function drawAction() {
     if (has(myId(), kind)) actions.push(`<button data-act="use:${kind}" class="c-unique" ${used[kind] || !ok ? 'disabled' : ''}>${ICONS.unique} ${esc(t('cit.use.' + kind))}</button>`);
   }
   const limit = tr.limit;
-  const buildLine = limit === 0 ? t('cit.build.none') : tr.built >= limit ? t('cit.build.done') : t('cit.build.left', { n: Math.max(0, limit - tr.built), total: limit });
+  const buildLine = limit === 0 ? t('cit.build.none') : tr.built >= limit ? t('cit.build.done') : t(Streamer.hides() ? 'streamer.buildThere' : 'cit.build.left', { n: Math.max(0, limit - tr.built), total: limit });
   panel.innerHTML = `${head}
     ${targeting ? `<div class="targeting-bar"><b>${esc(targeting.title)}</b><button class="ghost small" data-act="cancelTarget">${esc(t('ui.cancel'))}</button></div>` : ''}
     <div class="big">${esc(t(tr.char === 'witch' && !tr.witch ? 'cit.main.witch' : 'cit.main.title'))}</div>
@@ -708,6 +771,8 @@ function drawAction() {
     ${charColor(tr.char) && !used.income && g.me.income ? `<p class="muted small-text">${esc(t('cit.incomeAuto'))}</p>` : ''}`;
   bindActions();
 }
+
+const keepHtml = drawn => drawn.map(c => `<button class="card-btn" data-keep="${c}">${districtHtml(c, { size: 'md' })}</button>`).join('');
 
 function bindActions() {
   for (const b of $$('#actionPanel [data-act]')) b.onclick = () => doAction(b.dataset.act);
@@ -724,6 +789,7 @@ function doAction(act) {
     items: chars.map(c => ({ value: c, html: charHtml(c, { size: 'full', cls: 'choice' }) })),
     onPick: then,
   });
+  const fromHand = my().hand.map(c => ({ value: c, html: districtHtml(c, { size: 'md' }) }));
   switch (act) {
     case 'openPick': pickDismissed = false; return syncPickModal(true);
     case 'gold': return send('gather', { choice: 'gold' });
@@ -740,8 +806,8 @@ function doAction(act) {
     });
     case 'redraw': return openChooser({
       title: t('cit.act.redraw'), hint: t('cit.redrawHint'), multi: true, confirm: t('cit.redrawOk'),
-      items: g.me.hand.map(c => ({ value: c, html: districtHtml(c, { size: 'md' }) })),
-      onPick: cards => send('ability', { mode: 'redraw', cards }),
+      items: fromHand, secret: true,
+      onPick: cards => sendCards('ability', { mode: 'redraw', cards }),
     });
     case 'tithe': {
       const max = Math.max(...g.order.map(p => gp(p).gold));
@@ -774,12 +840,12 @@ function doAction(act) {
       }, (pid, card) => send('ability', { mine, owner: pid, theirs: card }));
     });
     case 'use:laboratory': return openChooser({
-      title: t('cit.use.laboratory'), items: g.me.hand.map(c => ({ value: c, html: districtHtml(c, { size: 'md' }) })),
-      onPick: card => send('useDistrict', { kind: 'laboratory', card }),
+      title: t('cit.use.laboratory'), items: fromHand, secret: true,
+      onPick: card => sendCards('useDistrict', { kind: 'laboratory', card }),
     });
     case 'use:museum': return openChooser({
-      title: t('cit.use.museum'), items: g.me.hand.map(c => ({ value: c, html: districtHtml(c, { size: 'md' }) })),
-      onPick: card => send('useDistrict', { kind: 'museum', card }),
+      title: t('cit.use.museum'), items: fromHand, secret: true,
+      onPick: card => sendCards('useDistrict', { kind: 'museum', card }),
     });
     case 'use:smithy': return send('useDistrict', { kind: 'smithy' });
     case 'use:armory': return startTargeting(t('cit.target.armory'), (_, card) => (kindOf(card) !== 'armory' ? {} : null), (pid, card) => send('useDistrict', { kind: 'armory', owner: pid, target: card }));
@@ -817,20 +883,18 @@ function buildAlternatives(card) {
   const kind = kindOf(card);
   if (has(me, 'framework') && kind !== 'framework') out.push('framework');
   if (kind === 'necropolis' && gp(me).city.length) out.push('necropolis');
-  if (kind === 'thievesDen' && G().me.hand.length > 1) out.push('den');
+  if (kind === 'thievesDen' && my().hand.length > 1) out.push('den');
   return out;
 }
 
 // ---------- one card up close ----------
-function openCard(card, { hand = false, owner = null } = {}) {
-  const g = G();
-  const d = dinfo(card);
-  const cost = hand ? g.me.buildCosts[card] : undefined;
-  $('#cardZoom').innerHTML = districtHtml(card, { size: 'lg', cost });
+// what building this card from my hand takes, and the buttons for it
+function buildHtml(card) {
+  const tr = G().turn;
   const acts = [];
-  const tr = g.turn;
-  if (hand && myTurn() && tr.stage === 'main') {
-    const problem = g.me.buildProblems[card];
+  if (myTurn() && tr.stage === 'main') {
+    const cost = my().buildCosts[card];
+    const problem = my().buildProblems[card];
     const limitLeft = tr.built < tr.limit || kindOf(card) === 'stables';
     const gold = gp(myId()).gold;
     acts.push(`<div class="build-gold">${ICONS.coin}<span>${esc(t('cit.build.youHave', { n: gold }))}</span>${!problem && limitLeft && cost <= gold ? `<b>→ ${esc(t('cit.build.after', { n: gold - cost }))}</b>` : ''}</div>`);
@@ -842,6 +906,24 @@ function openCard(card, { hand = false, owner = null } = {}) {
       if (cost > gold && !buildAlternatives(card).length) acts.push(`<p class="muted small-text">${esc(t('cit.build.short', { n: cost - gold }))}</p>`);
     }
   }
+  return acts.join('');
+}
+function build(card, how) {
+  if (how === 'gold') return sendCards('build', { card });
+  if (how === 'framework') return sendCards('build', { card, framework: true });
+  if (how === 'necropolis' && Streamer.hides()) Streamer.note(t('streamer.inGame'));
+  if (how === 'necropolis') return startTargeting(t('cit.target.necropolis'), pid => (pid === myId() ? {} : null), (_, victim) => send('build', { card, necropolis: victim }));
+  // Thieves' Den: pay part of it with cards
+  openChooser({
+    title: t('cit.build.den'), hint: t('cit.denHint', { n: my().buildCosts[card] }), multi: true, confirm: t('cit.denOk'), secret: true,
+    items: my().hand.filter(c => c !== card).map(c => ({ value: c, html: districtHtml(c, { size: 'md' }) })),
+    onPick: cards => sendCards('build', { card, cards }),
+  });
+}
+function openCard(card, { hand = false, owner = null } = {}) {
+  const d = dinfo(card);
+  $('#cardZoom').innerHTML = districtHtml(card, { size: 'lg', cost: hand ? my().buildCosts[card] : undefined });
+  const acts = [hand ? buildHtml(card) : ''];
   if (owner) acts.push(`<p class="muted small-text">${esc(t('cit.cardOwner', { name: nameOf(owner) }))}</p>`);
   if (d.color !== 'unique') acts.push(`<p class="muted small-text">${esc(t('cit.colorNote', { color: t('color.' + d.color) }))}</p>`);
   acts.push(`<button class="ghost" data-close-card>${esc(t('ui.close'))}</button>`);
@@ -849,19 +931,7 @@ function openCard(card, { hand = false, owner = null } = {}) {
   $('#cardModal').classList.remove('hidden');
   $('#cardActions [data-close-card]').onclick = () => closeOverlay('cardModal');
   for (const b of $$('#cardActions [data-build]')) {
-    b.onclick = () => {
-      closeOverlay('cardModal');
-      const how = b.dataset.build;
-      if (how === 'gold') return send('build', { card });
-      if (how === 'framework') return send('build', { card, framework: true });
-      if (how === 'necropolis') return startTargeting(t('cit.target.necropolis'), pid => (pid === myId() ? {} : null), (_, victim) => send('build', { card, necropolis: victim }));
-      // Thieves' Den: pay part of it with cards
-      openChooser({
-        title: t('cit.build.den'), hint: t('cit.denHint', { n: cost }), multi: true, confirm: t('cit.denOk'),
-        items: g.me.hand.filter(c => c !== card).map(c => ({ value: c, html: districtHtml(c, { size: 'md' }) })),
-        onPick: cards => send('build', { card, cards }),
-      });
-    };
+    b.onclick = () => { closeOverlay('cardModal'); build(card, b.dataset.build); };
   }
 }
 $('#cardModal').addEventListener('pointerdown', e => { if (e.target.id === 'cardModal') closeOverlay('cardModal'); });
@@ -871,7 +941,13 @@ function openCharInfo(c) {
 }
 
 // ---------- chooser: one (or several) of a list ----------
-function openChooser({ title, hint = '', items, multi = false, confirm = '', onPick }) {
+// (`secret`: the list is my hand; in streamer mode it opens in the secret window)
+function openChooser({ title, hint = '', items, multi = false, confirm = '', onPick, secret = false }) {
+  if (secret && Streamer.hides()) {
+    asking = { title, hint, items, multi, confirm, onPick, picked: new Set() };
+    Streamer.open();
+    return Streamer.draw();
+  }
   $('#chooserTitle').textContent = title;
   $('#chooserHint').textContent = hint;
   $('#chooserBody').innerHTML = items.map((it, i) => `<button class="choose-item" data-i="${i}" ${it.static ? 'disabled' : ''}>${it.html}</button>`).join('');
@@ -895,6 +971,12 @@ $('#chooserClose').onclick = () => closeOverlay('chooser');
 $('#chooser').addEventListener('pointerdown', e => { if (e.target.id === 'chooser') closeOverlay('chooser'); });
 
 // ---------- choosing a character ----------
+const byRank = chars => chars.slice().sort((x, y) => rankOf(x) - rankOf(y));
+const pickInfoHtml = g => `
+      ${g.sel.faceUp.length ? `<p>${esc(t('cit.faceUpList', { chars: g.sel.faceUp.map(cName).join(', ') }))}</p>` : ''}
+      <p>${esc(t('cit.pick.info', { before: g.sel.step, hidden: g.sel.faceDown }))}</p>
+      ${g.sel.options.length > g.sel.poolSize ? `<p>${esc(t('cit.pick.lastWithHidden'))}</p>` : ''}
+      ${g.me.chars.length ? `<p>${esc(t('cit.youPicked', { chars: g.me.chars.map(cName).join(', ') }))}</p>` : ''}`;
 let pickDismissed = false;
 let pickShownFor = null;
 function syncPickModal(force) {
@@ -904,15 +986,9 @@ function syncPickModal(force) {
   if (!options) { pickShownFor = null; return closeOverlay('pickModal'); }
   if (key !== pickShownFor) { pickShownFor = key; pickDismissed = false; SFX.pick(); }
   if (pickDismissed && !force) return;
-  const before = g.sel.step;
   $('#pickBody').innerHTML = `
-    <div class="pick-grid">${options.slice().sort((x, y) => rankOf(x) - rankOf(y)).map(c => `<button class="choose-item" data-pick="${c}">${charHtml(c, { size: 'full', cls: phone.matches ? 'strip' : '' })}</button>`).join('')}</div>
-    <div class="pick-info muted small-text">
-      ${g.sel.faceUp.length ? `<p>${esc(t('cit.faceUpList', { chars: g.sel.faceUp.map(cName).join(', ') }))}</p>` : ''}
-      <p>${esc(t('cit.pick.info', { before, hidden: g.sel.faceDown }))}</p>
-      ${options.length > g.sel.poolSize ? `<p>${esc(t('cit.pick.lastWithHidden'))}</p>` : ''}
-      ${g.me.chars.length ? `<p>${esc(t('cit.youPicked', { chars: g.me.chars.map(cName).join(', ') }))}</p>` : ''}
-    </div>`;
+    <div class="pick-grid">${byRank(options).map(c => `<button class="choose-item" data-pick="${c}">${charHtml(c, { size: 'full', cls: phone.matches ? 'strip' : '' })}</button>`).join('')}</div>
+    <div class="pick-info muted small-text">${pickInfoHtml(g)}</div>`;
   for (const b of $$('#pickBody [data-pick]')) b.onclick = () => send('pick', { char: b.dataset.pick });
   $('#pickModal').classList.remove('hidden');
 }

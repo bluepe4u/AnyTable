@@ -1,15 +1,12 @@
 'use strict';
 
 // Loaded into the server process (node --require) by the browser tests only. It keeps track of the
-// Tycoon and Mafia rooms and lets the test, which forked the server, set the dice and arrange a position.
+// Tycoon rooms and lets the test, which forked the server, set the dice and arrange a position.
 const { MonoRoom } = require('../src/monopoly/game');
-const { Room } = require('../src/game');
 
 const rooms = new Map();
-for (const { prototype } of [MonoRoom, Room]) {
-  const { touch } = prototype;
-  prototype.touch = function () { rooms.set(this.code, this); return touch.call(this); };
-}
+const touch = MonoRoom.prototype.touch;
+MonoRoom.prototype.touch = function () { rooms.set(this.code, this); return touch.call(this); };
 
 // Earlier games can still roll on a timer. Only the intended room gets these dice.
 function setDice(room, rolls) {
@@ -37,3 +34,10 @@ process.on('message', ({ id, op, code, body }) => {
     process.send({ id, error: e.stack });
   }
 });
+
+// the rooms of the other games, for op 'room'
+const others = [require('../src/game').Room, require('../src/spyfall/game').SpyRoom, require('../src/poker/game').PokerRoom, require('../src/citadels/game').CitRoom];
+for (const { prototype } of others) {
+  const { touch: changed } = prototype;
+  prototype.touch = function () { rooms.set(this.code, this); return changed.call(this); };
+}

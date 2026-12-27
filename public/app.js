@@ -16,7 +16,7 @@ let homeView = false;
 let clockOffset = 0; // serverNow - clientNow
 let roleShown = false; // true only while the role card is pressed
 // room code in the address bar (?room=ABCD): from an invite link, or the room we're in
-let urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 4);
+let urlRoom = (qs.get('room') || '').toUpperCase().slice(0, 4);
 Site.init({
   game: 'mafia',
   socket,
@@ -32,9 +32,6 @@ Site.init({
   },
 });
 
-// streamer mode (see the section below): set per browser
-const STREAMER_KEY = 'mafia.streamer';
-const streamerOn = () => store.get(STREAMER_KEY) === 'on';
 
 // ---------- utils ----------
 function loadSession() {
@@ -63,7 +60,6 @@ const ICONS = {
   ended: icon('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'),
   eyeOpen: icon('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
   eye: icon('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>'),
-  stream: icon('<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/>'),
   check: icon('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
 };
 const progress = (done, total) => `<div class="bar-track"><div class="bar-fill" style="width:${total ? (100 * done / total) : 0}%"></div></div>`;
@@ -246,7 +242,7 @@ function renderTopbar() {
   $('#topPhase').textContent = inRoom ? phaseTitle() : '';
   $('#topMe').textContent = inRoom ? t(isHost() ? 'ui.playingAsHost' : 'ui.playingAs', { name: state.me.name }) : '';
   // streamers: the code is masked (viewers could join with it); clicking still copies the link
-  if (inRoom) $('#topCode').textContent = streamerOn() ? '••••' : state.code;
+  if (inRoom) $('#topCode').textContent = codeText(state.code);
   const watchers = inRoom ? state.spectators : [];
   $('#topWatchers').classList.toggle('hidden', !watchers.length);
   $('#topWatchers').innerHTML = `${ICONS.eyeOpen}<span>${watchers.length}</span>`;
@@ -332,10 +328,7 @@ function setIfNotFocused(el, prop, value) {
 }
 
 function renderLobby() {
-  $('#shareCode').innerHTML = esc(t('ui.shareCode', { code: '\u0000' })).replace('\u0000', `<strong class="code">${esc(streamerOn() ? '••••' : state.code)}</strong>`);
-  $('#inviteQr').classList.toggle('masked', streamerOn());
-  const qr = `/qr.svg?room=${state.code}`;
-  if ($('#inviteQr').getAttribute('src') !== qr) $('#inviteQr').src = qr;
+  Streamer.invite(state.code);
   $('#lobbyCount').textContent = t('ui.lobbyCount', { count: state.players.length, max: state.maxPlayers, min: state.minPlayers });
   const empty = Math.max(0, state.minPlayers - state.players.length);
   $('#lobbyPlayers').innerHTML = state.players.map(p => `
@@ -520,7 +513,7 @@ function renderPhasePanel() {
       <div class="big">${esc(t('night.sleeps'))}</div>
       <div class="prompt">${esc(t('streamer.nightNote'))}</div>`,
       `<button id="secretNightBtn" type="button">${esc(t('streamer.openSecret'))}</button>`);
-    $('#secretNightBtn').onclick = openSecret;
+    $('#secretNightBtn').onclick = Streamer.open;
     tickTimer();
   } else if (state.phase === 'night') {
     const picked = state.night.myTarget;
@@ -807,8 +800,8 @@ function renderRoleCard() {
   }
   if (hideSecrets()) {
     box.className = 'card role-box';
-    roleCardEl.innerHTML = `<div class="role-hidden">${ICONS.stream}<span>${esc(t('streamer.roleHidden'))}</span></div><button class="small" id="secretBtn" type="button">${esc(t('streamer.openSecret'))}</button>`;
-    $('#secretBtn').onclick = e => { e.stopPropagation(); openSecret(); };
+    roleCardEl.innerHTML = `<div class="role-hidden">${Streamer.icon}<span>${esc(t('streamer.roleHidden'))}</span></div><button class="small" id="secretBtn" type="button">${esc(t('streamer.openSecret'))}</button>`;
+    $('#secretBtn').onclick = e => { e.stopPropagation(); Streamer.open(); };
     return;
   }
   box.className = 'card role-box' + (roleShown ? ` revealed ${state.roleInfo[me.role].team}` : '');
@@ -1074,52 +1067,29 @@ Results.use(() => {
   };
 });
 
-// ---------- streamer mode ----------
-// For playing on stream: the main window looks the same whatever your role — no role card, no
-// teammates, no night buttons, the night blurred — and everything secret (role, night moves,
-// private results, Mafia and graveyard chats) goes to a separate "secret window" you keep out of
-// the capture. Room codes are masked too, so viewers can't join.
-const hideSecrets = () => streamerOn() && !!(state && state.me && !state.me.spectator && state.phase !== 'lobby' && state.phase !== 'ended');
+// ---------- streamer mode (public/streamer.js) ----------
+// The game window looks the same whatever your role: no role card, no teammates, no night buttons,
+// the night blurred. The secret window has the role, the night moves, the private results and the
+// Mafia's and graveyard chats.
+const hideSecrets = () => Streamer.hides();
 // a role everyone at the table can see: after the game, or a player out with roles revealed on death
 const publicRole = p => state.phase === 'ended' || (!state.club && !p.alive && state.settings.revealRoleOnDeath);
-let secretWin = null;
-const secretOpen = () => !!(secretWin && !secretWin.closed);
-
-function renderStreamerBtn() {
-  const b = $('#streamerBtn');
-  if (!b) return;
-  b.innerHTML = ICONS.stream;
-  b.setAttribute('aria-pressed', String(streamerOn()));
-  b.title = t('streamer.hint');
-}
-// the toggle sits in the gear menu (Mafia only)
-$('#settingsMenu').insertAdjacentHTML('beforeend', `<div class="set-row"><span data-i18n="streamer.title"></span><button id="streamerBtn" class="icon-btn" type="button" aria-pressed="false"></button></div>`);
-$('#streamerBtn').onclick = () => {
-  store.set(STREAMER_KEY, streamerOn() ? null : 'on');
-  renderStreamerBtn();
-  if (streamerOn()) toast(t('streamer.on'), 'info');
-  if (state && state.me) { history.replaceState(null, '', streamerOn() ? '/mafia/' : `/mafia/?room=${state.code}`); render(); }
-};
-
-function openSecret() {
-  if (secretOpen()) { secretWin.focus(); return; }
-  secretWin = window.open('/secret.html', 'mafiaSecret', 'popup=yes,width=480,height=760');
-  if (!secretWin) { toast(t('streamer.popupBlocked')); return; }
-  secretWin.addEventListener('load', () => { secretBuilt = false; secretWin.document.addEventListener('click', Club.press); renderSecret(); });
-}
-
-// The secret window: drawn from here (it has no scripts of its own); built once, then updated in
-// parts so a half-typed chat message isn't wiped.
-let secretBuilt = false;
 const secretChatSeen = {};
-function renderSecret() {
-  if (!secretOpen() || !state || !state.me) return;
-  const d = secretWin.document;
-  const root = d.getElementById('secretRoot');
-  if (!root) return;
-  if (!secretBuilt) {
+Streamer.use({
+  room: () => state && state.me && state.code,
+  render: () => render(),
+  secrets: () => !!(state && state.me && !state.me.spectator && state.phase !== 'lobby' && state.phase !== 'ended'),
+  waiting: () => state.phase === 'night' && state.me.alive && (state.club ? Club.nightDue() : state.night.hasAction && !state.night.myTarget) && t('alert.night'),
+  press: d => { if (d.sNight) Streamer.move('nightAction', { targetId: d.sNight }); else if (state.club) Club.secretPress(d); },
+  draw: renderSecret,
+});
+
+// built once, then updated in parts, so a half-typed chat message isn't wiped
+function renderSecret(root, fresh) {
+  const d = root.ownerDocument;
+  if (fresh) {
+    for (const ch of ['mafia', 'dead']) delete secretChatSeen[ch];
     root.innerHTML = `
-      <header class="secret-head"><b>🔒 ${esc(t('streamer.secretTitle'))}</b><span class="muted small-text">${esc(t('streamer.secretHint'))}</span></header>
       <section id="sRole" class="card"></section>
       <section id="sNight" class="card hidden"></section>
       <section id="sPrivate" class="card hidden"></section>
@@ -1135,21 +1105,17 @@ function renderSecret() {
         const input = sec.querySelector('input');
         const text = input.value.trim();
         if (!text) return;
-        const res = await send('chat', { channel: sec.dataset.ch, text });
+        const res = await Streamer.move('chat', { channel: sec.dataset.ch, text });
         if (res && res.ok) input.value = '';
       });
     }
-    root.querySelector('.s-reveal').onclick = () => send('revealRole');
+    root.querySelector('.s-reveal').onclick = () => Streamer.move('revealRole');
     const sel = root.querySelector('#sAudio select');
     sel.onchange = () => { store.set(NIGHT_SINK_KEY, sel.value || null); Voice.update(true); };
-    secretBuilt = true;
   }
   const me = state.me;
-  const inGame = state.phase !== 'lobby';
   // your role (and your fellow Mafia)
-  d.getElementById('sRole').innerHTML = !inGame || !me.role
-    ? `<p class="muted">${esc(t('streamer.noGame'))}</p>`
-    : `<h3>${esc(t('ui.yourRole'))}</h3><div class="role-box revealed ${state.roleInfo[me.role].team}">${roleDetails()}</div>${me.alive ? '' : tagHtml('tag.dead')}`;
+  d.getElementById('sRole').innerHTML = `<h3>${esc(t('ui.yourRole'))}</h3><div class="role-box revealed ${state.roleInfo[me.role].team}">${roleDetails()}</div>${me.alive ? '' : tagHtml('tag.dead')}`;
   // the night move
   const night = state.phase === 'night' && me.alive && state.night.hasAction ? state.night : null;
   const sNight = d.getElementById('sNight');
@@ -1166,7 +1132,6 @@ function renderSecret() {
     sNight.innerHTML = `<h3>${esc(t('streamer.nightMove'))}</h3><p>${esc(nightPrompt())}</p>
       <div class="s-targets">${night.validTargets.map(id => `<button class="${night.myTarget === id ? 'primary' : ''}" data-s-night="${id}">${esc(t('action.' + me.role))}: ${esc(nameOf(id))}${pickers(id).length ? ` <span class="muted small-text">(${esc(pickers(id).join(', '))})</span>` : ''}</button>`).join('')}
       ${canNobody ? `<button class="${night.myTarget === 'none' ? 'primary' : 'ghost'}" data-s-night="none">${esc(t('night.nobody.' + me.role))}</button>` : ''}</div>`;
-    for (const b of sNight.querySelectorAll('[data-s-night]')) b.onclick = () => send('nightAction', { targetId: b.dataset.sNight });
   }
   // private results (the cop's checks, the doctor's saves...)
   const sPrivate = d.getElementById('sPrivate');
@@ -1201,8 +1166,6 @@ function renderSecret() {
       sel.value = store.get(NIGHT_SINK_KEY) || '';
     }).catch(() => {});
   }
-  // the secret window's own tab title asks for the night move
-  d.title = night && !night.myTarget ? `● ${t('alert.night')}` : `🔒 ${t('streamer.secretTitle')}`;
 }
 const NIGHT_SINK_KEY = 'mafia.nightSink';
 
@@ -1217,10 +1180,10 @@ function renderGame() {
   renderVotesPanel();
   renderRoundsPanel();
   $('#log').innerHTML = state.log.slice().reverse().map(e => `<li>${Club.rich(t(e.key, e.params))}</li>`).join('');
-  $('#privateBox').classList.toggle('hidden', state.privateLog.length === 0 || hideSecrets() || !!state.club); // the competitive game keeps them under the role
-  $('#privateLog').innerHTML = state.privateLog.slice().reverse().map(e => `<li>${Club.rich(t('ui.nightNote', { n: e.day, text: t(e.key, e.params) }))}</li>`).join('');
+  const privately = hideSecrets() || state.club ? [] : state.privateLog; // the competitive game keeps them under the role
+  $('#privateBox').classList.toggle('hidden', !privately.length);
+  $('#privateLog').innerHTML = privately.slice().reverse().map(e => `<li>${esc(t('ui.nightNote', { n: e.day, text: t(e.key, e.params) }))}</li>`).join('');
   maybeReveal();
-  renderSecret();
 }
 
 // counts down the current speech, or the vote when it has a time limit
@@ -1259,13 +1222,11 @@ function render() {
   Results.sync(reducedMotion() ? 900 : 2300); // after the big card that says who won
   document.body.dataset.winner = (state && state.winner) || '';
   document.body.classList.toggle('club', inRoom && Club.chosen());
-  document.body.classList.toggle('streamer', streamerOn());
   document.body.classList.toggle('streamer-night', hideSecrets() && state.phase === 'night');
-  renderStreamerBtn();
-  if (inRoom && streamerOn() && location.search.includes('room=')) history.replaceState(null, '', '/mafia/'); // keep the code off screen
+  Streamer.update();
   if (inRoom && urlRoom !== state.code) {
     urlRoom = state.code;
-    history.replaceState(null, '', streamerOn() ? '/mafia/' : `/mafia/?room=${state.code}`); // streamers: no room code in the address bar
+    Streamer.address(state.code);
   }
   if (!inRoom || state.phase === 'lobby' || state.phase === 'ended') $('#reveal').classList.add('hidden');
   if (!inRoom) { closeMarkMenu(); return show('home'); }
