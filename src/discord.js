@@ -282,7 +282,7 @@ function createDiscord({ users, kv, pagesDir, env = process.env, fetch = globalT
       const players = info.players.filter(p => p.connected && !p.bot).map(p => p.name);
       const join = info.phase === 'lobby' || players.length > 0 || (info.phase !== 'ended' && hasSeat(game, code, user.id));
       const wait = !!by && by !== user.id && !players.length && Date.now() - at < HOST_FIRST;
-      return { game, code, path: GAMES[game], phase: info.phase, players, seats: info.players.filter(p => !p.bot).length, join, wait, kept };
+      return { game, code, path: GAMES[game], phase: info.phase, players, seats: info.players.filter(p => !p.bot && !p.left).length, join, wait, kept };
     }
     const running = room => !['lobby', 'ended'].includes(room.phase) && room.players.length > 0;
 

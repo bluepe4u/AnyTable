@@ -310,5 +310,10 @@ test("a friend whose connection drops doesn't lose the game to another one", { t
   await sam.goto(address);
   await sam.game.locator('#game').waitFor();
   assert.deepEqual(await sam.inGame(() => [state.code, state.players.find(p => p.id === state.me.id).name]), [code, 'Sam']);
+  // he leaves for good: Rosa is alone with the bots, and free to pick
+  await sam.game.locator('#homeBtn').click();
+  await sam.shell.locator('#leaveNow').click();
+  await sam.shell.locator('[data-yes]').click();
+  await rosa.shell.locator('.dc-game:not([disabled])').first().waitFor();
   await done(rosa, sam);
 });
