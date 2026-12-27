@@ -1,0 +1,11 @@
+Recordings by Kenney (https://kenney.nl), CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/):
+free for any use, also commercial, without credit.
+
+Taken as mono MP3 from the npm package game-sound-effects 0.2.6, which trims the silence and evens out
+the loudness. Names here, and the originals:
+
+Casino Audio   card-fan-1, card-place-1, card-slide-1, -2, -3, -5, -8, chip-lay-3, chips-handle-5,
+               dice-throw-3, die-throw-2, -3, -4 (same names)
+Impact Sounds  plank (impactPlank_medium_004), wood-knock (impactWood_medium_002),
+               wood-light-1, -2, -3 (impactWood_light_000, _001, _002)
+RPG Audio      book-close (bookClose), cloth (cloth3), leather-drop (dropLeather)

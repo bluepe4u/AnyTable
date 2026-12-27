@@ -14,7 +14,7 @@ const game = {
   bodyClass: 'poker ds-game', // a running game keeps the design system's look too
   rules: true,
   css: ['/poker/poker.css'],
-  scripts: ['/poker/poker-i18n.js', '/common.js', '/streamer.js', '/voice.js', '/talk.js', '/results.js', '/bots.js', '/poker/hand.js', '/poker/fair.js', '/poker/stickers.js', '/poker/poker.js'],
+  scripts: ['/poker/poker-i18n.js', '/common.js', '/sounds.js', '/streamer.js', '/voice.js', '/talk.js', '/results.js', '/bots.js', '/poker/hand.js', '/poker/fair.js', '/poker/stickers.js', '/poker/poker.js'],
   modules: ['/ds/table.js', '/poker/table3d.js'],
   facts: [
     ['players', 'Players', '2–9'],
@@ -55,9 +55,6 @@ const game = {
         <div class="row home-links">
           <button id="homeBoard" class="ghost"><span class="trophy"></span> <span data-i18n="board.title"></span></button>
           <button id="homeRules" class="ghost" data-i18n="pk.cheat.title"></button>
-        </div>
-        <div class="row home-links">
-          <button id="homePledges" class="ghost hidden"><span data-i18n="pk.pl.title"></span> <span id="pledgeCount" class="count-pill"></span></button>
         </div>
   </Fragment>
 
@@ -114,14 +111,6 @@ const game = {
     <div class="sheet">
       <div class="sheet-head"><h2 data-i18n="pk.chips.wallet"></h2><button id="walletClose" class="ghost small" data-i18n="ui.close"></button></div>
       <div id="walletBody" class="sheet-body"></div>
-    </div>
-  </div>
-
-  <!-- unpaid settlements from before USDT tables went -->
-  <div id="pledgeSheet" class="overlay hidden" role="dialog" aria-modal="true">
-    <div class="sheet">
-      <div class="sheet-head"><h2 data-i18n="pk.pl.title"></h2><button id="pledgeClose" class="ghost small" data-i18n="ui.close"></button></div>
-      <div id="pledgeBody" class="sheet-body"></div>
     </div>
   </div>
 

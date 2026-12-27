@@ -19,19 +19,6 @@ let prefs = { fourColor: true, inBB: false, tab: null, flat: false };
 try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch {}
 const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} };
 
-// ---------- sounds (muted with the bell, like the alerts) ----------
-const beep = (f, at = 0, dur = 0.12, type = 'triangle', vol = 0.05) => alertsOn && tone({ f, at, dur, type, vol, attack: 0.005 });
-const SFX = {
-  chips: () => { beep(2400, 0, 0.04, 'square', 0.02); beep(2900, 0.03, 0.05, 'square', 0.018); beep(2600, 0.07, 0.06, 'square', 0.015); },
-  check: () => { beep(180, 0, 0.06, 'sine', 0.09); beep(170, 0.09, 0.06, 'sine', 0.08); },
-  fold: () => beep(420, 0, 0.12, 'sine', 0.03),
-  card: () => beep(1400, 0, 0.03, 'triangle', 0.03),
-  deal: () => { for (let i = 0; i < 4; i++) beep(1500 + i * 60, i * 0.07, 0.03, 'triangle', 0.025); },
-  tick: () => beep(1800, 0, 0.03, 'square', 0.02),
-  win: () => [523, 659, 784, 1046].forEach((f, i) => beep(f, i * 0.09, 0.4, 'triangle', 0.05)),
-  drama: () => { beep(110, 0, 1.2, 'sine', 0.05); beep(165, 0.2, 1.0, 'sine', 0.03); },
-};
-
 // ---------- cards ----------
 const SUIT = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const rankText = r => (r === 'T' ? '10' : r);
@@ -274,64 +261,6 @@ function renderHomeWallet() {
   if (!el) return;
   el.innerHTML = `<span class="muted small-text">${esc(t('pk.chips.balance'))}</span><b class="pk-lot-price">${account && account.chips !== null && account.chips !== undefined ? fmtRaw(account.chips) : '—'}</b>`;
 }
-
-// Unpaid settlements from before USDT tables went (home screen): only the two players see one
-const USDT_NETS = { trc20: 'TRON (TRC-20)', erc20: 'Ethereum (ERC-20)', bep20: 'BNB Chain (BEP-20)' };
-const EXPLORER = { trc20: 'https://tronscan.org/#/transaction/', erc20: 'https://etherscan.io/tx/', bep20: 'https://bscscan.com/tx/' };
-const usd = cents => `${(cents / 100).toFixed(2)} USDT`;
-async function openPledges() {
-  const res = await api('pledges');
-  if (!res.ok) return;
-  const me = account && account.id;
-  const row = p => {
-    const owe = p.from === me;
-    const isUsdt = p.kind === 'usdt';
-    const btns = [];
-    if (owe && p.status === 'owed') {
-      btns.push(isUsdt ? `<input class="pk-tx" data-tx="${p.id}" placeholder="${esc(t('pk.pl.txHash'))}" spellcheck="false"><button class="small primary" data-pl="${p.id}:sent">${esc(t('pk.pl.paid'))}</button>`
-        : `<button class="small" data-pl="${p.id}:sent">${esc(t('pk.pl.sent'))}</button>`);
-    }
-    if (!owe) btns.push(`<button class="primary small" data-pl="${p.id}:received">${esc(t('pk.pl.received'))}</button>`, `<button class="ghost small" data-pl="${p.id}:forgiven">${esc(t('pk.pl.forgive'))}</button>`);
-    if (!owe && isUsdt && p.status === 'sent') btns.push(`<button class="danger small" data-pl="${p.id}:disputed">${esc(t('pk.pl.dispute'))}</button>`);
-    const what = isUsdt ? `<span class="pk-usd">${usd(p.cents)}</span>` : `${esc(p.title)}${p.price ? ` <span class="pk-lot-price">${fmtRaw(p.price)}</span>` : ''}`;
-    const pay = isUsdt && owe && p.status === 'owed'
-      ? `<div class="pk-addr"><span class="muted small-text">${esc(t('pk.pl.payTo', { net: USDT_NETS[p.network] || p.network || '?' }))}</span><code>${esc(p.address || t('pk.pl.noAddress'))}</code>${p.address ? `<button class="ghost small" data-copy="${esc(p.address)}">${esc(t('pk.pl.copy'))}</button>` : ''}</div>` : '';
-    const tx = isUsdt && p.tx ? `<a class="small-text" href="${EXPLORER[p.network] || EXPLORER.trc20}${encodeURIComponent(p.tx)}" target="_blank" rel="noopener">${esc(t('pk.pl.tx'))} ${esc(p.tx.slice(0, 10))}…</a>` : '';
-    return `<li class="pk-pl ${owe ? 'owe' : 'owed'} st-${p.status}">
-      <div><b>${what}</b><span class="muted small-text">${esc(t(owe ? 'pk.pl.youOwe' : 'pk.pl.owesYou', { name: owe ? p.toName : p.fromName }))} · ${esc(fmtTime(p.at))}</span>${pay}${tx}</div>
-      <span class="tag">${esc(t('pk.pl.st.' + p.status))}</span>${btns.join('')}</li>`;
-  };
-  $('#pledgeBody').innerHTML = `<p class="muted small-text">${esc(t('pk.pl.hint'))}</p>
-    ${res.pledges.length ? `<ul class="pk-pl-list">${res.pledges.map(row).join('')}</ul>` : `<p class="muted">${esc(t('pk.pl.none'))}</p>`}`;
-  for (const b of $$('#pledgeBody [data-pl]')) {
-    b.onclick = async () => {
-      const [id, status] = b.dataset.pl.split(':');
-      const txEl = $(`#pledgeBody [data-tx="${id}"]`);
-      if (status === 'forgiven' && !(await askConfirm({ title: t('pk.pl.forgive'), text: t('pk.pl.forgiveText'), danger: true }))) return;
-      if (status === 'disputed' && !(await askConfirm({ title: t('pk.pl.dispute'), text: t('pk.pl.disputeText'), danger: true }))) return;
-      const r = await api('pledges/mark', { id, status, tx: txEl ? txEl.value : undefined });
-      if (r.ok) openPledges();
-      refreshPledgeCount();
-      refreshAccount();
-    };
-  }
-  for (const b of $$('#pledgeBody [data-copy]')) b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast(t('pk.pl.copied'), 'info'); } catch {} };
-  $('#pledgeSheet').classList.remove('hidden');
-}
-async function refreshPledgeCount() {
-  let n = 0;
-  const token = store.get(AUTH_KEY);
-  if (account && token) {
-    try {
-      const res = await fetch('/api/pledges', { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());
-      if (res.ok) n = res.pledges.length;
-    } catch { return; } // offline: leave the button as it was
-  }
-  $('#pledgeCount').textContent = n;
-  $('#homePledges').classList.toggle('hidden', !n);
-}
-$('#homePledges').onclick = openPledges;
-$('#pledgeClose').onclick = () => closeOverlay('pledgeSheet');
 
 // ---------- the table ----------
 // Everything on the table has a place in table units: a card on the board is 1 wide, x goes right and
@@ -881,7 +810,7 @@ function payOut(h) {
     if (a) a.onfinish = () => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = () => el.remove();
     else el.remove();
   }
-  if (wins.includes(myId())) SFX.win(); else SFX.chips();
+  if (wins.includes(myId())) Sounds.play('poker.win'); else Sounds.play('poker.chips', { quiet: true });
 }
 
 function buildCenter() {
@@ -924,13 +853,13 @@ function renderCenter(hl, held) {
           if (el.animate && !reducedMotion()) el.animate([{ transform: `translateX(${-slotW * i}px)` }, { transform: 'none' }], { duration: 320, delay: 380, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards' });
           flyFrom(el, L.at(L.note), L.at(L.board), { ms: 320, scale: 0.8, fade: true });
           later(() => flipUp(el), 760 + i * 140);
-          SFX.card();
+          Sounds.play('poker.card');
         } else {
           const slow = slots[i].dataset.wait === '1';
           x.slow = slow;
           if (!slow) flyFrom(el, L.at(L.note), L.at(L.board), { ms: 300, scale: 0.85, fade: true });
           later(() => flipUp(el, slow), slow ? 60 : 320);
-          if (slow) SFX.drama(); else SFX.card();
+          Sounds.play(slow ? 'poker.drama' : 'poker.card');
         }
       }
       if (!c && x) { x.el.remove(); T.board[i] = undefined; }
@@ -1500,13 +1429,11 @@ Results.use(() => {
     more: `${g.biggest ? `<p class="muted">${esc(t('pk.biggest', { n: fmtRaw(g.biggest.amount), name: nameOf(g.biggest.pid), hand: g.biggest.n }))} · ${esc(t('pk.handsN', { n: g.handN }))}</p>` : ''}
     ${g.history.some(x => x.fair) ? `<button id="resFair" class="ghost">🔒 ${esc(t('pk.fair.check'))}</button>` : ''}
     ${Bots.withBots() ? '' : g.siteChips ? `<p class="muted small-text">${esc(t('pk.chips.back'))}</p>`
-      : state.me.spectator ? '' : `<p class="muted small-text">${esc(t('pk.pl.ended'))}</p><button id="resPledges" class="ghost">${esc(t('pk.pl.title'))}</button>`}`,
+      : state.me.spectator ? '' : `<p class="muted small-text">${esc(t('pk.chips.old'))}</p>`}`,
   };
 }, body => {
-  for (const [id, go] of [['resPledges', openPledges], ['resFair', openFair]]) {
-    const b = body.querySelector(`#${id}`);
-    if (b) b.onclick = () => { closeOverlay('results'); go(); };
-  }
+  const fair = body.querySelector('#resFair');
+  if (fair) fair.onclick = () => { closeOverlay('results'); openFair(); };
 });
 
 function renderGame() {
@@ -1525,7 +1452,7 @@ function tick() {
   const c = $('#pkClock');
   if (c && h.actEndsAt) {
     const s = Math.max(0, Math.ceil((h.actEndsAt - now()) / 1000));
-    if (c.textContent !== String(s)) { c.textContent = s; if (s <= 5 && s > 0 && myTurn()) SFX.tick(); }
+    if (c.textContent !== String(s)) { c.textContent = s; if (s <= 5 && s > 0 && myTurn()) Sounds.play('poker.tick'); }
     c.classList.toggle('low', s <= 7);
   }
   const next = $('#pkCenter .pk-next');
@@ -1533,16 +1460,17 @@ function tick() {
 }
 setInterval(tick, 200);
 
-// ---------- sounds on changes (the movement is in renderTable) ----------
+// ---------- sounds on changes (public/sounds.js; the movement is in renderTable) ----------
 function fxOnState(prev, s) {
   const a = prev && prev.game && prev.game.hand;
   const b = s.game && s.game.hand;
   if (!b) return;
-  if (!a || a.n !== b.n) { SFX.deal(); pre = null; return; }
+  if (!a || a.n !== b.n) { Sounds.play('poker.deal'); pre = null; return; }
+  // my own moves; of the others' only a bet or a raise, quietly
   for (const x of b.actions.slice(a.actions.length)) {
-    if (x.a === 'check') SFX.check();
-    else if (x.a === 'fold') SFX.fold();
-    else if (['call', 'bet', 'raise', 'allin'].includes(x.a)) SFX.chips();
+    const own = x.pid === myId();
+    if (x.a === 'check' || x.a === 'fold') { if (own) Sounds.play(`poker.${x.a}`); }
+    else if (['bet', 'raise', 'allin'].includes(x.a) || (own && x.a === 'call')) Sounds.play('poker.chips', { quiet: !own });
   }
 }
 
@@ -1560,7 +1488,6 @@ socket.on('reaction', r => {
   el.className = 'pk-sticker-say';
   el.innerHTML = `${PK_STICKERS.svg(r.sticker)}<span>${esc(t('pk.st.' + r.sticker))}</span>`;
   seat.append(el);
-  if (alertsOn) beep(880, 0, 0.08, 'sine', 0.04);
   setTimeout(() => el.classList.add('out'), 2600);
   setTimeout(() => el.remove(), 3000);
 });
@@ -1599,7 +1526,7 @@ $('#boardBtn').onclick = openBoard;
 $('#homeBoard').onclick = openBoard;
 $('#boardClose').onclick = () => closeOverlay('boardSheet');
 
-const OVERLAYS = ['fairSheet', 'boardSheet', 'handSheet', 'cheatSheet', 'pledgeSheet', 'walletSheet'];
+const OVERLAYS = ['fairSheet', 'boardSheet', 'handSheet', 'cheatSheet', 'walletSheet'];
 for (const id of OVERLAYS) $('#' + id).addEventListener('pointerdown', e => { if (e.target.id === id) closeOverlay(id); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { for (const id of OVERLAYS) closeOverlay(id); } });
 new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${$('.topbar').offsetHeight}px`)).observe($('.topbar'));
@@ -1610,7 +1537,7 @@ Site.init({
   socket,
   urlRoom: () => urlRoom,
   hooks: {
-    onAccount: () => { render(); refreshPledgeCount(); renderHomeWallet(); },
+    onAccount: () => { render(); renderHomeWallet(); },
     onItems: () => render(),
     onLang: () => { settingsKey = ''; render(); },
     busy: () => !!(state && state.me && state.phase === 'playing' && inHand()),

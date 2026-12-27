@@ -88,7 +88,8 @@ test('every game fits the box, from the lobby to the table', { timeout: 120000 }
     if (game === 'cit') await ann.inGame(() => { for (const o of document.querySelectorAll('.overlay')) o.classList.add('hidden'); });
     assert.deepEqual(await ann.inGame(hidden), [0, 0], `${game}: the table`);
     // the reactions stay in the bar, beside their button, off the players
-    await ann.game.locator('#talkBtn').click();
+    // (pressed through the page: Kingdoms opens the choice of a character over the button when it's her turn)
+    await ann.inGame(() => document.querySelector('#talkBtn').click());
     const [strip, button, bar] = await ann.inGame(() => ['.talk-pop', '#talkBtn', '.topbar'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom }; }));
     assert.ok(strip.right <= button.left && strip.bottom <= bar.bottom + 4 && strip.left > 200, `${game}: the reactions at ${JSON.stringify([strip, button, bar])}`);
     // a small box gets the layout of a phone held sideways instead of tiny letters

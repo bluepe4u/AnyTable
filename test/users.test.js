@@ -243,9 +243,6 @@ test('site chips: the welcome gift, the daily bonus with its streak, achievement
   assert.ok(!store.takeChips(u, 100000, 'test'));
   assert.ok(store.takeChips(u, 100, 'test'));
   assert.strictEqual(u.chips, 700);
-  // an address from the time of USDT tables is kept for unpaid settlements and shown in no profile
-  u.usdt = { network: 'trc20', address: 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE' };
-  for (const view of ['publicProfile', 'selfProfile', 'walletView', 'adminView']) assert.ok(!/usdt|TQn9/i.test(JSON.stringify(store[view](u))), view);
 });
 
 test('email: required for new accounts, unique, login by email, optional for older accounts', t => {

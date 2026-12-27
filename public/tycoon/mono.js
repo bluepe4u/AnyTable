@@ -39,44 +39,9 @@ Voice.init({ socket }); // everyone at the table talks to everyone, watchers too
 $('#profileBtn').onclick = () => openProfile();
 $('#homeProfile').onclick = () => openProfile();
 
-// ---------- sound effects: short and soft, muted with the bell like the alerts ----------
-// Filtered noise for physical sounds (dice, steps, cards), quiet sine notes for money and turns.
-let noiseBuf = null;
-function noise({ at = 0, dur = 0.05, vol = 0.05, freq = 2500, q = 1.2, type = 'bandpass' }) {
-  if (!alertsOn || !audioCtx) return;
-  if (!noiseBuf) {
-    noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate / 2, audioCtx.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  }
-  const now = audioCtx.currentTime + at;
-  const src = audioCtx.createBufferSource();
-  src.buffer = noiseBuf;
-  const filter = audioCtx.createBiquadFilter();
-  filter.type = type;
-  filter.frequency.value = freq;
-  filter.Q.value = q;
-  const gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(vol, now);
-  gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
-  src.connect(filter).connect(gain).connect(audioCtx.destination);
-  src.start(now, Math.random() * 0.3);
-  src.stop(now + dur + 0.02);
-}
-const soft = (f, at, dur, vol, f2) => alertsOn && tone({ f, f2, at, dur, type: 'sine', vol, attack: 0.005 });
-const SFX = {
-  dice: () => [0, 0.07, 0.15, 0.26, 0.34].forEach((at, i) => noise({ at, dur: 0.035, vol: 0.09 - i * 0.014, freq: 1800 + Math.random() * 1400, q: 2 })),
-  step: () => noise({ dur: 0.03, vol: 0.03, freq: 900, q: 1.5 }),
-  land: () => { noise({ dur: 0.07, vol: 0.055, freq: 450, q: 1 }); soft(196, 0, 0.12, 0.03, 150); },
-  card: () => noise({ dur: 0.2, vol: 0.045, freq: 3200, q: 0.7, type: 'highpass' }),
-  jail: () => { noise({ dur: 0.12, vol: 0.06, freq: 300, q: 4 }); soft(392, 0.05, 0.22, 0.04); soft(311, 0.25, 0.35, 0.04); },
-  leap: () => soft(523, 0, 0.35, 0.03, 784),
-  coin: () => { soft(1568, 0, 0.16, 0.03); soft(2093, 0.06, 0.24, 0.025); },
-  pay: () => { soft(523, 0, 0.16, 0.035, 440); soft(392, 0.09, 0.22, 0.03, 349); },
-  build: () => { noise({ dur: 0.05, vol: 0.06, freq: 700, q: 3 }); noise({ at: 0.09, dur: 0.05, vol: 0.05, freq: 800, q: 3 }); },
-  turn: () => { soft(784, 0, 0.18, 0.045); soft(1175, 0.11, 0.3, 0.04); },
-  win: () => [523, 659, 784, 1046].forEach((f, i) => soft(f, i * 0.12, 0.5, 0.05)),
-};
+// ---------- sounds (public/sounds.js): my own moves, and quietly what the others do ----------
+const isMine = pid => !!(state && state.me && state.me.id === pid);
+const sound = (name, pid) => Sounds.play(`mono.${name}`, { quiet: pid !== undefined && !isMine(pid) });
 // animations can be skipped (Space or the button) and then finish at once
 let skipAnim = false;
 const wait = ms => new Promise(r => setTimeout(r, skipAnim ? 0 : ms));
@@ -573,7 +538,7 @@ async function playPath(lm, { afterDice }) {
   const quick = !el || reducedMotion() || document.hidden || !innerWidth || moveBacklog > 2;
   const draws = lm.segs.filter(sg => sg.kind === 'draw');
   if (quick) {
-    if (draws.length) showCard(draws[draws.length - 1]);
+    if (draws.length) showCard(draws[draws.length - 1], pid);
     return;
   }
   el.classList.add('moving');
@@ -588,27 +553,26 @@ async function playPath(lm, { afterDice }) {
       let n = ((sg.to - shownPos[pid]) * dir + 40) % 40;
       const per = n > 9 ? 150 : 185;
       while (n-- > 0) {
-        if (!skipAnim) { SFX.step(); Zoom.move(shownPos[pid], sg.to); }
+        if (!skipAnim) Zoom.move(shownPos[pid], sg.to);
         await stepTo(pid, el, (shownPos[pid] + dir + 40) % 40, per);
       }
-      SFX.land();
+      if (isMine(pid)) sound('land');
       flashSquare(sg.to, pid);
     } else if (sg.kind === 'draw') {
       await wait(250);
-      showCard(sg);
+      showCard(sg, pid);
       await wait(1300); // time to read it before the token moves on
     } else if (sg.kind === 'jail') {
       await wait(200);
-      SFX.jail();
+      sound('jail', pid);
       Zoom.move(shownPos[pid], sg.to);
       await leapTo(pid, el, sg.to, 950, 'to-jail');
       flashSquare(sg.to, pid);
     } else {
       await wait(200);
-      SFX.leap();
       Zoom.move(shownPos[pid], sg.to);
       await leapTo(pid, el, sg.to, 800, 'leap');
-      SFX.land();
+      if (isMine(pid)) sound('land');
       flashSquare(sg.to, pid);
     }
   }
@@ -641,7 +605,7 @@ function skipAnimation() {
 // the card just drawn: shown on the board for a few seconds, never in the way of the buttons
 let cardTimer = null;
 let cardOutTimer = null;
-function showCard(c) {
+function showCard(c, pid) {
   clearTimeout(cardOutTimer); // the previous card may still be on its way out
   const cs = $('#cardShow');
   cs.className = `card-show deck-${c.deck}`;
@@ -651,7 +615,7 @@ function showCard(c) {
   void cs.offsetWidth;
   cs.classList.add('in');
   Zoom.out(); // the card lies over the middle of the board
-  SFX.card();
+  sound('card', pid);
   if (view3d) view3d.draw(c.deck);
   cs.querySelector('.card-x').onclick = hideCard;
   clearTimeout(cardTimer);
@@ -689,7 +653,7 @@ function fxOnState(prev, s) {
   if (g.lastDice && g.lastDice.at !== lastDiceAt) {
     freshDice = lastDiceAt !== undefined;
     lastDiceAt = g.lastDice.at;
-    if (freshDice) { animateDice(g.lastDice); SFX.dice(); Zoom.roll(shownPos[g.lastDice.pid] ?? gp(g.lastDice.pid).pos); }
+    if (freshDice) { animateDice(g.lastDice); sound('dice', g.lastDice.pid); Zoom.roll(shownPos[g.lastDice.pid] ?? gp(g.lastDice.pid).pos); }
     else drawDice(g.lastDice);
   } else if (!g.lastDice) lastDiceAt = null;
   // the first state after loading the page (or a new game) is drawn as it is; later moves play back
@@ -706,12 +670,12 @@ function fxOnState(prev, s) {
   if (prev.gameId === s.gameId) requestAnimationFrame(() => moneyFx(prev.game, g));
   const pg = prev.game.players[me];
   if (pg && g.players[me]) {
-    if (g.players[me].cash > pg.cash) SFX.coin();
-    else if (g.players[me].cash < pg.cash) SFX.pay();
+    if (g.players[me].cash > pg.cash) sound('coin');
+    else if (g.players[me].cash < pg.cash) sound('pay');
   }
-  if (s.phase === 'ended' && prev.phase !== 'ended') SFX.win();
-  const houses = gg => Object.values(gg.props).reduce((n, p) => n + (p.houses || 0), 0);
-  if (houses(g) > houses(prev.game)) SFX.build();
+  if (s.phase === 'ended' && prev.phase !== 'ended') sound('win');
+  const built = Object.entries(g.props).filter(([i, p]) => (p.houses || 0) > ((prev.game.props[i] || {}).houses || 0)).map(([, p]) => p.owner);
+  if (built.length) sound('build', built.find(isMine) || built[0]);
 }
 // Money that changed hands: each card shows +/− for a moment, and a single payment (rent, a
 // deal's cash) flies as a chip from the payer's card to the receiver's.
@@ -760,7 +724,7 @@ function moneyFx(prevG, g) {
   }
 }
 
-// ---------- turn alerts: chime, buzz and a blinking tab title when the game needs you ----------
+// ---------- turn alerts: a sound, a buzz and a blinking tab title when the game needs you ----------
 function monoNeed() {
   if (!state || !state.me || state.phase !== 'playing' || !state.game) return null;
   const g = state.game;
@@ -1470,7 +1434,7 @@ function renderDeal() {
   for (const tr of list) {
     if (seenDeals.has(tr.id)) continue;
     seenDeals.add(tr.id);
-    if (tr.to === me) { SFX.turn(); toast(t('mono.alert.deal', { name: nameOf(tr.from) }), 'info'); }
+    if (tr.to === me) { toast(t('mono.alert.deal', { name: nameOf(tr.from) }), 'info'); }
   }
   for (const el of [...box.querySelectorAll('[data-deal-id]'), ...sheet.querySelectorAll('[data-deal-id]')]) {
     for (const b of el.querySelectorAll('[data-deal]')) b.onclick = () => sendOnce(b, 'tradeRespond', { id: el.dataset.dealId, accept: b.dataset.deal === 'accept' });

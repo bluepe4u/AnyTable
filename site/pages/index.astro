@@ -17,7 +17,7 @@ const page = {
   bodyClass: 'ds hub at-home',
   css: ['/ds/ds.css'],
   fonts: FONTS,
-  scripts: ['/common.js', '/hub.js'],
+  scripts: ['/common.js', '/sounds.js', '/hub.js'],
   modules: ['/ds/home.js'],
   early: { modules: early('mafia').modules, pieces: GAMES.flatMap(g => early(g.id).pieces).filter(p => !p.includes('/pawn.')) },
 };

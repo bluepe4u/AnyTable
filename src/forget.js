@@ -4,7 +4,6 @@
 //   gone       the account with its statistics and chips, its logins, its picture, its email links
 //   let go of  tables, invites, ratings and badges that point at the account
 //   renamed    finished games and open rooms stay for the others, with "Deleted player" as the name
-//   kept       a settlement nobody has paid yet, until it's settled (see src/pledges.js)
 // Whatever new the site starts to save about a player has to go here too. test/forget.test.js looks
 // through everything saved for what is left of a deleted player.
 
@@ -12,7 +11,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { GameError } = require('./game');
-const { dbFor, Saved } = require('./db');
+const { dbFor, Saved, roomStore } = require('./db');
 
 const DELETED = 'Deleted player'; // the pages show it in the reader's language (esc in public/common.js)
 
@@ -102,21 +101,6 @@ function forgetInTables(tables, user, label) {
   }
 }
 
-// What's settled goes, also what was paid to this player and waited only for their word. The rest
-// keeps the name, and where to pay, for the other player alone.
-function forgetInPledges(list, user) {
-  for (let i = list.length - 1; i >= 0; i--) {
-    const p = list[i];
-    const side = p.from === user.id ? 'from' : p.to === user.id ? 'to' : null;
-    if (!side) continue;
-    const waiting = p.status === 'owed' || (p.status === 'sent' && side === 'from');
-    if (!waiting || !p[side === 'from' ? 'to' : 'from']) { list.splice(i, 1); continue; }
-    if (side === 'to') { p.address ||= user.usdt?.address || null; p.network ||= user.usdt?.network || null; }
-    p[side] = null;
-    p[`${side}Name`] = user.username;
-  }
-}
-
 // A room, live or as saved: the names in what's written there, and the seat. The rest of a room
 // tells its players apart by their ids in the room, which mean nothing outside it.
 function forgetInRoom(room, user, label) {
@@ -178,6 +162,37 @@ function forgetSpeech({ dataDir, archive, rooms }) {
   if (inRooms || inGames) dbFor(dataDir).compact();
 }
 
+// ---------- poker debts ----------
+// Until December 2026 private poker groups could play for USDT or a stake, and the site noted who owed
+// whom. The owner had all of it deleted: the notes, the addresses to pay to and the marks of who could
+// sit at such a table. At every start, as with the transcripts, and before poker opens its rooms.
+function dropDebts({ users = [], rooms = [] }) {
+  let found = false;
+  for (const u of users) for (const k of ['usdt', 'usdtAccess']) if (k in u) { delete u[k]; found = true; }
+  for (const { g } of rooms) {
+    if (!g?.settlement) continue;
+    delete g.settlement;
+    delete g.usdt;
+    g.offWallet = true; // see endGame in src/poker/game.js
+    found = true;
+  }
+  return found;
+}
+
+function forgetDebts({ dataDir, users }) {
+  const db = dbFor(dataDir);
+  const notes = db.sql.prepare("DELETE FROM records WHERE part = 'pledges.pledges'").run().changes > 0;
+  for (const file of ['pledges.json', 'pledges.json.migrated']) fs.rmSync(path.join(dataDir, file), { force: true });
+  const inUsers = dropDebts({ users: Object.values(users.users) });
+  if (inUsers) users.write();
+  const saved = roomStore(dataDir, 'poker', 'poker-rooms.json');
+  const rooms = saved.load();
+  const inRooms = dropDebts({ rooms });
+  if (inRooms) saved.save(rooms);
+  changeOldFiles(dataDir, ['"usdt":', '"usdtAccess":', '"settlement":'], data => dropDebts(Array.isArray(data) ? { rooms: data } : { users: Object.values(data.users || {}) }));
+  if (notes || inUsers || inRooms) db.compact();
+}
+
 // ---------- on the running site ----------
 const out = (room, p) => !!(p.left || room.g?.seats?.[p.id]?.left); // left the game for good
 const running = room => !['lobby', 'ended'].includes(room.phase);
@@ -186,7 +201,7 @@ const running = room => !['lobby', 'ended'].includes(room.phase);
  * `games`: the five games, each { game, rooms: Map, voice, sockets(), saveRooms() }. `kv()`: rate
  * limits and email links (src/kv.js). `live`: the stream pictures (src/live.js).
  */
-function createForget({ dataDir, users, tables, archive, pledges, blog, games, live, kv }) {
+function createForget({ dataDir, users, tables, archive, blog, games, live, kv }) {
   const seated = userId => games.flatMap(({ game, rooms }) => [...rooms.values()]
     .filter(room => running(room) && room.players.some(p => p.userId === userId && !out(room, p)))
     .map(room => ({ game, code: room.code })));
@@ -196,7 +211,7 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, l
   function preview(user) {
     return {
       name: user.username, hasPassword: !!user.hash, discord: !!user.discordId, playing: seated(user.id), lastAdmin: lastAdmin(user),
-      tables: Object.values(tables.tables).filter(tb => tb.ownerId === user.id).length, unpaid: pledges.open(user.id).length,
+      tables: Object.values(tables.tables).filter(tb => tb.ownerId === user.id).length,
     };
   }
 
@@ -243,7 +258,6 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, l
       if (data.users) forgetInUsers(data, user);
       if (data.games) forgetInGames(data.games, user, label);
       if (data.tables) forgetInTables(data.tables, user, label);
-      if (data.pledges) data.pledges = data.pledges.filter(p => p.from !== user.id && p.to !== user.id); // unpaid ones are kept where they're read
     });
   }
 
@@ -281,8 +295,6 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, l
     archive.write();
     forgetInTables(tables.tables, user, label);
     tables.write();
-    forgetInPledges(pledges.list, user);
-    pledges.write();
     // articles by an admin; null would mean one that ships with the code (see seedFrom)
     for (const post of Object.values(blog.posts)) if (post.author === user.id) post.author = 'deleted';
     blog.write();
@@ -300,4 +312,4 @@ function createForget({ dataDir, users, tables, archive, pledges, blog, games, l
   return { preview, forget };
 }
 
-module.exports = { createForget, forgetSpeech, forgetInUsers, forgetInGames, forgetInTables, forgetInPledges, forgetInRoom, labelFor, DELETED };
+module.exports = { createForget, forgetSpeech, forgetDebts, forgetInUsers, forgetInGames, forgetInTables, forgetInRoom, labelFor, DELETED };

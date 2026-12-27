@@ -350,10 +350,9 @@ The code and saved games use older ids (`witch`, `thief`, `d.smithy`…); player
   coming by that grows with the streak, achievements in poker and the other games; see
   `src/achievements.js`). The buy-in comes from the wallet and the stack goes back to it. They have
   no money value.
-- There were private USDT tables until December 2026. What is still unpaid from them stays visible to
-  its two players under "Settlements" on the Poker page, where they mark it paid, received or let go
-  (`src/pledges.js`); the button isn't there for anyone else. A USDT session cut off by the update is
-  settled as it stands, and an old room or table setup goes on with site chips.
+- There were private USDT tables until December 2026. The debts noted after them, the addresses to pay
+  to and the marks of who could join are deleted at the start (`forgetDebts` in `src/forget.js`). An old
+  room or table setup goes on with site chips.
 - GGPoker-style controls: presets (2.5/3/4 BB, ⅓ ½ ¾ pot, pot, max), a slider, pre-actions
   (check/fold, call, call any), F/C/R keys, amounts in chips or big blinds, a four-colour deck,
   drawn poker stickers instead of emoji, the hand history with each street's equity.
@@ -444,9 +443,14 @@ the score sheet. Who may be heard goes through `Room.floor()` and is kept by the
   through `duringGame()` in `table.js`, or in `switch3d.js` with a 3D switch in the settings menu. `/design/` shows every part. The pieces are made with
   the Blender scripts in `tools/pieces/`; where there is no 3D, `stills/` holds pictures instead
 - `public/` — the games' scripts, styles and pictures (vanilla JS, no build step); `public/common.js`
-  holds what all the games share: login, avatars and cosmetics, sounds and turn alerts, the profile
+  holds what all the games share: login, avatars and cosmetics, turn alerts, the profile
   window (stats for every game, wardrobe, account), the admin panel (who's online, rooms, gifts, renames,
   password resets), gifts and the "back to my game" banner
+- `public/sounds.js` — every sound of the games in one table: recordings from `public/sounds/` (cards,
+  chips, dice and wood by Kenney, CC0, see `LICENSE.txt` there) and wooden notes made in code. A game
+  calls `Sounds.play('poker.card')`, with `{ quiet: true }` for what another player did. Keep them few:
+  no sound for each small step, nothing on top of something else. The volume holds for all games on a
+  device, and the voice chat turns the sounds down while someone talks
 - `src/forget.js` — deleting an account: every place that keeps something about a player, and what
   becomes of it there
 - `src/assets.js` — how a page gets to the browser fast. While sending, it puts a version on the address
