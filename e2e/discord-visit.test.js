@@ -217,6 +217,8 @@ test('a page of a long list never ends in the middle of a line', { timeout: 6000
   await ann.inGame(() => {
     const step = n => `<section class="recap-step night"><h4>Night ${n}</h4><ul>${`<li>What somebody did, in night ${n}</li>`.repeat(3 + n % 3)}</ul></section>`;
     document.querySelector('#resultsBody').innerHTML = `<ol class="results">${'<li><span class="res-who"><b>Bot</b></span></li>'.repeat(12)}</ol><h3>Recap</h3><div class="recap-steps">${[1, 2, 3, 4, 5, 6].map(step).join('')}</div>`;
+    // no game is over here, so the next message from the server would close the window
+    Results.sync = () => {};
     document.querySelector('#results').classList.remove('hidden');
   });
   const nav = ann.game.locator('#results .dc-pages');
