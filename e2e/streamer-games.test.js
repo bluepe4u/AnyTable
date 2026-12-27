@@ -350,6 +350,7 @@ test('no room code on the pages before a game: an invitation, and the way back t
   await tab.goto(`${server.url}/tycoon/`);
   await tab.locator('#inviteBanner').waitFor();
   assert.equal(await tab.evaluate(c => shows(c), code), '');
+  await tab.waitForFunction(() => !store.get(ROOM_LINK_KEY));
   await tab.reload();
   await tab.locator('#authCard').waitFor();
   assert.equal(await tab.evaluate(() => inviteCode()), '');
