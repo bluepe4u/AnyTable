@@ -137,7 +137,7 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   const rival = await guest(browser, server, 'Rival', 'phone');
   host.boardWarnings = [];
   host.on('console', msg => {
-    if (/^(3D stopped|No 3D board)/.test(msg.text())) host.boardWarnings.push(msg.text());
+    if (/^(3D stopped|No 3D board|No 3D here)/.test(msg.text())) host.boardWarnings.push(msg.text());
   });
   host.setDefaultTimeout(90000);
   rival.setDefaultTimeout(90000);
@@ -161,7 +161,18 @@ test('Tycoon on a phone: play in 3D, switch views, restart and lose WebGL', { ti
   const switchView = async () => { await host.tap('#settingsBtn'); await view.tap(); await host.tap('#settingsBtn'); };
   const canvas = host.locator('body.board-3d:not(.board-soon) #board canvas');
   const board3d = async () => {
-    await canvas.waitFor();
+    try {
+      await canvas.waitFor();
+    } catch (error) {
+      const status = await host.evaluate(() => ({
+        bodyClasses: document.body.className,
+        phase: document.body.dataset.phase,
+        canvas: !!document.querySelector('#board canvas'),
+        viewButton: document.querySelector('#viewBtn')?.className,
+      })).catch(() => ({ bodyClasses: 'unavailable' }));
+      error.message += `\n3D board: ${JSON.stringify({ ...status, warnings: host.boardWarnings, errors: host.errors })}`;
+      throw error;
+    }
     assert.equal(await view.getAttribute('aria-pressed'), 'true');
     await checkWidth(host);
   };
