@@ -156,11 +156,16 @@ for (const [where, boxes] of [["in a computer's window", []], ['on a phone', ['s
     await ann.game.locator('#game').waitFor();
     if (game === 'mafia') { await ann.game.locator('#revealCard').click(); await ann.game.locator('#revealDone').click(); }
     await fitsNow(ann, `${game}: the table`);
-    if (boxes.length) for (const tab of await ann.game.locator('.dc-tabs button').filter({ visible: true }).all().then(all => all.reverse())) { await tab.click(); await fitsNow(ann, `${game}: ${await tab.innerText()}`); }
-    if (game === 'mafia' && boxes.length) await ann.game.locator('.dc-tabs button').nth(2).click();
-    if (game === 'mafia') for (const tab of ['log', 'votes', 'rounds', 'notes', 'chat']) { await ann.game.locator(`[data-tab="${tab}"]`).click(); await fitsNow(ann, `mafia: ${tab}`); }
-    if (game === 'spy' && boxes.length) await ann.game.locator('.dc-tabs button').nth(1).click();
-    if (game === 'spy') for (const tab of [1, 0]) { await ann.game.locator('.sp-tabs button').nth(tab).click(); await fitsNow(ann, `spy: tab ${tab}`); }
+    // pressed through the page: at any time Kingdoms may open the choice of a character over the tabs,
+    // and a question to Ann brings the table back
+    if (boxes.length) for (const at of (await ann.inGame(() => [...document.querySelectorAll('.dc-tabs button')].map((b, i) => b.checkVisibility() ? i : -1).filter(i => i >= 0))).reverse()) {
+      await ann.inGame(i => document.querySelectorAll('.dc-tabs button')[i].click(), at);
+      await fitsNow(ann, `${game}: tab ${at} of the table`);
+    }
+    if (game === 'mafia' && boxes.length) await ann.inGame(() => document.querySelectorAll('.dc-tabs button')[2].click());
+    if (game === 'mafia') for (const tab of ['log', 'votes', 'rounds', 'notes', 'chat']) { await ann.inGame(name => document.querySelector(`[data-tab="${name}"]`).click(), tab); await fitsNow(ann, `mafia: ${tab}`); }
+    if (game === 'spy' && boxes.length) await ann.inGame(() => document.querySelectorAll('.dc-tabs button')[1].click());
+    if (game === 'spy') for (const tab of [1, 0]) { await ann.inGame(at => document.querySelectorAll('.sp-tabs button')[at].click(), tab); await fitsNow(ann, `spy: tab ${tab}`); }
     // Kingdoms opens the choice of a character by itself when it's Ann's turn, over the button
     await ann.inGame(() => document.querySelector('#settingsBtn').click());
     await fitsNow(ann, `${game}: the settings menu`);
@@ -220,16 +225,19 @@ test('a page of a long list never ends in the middle of a line', { timeout: 6000
 
 // The page itself didn't scroll, so nothing showed it: from seven cards on, the hand was below the window
 test('Kingdoms: a hand of any size stays in the window', { timeout: 90000 }, async () => {
-  await Promise.all([['laptop', 3], ['monitor', 6]].map(async ([box, bots]) => {
+  await Promise.all([['laptop', 3], ['monitor', 6], ['phone', 6], ['small-phone', 6], ['sideways', 6]].map(async ([box, bots]) => {
     const ann = await visit('Ann', `i-hand-${box}`, { box });
     await pick(ann, 'cit');
     await begin(ann, bots);
     await ann.inGame(() => { for (const o of document.querySelectorAll('.overlay')) o.classList.add('hidden'); });
     const [code, id] = await ann.inGame(() => [state.code, state.me.id]);
     for (const size of [4, 7, 10]) {
-      await server.room(code, (room, [id, n]) => { const hand = room.gp(id).hand; hand.push(...room.draw(n - hand.length)); room.onChange(room); }, [id, size]);
+      // on a phone the cards come while she reads the log
+      await ann.inGame(() => { const last = [...document.querySelectorAll('.dc-tabs button')].at(-1); if (last?.checkVisibility()) last.click(); });
+      await server.room(code, (room, [id, n]) => { const { hand, city } = room.gp(id); hand.push(...room.draw(n - hand.length)); if (n > 4) city.push(...room.draw(2)); room.onChange(room); }, [id, size]);
       await until(ann, `document.querySelectorAll('#myBoard .hand .card-btn').length === ${size}`, `${box}: never got ${size} cards`);
-      const fits = () => { const low = document.querySelector('#myBoard').getBoundingClientRect().bottom; return low <= innerHeight + 1 && [...document.querySelectorAll('#cities .dcard, #myBoard .hand .card-btn')].every(c => c.getBoundingClientRect().bottom <= c.closest('.opp, .my-board').getBoundingClientRect().bottom + 1); };
+      await ann.inGame(() => document.querySelector('.dc-tabs button')?.click());
+      const fits = () => { const low = document.querySelector('#myBoard').getBoundingClientRect().bottom; return low <= innerHeight + 1 && [...document.querySelectorAll('#cities .dcard, #myBoard .hand .card-btn')].every(c => !c.checkVisibility() || c.getBoundingClientRect().right <= innerWidth && c.getBoundingClientRect().bottom <= c.closest('.opp, .my-board').getBoundingClientRect().bottom + 1); };
       await until(ann, fits, `${box}: ${size} cards don't fit with ${bots + 1} players`);
     }
     await done(ann);

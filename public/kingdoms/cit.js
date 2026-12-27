@@ -628,7 +628,7 @@ function fitTable() {
     const cw = fitRow(hand, cards, { aspect: 1.36, extra: 28, gap: 10, min: 64, max: 150 });
     if (cw && cw < 100) { hand.classList.add('compact'); fitRow(hand, cards, { aspect: 1.08, extra: 28, gap: 10, min: 52, max: 150 }); hand.classList.add('compact'); }
     hand.classList.toggle('tight', !!cw && parseFloat(hand.style.getPropertyValue('--cw')) < 80);
-    if (hand.classList.contains('tight')) { fitRow(hand, cards, { aspect: 1.08, extra: 8, gap: 10, min: 48, max: 90 }); hand.classList.add('compact', 'tight'); }
+    if (hand.classList.contains('tight')) { const dc = document.body.classList.contains('dc') && !fitsScreen.matches; fitRow(hand, cards, { aspect: 1.08, extra: 8, gap: dc ? 6 : 10, min: dc ? 34 : 48, max: 90 }); hand.classList.add('compact', 'tight'); }
     lowHand = hand.classList.contains('compact');
     for (const img of hand.querySelectorAll('.card-pic')) { const src = picSrc(kindOf(img.closest('[data-hand]').dataset.hand), lowHand); if (img.getAttribute('src') !== src) img.src = src; }
   }
@@ -641,6 +641,8 @@ function fitRow2(row, n) {
 // in the next frame: fitting changes the size it watches, which the browser reports as an error
 new ResizeObserver(() => requestAnimationFrame(() => { if (state && state.game && !$('#game').classList.contains('hidden')) fitTable(); })).observe(document.body);
 fitsScreen.addEventListener('change', () => fitTable());
+// a hand that changed while another tab was open in Discord had no size to fit: public/discord.js tells when it's back
+addEventListener('resize', () => fitTable());
 
 // ---------- hover card: an opponent's city in detail ----------
 const pop = document.createElement('div');
