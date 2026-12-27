@@ -130,3 +130,61 @@ test('poker: the bet fits its panel on a computer', async () => {
   }
   await host.context().close();
 });
+
+test('poker: at the showdown the names of the hands leave the cards uncovered on a computer', async () => {
+  const { host } = await table('poker', { bots: 3, viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+  await host.waitForFunction(() => H()?.stage === 'betting');
+  // everybody turns their cards over at once: a hand that ends so would take many deals to come by
+  const covered = await host.evaluate(() => {
+    socket.removeAllListeners();
+    const h = H();
+    const cards = ['2c', '3d', '9h', '9s', 'Kd', '4c', '8h', '6s'];
+    h.stage = 'done';
+    h.board = ['4s', '7d', '7h', 'Qs', '7c'];
+    h.folded = {};
+    h.seats.forEach((pid, i) => { h.hole[pid] = cards.slice(i * 2, i * 2 + 2); h.shown[pid] = true; });
+    const names = [['trips', { a: '7' }], ['full', { a: '7', b: '9' }], ['twoPair', { a: 'Q', b: '7' }], ['pair', { a: '7' }]];
+    h.result = {
+      pots: [{ amount: 40, winners: [h.seats[1]], eligible: h.seats }], net: { [h.seats[1]]: 30 }, labels: [],
+      best: Object.fromEntries(h.seats.map((pid, i) => [pid, { cat: 3, cards: h.board, name: { key: `pk.h.${names[i][0]}`, params: names[i][1] } }])),
+    };
+    T.result = { n: h.n, at: 0, done: true };
+    render();
+    for (const a of document.querySelector('#pkTable').getAnimations({ subtree: true })) a.finish();
+    const rect = el => el.getBoundingClientRect();
+    const cards3 = [...document.querySelectorAll('.pk-hole .pc3')].map(rect);
+    return [...document.querySelectorAll('.pk-seat:not(.me) .pk-hname.on')].map(el => {
+      const a = rect(el);
+      return { name: el.textContent, height: Math.max(...cards3.map(c => a.left < c.right && a.right > c.left ? Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) : 0)) };
+    });
+  });
+  assert.equal(covered.length, 3);
+  for (const { name, height } of covered) assert.ok(height <= 8, `"${name}" covers ${Math.round(height)} px of a card`);
+  await host.context().close();
+});
+
+test('spy: on a phone everybody I can ask is above my card', async () => {
+  const { host } = await table('spy', { bots: 4 });
+  const pick = host.locator('.sp-pick button');
+  // the turn to ask comes round: until then somebody else is asking
+  await pick.first().waitFor({ timeout: 90000 });
+  const { last, bar } = await host.evaluate(() => ({
+    last: Math.max(...[...document.querySelectorAll('.sp-pick button')].map(b => b.getBoundingClientRect().bottom)),
+    bar: document.querySelector('.spy-card-box').getBoundingClientRect().top,
+  }));
+  assert.ok(last <= bar, `the names end at ${Math.round(last)}, my card begins at ${Math.round(bar)}`);
+  await host.context().close();
+});
+
+test('tycoon: the names of a small group are whole on a phone', async () => {
+  const { host } = await table('tycoon', { bots: 3 });
+  const names = () => host.evaluate(() => {
+    state.players.find(p => p.id === state.me.id).name = 'Alexandrina V';
+    render();
+    return [...document.querySelectorAll('.pc-name')].filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent);
+  });
+  assert.deepEqual(await names(), []);
+  const strip = await host.evaluate(() => { const el = document.querySelector('.player-list'); return el.scrollWidth - el.clientWidth; });
+  assert.ok(strip <= 0, 'all four fit without scrolling');
+  await host.context().close();
+});
