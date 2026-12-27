@@ -124,7 +124,7 @@ const fits = async (p, what, boxes = []) => {
   if (!boxes.length) return check(p, what);
   for (const box of boxes) {
     const { width, height } = stand.BOXES[box];
-    await p.setViewportSize({ width, height });
+    await p.turn(box);
     await until(p, `innerWidth < innerHeight === ${width < height}`, `${what}: never turned`);
     await p.waitForTimeout(150);
     await check(p, `${what}, ${box}`);

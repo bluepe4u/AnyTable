@@ -120,7 +120,7 @@ let ids = 0;
 // the Activity while a route is stalled, before the outer page's load event.
 // `draw`: the 3D too, on a machine without a graphics card (as ?3d does on the website; a game's
 // page in Discord drops that from its address before the 3D reads it). The returned page has `shell` (the page Discord opens), `game` (the game's page inside it),
-// inGame(fn, arg) and inShell(fn, arg), which run a function there, asked(cmd) and `errors`.
+// inGame(fn, arg) and inShell(fn, arg), which run a function there, turn(box), asked(cmd) and `errors`.
 async function open(browser, discord, name, instance, { box = 'laptop', query = '', context: options = {}, before, waitUntil = 'load', draw } = {}) {
   const { width, height, phone = false, insets, layout = 0 } = BOXES[box];
   const context = await browser.newContext({
@@ -150,6 +150,12 @@ async function open(browser, discord, name, instance, { box = 'laptop', query = 
   const inner = depth => page.frames().find(f => !f.isDetached() && (depth === 2 ? f.parentFrame()?.parentFrame() : f.parentFrame() && !f.parentFrame().parentFrame()));
   page.inShell = async (fn, arg) => inner(1).evaluate(fn, arg);
   page.inGame = async (fn, arg) => inner(2).evaluate(fn, arg);
+  // the same visit in another of the BOXES: a phone turned on its side, whose safe edges move too
+  page.turn = async to => {
+    const { width, height, insets: sides = [0, 0, 0, 0] } = BOXES[to];
+    await page.inShell(px => ['top', 'right', 'bottom', 'left'].forEach((s, i) => document.documentElement.style.setProperty(`--discord-safe-area-inset-${s}`, `${px[i]}px`)), sides);
+    await page.setViewportSize({ width, height });
+  };
   return page;
 }
 
