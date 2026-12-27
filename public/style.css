@@ -1120,7 +1120,7 @@ body[data-theme="mono"]:not(.halloween) { --accent: #9ca3af; --accent-soft: rgba
 .voice-count { min-width: 20px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .74rem; font-weight: 700; text-align: center; }
 .voice-row { display: flex; align-items: center; gap: 6px; }
 .voice-ch { flex: 1; min-width: 0; font-size: .78rem; font-weight: 600; color: #a1a1aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.voice-ch.mafia { color: #f87171; } .voice-ch.out { color: #a78bfa; } .voice-ch.night { color: #71717a; }
+.voice-ch.ch-mafia { color: #f87171; } .voice-ch.ch-out { color: #a78bfa; } .voice-ch.ch-night { color: #71717a; }
 .voice-rec { font-size: .7rem; color: #f87171; white-space: nowrap; margin-top: -4px; animation: rec-blink 1.6s ease-in-out infinite; }
 @keyframes rec-blink { 50% { opacity: .45; } }
 .voice-leave { padding: 2px 8px; }

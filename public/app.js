@@ -175,29 +175,34 @@ $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#joi
 $('#homeBtn').onclick = () => { homeView = true; render(); };
 
 // ---------- voice chat: who hears whom ----------
-// Lobby and after the game: everyone. By day the living speak to everyone; at night only the
-// Mafia hear each other. Players who are out (and spectators) listen, but talk only among themselves.
+// Lobby and after the game: everyone. By day the living speak to everyone; at night only the Mafia
+// hear each other. Players who are out (and spectators) listen, but talk only among themselves.
+// Above that stands the floor, when the room gives it to someone (Room.floor() in src/game.js).
+const floorHolders = () => { const f = state.floor; return f && (f.strict || f.ids.some(Voice.canSpeak)) ? f.ids : null; };
 function voiceRoute(from, to) {
   if (!state || !state.me) return false;
   if (state.phase === 'lobby' || state.phase === 'ended') return true;
   const P = id => state.players.find(p => p.id === id);
   const a = P(from), b = P(to);
   const out = x => !x || !x.alive;
+  const floor = floorHolders();
+  if (floor && floor.includes(from)) return true;
   if (out(a)) return out(b);
-  if (state.phase === 'night') return a.role === 'mafia' && !!b && b.alive && b.role === 'mafia';
-  return true;
+  if (floor) return false;
+  return state.phase !== 'night' || (a.role === 'mafia' && !!b && b.alive && b.role === 'mafia');
 }
 function voiceChannel() {
   if (!state || !state.me || state.phase === 'lobby' || state.phase === 'ended') return 'all';
   if (hideSecrets() && state.phase === 'night') return 'streamerNight'; // the same label whatever your role
   const me = state.players.find(p => p.id === state.me.id);
+  const floor = floorHolders();
+  if (floor && floor.includes(state.me.id)) return 'yourTurn';
   if (!me || !me.alive) return 'out';
-  if (state.phase === 'night') return me.role === 'mafia' ? 'mafia' : 'night';
-  return 'all';
+  if (floor) return floor.length ? 'floor' : 'hush';
+  return state.phase !== 'night' ? 'all' : me.role === 'mafia' ? 'mafia' : 'night';
 }
 Voice.init({
   socket,
-  me: () => state && state.me && state.me.id,
   route: voiceRoute,
   channel: voiceChannel,
   transcripts: () => !!(state && state.settings && state.settings.transcripts && state.phase !== 'lobby'),
@@ -309,6 +314,7 @@ $('#voteSeconds').addEventListener('change', e => send('settings', { voteSeconds
 $('#revealRole').addEventListener('change', e => send('settings', { revealRoleOnDeath: e.target.checked }));
 $('#firstNightKill').addEventListener('change', e => send('settings', { firstNightKill: e.target.checked }));
 $('#familyMode').addEventListener('change', e => send('settings', { family: e.target.checked }));
+$('#oneSpeaker').addEventListener('change', e => send('settings', { oneSpeaker: e.target.checked }));
 $('#transcripts').addEventListener('change', e => send('settings', { transcripts: e.target.checked }));
 $('#voiceOn').addEventListener('change', e => send('settings', { voice: e.target.checked, ...(e.target.checked ? {} : { transcripts: false }) }));
 
@@ -389,6 +395,8 @@ function renderLobby() {
     const f = state.features || {};
     $('#familyMode').closest('label').classList.toggle('hidden', !f.family);
     $('#voiceOn').closest('label').classList.toggle('hidden', !f.voice);
+    $('#oneSpeaker').checked = s.oneSpeaker !== false;
+    $('#oneSpeaker').closest('label').classList.toggle('hidden', !(f.voice && s.voice !== false));
     $('#transcripts').closest('label').classList.toggle('hidden', !(f.voice && f.transcripts && s.voice !== false));
   }
 }

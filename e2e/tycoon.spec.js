@@ -144,6 +144,72 @@ test('an auction: a rival\'s bid keeps the amount being typed; bids above your c
   await g.close();
 });
 
+test('Space keeps playing after a press on a switch or a closed window, and presses what Tab reached', async ({ play, server }) => {
+  const g = await play();
+  const page = await g.turn(), other = await g.other();
+  const autoEnd = page.locator('#autoEndBtn');
+  await visible(page, '#rollBtn');
+  await server.dice(g.code, [1, 2], [1, 2]);
+  // a switch inside its label, like "3D board" in the settings menu, which needs a graphics card to be there
+  await page.evaluate(() => { $('#rulesBtn').insertAdjacentHTML('beforebegin', '<label class="set-row" id="testRow"><span>Test</span><input type="checkbox" class="switch"></label>'); });
+  await page.click('#settingsBtn');
+  await page.click('#testRow span');
+  assert.equal(await page.isChecked('#testRow input'), true);
+  await page.keyboard.press('Space');
+  await visible(page, '#buyBtn');
+  assert.equal(await page.isChecked('#testRow input'), true, 'Space rolled the dice and left the switch alone');
+  // a button
+  await page.click('#logBtn');
+  await page.click('#logClose');
+  await page.keyboard.press('b');
+  await visible(page, '#endBtn');
+  await autoEnd.click();
+  await autoEnd.click();
+  assert.equal(await autoEnd.getAttribute('aria-pressed'), 'false');
+  // reached with the keyboard: Space is for that button, as anywhere on the web
+  await autoEnd.focus();
+  await page.keyboard.press('Space');
+  assert.equal(await autoEnd.getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('Space');
+  assert.equal(await autoEnd.getAttribute('aria-pressed'), 'false');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'autoEndBtn');
+  assert.equal(await page.locator('#endBtn').isVisible(), true, 'the turn goes on');
+  // the reactions, closed with Escape
+  await page.click('#talkBtn');
+  await visible(page, '#talkPop');
+  await page.keyboard.press('Escape');
+  await gone(page, '#talkPop');
+  await page.keyboard.press('Space');
+  await visible(other, '#rollBtn');
+  assert.equal(await page.locator('#talkPop').isVisible(), false);
+  await g.close();
+});
+
+test('money is in dollars in English and in rubles in Russian', async ({ play, server }) => {
+  const g = await play();
+  const page = await g.turn();
+  await server.dice(g.code, [1, 2]);
+  await page.click('#rollBtn');
+  await visible(page, '#buyBtn');
+  const texts = () => page.evaluate(() => {
+    openRules('mono');
+    return [document.querySelector('#game').innerText, document.querySelector('#rulesBody').innerText].join('\n');
+  });
+  const en = await texts();
+  assert.match(en, /\$1,500/);
+  assert.match(en, /Buy for \$\d+/);
+  assert.doesNotMatch(en, /₽/);
+  await page.evaluate(() => { langSelect.value = 'ru'; langSelect.dispatchEvent(new Event('change')); });
+  const ru = await texts();
+  assert.match(ru, /1\s500 ₽/);
+  assert.match(ru, /Купить за \d+ ₽/);
+  assert.doesNotMatch(ru, /\$/);
+  // every text of the game, also the ones not on the screen now
+  const wrong = await page.evaluate(() => [...Object.entries(DICT.en).filter(([, v]) => /₽/.test(v)), ...Object.entries(DICT.ru).filter(([k, v]) => /mono/.test(k) && typeof v === 'string' && /\$/.test(v))].map(([k]) => k));
+  assert.deepEqual(wrong, []);
+  await g.close();
+});
+
 test('buttons stay put when someone else\'s update arrives in the middle of a press', async ({ play, server }) => {
   const g = await play();
   const page = await g.turn();

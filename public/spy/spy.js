@@ -27,7 +27,14 @@ Site.init({
     leave: async () => { if (state && state.me) await send('leave'); store.set(SESSION_KEY, null); },
   },
 });
-Voice.init({ socket, me: () => state && state.me && state.me.id, route: () => true, channel: () => 'all', transcripts: () => false });
+// While a round is on, people who watch hear the table and talk among themselves: no hints from outside.
+const roundOn = () => !!(state && state.phase === 'playing' && state.game && state.game.round && state.game.round.stage !== 'reveal');
+const seated = id => state.players.some(p => p.id === id);
+Voice.init({
+  socket,
+  route: (from, to) => !roundOn() || seated(from) || !seated(to),
+  channel: () => (roundOn() && !isPlayer() ? 'watch' : 'all'),
+});
 Talk.use({ items: () => Talk.emoji(['👀', '🕵️', '🎯']), can: () => true, send: emoji => send('react', { emoji }) });
 socket.on('reaction', r => Talk.float(r.emoji, $(`#spySeats [data-pid="${r.from}"]`) || $(`#spyPlayers [data-pid="${r.from}"]`)));
 fetch('/api/spy/locations').then(r => r.json()).then(d => { LOCS = d.locations || []; render(); }).catch(() => {});
@@ -180,7 +187,7 @@ function renderLobby() {
   const s = state.settings;
   $('#lobbyCount').textContent = `${state.players.length}/${state.maxPlayers}`;
   $('#lobbyPlayers').innerHTML = state.players.map(p => `
-    <li class="${p.connected ? '' : 'offline'} ${p.ready ? 'is-ready' : ''}">
+    <li class="${p.connected ? '' : 'offline'} ${p.ready ? 'is-ready' : ''}" data-pid="${p.id}">
       <span class="avatar-wrap clickable" data-open-player="${p.userId || ''}">${avatar(p.name, p.avatar, p.cos)}${p.ready ? '<span class="voted ready-mark">✓</span>' : ''}</span>
       <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${statusPill(p.score)}${p.id === state.hostId ? `<span class="tag host">${esc(t('tag.host'))}</span>` : ''}</span>
       ${isHost() && !p.bot ? `<button class="ghost small icon-only" data-rename="${p.id}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}

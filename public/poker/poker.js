@@ -1589,7 +1589,7 @@ Site.init({
     leave: async () => { if (state && state.me) await send('leave'); store.set(SESSION_KEY, null); },
   },
 });
-Voice.init({ socket, me: () => state && state.me && state.me.id, route: () => true, channel: () => 'all', transcripts: () => false });
+Voice.init({ socket }); // everyone at the table talks to everyone, watchers too: there is nothing they could give away
 $('#profileBtn').onclick = () => openProfile();
 $('#homeProfile').onclick = () => openProfile();
 applyStaticTranslations();
