@@ -341,7 +341,7 @@ function renderLobby() {
   $('#lobbyPlayers').innerHTML = state.players.map(p => `
     <li class="${p.connected ? '' : 'offline'} ${p.ready ? 'is-ready' : ''}" data-pid="${p.id}">
       <span class="avatar-wrap ${p.userId ? 'clickable' : ''}" data-open-player="${p.userId || ''}">${avatar(p.name, p.avatar, p.cos)}${p.ready ? `<span class="voted ready-mark">${ICONS.check}</span>` : ''}</span>
-      <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${statusPill(p.score)}${p.id === state.hostId ? tagHtml('tag.host', 'host') : ''}${p.id === state.me.id ? tagHtml('tag.you', 'you') : ''}${p.connected ? '' : tagHtml('tag.offline')}</span>
+      <span class="pname"><b class="${nameCls(p.cos)}">${esc(p.name)}</b>${titleTag(p.title)}${p.id === state.hostId ? tagHtml('tag.host', 'host') : ''}${p.id === state.me.id ? tagHtml('tag.you', 'you') : ''}${p.connected ? '' : tagHtml('tag.offline')}</span>
       ${isHost() && !p.bot ? `<button class="ghost small icon-only" data-rename="${p.id}" title="${esc(t('rename.btn'))}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}
       ${isHost() && p.id !== state.me.id ? `<button class="ghost small" data-kick="${p.id}">${esc(t('ui.remove'))}</button>` : ''}
     </li>`).join('') + `<li class="empty">${esc(t('ui.emptySeat'))}</li>`.repeat(empty);
@@ -384,7 +384,7 @@ function renderLobby() {
   $('#readyBtn').innerHTML = `${ICONS.check}<span>${esc(t(mine && mine.ready ? 'ui.ready' : 'ui.unready'))}</span>`;
   $('#watchToggle').textContent = t(state.me.spectator ? 'ui.playInstead' : 'ui.watchInstead');
   $('#spectatorBox').classList.toggle('hidden', !state.spectators.length);
-  $('#spectatorList').innerHTML = state.spectators.map(w => `<span class="spectator ${w.connected ? '' : 'offline'}" data-pid="${w.id}">${avatar(w.name, w.avatar, w.cos)}<b>${esc(w.name)}</b>${statusPill(w.score)}${
+  $('#spectatorList').innerHTML = state.spectators.map(w => `<span class="spectator ${w.connected ? '' : 'offline'}" data-pid="${w.id}">${avatar(w.name, w.avatar, w.cos)}<b>${esc(w.name)}</b>${
     isHost() ? `<button class="ghost small icon-only" data-rename="${w.id}" aria-label="${esc(t('rename.btn'))}">✎</button>` : ''}${
     isHost() && w.id !== state.me.id ? `<button class="ghost small" data-kick="${w.id}">${esc(t('ui.remove'))}</button>` : ''}</span>`).join('');
   for (const b of $$('#lobby [data-rename]')) b.onclick = e => { e.stopPropagation(); openRename(b.dataset.rename, b, ([...state.players, ...state.spectators].find(p => p.id === b.dataset.rename) || {}).name || ''); };
@@ -567,8 +567,7 @@ function renderPhasePanel() {
   } else if (state.phase === 'ended') {
     panel.innerHTML = narratorHtml(clockHtml(false, ICONS.ended), `
       <div class="winner">${esc(t('end.' + state.winner))}</div>
-      <div class="muted">${esc(t('end.revealed'))}</div>
-      ${me.rateable ? `<div class="muted small-text rate-hint">${esc(t('end.rateHint'))}</div>` : ''}`,
+      <div class="muted">${esc(t('end.revealed'))}</div>`,
       `<div class="res-next">${Results.buttons()}</div>`);
   }
 }
@@ -703,13 +702,7 @@ function renderSeats() {
     }
 
     let btn = '';
-    if (state.phase === 'ended' && me.rateable && p.rateable && p.id !== me.id && !state.settings.family) {
-      const r = state.myRatings[p.id] || 0;
-      btn = `<div class="rate">
-        <button class="rate-up ${r === 1 ? 'on' : ''}" data-rate="${p.id}" data-value="1" aria-label="${esc(t('rate.like'))}" aria-pressed="${r === 1}">${ICONS.up}</button>
-        <button class="rate-down ${r === -1 ? 'on' : ''}" data-rate="${p.id}" data-value="-1" aria-label="${esc(t('rate.dislike'))}" aria-pressed="${r === -1}">${ICONS.down}</button>
-      </div>`;
-    } else if (night && night.validTargets.includes(p.id)) {
+    if (night && night.validTargets.includes(p.id)) {
       btn = `<button data-night="${p.id}">${esc(t('action.' + me.role))}</button>`;
     } else if (voting && p.alive && p.id !== me.id) {
       btn = `<button data-vote="${p.id}">${esc(t('vote.btn'))}</button>`;
@@ -727,7 +720,7 @@ function renderSeats() {
     return `<span class="pawn ${p.alive ? '' : 'out'} ${look.speaking ? 'now' : ''} ${look.selected ? 'picked' : ''}" data-pawn="${p.id}" style="--seat:${look.paint}" aria-hidden="true">${piece}</span>
     <div class="${cls}" data-pid="${p.id}" style="--seat:${look.paint};${fx.style}">
       <div class="seat-head">
-        <span class="avatar-wrap" title="${p.score === null ? '' : esc(t('tier.' + tierOf(p.score)))}">${avatar(p.name, p.avatar, p.cos)}${voted}</span>
+        <span class="avatar-wrap">${avatar(p.name, p.avatar, p.cos)}${voted}</span>
         <span class="num">${p.seat + 1}</span>
         <div class="name ${nameCls(p.cos)}">${esc(p.name)}</div>
         ${markBtn}
@@ -745,12 +738,6 @@ function renderSeats() {
 
   for (const b of $$('[data-night]')) b.onclick = () => send('nightAction', { targetId: b.dataset.night });
   for (const b of $$('[data-vote]')) b.onclick = () => send('vote', { targetId: b.dataset.vote });
-  for (const b of $$('[data-rate]')) {
-    b.onclick = () => {
-      const v = Number(b.dataset.value);
-      send('rate', { targetId: b.dataset.rate, value: state.myRatings[b.dataset.rate] === v ? 0 : v });
-    };
-  }
   for (const b of $$('[data-mark]')) {
     b.onclick = e => {
       e.stopPropagation();
@@ -1485,17 +1472,16 @@ function renderBoard() {
   const metric = {
     wins: u => [u.stats.wins, u.stats.wins],
     winrate: u => [u.stats.games >= MIN_GAMES_FOR_RATE ? pctOf(u.stats.wins, u.stats.games) : -1, `${pctOf(u.stats.wins, u.stats.games)}%`],
-    decency: u => [u.score, u.score > 0 ? `+${u.score}` : u.score],
     games: u => [u.stats.games, u.stats.games],
   }[boardTab];
-  const rows = boardUsers.map(u => ({ u, m: metric(u) })).filter(r => r.m[0] >= 0 && (boardTab === 'decency' || r.u.stats.games > 0))
+  const rows = boardUsers.map(u => ({ u, m: metric(u) })).filter(r => r.m[0] >= 0 && r.u.stats.games > 0)
     .sort((a, b) => b.m[0] - a.m[0] || b.u.stats.wins - a.u.stats.wins || a.u.username.localeCompare(b.u.username));
   const medal = i => ['🥇', '🥈', '🥉'][i] || `<span class="rank">${i + 1}</span>`;
   $('#boardList').innerHTML = rows.length ? rows.map(({ u, m }, i) => `
     <li class="board-row ${account && u.id === account.id ? 'me' : ''}" data-player="${u.id}">
       <span class="board-rank">${medal(i)}</span>
       ${avatar(u.username, u.avatar, u.equipped)}
-      <span class="board-id"><b class="${nameCls(u.equipped)}">${esc(u.username)}</b>${statusPill(u.score)}
+      <span class="board-id"><b class="${nameCls(u.equipped)}">${esc(u.username)}</b>
         <span class="muted small-text">${esc(t('board.sub', { g: u.stats.games, w: u.stats.wins }))}</span></span>
       <span class="board-metric">${m[1]}</span>
     </li>`).join('') : `<p class="muted small-text">${esc(t('board.empty'))}</p>`;
